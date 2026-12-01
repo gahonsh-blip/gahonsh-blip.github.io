@@ -19,7 +19,7 @@
 @media(max-width:420px){.sa-mic,.sa-send{width:42px;height:42px;flex-basis:42px}}
 </style>
 </head><body>
-<header class="top"><div class="toprow"><div><div class="brand">GAHONSH SMART KHATA</div><div class="sub">Complete accounts • Offline-first • Device-local data</div></div><div class="row"><button class="btn" id="globalHomeBtn" type="button" onclick="goHome()" aria-label="होम पेज पर जाएँ">⌂ होम पेज</button><span class="badge" id="khVersion" title="चालू ऐप संस्करण">v1.10.0</span><button class="btn ghost" type="button" onclick="khForceUpdate()" title="नई फ़ाइल लाकर ऐप ताज़ा करें">⟳ अपडेट</button><span class="badge">● OFFLINE MODE</span><span class="badge" id="saveStatus">Local device storage</span></div></div></header>
+<header class="top"><div class="toprow"><div><div class="brand">GAHONSH SMART KHATA</div><div class="sub">Complete accounts • Offline-first • Device-local data</div></div><div class="row"><button class="btn" id="globalHomeBtn" type="button" onclick="goHome()" aria-label="होम पेज पर जाएँ">⌂ होम पेज</button><span class="badge" id="khVersion" title="चालू ऐप संस्करण">v1.10.1</span><button class="btn ghost" type="button" onclick="khForceUpdate()" title="नई फ़ाइल लाकर ऐप ताज़ा करें">⟳ अपडेट</button><span class="badge">● OFFLINE MODE</span><span class="badge" id="saveStatus">Local device storage</span></div></div></header>
 <main class="wrap"><nav class="tabs" id="tabs"><button class="tab active" data-tab="dashboard">डैशबोर्ड</button><button class="tab" data-tab="entry">नई एंट्री</button><button class="tab" data-tab="ledger">दैनिक खाता</button><button class="tab" data-tab="sheets">Excel की 8 Sheets</button><button class="tab" data-tab="review">डेटा मिलान</button><button class="tab" data-tab="backup">Backup / Export</button><button class="tab" data-tab="help">ऑफलाइन सहायता</button></nav>
 <div id="installBar" class="card section" style="display:none"><b>📲 इसे फ़ोन में App की तरह इंस्टॉल करें</b><p class="muted smalltext">इंस्टॉल के बाद बिना ब्राउज़र के, होम स्क्रीन के आइकन से खुलेगा और इंटरनेट बंद होने पर भी चलेगा।</p><button class="btn green" onclick="khataInstall()">App इंस्टॉल करें</button></div><section id="dashboard" class="page"><div class="grid" id="metrics"></div><div class="grid section" style="grid-template-columns:2fr 1fr"><div class="card"><div class="row between"><h2>हाल की एंट्री</h2><button class="btn ghost" onclick="showTab('ledger')">सभी रिकॉर्ड देखें</button></div><div class="tablewrap"><table><thead><tr><th>Serial</th><th>Date</th><th>खर्च</th><th>आय</th><th>आइटम</th></tr></thead><tbody id="recentRows"></tbody></table></div></div><div class="card"><h2>खाता स्थिति</h2><p class="muted smalltext">मूल रिकॉर्ड HTML ledger से लोड किए गए हैं। Excel की सभी 8 sheets अलग से सुरक्षित रखी गई हैं।</p><div id="statusSummary"></div><div class="note" style="margin-top:12px">पहली बार चलाने पर डेटा इसी डिवाइस के IndexedDB में सेव होता है। नियमित JSON Backup रखें।</div></div></div></section>
 <section id="entry" class="page hide"><div class="card"><div class="row between"><div><h2>दैनिक नई एंट्री</h2><div class="muted smalltext">खाली आइटम/राशि छोड़ सकते हैं। खर्च का कुल अपने-आप निकलेगा।</div></div><span class="pill" id="nextHint">Next serial</span></div><div class="card section" id="smartImportBox" style="background:#f7fbff;border:1px solid #cfe0f5"><h2>⚡ स्मार्ट ऑटो एंट्री — फोटो / पैराग्राफ / Excel</h2><p class="muted smalltext">कागज की फोटो चुनें, टेक्स्ट पेस्ट करें, या Excel/CSV अपलोड करें। सिस्टम नाम, रकम और तारीख पहचानकर पहले Preview दिखाएगा। आपकी पुष्टि के बिना कोई रिकॉर्ड सेव/ओवरराइट नहीं होगा।</p><div class="row" style="align-items:stretch"><div class="field"><label>📝 पैराग्राफ / खरीदी की सूची पेस्ट करें</label><textarea id="smartText" rows="4" placeholder="उदाहरण:
@@ -1124,7 +1124,7 @@ if(localStorage.getItem('khataFolderName')) khShowPath('पिछला फ़�
    कारण: पुराना service worker index.html को cache-first परोस रहा था, इसलिए नई
    फ़ाइल रखने पर भी पुराना ऐप (बिना माइक) ही खुलता रहता था। */
 (function(){
-  var VERSION = 'v1.10.0';
+  var VERSION = 'v1.10.1';
   window.KH_VERSION = VERSION;
 
   // 1) संस्करण दिखाएँ
@@ -2049,7 +2049,7 @@ font:12px/1.35 monospace;padding:6px 8px;display:none;max-height:40vh;overflow:a
   function show(){
     var pre = document.createElement('pre');
     pre.id = 'selftest';
-    pre.textContent = 'SELFTEST round 7\n' + out.join('\n');
+    pre.textContent = 'SELFTEST round 8\n' + out.join('\n');
     pre.style.cssText = 'position:fixed;left:0;top:0;z-index:99998;background:#000;color:#0f0;font:11px monospace;padding:8px;max-height:70vh;overflow:auto;width:100%';
     document.body.appendChild(pre);
   }
@@ -2127,10 +2127,10 @@ font:12px/1.35 monospace;padding:6px 8px;display:none;max-height:40vh;overflow:a
       var doc = fr.contentDocument, win2 = fr.contentWindow;
       var sw = doc.documentElement.scrollWidth, cw = doc.documentElement.clientWidth;
       ok('phone 360px: no horizontal overflow', sw <= cw + 2, 'scrollWidth=' + sw + ' clientWidth=' + cw);
-      var mic = doc.getElementById('saMic'), send = doc.querySelector('.sa-send'), ta = doc.getElementById('helpQ');
-      ok('phone 360px: mic + input + send visible', !!(mic && send && ta), mic ? 'found' : 'missing');
-      if (mic && ta && send) {
-        var mr = mic.getBoundingClientRect(), tr = ta.getBoundingClientRect(), sr = send.getBoundingClientRect();
+      var mic = doc.getElementById('saMic'), sendBtn = doc.querySelector('.sa-send'), ta = doc.getElementById('helpQ');
+      ok('phone 360px: mic + input + send visible', !!(mic && sendBtn && ta), mic ? 'found' : 'missing');
+      if (mic && ta && sendBtn) {
+        var mr = mic.getBoundingClientRect(), tr = ta.getBoundingClientRect(), sr = sendBtn.getBoundingClientRect();
         ok('phone 360px: mic left of input', mr.left < tr.left, Math.round(mr.left) + ' < ' + Math.round(tr.left));
         ok('phone 360px: send right of input', sr.left > tr.left, Math.round(sr.left) + ' > ' + Math.round(tr.left));
         ok('phone 360px: controls on screen', mr.left >= 0 && sr.right <= 360 + 1, 'right=' + Math.round(sr.right));
