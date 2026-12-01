@@ -4,6 +4,15 @@
 .bot-shell{max-width:900px;margin:0 auto}.bot-chat{height:min(48vh,520px);min-height:280px;overflow:auto;background:#f5f8fc;border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}.bot-msg{max-width:88%;padding:11px 13px;border-radius:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}.bot-msg.assistant{align-self:flex-start;background:white;border:1px solid #e2e9f2;border-bottom-left-radius:4px}.bot-msg.user{align-self:flex-end;background:#e5efff;border:1px solid #c9dcfb;border-bottom-right-radius:4px}.bot-msg .bot-meta{display:block;font-size:10px;color:#738197;margin-top:6px}.bot-compose textarea{resize:vertical;min-height:58px}.bot-topics{background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:12px}.bot-topics .row{margin-top:8px}.bot-msg .bot-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.bot-msg .bot-actions button{font-size:11px;padding:6px 9px;border:1px solid #dbe4ef;border-radius:8px;background:#f8fafc;color:#294b78;cursor:pointer}
 
 .smart-bot-fab{position:fixed;right:20px;bottom:20px;z-index:2000;border:0;border-radius:999px;padding:13px 18px;background:#102f57;color:#fff;box-shadow:0 8px 28px #10243a55;font-weight:700;cursor:pointer}.smart-bot-fab span{margin-left:5px}.smart-bot-panel{position:fixed;right:18px;bottom:82px;width:min(410px,calc(100vw - 24px));height:min(590px,calc(100dvh - 110px));z-index:2001;background:#fff;border:1px solid #dbe4ef;border-radius:18px;box-shadow:0 18px 55px #10243a40;display:flex;flex-direction:column;overflow:hidden}.smart-bot-panel.hide{display:none}.smart-bot-head{display:flex;justify-content:space-between;align-items:center;padding:13px 15px;background:linear-gradient(120deg,#10243a,#2258a5);color:#fff}.smart-bot-head small{display:block;opacity:.85;font-size:11px}.smart-bot-head button{background:transparent;border:0;color:white;font-size:26px;cursor:pointer}.smart-bot-messages{flex:1;overflow:auto;padding:12px;background:#f4f7fb;display:flex;flex-direction:column;gap:9px}.smart-bot-line{white-space:pre-wrap;overflow-wrap:anywhere;max-width:94%;padding:10px 12px;border-radius:13px;line-height:1.5;font-size:14px}.smart-bot-line.assistant{align-self:flex-start;background:white;border:1px solid #e0e7ef}.smart-bot-line.user{align-self:flex-end;background:#e3efff;border:1px solid #c9dcf8}.smart-bot-line small{display:block;margin-top:6px;color:#718096;font-size:10px}.smart-bot-quick{display:flex;gap:6px;overflow:auto;padding:8px;border-top:1px solid #edf1f6}.smart-bot-quick button{white-space:nowrap;border:1px solid #d8e2ef;border-radius:999px;padding:6px 9px;background:#f8fbff;color:#244c7b;font-size:11px}.smart-bot-input{display:flex;gap:8px;padding:10px;border-top:1px solid #e8edf3}.smart-bot-input textarea{flex:1;resize:none;border:1px solid #d6e0eb;border-radius:10px;padding:9px;font:inherit;min-width:0}.smart-bot-input button{border:0;border-radius:10px;background:#1459a6;color:white;padding:0 15px;font-size:18px}.top{scroll-margin-top:0}.top .btn{padding:8px 12px}@media(max-width:600px){.smart-bot-fab{right:12px;bottom:12px}.smart-bot-panel{right:8px;bottom:70px;width:calc(100vw - 16px);height:min(72dvh,600px)}.top{padding:12px}.top .toprow{gap:8px}}
+
+/* v1.10.1 — फ़ोन पर चौड़ी tables पूरे पेज को खींच रही थीं (360px पर page 637px हो जाता था).
+   अब table अपने card के अंदर ही बाएँ-दाएँ खिसकती है, पेज स्थिर रहता है. */
+@media (max-width: 760px){
+  .card{ overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  .card > table{ min-width: 520px; }
+  main, .page{ max-width: 100%; }
+  body{ overflow-x: hidden; }
+}
 </style><style>
 /* ---- Super Agent: one input, one mic, one send ---- */
 .sa-compose{display:flex;align-items:flex-end;gap:8px;background:#fff;border:1px solid #dbe4ef;border-radius:16px;padding:8px}
@@ -2049,7 +2058,7 @@ font:12px/1.35 monospace;padding:6px 8px;display:none;max-height:40vh;overflow:a
   function show(){
     var pre = document.createElement('pre');
     pre.id = 'selftest';
-    pre.textContent = 'SELFTEST round 9\n' + out.join('\n');
+    pre.textContent = 'SELFTEST round 10\n' + out.join('\n');
     pre.style.cssText = 'position:fixed;left:0;top:0;z-index:99998;background:#000;color:#0f0;font:11px monospace;padding:8px;max-height:70vh;overflow:auto;width:100%';
     document.body.appendChild(pre);
   }
@@ -2125,6 +2134,9 @@ font:12px/1.35 monospace;padding:6px 8px;display:none;max-height:40vh;overflow:a
       await new Promise(function(res){ fr.onload = res; setTimeout(res, 4000); });
       await wait(1200);
       var doc = fr.contentDocument, win2 = fr.contentWindow;
+      await wait(300);
+      var swDash = doc.documentElement.scrollWidth, cwDash = doc.documentElement.clientWidth;
+      ok('phone 360px: dashboard fits', swDash <= cwDash + 2, 'scrollWidth=' + swDash);
       try { if (win2.showTab) win2.showTab('help'); } catch(e) {}
       await wait(400);
       /* which elements are wider than the phone? */
