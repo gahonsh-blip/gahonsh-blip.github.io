@@ -110,8 +110,9 @@ body {
   justify-content: center;
 }
 
-textarea, input, select {
-  font-size: 16px;               /* iOS/Android: below 16px triggers zoom on focus */
+textarea, input, select,
+.sa-compose textarea, .bot-compose textarea, #helpQ, #smartBotQuestion {
+  font-size: 16px !important;    /* below 16px the phone zooms the whole page on focus */
   min-height: var(--kh-tap);
   border-radius: var(--kh-radius-sm);
   background: var(--kh-surface-2);
@@ -2488,7 +2489,7 @@ font:12px/1.35 monospace;padding:6px 8px;display:none;max-height:40vh;overflow:a
   function show(){
     var pre = document.createElement('pre');
     pre.id = 'selftest';
-    pre.textContent = 'SELFTEST round 11\n' + out.join('\n');
+    pre.textContent = 'SELFTEST round 12\n' + out.join('\n');
     pre.style.cssText = 'position:fixed;left:0;top:0;z-index:99998;background:#000;color:#0f0;font:11px monospace;padding:8px;max-height:70vh;overflow:auto;width:100%';
     document.body.appendChild(pre);
   }
@@ -2500,7 +2501,7 @@ font:12px/1.35 monospace;padding:6px 8px;display:none;max-height:40vh;overflow:a
     ok('single composer row', document.querySelectorAll('.sa-compose').length === 1);
     ok('no floating chat fab', !document.querySelector('.smart-bot-fab'));
     var badge = document.getElementById('khVersion');
-    ok('version badge 1.10.1', badge && /1\.10\.1/.test(badge.textContent), badge ? badge.textContent : 'missing');
+    ok('version badge 1.11.0', badge && /1\.11\.0/.test(badge.textContent), badge ? badge.textContent : 'missing');
 
     /* clean slate for the date under test */
     var pre = recOn('2026-11-15');
