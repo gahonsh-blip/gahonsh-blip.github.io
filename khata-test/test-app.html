@@ -2001,101 +2001,99 @@ font:12px/1.35 monospace;padding:6px 8px;display:none;max-height:40vh;overflow:a
 <script>
 (function(){
   var out = [];
-  function ok(name, cond, detail){ out.push((cond ? 'PASS' : 'FAIL') + ' | ' + name + (detail ? ' | ' + detail : '')); }
+  function ok(n, c, d){ out.push((c ? 'PASS' : 'FAIL') + ' | ' + n + (d ? ' | ' + d : '')); }
   function wait(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
-  function lastBot(){ var m = document.querySelectorAll('#botChat .bot-msg'); return m.length ? m[m.length-1] : null; }
-  function lastActions(){ var a = document.querySelectorAll('#botChat .bot-actions'); return a.length ? a[a.length-1] : null; }
+  function acts(){ return document.querySelectorAll('#botChat .bot-actions'); }
+  function msgs(){ return document.querySelectorAll('#botChat .bot-msg'); }
+  function lastMsg(){ var m = msgs(); return m.length ? m[m.length-1].textContent : ''; }
   window.__alerts = [];
   window.alert = function(m){ window.__alerts.push(String(m)); };
   window.confirm = function(){ return true; };
+  function DBX(){ try { return (typeof dbData !== 'undefined' && dbData) ? dbData : null; } catch(e){ return null; } }
+  function recOn(datePrefix){ var d = DBX(); if (!d) return null; return d.ledger.find(function(r){ return String(r.date).indexOf(datePrefix) === 0; }) || null; }
+  function slots(r){ return r ? (r.expenses || []).filter(function(v){ return v !== null && v !== '' && Number(v) > 0; }) : []; }
+
+  /* send and return only the controls created by THIS message */
+  async function send(text){
+    var before = acts().length;
+    window.SA.send(text);
+    await wait(500);
+    var all = acts();
+    var fresh = all.length > before ? all[all.length - 1] : null;
+    return { actions: fresh, msg: lastMsg() };
+  }
+  function click(actions, re){
+    if (!actions) return false;
+    var bs = actions.querySelectorAll('button');
+    for (var i = 0; i < bs.length; i++) { if (re.test(bs[i].textContent)) { bs[i].click(); return true; } }
+    return false;
+  }
   function show(){
     var pre = document.createElement('pre');
     pre.id = 'selftest';
-    pre.textContent = 'SELFTEST\n' + out.join('\n');
-    pre.style.cssText = 'position:fixed;left:0;top:0;z-index:99998;background:#000;color:#0f0;font:11px monospace;padding:8px;max-height:60vh;overflow:auto;width:100%';
+    pre.textContent = 'SELFTEST round 4\n' + out.join('\n');
+    pre.style.cssText = 'position:fixed;left:0;top:0;z-index:99998;background:#000;color:#0f0;font:11px monospace;padding:8px;max-height:70vh;overflow:auto;width:100%';
     document.body.appendChild(pre);
   }
+
   async function run(){
     await wait(1500);
     ok('SA loaded', !!(window.SA && window.SA.send));
     ok('mic inside composer', !!document.querySelector('.sa-compose #saMic'));
-    ok('single composer row', document.querySelectorAll('.sa-compose').length === 1, 'count=' + document.querySelectorAll('.sa-compose').length);
+    ok('single composer row', document.querySelectorAll('.sa-compose').length === 1);
     ok('no floating chat fab', !document.querySelector('.smart-bot-fab'));
     var badge = document.getElementById('khVersion');
-    ok('version badge shows 1.10.0', badge && /1\.10\.0/.test(badge.textContent), badge ? badge.textContent : 'missing');
+    ok('version badge 1.10.0', badge && /1\.10\.0/.test(badge.textContent), badge ? badge.textContent : 'missing');
 
-    var before = (typeof dbData !== "undefined" && dbData ? dbData.ledger : null) ? dbData.ledger.length : -1;
+    /* clean slate for the date under test */
+    var pre = recOn('2026-11-15');
+    if (pre) { DBX().ledger = DBX().ledger.filter(function(r){ return String(r.date).indexOf('2026-11-15') !== 0; }); }
 
-    // 1) entry by chat
-    SA.send('15/11 रमेश को 5000 दिया');
-    await wait(400);
-    var act = lastActions();
-    ok('entry: confirmation card with buttons', !!act, act ? act.textContent.trim() : 'none');
-    if (act) { act.querySelector('button').click(); await wait(700); }
-    var after = (typeof dbData !== "undefined" && dbData ? dbData.ledger : null) ? dbData.ledger.length : -1;
-    ok('entry: row added', after === before + 1, before + ' -> ' + after);
-    var rec = (typeof dbData !== "undefined" && dbData ? dbData.ledger.find(function(r){ return String(r.date).indexOf('2026-11-15') === 0; }) : null);
-    ok('entry: right date', !!rec, rec ? rec.date : 'not found');
-    ok('entry: amount in expense column', rec && (rec.expenses || []).some(function(v){ return Number(v) === 5000; }), rec ? JSON.stringify((rec.expenses||[]).filter(Boolean)) : '-');
-    ok('entry: name kept', rec && (rec.items || []).some(function(v){ return String(v).indexOf('रमेश') >= 0; }), rec ? JSON.stringify((rec.items||[]).filter(Boolean).slice(0,3)) : '-');
+    var before = DBX() ? DBX().ledger.length : -1;
+    var r1 = await send('15/11 रमेश को 5000 दिया');
+    ok('entry: card with save/cancel', !!r1.actions && /सेव/.test(r1.actions.textContent), r1.actions ? r1.actions.textContent.trim() : 'none');
+    ok('entry: card names the date', /15\/11|2026-11-15/.test(r1.msg), r1.msg.slice(0, 80));
+    var clicked = click(r1.actions, /सेव/);
+    await wait(700);
+    ok('entry: save button clicked', clicked);
+    var rec1 = recOn('2026-11-15');
+    ok('entry: row added', DBX().ledger.length === before + 1, before + ' -> ' + (DBX() ? DBX().ledger.length : '?'));
+    ok('entry: right date', !!rec1, rec1 ? rec1.date : 'none');
+    ok('entry: amount in expense column', rec1 && slots(rec1).indexOf(5000) >= 0, JSON.stringify(slots(rec1)));
+    ok('entry: name kept', rec1 && (rec1.items || []).some(function(v){ return String(v).indexOf('रमेश') >= 0; }), rec1 ? JSON.stringify((rec1.items||[]).filter(Boolean)) : '-');
 
-    // 2) report
-    SA.send('नवंबर की रिपोर्ट');
-    await wait(400);
-    var t1 = lastBot() ? lastBot().textContent : '';
-    ok('report: month answer', /नवंबर|November/.test(t1) && /₹/.test(t1), t1.slice(0, 90));
+    var r2 = await send('नवंबर की रिपोर्ट');
+    ok('report: month', /नवंबर|November/.test(r2.msg) && /₹/.test(r2.msg), r2.msg.slice(0, 80));
 
-    // 3) today report
-    SA.send('आज का हिसाब');
-    await wait(400);
-    var t2 = lastBot() ? lastBot().textContent : '';
-    ok('report: today answer', /आज|आज का/.test(t2), t2.slice(0, 80));
+    var r3 = await send('आज का हिसाब');
+    ok('report: today', /आज/.test(r3.msg), r3.msg.slice(0, 60));
 
-    // 4) edit command
-    SA.send('15/11 रमेश 5000 को 4500 कर दो');
-    await wait(400);
-    var a2 = lastActions();
-    ok('edit: asks before changing', !!a2, a2 ? a2.textContent.trim() : 'none');
-    if (a2) { a2.querySelector('button').click(); await wait(600); }
-    var rec2 = dbData.ledger.find(function(r){ return String(r.date).indexOf('2026-11-15') === 0; });
-    var exp2 = rec2 ? (rec2.expenses||[]).filter(function(v){ return v !== null && v !== ''; }) : [];
-    ok('edit: replaced 5000 with 4500', exp2.length === 1 && Number(exp2[0]) === 4500, JSON.stringify(exp2));
-    ok('edit: no phantom amount added', exp2.length === 1, 'slots=' + exp2.length);
+    var r4 = await send('15/11 रमेश 5000 को 4500 कर दो');
+    ok('edit: recognises the correction', /बदलेगा|4500/.test(r4.msg), r4.msg.slice(0, 90));
+    var eclicked = click(r4.actions, /बदल दें/);
+    await wait(700);
+    ok('edit: confirm clicked', eclicked);
+    var rec2 = recOn('2026-11-15');
+    ok('edit: 5000 replaced by 4500', rec2 && slots(rec2).length === 1 && Number(slots(rec2)[0]) === 4500, JSON.stringify(slots(rec2)));
 
-    // 5) undo
-    SA.send('undo');
-    await wait(500);
-    var rec3 = dbData.ledger.find(function(r){ return String(r.date).indexOf('2026-11-15') === 0; });
-    ok('undo: amount back to 5000', rec3 && (rec3.expenses||[]).some(function(v){ return Number(v) === 5000; }), rec3 ? JSON.stringify((rec3.expenses||[]).filter(Boolean)) : '-');
-
-    // 6) delete
-    SA.send('15/11 रमेश वाली एंट्री हटाओ');
-    await wait(400);
-    var a3 = lastActions();
-    ok('delete: lists before deleting', !!a3, a3 ? a3.textContent.trim().slice(0,40) : 'none');
-    if (a3) {
-      var btns = a3.querySelectorAll('button');
-      var del = null;
-      for (var bi = 0; bi < btns.length; bi++) { if (/हटाएँ|हटाओ|delete/i.test(btns[bi].textContent)) del = btns[bi]; }
-      ok('delete: confirm button offered', !!del, del ? del.textContent.trim() : 'not found');
-      if (del) { del.click(); await wait(700); }
-    }
-    var gone = dbData.ledger.filter(function(r){ return String(r.date).indexOf('2026-11-15') === 0; });
-    ok('delete: row removed', gone.length === 0, 'left=' + gone.length);
-
-    // 7) diagnostics
-    SA.send('माइक काम नहीं कर रहा');
-    await wait(400);
-    var t3 = lastBot() ? lastBot().textContent : '';
-    ok('diagnostics answer', /माइक|Mic|mic/i.test(t3), t3.slice(0, 90));
-
-    // 8) help
-    SA.send('help');
+    var r5 = await send('undo');
     await wait(300);
-    var t4 = lastBot() ? lastBot().textContent : '';
-    ok('help lists commands', /(रिपोर्ट|report)/i.test(t4), t4.slice(0, 70));
+    var rec3 = recOn('2026-11-15');
+    ok('undo: back to 5000', rec3 && slots(rec3).indexOf(5000) >= 0, JSON.stringify(slots(rec3)));
 
-    // 9) errors
+    var r6 = await send('15/11 रमेश वाली एंट्री हटाओ');
+    ok('delete: lists the match', /हटाएँ|मिलीं/.test(r6.msg), r6.msg.slice(0, 90));
+    var dclicked = click(r6.actions, /हटाएँ/);
+    await wait(700);
+    ok('delete: confirm clicked', dclicked);
+    ok('delete: row removed', !recOn('2026-11-15'), recOn('2026-11-15') ? 'still there' : 'gone');
+
+    var r7 = await send('माइक काम नहीं कर रहा');
+    ok('diagnostics', /माइक|Mic/i.test(r7.msg), r7.msg.slice(0, 80));
+
+    var r8 = await send('help');
+    ok('help lists commands', /(रिपोर्ट|report)/i.test(r8.msg), r8.msg.slice(0, 60));
+
     ok('no runtime errors', (window.__errors || []).length === 0, JSON.stringify((window.__errors||[]).slice(0,3)));
     ok('no alerts fired', (window.__alerts || []).length === 0, JSON.stringify((window.__alerts||[]).slice(0,2)));
     show();
