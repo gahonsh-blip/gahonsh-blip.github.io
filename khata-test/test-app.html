@@ -1972,4 +1972,102 @@ font:12px/1.35 monospace;padding:6px 8px;display:none;max-height:40vh;overflow:a
   };
 })();
 </script>
+<script>
+(function(){
+  var out = [];
+  function ok(name, cond, detail){ out.push((cond ? 'PASS' : 'FAIL') + ' | ' + name + (detail ? ' | ' + detail : '')); }
+  function wait(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+  function lastBot(){ var m = document.querySelectorAll('#botChat .bot-msg'); return m.length ? m[m.length-1] : null; }
+  function lastActions(){ var a = document.querySelectorAll('#botChat .bot-actions'); return a.length ? a[a.length-1] : null; }
+  window.__alerts = [];
+  window.alert = function(m){ window.__alerts.push(String(m)); };
+  window.confirm = function(){ return true; };
+  function show(){
+    var pre = document.createElement('pre');
+    pre.id = 'selftest';
+    pre.textContent = 'SELFTEST\n' + out.join('\n');
+    pre.style.cssText = 'position:fixed;left:0;top:0;z-index:99998;background:#000;color:#0f0;font:11px monospace;padding:8px;max-height:60vh;overflow:auto;width:100%';
+    document.body.appendChild(pre);
+  }
+  async function run(){
+    await wait(1500);
+    ok('SA loaded', !!(window.SA && window.SA.send));
+    ok('mic inside composer', !!document.querySelector('.sa-compose #saMic'));
+    ok('single composer row', document.querySelectorAll('.sa-compose').length === 1, 'count=' + document.querySelectorAll('.sa-compose').length);
+    ok('no floating chat fab', !document.querySelector('.smart-bot-fab'));
+    var badge = document.getElementById('khVersion');
+    ok('version badge shows 1.10.0', badge && /1\.10\.0/.test(badge.textContent), badge ? badge.textContent : 'missing');
+
+    var before = (window.dbData && dbData.ledger) ? dbData.ledger.length : -1;
+
+    // 1) entry by chat
+    SA.send('15/11 रमेश को 5000 दिया');
+    await wait(400);
+    var act = lastActions();
+    ok('entry: confirmation card with buttons', !!act, act ? act.textContent.trim() : 'none');
+    if (act) { act.querySelector('button').click(); await wait(700); }
+    var after = (window.dbData && dbData.ledger) ? dbData.ledger.length : -1;
+    ok('entry: row added', after === before + 1, before + ' -> ' + after);
+    var rec = (window.dbData ? dbData.ledger.find(function(r){ return String(r.date).indexOf('2026-11-15') === 0; }) : null);
+    ok('entry: right date', !!rec, rec ? rec.date : 'not found');
+    ok('entry: amount in expense column', rec && (rec.expenses || []).some(function(v){ return Number(v) === 5000; }), rec ? JSON.stringify((rec.expenses||[]).filter(Boolean)) : '-');
+    ok('entry: name kept', rec && (rec.items || []).some(function(v){ return String(v).indexOf('रमेश') >= 0; }), rec ? JSON.stringify((rec.items||[]).filter(Boolean).slice(0,3)) : '-');
+
+    // 2) report
+    SA.send('नवंबर की रिपोर्ट');
+    await wait(400);
+    var t1 = lastBot() ? lastBot().textContent : '';
+    ok('report: month answer', /नवंबर|November/.test(t1) && /₹/.test(t1), t1.slice(0, 90));
+
+    // 3) today report
+    SA.send('आज का हिसाब');
+    await wait(400);
+    var t2 = lastBot() ? lastBot().textContent : '';
+    ok('report: today answer', /आज|आज का/.test(t2), t2.slice(0, 80));
+
+    // 4) edit command
+    SA.send('15/11 रमेश 5000 को 4500 कर दो');
+    await wait(400);
+    var a2 = lastActions();
+    ok('edit: asks before changing', !!a2, a2 ? a2.textContent.trim() : 'none');
+    if (a2) { a2.querySelector('button').click(); await wait(600); }
+    var rec2 = window.dbData.ledger.find(function(r){ return String(r.date).indexOf('2026-11-15') === 0; });
+    ok('edit: amount now 4500', rec2 && (rec2.expenses||[]).some(function(v){ return Number(v) === 4500; }), rec2 ? JSON.stringify((rec2.expenses||[]).filter(Boolean)) : '-');
+
+    // 5) undo
+    SA.send('undo');
+    await wait(500);
+    var rec3 = window.dbData.ledger.find(function(r){ return String(r.date).indexOf('2026-11-15') === 0; });
+    ok('undo: amount back to 5000', rec3 && (rec3.expenses||[]).some(function(v){ return Number(v) === 5000; }), rec3 ? JSON.stringify((rec3.expenses||[]).filter(Boolean)) : '-');
+
+    // 6) delete
+    SA.send('15/11 रमेश वाली एंट्री हटाओ');
+    await wait(400);
+    var a3 = lastActions();
+    ok('delete: lists before deleting', !!a3, a3 ? a3.textContent.trim().slice(0,40) : 'none');
+    if (a3) { a3.querySelector('button').click(); await wait(700); }
+    var gone = window.dbData.ledger.filter(function(r){ return String(r.date).indexOf('2026-11-15') === 0; });
+    ok('delete: row removed', gone.length === 0, 'left=' + gone.length);
+
+    // 7) diagnostics
+    SA.send('माइक काम नहीं कर रहा');
+    await wait(400);
+    var t3 = lastBot() ? lastBot().textContent : '';
+    ok('diagnostics answer', /माइक|Mic|mic/i.test(t3), t3.slice(0, 90));
+
+    // 8) help
+    SA.send('help');
+    await wait(300);
+    var t4 = lastBot() ? lastBot().textContent : '';
+    ok('help lists commands', /(रिपोर्ट|report)/i.test(t4), t4.slice(0, 70));
+
+    // 9) errors
+    ok('no runtime errors', (window.__errors || []).length === 0, JSON.stringify((window.__errors||[]).slice(0,3)));
+    ok('no alerts fired', (window.__alerts || []).length === 0, JSON.stringify((window.__alerts||[]).slice(0,2)));
+    show();
+  }
+  window.addEventListener('load', function(){ run(); });
+})();
+</script>
+
 </body></html>
