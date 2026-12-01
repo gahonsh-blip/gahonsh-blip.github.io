@@ -2049,7 +2049,7 @@ font:12px/1.35 monospace;padding:6px 8px;display:none;max-height:40vh;overflow:a
   function show(){
     var pre = document.createElement('pre');
     pre.id = 'selftest';
-    pre.textContent = 'SELFTEST round 4\n' + out.join('\n');
+    pre.textContent = 'SELFTEST round 6\n' + out.join('\n');
     pre.style.cssText = 'position:fixed;left:0;top:0;z-index:99998;background:#000;color:#0f0;font:11px monospace;padding:8px;max-height:70vh;overflow:auto;width:100%';
     document.body.appendChild(pre);
   }
@@ -2089,7 +2089,8 @@ font:12px/1.35 monospace;padding:6px 8px;display:none;max-height:40vh;overflow:a
     ok('report: today', /आज/.test(r3.msg), r3.msg.slice(0, 60));
 
     var r4 = await send('15/11 रमेश 5000 को 4500 कर दो');
-    ok('edit: recognises the correction', /बदलेगा|4500/.test(r4.msg), r4.msg.slice(0, 90));
+    var m4 = msgs(); var card4 = m4.length > 1 ? m4[m4.length - 2].textContent : '';
+    ok('edit: recognises the correction', /बदलेगा|4500/.test(card4), card4.slice(0, 90));
     var eclicked = click(r4.actions, /बदल दें/);
     await wait(700);
     ok('edit: confirm clicked', eclicked);
