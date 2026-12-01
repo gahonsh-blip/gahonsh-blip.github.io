@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fees, Escrow &amp; Payouts | Gahonsh Marketplace</title>
+<meta name="description" content="Transparent Gahonsh marketplace fees with a live calculator, funded escrow, a published payout timeline, and the India payout rules (INR, GST, TDS) explained in plain language.">
+<link rel="canonical" href="https://gahonsh-blip.github.io/fees.html">
+<style>
+:root{--bg:#0a0f1c;--card:#121a2b;--line:#24304a;--fg:#e8eefc;--dim:#93a4c4;--cyan:#22d3ee;--gold:#fbbf24;--ok:#34d399;--err:#f87171}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--cyan)}
+.wrap{max-width:1040px;margin:0 auto;padding:28px 18px 64px}
+header.top{border-bottom:1px solid var(--line);padding:14px 18px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+header.top a{color:var(--fg);text-decoration:none;font-size:14px;opacity:.85}
+header.top a:hover{opacity:1;color:var(--cyan)}
+.brand{font-weight:700;letter-spacing:.08em;font-size:13px;color:var(--cyan)}
+h1{font-size:clamp(1.7rem,4vw,2.4rem);margin:22px 0 8px;line-height:1.2}
+h2{font-size:1.25rem;margin:34px 0 10px}
+p.lead{color:var(--dim);max-width:70ch}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin:16px 0}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+label{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);margin:12px 0 6px}
+input,select{width:100%;background:#0d1526;border:1px solid var(--line);border-radius:10px;color:var(--fg);padding:11px 12px;font:inherit}
+.out{font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--dim);font-weight:600;font-size:12.5px;text-transform:uppercase;letter-spacing:.05em}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.big{font-size:1.5rem;font-weight:700;color:var(--ok)}
+.note{font-size:13px;color:var(--dim)}
+.pill{display:inline-block;font-size:11.5px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--dim)}
+ol.steps{counter-reset:s;list-style:none;padding:0;margin:0}
+ol.steps li{counter-increment:s;position:relative;padding:0 0 16px 40px;border-left:2px solid var(--line);margin-left:14px}
+ol.steps li:last-child{border-left-color:transparent}
+ol.steps li::before{content:counter(s);position:absolute;left:-15px;top:0;width:28px;height:28px;border-radius:50%;background:#0d1526;border:1px solid var(--line);color:var(--cyan);display:grid;place-items:center;font-size:13px;font-weight:700}
+.warn{border-color:#5b4a12;background:#1d1708}
+.ok{border-color:#14563f;background:#0b1f19}
+.btn{display:inline-block;background:var(--cyan);color:#04202a;font-weight:700;border:0;border-radius:10px;padding:11px 16px;text-decoration:none;cursor:pointer;font:inherit}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--fg)}
+</style>
+</head>
+<body>
+<header class="top">
+  <span class="brand">GAHONSH</span>
+  <a href="index.html">Home</a>
+  <a href="jobs.html">Projects</a>
+  <a href="find-talent.html">Talent</a>
+  <a href="post-job.html">Post a project</a>
+  <a href="pricing.html">Pricing</a>
+  <a href="dispute-policy.html">Dispute policy</a>
+</header>
+
+<div class="wrap">
+  <h1>What you pay, and when you get paid</h1>
+  <p class="lead">Two numbers decide whether a marketplace is fair: the fee, and the wait for money. Both are published here, with a calculator you can use before you commit to anything.</p>
+
+  <div class="grid">
+    <div class="card">
+      <h2 style="margin-top:0">Fee calculator</h2>
+      <label for="amount">Project amount</label>
+      <input id="amount" type="number" min="1" step="1" value="500" inputmode="decimal">
+      <label for="currency">Currency you are quoting in</label>
+      <select id="currency">
+        <option value="USD" data-inr="88">USD — US dollar</option>
+        <option value="INR" data-inr="1">INR — Indian rupee</option>
+      </select>
+      <label for="first">Is this your first project on Gahonsh?</label>
+      <select id="first">
+        <option value="yes">Yes — client pays no platform fee</option>
+        <option value="no">No — standard terms</option>
+      </select>
+      <p class="note" style="margin-top:14px">Client platform fee: 0% on the first project, 0% afterwards while the launch policy lasts. Freelancer fee: 2% of the project amount, with no minimum and no charge for sending proposals.</p>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0">Your split</h2>
+      <table>
+        <tr><td>Project amount</td><td class="num out" id="o-amount">—</td></tr>
+        <tr><td>Client pays in total</td><td class="num out" id="o-client">—</td></tr>
+        <tr><td>Freelancer fee (2%)</td><td class="num out" id="o-fee">—</td></tr>
+        <tr><td>Freelancer receives</td><td class="num out big" id="o-net">—</td></tr>
+        <tr><td>Approx. in INR at ₹<span id="o-rate">88</span>/USD</td><td class="num out" id="o-inr">—</td></tr>
+      </table>
+      <p class="note" id="o-note">Fees are shown before any tax the freelancer owes; see the India section below.</p>
+    </div>
+  </div>
+
+  <h2>Funded escrow, in plain language</h2>
+  <div class="card">
+    <p style="margin-top:0">A contract only starts once the client has funded it. The money sits in escrow, not with the freelancer, and it is released when the work is accepted. Neither side has to trust the other's word for it.</p>
+    <ol class="steps">
+      <li><strong>Agree the scope and price.</strong> The contract records the amount, the delivery date and what "done" means.</li>
+      <li><strong>Client funds escrow.</strong> The contract moves to <em>funded</em> and the freelancer can see the money is committed before starting.</li>
+      <li><strong>Work is delivered.</strong> Files and messages stay on the project so there is a record if anything is questioned.</li>
+      <li><strong>Client accepts, escrow releases.</strong> The freelancer's payout is queued with a visible due date.</li>
+      <li><strong>If something is wrong, a dispute freezes the escrow</strong> and both sides state their case before any money moves.</li>
+    </ol>
+  </div>
+
+  <h2>Payout timeline</h2>
+  <div class="card">
+    <table>
+      <thead><tr><th>Stage</th><th>What happens</th><th class="num">Time</th></tr></thead>
+      <tbody>
+        <tr><td>Acceptance</td><td>Client accepts the delivered work</td><td class="num">Day 0</td></tr>
+        <tr><td>Review window</td><td>Both sides can still raise a problem; escrow stays frozen if they do</td><td class="num">3 days</td></tr>
+        <tr><td>Payout queued</td><td>Release is initiated to the freelancer's chosen method</td><td class="num">Day 3</td></tr>
+        <tr><td>Bank or UPI credit</td><td>Depends on the receiving bank; UPI is usually same day</td><td class="num">1–3 days</td></tr>
+        <tr><td>International transfer</td><td>Needs the payout method verified once, then repeats faster</td><td class="num">2–5 days</td></tr>
+      </tbody>
+    </table>
+    <p class="note">If a payout passes its due date without arriving, that is a support issue with a record attached to the contract, not a he-said-she-said conversation.</p>
+  </div>
+
+  <h2>India: INR, GST and TDS</h2>
+  <div class="grid">
+    <div class="card">
+      <p style="margin-top:0"><span class="pill">Freelancer in India</span></p>
+      <ul style="color:var(--dim);padding-left:18px">
+        <li>Payouts can be received in INR to a bank account or UPI.</li>
+        <li>Above the GST threshold, keep your GSTIN on the profile so invoices carry it.</li>
+        <li>Clients deducting TDS under section 194J issue Form 16A; download it from the income tax portal for your return.</li>
+        <li>International clients pay in USD; the conversion rate is shown on the contract, not applied silently.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <p style="margin-top:0"><span class="pill">Client in India</span></p>
+      <ul style="color:var(--dim);padding-left:18px">
+        <li>GST on a freelancer's invoice is charged by the freelancer, not by Gahonsh.</li>
+        <li>If you must deduct TDS, the contract shows the gross amount so the freelancer sees what was withheld.</li>
+        <li>Every contract has a downloadable summary for your books.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>No charge for looking for work</h2>
+  <div class="card ok">
+    <p style="margin-top:0"><strong>Sending a proposal is free and unlimited.</strong> There are no connects to buy, no credits that expire, and no minimum fee on a small project. A freelancer should never have to pay for the chance to be considered.</p>
+    <p class="note">That is the deliberate difference from platforms that charge per proposal. Gahonsh earns 2% when work is actually delivered, and nothing before that.</p>
+  </div>
+
+  <h2>Something wrong with a project?</h2>
+  <div class="card warn">
+    <p style="margin-top:0">A project that looks fake, asks for money upfront, or wants work outside the platform can be reported. Reports go to the owner with the project attached, and repeat offenders are removed.</p>
+    <p><a class="btn" href="jobs.html">Report a project</a> <a class="btn ghost" href="dispute-policy.html">Read the dispute policy</a></p>
+  </div>
+
+  <p class="note" style="margin-top:28px">Rates on this page are the launch policy as published on 2 December 2026. Any change is announced here and in the terms at least 30 days before it applies to a new contract. See <a href="terms.html">Terms</a> and <a href="pricing.html">Pricing</a>.</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var FREELANCER_FEE = 0.02;   // 2% of the project amount, no minimum
+  var CLIENT_FEE_STANDARD = 0; // launch policy: client pays no platform fee
+
+  var amountEl = document.getElementById('amount');
+  var curEl = document.getElementById('currency');
+  var firstEl = document.getElementById('first');
+  var fmt = function (n, cur) {
+    var locale = cur === 'INR' ? 'en-IN' : 'en-US';
+    return (cur === 'INR' ? '₹' : '$') + n.toLocaleString(locale, { maximumFractionDigits: 2, minimumFractionDigits: 2 });
+  };
+
+  function calc() {
+    var amount = Math.max(0, Number(amountEl.value) || 0);
+    var cur = curEl.value;
+    var rate = Number(curEl.options[curEl.selectedIndex].dataset.inr) || 1;
+    var clientFeeRate = firstEl.value === 'yes' ? 0 : CLIENT_FEE_STANDARD;
+    var clientFee = Math.round(amount * clientFeeRate * 100) / 100;
+    var freelancerFee = Math.round(amount * FREELANCER_FEE * 100) / 100;
+    var net = Math.round((amount - freelancerFee) * 100) / 100;
+
+    document.getElementById('o-amount').textContent = fmt(amount, cur);
+    document.getElementById('o-client').textContent = fmt(amount + clientFee, cur);
+    document.getElementById('o-fee').textContent = fmt(freelancerFee, cur);
+    document.getElementById('o-net').textContent = fmt(net, cur);
+    document.getElementById('o-rate').textContent = rate;
+    document.getElementById('o-inr').textContent = cur === 'INR' ? fmt(net, 'INR') : fmt(Math.round(net * rate * 100) / 100, 'INR');
+    document.getElementById('o-note').textContent = clientFeeRate === 0
+      ? 'First project: the client pays no platform fee, so the whole amount goes to the freelancer minus the 2% fee.'
+      : 'Standard terms applied. Freelancer fee is 2% with no minimum; the client platform fee is 0% under the launch policy.';
+  }
+
+  ['input', 'change'].forEach(function (ev) {
+    amountEl.addEventListener(ev, calc);
+    curEl.addEventListener(ev, calc);
+    firstEl.addEventListener(ev, calc);
+  });
+  calc();
+})();
+</script>
+</body>
+</html>
