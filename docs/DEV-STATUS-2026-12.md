@@ -82,3 +82,79 @@ This is a repository and database-schema audit. It does not prove the live
 Supabase project has the new tables, and it does not test a payment, because no
 payment provider is connected. Live deployment status must be confirmed with
 `npm run check:live` after the migrations are applied.
+
+---
+
+# Cycle 2 — live-security findings, fixed at the source
+
+The first cycle shipped the dispute record. A review of the deployed Advisor
+findings found that two of the three "Critical" items were still real, and that
+the hardening migration itself introduced a privilege escalation. All of it is
+fixed in the repository; none of it is applied to the live database yet.
+
+## What was wrong
+
+| # | Finding | Why it mattered |
+|---|---|---|
+| 1 | `worker_ratings` was a `SECURITY DEFINER` view | A view runs as its owner, so it bypassed RLS on `contracts` and `reviews`. Supabase reports this as a Critical "Security Definer View" |
+| 2 | `public_profiles` had no `security_invoker` on a live project | The pending migration never touched it, so applying only the two pending files left the finding open. The fix lived in a third file |
+| 3 | `P0` granted `authenticated` to **every** `SECURITY DEFINER` function | `provision_admin_user(id)` promotes any id to admin and has no caller check. The blanket grant let any signed-in member make themselves the owner |
+| 4 | `P0` revoked `anon` from the public helpers | `get_worker_record`, `get_client_record`, `is_admin` and the file-access helpers became uncallable, so the public directory and storage policies would fail |
+| 5 | Four RPCs compared a column with `auth.uid()` using `<>` | `client_id <> NULL` is NULL, so the party check passed for an anonymous caller. `complete_contract` in the schema file still had the old body |
+| 6 | `admin_profiles` was a `SECURITY DEFINER` view | Third Critical finding on a fresh install; it reads `email`, so it cannot run as the caller |
+| 7 | The migration chain did not apply on a schema-built project | `20261118` indexed `messages.read_at`, a column the schema never created; `20261123` tried to shrink `public_profiles` with `CREATE OR REPLACE`, which PostgreSQL refuses. A deployment following the docs stopped at the first file |
+
+## What changed
+
+- **`worker_ratings` is a table.** Triggers on `contracts` and `reviews` call
+  `refresh_worker_rating()`. The aggregate is public; the base rows stay
+  party-only. `anon` holds `SELECT` on the aggregate and nothing else.
+- **`admin_profiles` is a gated function.** `admin_profiles()` returns rows only
+  when `is_admin()` is true, is granted to `authenticated` only, and the admin
+  page calls `.rpc('admin_profiles')`. No public view is owner-privileged.
+- **Grants are by name.** Section 13 and both hardening migrations revoke
+  `PUBLIC`, `anon` and `authenticated` from every definer function, then grant
+  the five public helpers, the ten member RPCs, and the four service-role
+  functions explicitly.
+- **Every contract RPC refuses an anonymous caller** and uses
+  `IS DISTINCT FROM`. The milestone and timesheet triggers refuse a NULL
+  `auth.uid()` before any branch.
+- **The migration chain runs on top of the schema.** `20261118` adds
+  `messages.read_at` idempotently and skips the old `worker_ratings` view when a
+  relation exists; `20261123` rebuilds `public_profiles` instead of shrinking it.
+- **New migration** `20261204000000_harden_views_and_definer_guards.sql` is the
+  repair path for a project that already ran an earlier build. It is idempotent.
+
+## New checks
+
+`npm run check:sql` now fails on each of these, on the schema **and** after the
+whole migration chain is applied:
+
+- any public view without `security_invoker`;
+- any definer function whose body compares with `<> auth.uid()`;
+- any definer function anon can execute beyond the five public helpers;
+- `provision_admin_user`, `notify_user`, `claim_email_batch` or `settle_email`
+  executable by `authenticated`;
+- a migration that does not apply on top of the committed schema;
+- `admin_profiles()` or the `worker_ratings` table disappearing after the
+  migrations.
+
+## Deployment order (after a backup)
+
+1. `20261202000000_add_verification_and_timesheets.sql`
+2. `20261203000000_add_disputes_and_job_reports.sql`
+3. `20261203010000_p0_security_hardening.sql`
+4. `20261204000000_harden_views_and_definer_guards.sql` ← run last
+5. `npm run check:live` and `npm run check:live-security`
+6. Dashboard → Authentication → Providers → Email → enable **Prevent use of
+   leaked passwords** (not fixable by SQL)
+
+Then re-read the Advisor: the definer-view findings should be gone. Any
+remaining definer-function warning should name only a function in the
+allowlist, which is a public read surface with its own test.
+
+## Still not built
+
+Payments, escrow, payout, refunds, Admin 2FA, the admin audit log and account
+suspension remain missing. The fee policy is a display rule, not an enforced
+charge. Nothing in this cycle changes that.

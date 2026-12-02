@@ -22,6 +22,11 @@ create table if not exists public.messages (
   read_at timestamptz,
   created_at timestamptz not null default now()
 );
+-- A project created from docs/marketplace-schema.sql has `messages` without a
+-- read marker; this migration's index needs one. Add it idempotently so the
+-- migration chain runs on either shape.
+alter table public.messages add column if not exists read_at timestamptz;
+
 alter table public.reviews enable row level security;
 alter table public.messages enable row level security;
 drop policy if exists reviews_read_all on public.reviews;
@@ -44,7 +49,18 @@ create index if not exists contracts_job_idx on public.contracts (job_id);
 create index if not exists reviews_reviewee_idx on public.reviews (reviewee_id);
 create index if not exists messages_contract_idx on public.messages (contract_id, created_at desc);
 create index if not exists messages_recipient_idx on public.messages (recipient_id, read_at);
-create or replace view public.worker_ratings as
-select reviewee_id, round(avg(rating)::numeric,2) as avg_rating, count(*) as review_count
-from public.reviews group by reviewee_id;
+-- A project created from the schema already has `worker_ratings` as a table,
+-- so the original view definition is created only when nothing exists.
+do $$
+begin
+  if not exists (
+    select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relname = 'worker_ratings'
+  ) then
+    execute 'create view public.worker_ratings as
+      select reviewee_id, round(avg(rating)::numeric,2) as avg_rating,
+             count(*) as review_count
+      from public.reviews group by reviewee_id';
+  end if;
+end $$;
 grant select on public.worker_ratings to anon, authenticated;

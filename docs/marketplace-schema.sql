@@ -160,10 +160,10 @@ GRANT SELECT ON public.public_profiles TO anon, authenticated;
 -- base table and is what Supabase's Security Advisor flags. This view selects
 -- only directory columns that anon already holds column grants for, and the
 -- row policy on `profiles` is `USING (true)`, so it can run as the caller and
--- let RLS apply. `admin_profiles` and `worker_ratings` cannot: the first reads
--- `email`, which anon must not have, and the second aggregates tables a visitor
--- cannot select. Both stay owner-privileged and gate their own rows; see the
--- notes at their definitions.
+-- let RLS apply. `admin_profiles` cannot: it reads `email`, which anon must not
+-- have, so it stays owner-privileged and gates every row on `is_admin()`.
+-- `worker_ratings` is a trigger-maintained table, not a view; see its
+-- definition for why an invoker view would return nothing to a visitor.
 ALTER VIEW public.public_profiles SET (security_invoker = on);
 
 -- Privacy hardening: `profiles` is a private table. Revoke the default
@@ -329,57 +329,147 @@ CREATE INDEX IF NOT EXISTS reviews_reviewee_idx
 CREATE INDEX IF NOT EXISTS reviews_contract_idx
     ON public.reviews (contract_id);
 
--- Public star-rating aggregate consumed by marketplace-trust.js. It runs with
--- the view owner's privileges (security_invoker off) so anonymous visitors can
--- read the aggregate while the base reviews table stays row-protected.
-CREATE OR REPLACE VIEW public.worker_ratings AS
-WITH contract_stats AS (
-    SELECT
-        c.freelancer_id AS reviewee_id,
-        COUNT(*) FILTER (WHERE c.status = 'completed')::int AS completed_contracts,
-        COUNT(*) FILTER (WHERE c.status = 'cancelled')::int AS cancelled_contracts
-    FROM public.contracts c
-    GROUP BY c.freelancer_id
-),
-review_stats AS (
-    SELECT
-        reviewee_id,
-        ROUND(AVG(rating)::numeric, 2) AS avg_rating,
-        COUNT(*)::int AS review_count
-    FROM public.reviews
-    GROUP BY reviewee_id
-)
-SELECT
-    COALESCE(r.reviewee_id, c.reviewee_id) AS reviewee_id,
-    r.avg_rating,
-    COALESCE(r.review_count, 0) AS review_count,
-    COALESCE(c.completed_contracts, 0) AS completed_contracts,
-    COALESCE(c.cancelled_contracts, 0) AS cancelled_contracts,
-    CASE
-        WHEN COALESCE(c.completed_contracts, 0) + COALESCE(c.cancelled_contracts, 0) = 0 THEN NULL
-        ELSE ROUND(100.0 * c.completed_contracts
-                   / (c.completed_contracts + c.cancelled_contracts))::int
-    END AS completion_rate,
-    -- One 0-100 figure: finished work first, then how well it was rated. Null
-    -- until there is something real to average, so a new profile is never
-    -- scored zero.
-    CASE
-        WHEN COALESCE(c.completed_contracts, 0) + COALESCE(c.cancelled_contracts, 0) = 0
-             AND COALESCE(r.review_count, 0) = 0 THEN NULL
-        WHEN COALESCE(r.review_count, 0) = 0
-            THEN ROUND(100.0 * c.completed_contracts
-                       / NULLIF(c.completed_contracts + c.cancelled_contracts, 0))::int
-        WHEN COALESCE(c.completed_contracts, 0) + COALESCE(c.cancelled_contracts, 0) = 0
-            THEN ROUND(r.avg_rating * 20)::int
-        ELSE ROUND(
-            0.6 * (100.0 * c.completed_contracts / (c.completed_contracts + c.cancelled_contracts))
-            + 0.4 * (r.avg_rating * 20)
-        )::int
-    END AS success_score
-FROM review_stats r
-FULL OUTER JOIN contract_stats c ON c.reviewee_id = r.reviewee_id;
+-- Public star-rating aggregate consumed by marketplace-trust.js.
+--
+-- This cannot be a view. A view runs as its owner by default, which bypasses
+-- RLS (Supabase's "Security Definer View" finding); a `security_invoker` view
+-- would return nothing to a visitor, because contracts and reviews are
+-- readable only by the two parties. The aggregate is therefore a table kept in
+-- step by triggers on the two source tables. It holds counts and averages
+-- only: no contract, no review text, no identity beyond the worker id.
+CREATE TABLE IF NOT EXISTS public.worker_ratings (
+    reviewee_id UUID PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
+    avg_rating NUMERIC(3, 2) CHECK (avg_rating IS NULL OR avg_rating BETWEEN 0 AND 5),
+    review_count INT NOT NULL DEFAULT 0 CHECK (review_count >= 0),
+    completed_contracts INT NOT NULL DEFAULT 0 CHECK (completed_contracts >= 0),
+    cancelled_contracts INT NOT NULL DEFAULT 0 CHECK (cancelled_contracts >= 0),
+    completion_rate INT CHECK (completion_rate IS NULL OR completion_rate BETWEEN 0 AND 100),
+    success_score INT CHECK (success_score IS NULL OR success_score BETWEEN 0 AND 100),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT TIMEZONE('utc', NOW())
+);
 
 GRANT SELECT ON public.worker_ratings TO anon, authenticated;
+
+-- Recompute one worker's row from the source tables. `success_score` is 60%
+-- completion rate plus 40% rating, and NULL until there is something real to
+-- average, so a new profile is never scored zero.
+CREATE OR REPLACE FUNCTION public.refresh_worker_rating(p_worker UUID)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_completed INT;
+    v_cancelled INT;
+    v_reviews INT;
+    v_avg NUMERIC(3, 2);
+    v_completion INT;
+    v_score INT;
+BEGIN
+    IF p_worker IS NULL THEN
+        RETURN;
+    END IF;
+
+    SELECT COUNT(*) FILTER (WHERE status = 'completed')::int,
+           COUNT(*) FILTER (WHERE status = 'cancelled')::int
+      INTO v_completed, v_cancelled
+      FROM public.contracts
+     WHERE freelancer_id = p_worker;
+
+    SELECT COUNT(*)::int, ROUND(AVG(rating)::numeric, 2)
+      INTO v_reviews, v_avg
+      FROM public.reviews
+     WHERE reviewee_id = p_worker;
+
+    IF v_completed + v_cancelled + v_reviews = 0 THEN
+        DELETE FROM public.worker_ratings WHERE reviewee_id = p_worker;
+        RETURN;
+    END IF;
+
+    IF v_completed + v_cancelled = 0 THEN
+        v_completion := NULL;
+    ELSE
+        v_completion := ROUND(100.0 * v_completed / (v_completed + v_cancelled))::int;
+    END IF;
+
+    IF v_reviews = 0 THEN
+        v_score := v_completion;
+    ELSIF v_completed + v_cancelled = 0 THEN
+        v_score := ROUND(v_avg * 20)::int;
+    ELSE
+        v_score := ROUND(
+            0.6 * (100.0 * v_completed / (v_completed + v_cancelled))
+            + 0.4 * (v_avg * 20)
+        )::int;
+    END IF;
+
+    INSERT INTO public.worker_ratings (
+        reviewee_id, avg_rating, review_count, completed_contracts,
+        cancelled_contracts, completion_rate, success_score, updated_at
+    ) VALUES (
+        p_worker, v_avg, v_reviews, v_completed, v_cancelled,
+        v_completion, v_score, TIMEZONE('utc', NOW())
+    )
+    ON CONFLICT (reviewee_id) DO UPDATE SET
+        avg_rating = EXCLUDED.avg_rating,
+        review_count = EXCLUDED.review_count,
+        completed_contracts = EXCLUDED.completed_contracts,
+        cancelled_contracts = EXCLUDED.cancelled_contracts,
+        completion_rate = EXCLUDED.completion_rate,
+        success_score = EXCLUDED.success_score,
+        updated_at = EXCLUDED.updated_at;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.sync_worker_rating()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF TG_TABLE_NAME = 'contracts' THEN
+        IF TG_OP = 'DELETE' THEN
+            PERFORM public.refresh_worker_rating(OLD.freelancer_id);
+        ELSE
+            PERFORM public.refresh_worker_rating(NEW.freelancer_id);
+            IF TG_OP = 'UPDATE' AND OLD.freelancer_id IS DISTINCT FROM NEW.freelancer_id THEN
+                PERFORM public.refresh_worker_rating(OLD.freelancer_id);
+            END IF;
+        END IF;
+    ELSE
+        IF TG_OP = 'DELETE' THEN
+            PERFORM public.refresh_worker_rating(OLD.reviewee_id);
+        ELSE
+            PERFORM public.refresh_worker_rating(NEW.reviewee_id);
+            IF TG_OP = 'UPDATE' AND OLD.reviewee_id IS DISTINCT FROM NEW.reviewee_id THEN
+                PERFORM public.refresh_worker_rating(OLD.reviewee_id);
+            END IF;
+        END IF;
+    END IF;
+    RETURN NULL;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
+
+DROP TRIGGER IF EXISTS trg_contracts_worker_rating ON public.contracts;
+CREATE TRIGGER trg_contracts_worker_rating
+    AFTER INSERT OR DELETE OR UPDATE OF status, freelancer_id ON public.contracts
+    FOR EACH ROW EXECUTE FUNCTION public.sync_worker_rating();
+
+DROP TRIGGER IF EXISTS trg_reviews_worker_rating ON public.reviews;
+CREATE TRIGGER trg_reviews_worker_rating
+    AFTER INSERT OR DELETE OR UPDATE OF rating, reviewee_id ON public.reviews
+    FOR EACH ROW EXECUTE FUNCTION public.sync_worker_rating();
+
+-- Backfill for a project that had the old view. Runs once on a fresh install.
+DO $$
+DECLARE r RECORD;
+BEGIN
+    FOR r IN
+        SELECT DISTINCT freelancer_id AS id FROM public.contracts
+        UNION
+        SELECT DISTINCT reviewee_id AS id FROM public.reviews
+    LOOP
+        PERFORM public.refresh_worker_rating(r.id);
+    END LOOP;
+END $$;
 
 -- Private contract messages between the two parties of a contract.
 CREATE TABLE IF NOT EXISTS public.messages (
@@ -812,22 +902,44 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp;
 
--- Admin-only profile directory. The view is owned by the schema owner, so it
--- can read the private email column, but the WHERE clause is evaluated with
--- the caller's auth.uid(). A non-admin authenticated user gets zero rows, and
--- an anonymous caller has no grant at all.
--- Owner-privileged on purpose: `email` is not granted to anon or authenticated,
--- so a `security_invoker` view would fail even for the owner. The `is_admin()`
--- gate is the access control, and `is_admin()` reads the caller's JWT claim
--- rather than the view owner's, so a non-admin gets zero rows. `npm run
--- check:sql` asserts both halves.
-CREATE OR REPLACE VIEW public.admin_profiles AS
-SELECT id, full_name, email, role, is_verified, location, title,
-       hourly_rate, created_at
-FROM public.profiles
-WHERE public.is_admin();
+-- Admin-only profile directory, as a function rather than a view. A view that
+-- reads `email` cannot run as the caller (`email` is not granted to anon or
+-- authenticated), and a view that runs as its owner is the "Security Definer
+-- View" the Advisor flags. A SECURITY DEFINER function with an explicit
+-- `is_admin()` gate is the same data with one audited entry point.
+CREATE OR REPLACE FUNCTION public.admin_profiles()
+RETURNS TABLE (
+    id UUID,
+    full_name TEXT,
+    email TEXT,
+    role user_role,
+    is_verified BOOLEAN,
+    location TEXT,
+    title TEXT,
+    hourly_rate NUMERIC,
+    created_at TIMESTAMPTZ
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+    IF NOT public.is_admin() THEN
+        RETURN;
+    END IF;
 
-GRANT SELECT ON public.admin_profiles TO authenticated;
+    RETURN QUERY
+    SELECT p.id, p.full_name, p.email, p.role, p.is_verified, p.location,
+           p.title, p.hourly_rate, p.created_at
+    FROM public.profiles p
+    ORDER BY p.created_at DESC;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.admin_profiles() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.admin_profiles() FROM anon;
+GRANT EXECUTE ON FUNCTION public.admin_profiles() TO authenticated;
 
 -- True when the current user may read files on a project: the client who owns
 -- it, a freelancer with an active contract on it, or an admin. Declared after
@@ -1022,6 +1134,10 @@ DECLARE
     v_status contract_status;
     v_actor UUID := auth.uid();
 BEGIN
+    IF v_actor IS NULL THEN
+        RAISE EXCEPTION 'Not authenticated.' USING ERRCODE = '28000';
+    END IF;
+
     SELECT client_id, freelancer_id, status
     INTO v_client, v_freelancer, v_status
     FROM public.contracts
@@ -1052,8 +1168,7 @@ BEGIN
         -- An accepted milestone is the client's record of signed-off work, so
         -- only the client (or an admin) may delete it.
         IF OLD.status = 'accepted'
-           AND auth.uid() IS NOT NULL
-           AND auth.uid() <> v_client
+           AND v_actor <> v_client
            AND NOT public.is_admin() THEN
             RAISE EXCEPTION 'Only the client can remove an accepted milestone.';
         END IF;
@@ -1345,7 +1460,12 @@ DECLARE
     v_job_status job_status;
     v_proposal_status proposal_status;
     v_contract_id UUID;
+    v_uid UUID := auth.uid();
 BEGIN
+    IF v_uid IS NULL THEN
+        RAISE EXCEPTION 'Not authenticated.' USING ERRCODE = '28000';
+    END IF;
+
     -- 1. Row lock on proposal to prevent concurrent race conditions
     SELECT job_id, freelancer_id, bid_amount, status
     INTO v_job_id, v_freelancer_id, v_bid_amount, v_proposal_status
@@ -1365,7 +1485,7 @@ BEGIN
     FOR UPDATE;
 
     -- 3. Authorization check
-    IF v_client_id != auth.uid() AND NOT public.is_admin() THEN
+    IF v_client_id IS DISTINCT FROM v_uid AND NOT public.is_admin() THEN
         RAISE EXCEPTION 'Unauthorized: Only the client who posted the job can accept proposals.';
     END IF;
 
@@ -1419,7 +1539,12 @@ DECLARE
     v_client_id UUID;
     v_job_status job_status;
     v_proposal_status proposal_status;
+    v_uid UUID := auth.uid();
 BEGIN
+    IF v_uid IS NULL THEN
+        RAISE EXCEPTION 'Not authenticated.' USING ERRCODE = '28000';
+    END IF;
+
     IF new_status NOT IN ('submitted', 'shortlisted', 'rejected') THEN
         RAISE EXCEPTION 'Only shortlisted, submitted or rejected can be set here. Accept the proposal to hire.';
     END IF;
@@ -1442,7 +1567,7 @@ BEGIN
         RAISE EXCEPTION 'Job not found.';
     END IF;
 
-    IF v_client_id <> auth.uid() AND NOT public.is_admin() THEN
+    IF v_client_id IS DISTINCT FROM v_uid AND NOT public.is_admin() THEN
         RAISE EXCEPTION 'Only the client who posted the job can review proposals.';
     END IF;
 
@@ -1711,7 +1836,12 @@ AS $$
 DECLARE
     v_contract public.contracts%ROWTYPE;
     v_job_status job_status;
+    v_uid UUID := auth.uid();
 BEGIN
+    IF v_uid IS NULL THEN
+        RAISE EXCEPTION 'Not authenticated.' USING ERRCODE = '28000';
+    END IF;
+
     SELECT * INTO v_contract
     FROM public.contracts
     WHERE id = p_contract_id
@@ -1721,7 +1851,7 @@ BEGIN
         RAISE EXCEPTION 'Contract not found.';
     END IF;
 
-    IF v_contract.client_id <> auth.uid() AND NOT public.is_admin() THEN
+    IF v_contract.client_id IS DISTINCT FROM v_uid AND NOT public.is_admin() THEN
         RAISE EXCEPTION 'Only the client can complete this contract.';
     END IF;
 
@@ -1770,7 +1900,12 @@ SET search_path = public, pg_temp
 AS $$
 DECLARE
     v_contract public.contracts%ROWTYPE;
+    v_uid UUID := auth.uid();
 BEGIN
+    IF v_uid IS NULL THEN
+        RAISE EXCEPTION 'Not authenticated.' USING ERRCODE = '28000';
+    END IF;
+
     SELECT * INTO v_contract
     FROM public.contracts
     WHERE id = p_contract_id
@@ -1780,8 +1915,8 @@ BEGIN
         RAISE EXCEPTION 'Contract not found.';
     END IF;
 
-    IF v_contract.client_id <> auth.uid()
-       AND v_contract.freelancer_id <> auth.uid()
+    IF v_contract.client_id IS DISTINCT FROM v_uid
+       AND v_contract.freelancer_id IS DISTINCT FROM v_uid
        AND NOT public.is_admin() THEN
         RAISE EXCEPTION 'Only the client or the freelancer can cancel this contract.';
     END IF;
@@ -2064,6 +2199,7 @@ $$ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp;
 REVOKE ALL ON FUNCTION public.admin_overview() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.admin_overview() FROM anon;
 GRANT EXECUTE ON FUNCTION public.admin_overview() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_profiles() TO authenticated;
 
 -- ----------------------------------------------------------------------------
 -- 11. ROW LEVEL SECURITY (RLS) POLICIES
@@ -2898,6 +3034,10 @@ DECLARE
     v_job_type job_type;
     v_actor UUID := auth.uid();
 BEGIN
+    IF v_actor IS NULL THEN
+        RAISE EXCEPTION 'Not authenticated.' USING ERRCODE = '28000';
+    END IF;
+
     SELECT c.client_id, c.freelancer_id, c.status, j.job_type
     INTO v_client, v_freelancer, v_status, v_job_type
     FROM public.contracts c
@@ -3069,6 +3209,7 @@ GRANT EXECUTE ON FUNCTION public.raise_contract_dispute(UUID) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.open_contract_dispute(UUID, TEXT) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.resolve_dispute(UUID, TEXT, TEXT) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_overview() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_profiles() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.decide_verification(UUID, BOOLEAN, TEXT) TO authenticated;
 
 -- Server-side only: admin provisioning and the email outbox drain.

@@ -31,12 +31,26 @@ Repository guide for AI agents and human contributors working on the
    in `marketplace-local.js` and exposed on the portal contract card. A state
    the schema defines but no path reaches is how a contract sat `active`
    forever. See `docs/DISPUTES.md` before touching the contract flow.
-9. **Index the foreign keys, wrap the policy calls.** Every FK column must be the
+9. **A public view runs as the caller; a private read is a gated function.**
+   Every view in `public` must set `security_invoker = on` (`npm run check:sql`
+   fails otherwise). If a view needs a column the caller cannot read (`email`)
+   or rows RLS hides (the `worker_ratings` aggregate), do not leave an
+   owner-privileged view: use a `SECURITY DEFINER` function with an explicit
+   gate (`admin_profiles()`) or a table maintained by triggers
+   (`worker_ratings`). Never grant `authenticated` to every definer function:
+   `provision_admin_user()` promotes any id to admin, so a blanket grant is a
+   self-service escalation. Grant each RPC by name.
+10. **A definer RPC refuses an anonymous caller.** Start the body with
+    `IF auth.uid() IS NULL THEN RAISE EXCEPTION ... USING ERRCODE = '28000'`
+    and compare with `IS DISTINCT FROM`, never `<>`: `column <> NULL` is NULL,
+    which passes an `IF ... THEN RAISE` guard. `npm run check:sql` greps for the
+    unsafe form and asserts anon cannot execute any internal definer function.
+11. **Index the foreign keys, wrap the policy calls.** Every FK column must be the
    leading column of an index (section 14), no two indexes may cover the same
    columns, and every row policy must call `(select auth.uid())` /
    `(select public.is_admin())` rather than the bare function. `npm run check:sql`
    fails on all three.
-10. **Keep the schema and the client in step.** Any table, view or function the
+12. **Keep the schema and the client in step.** Any table, view or function the
    client reaches through PostgREST must exist in `docs/marketplace-schema.sql`
    (`npm run test:schema` enforces this). New tables need RLS plus policies, and
    new policies must be declared after the helper functions they call.
@@ -341,7 +355,7 @@ record of hourly work. Neither moves money.
 - **The panel says what it is.** Hours are a record the client signs off, not a
   bill: the panel states this, and no money moves through the table. Do not
   relabel it as a payment, invoice or escrow without a real provider behind it.
-- **Success score.** `worker_ratings.success_score` is 60% completion rate plus
+- **Success score.** `worker_ratings` is a trigger-maintained table; `success_score` is 60% completion rate plus
   40% rating, shown beside the stars by `marketplace-trust.js`. It is `NULL`,
   never `0`, for a member with no finished work and no reviews.
 - **Keep the two engines in step.** `Verification` and `Timesheets` exist in

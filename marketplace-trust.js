@@ -11,7 +11,7 @@
 
   function starText(avg, count, score) {
     // The success score is the completion rate mixed with the rating (see the
-    // worker_ratings view). It is null until a member has history, so a new
+    // worker_ratings table). It is null until a member has history, so a new
     // profile reads "New" rather than "0%".
     var hasScore = score !== null && score !== undefined && isFinite(Number(score));
     var suffix = hasScore ? ' · ' + Math.round(Number(score)) + '% success' : '';
