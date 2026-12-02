@@ -216,7 +216,7 @@ must be kept in sync manually. The shared behaviour lives in `theme.css`
   exits non-zero when one is missing. A table can answer `200` while a column is
   gone, so a table-only probe is not enough. Run it after any schema change and
   before blaming the frontend for an empty card.
-- **Automated checks:** `npm test` runs all eight suites.
+- **Automated checks:** `npm test` runs all nine suites.
   - `npm run test:a11y` — static accessibility contract across all pages,
     including light-mode overrides for the accent palette.
   - `npm run test:security` — flags inline-handler interpolation, unescaped
@@ -264,6 +264,11 @@ must be kept in sync manually. The shared behaviour lives in `theme.css`
     and which status transitions are legal, plus the client → freelancer file
     transfer flow). Run it after editing the offline engine or the matching
     policies/RPCs in the schema.
+  - `npm run test:payments` — loads the webhook's real HMAC verifier and
+    asserts a signed body passes, a tampered body, wrong secret, malformed
+    header and empty secret fail, the handler reads its secret from the
+    environment, refuses to run without one, verifies before parsing, and no
+    provider key is committed.
   - `npm run test:content` — guards the trust and legal contract: a stat
     counter must print its real figure in the markup (a `0` there is what a
     crawler reads), `target="_blank"` links need `rel="noopener noreferrer"`
@@ -437,6 +442,33 @@ no API key; keep it that way.
   `docs/BUG_REPORT.md`. `npm run test:chat` loads the real keyword table and
   scorer and asserts routing, the privacy guard and the step buttons; browser
   flows use the demo accounts and `demo-job-1`.
+
+## Support Tickets and the Payment Record
+
+Two record layers, neither of which moves money.
+
+- **Support tickets** (`support_tickets`, `support_messages`, `GahonshDB.Support`).
+  A member opens a private thread from the portal's **Support** tab; the owner
+  answers from `admin.html` → **Support**. Writes go through
+  `open_support_ticket()`, `reply_support_ticket()` and
+  `close_support_ticket()`, never a raw table write, so a member cannot post as
+  staff (`is_staff` is derived from `is_admin()`, not from the caller) and
+  cannot read another member's thread. A staff reply sets `answered` and
+  notifies the member; a member reply reopens it; `closed` refuses new replies.
+- **Payment ledger** (`payment_transactions`, `payment_events`,
+  `GahonshDB.Payments`). This records a payment that happened **outside** the
+  platform. The owner enters it from `admin.html` → **Payments**; the parties
+  come from the contract, never from the caller, and the 2% fee is computed by
+  `platform_fee()` on the server, so a browser cannot record a smaller fee.
+  There is no checkout, no card data, no escrow and no payout. Do not relabel
+  the tab, or a page, as payment collection until a provider is connected.
+- **Webhook** (`supabase/functions/payment-webhook`). Verifies HMAC-SHA256
+  against `PAYMENT_WEBHOOK_SECRET`, then calls `record_payment_event()`, which
+  is `service_role` only and idempotent on `(provider, event_id)`. Without the
+  secret the function answers 503. It stores the raw event; it does not mark a
+  contract paid.
+- **Never add a provider key to the repo.** The webhook secret lives in the Edge
+  Function environment; `npm run test:payments` fails on a key-shaped string.
 
 ## Notifications and the proposal alert
 

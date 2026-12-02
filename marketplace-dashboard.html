@@ -393,6 +393,54 @@
             header nav { display: none; }
             .user-profile-header { flex-direction: column; align-items: flex-start; }
         }
+
+        /* Support threads: a list on the left, the selected thread below it. */
+        .support-form { display: grid; gap: 8px; margin-top: 12px; }
+        .support-form label { font-size: 0.82rem; color: var(--text-slate); }
+        .support-form input, .support-form select, .support-form textarea {
+            width: 100%;
+            min-height: 44px;
+            padding: 10px 12px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background: var(--bg-dark);
+            color: var(--text-main);
+            font: inherit;
+        }
+        .support-form textarea { resize: vertical; }
+        .support-note { color: var(--text-slate); font-size: 0.82rem; margin: 6px 0 0; }
+        .support-list { display: grid; gap: 8px; margin-top: 10px; }
+        .support-ticket-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 6px 12px;
+            width: 100%;
+            padding: 12px 14px;
+            min-height: 48px;
+            text-align: left;
+            border-radius: 10px;
+            border: 1px solid var(--border-color);
+            background: transparent;
+            color: var(--text-main);
+            cursor: pointer;
+        }
+        .support-ticket-row.active { border-color: var(--accent-cyan); }
+        .support-subject { font-weight: 600; }
+        .support-meta { color: var(--text-slate); font-size: 0.78rem; }
+        .support-messages { display: grid; gap: 10px; margin: 12px 0; }
+        .support-message {
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1px solid var(--border-color);
+            background: var(--bg-dark);
+        }
+        .support-message.staff { border-color: var(--accent-cyan); }
+        .support-message p { margin: 0; white-space: normal; }
+        body.light-mode .support-message,
+        body.light-mode .support-form input,
+        body.light-mode .support-form select,
+        body.light-mode .support-form textarea { background: #ffffff; }
     </style>
 <link rel="stylesheet" href="theme.css?v=9">
 </head>
@@ -479,6 +527,7 @@
             <button class="portal-tab-btn" id="tabShortlist">Shortlist</button>
             <button class="portal-tab-btn" id="tabInvitations">Invitations</button>
             <button class="portal-tab-btn" id="tabNotifications">Notifications<span class="tab-badge" id="notifBadge" hidden>0</span></button>
+            <button class="portal-tab-btn" id="tabSupport">Support</button>
             <button class="portal-tab-btn" id="tabRecords">My Record</button>
         </div>
 
@@ -1405,6 +1454,7 @@
             tabShortlist: 'shortlist',
             tabInvitations: 'invitations',
             tabNotifications: 'notifications',
+            tabSupport: 'support',
             tabRecords: 'records'
         };
 
@@ -1431,6 +1481,103 @@
 
         window.addEventListener('hashchange', applyTabFromHash);
 
+        // ---- Support ------------------------------------------------------
+        // One private thread per issue. The write rules live in the RPCs; the
+        // page only renders what the service returned.
+        let supportTicketsCache = [];
+        let openSupportTicketId = null;
+
+        function supportStatusLabel(status) {
+            return status === 'answered' ? 'Support replied' : status === 'closed' ? 'Closed' : 'Open';
+        }
+
+        async function loadSupport() {
+            const container = document.getElementById('tabListingsContainer');
+            container.setAttribute('aria-busy', 'true');
+            try {
+                supportTicketsCache = await withPortalTimeout(window.GahonshDB.Support.list());
+                renderSupport(container);
+            } finally {
+                container.setAttribute('aria-busy', 'false');
+            }
+        }
+
+        function renderSupport(container) {
+            const categories = ['General', 'Account', 'Payments', 'Projects', 'Verification', 'Report a problem'];
+            const rows = supportTicketsCache.length
+                ? supportTicketsCache.map((ticket) => `
+                    <button type="button" class="support-ticket-row${ticket.id === openSupportTicketId ? ' active' : ''}"
+                        data-support-open="${escapeHtml(ticket.id)}">
+                        <span class="support-subject">${escapeHtml(ticket.subject)}</span>
+                        <span class="support-meta">${escapeHtml(ticket.category)} · ${escapeHtml(supportStatusLabel(ticket.status))}</span>
+                    </button>`).join('')
+                : '<p class="support-note">No tickets yet. Open one above and the owner will answer here.</p>';
+
+            container.innerHTML = `
+                <div class="portal-card">
+                    <h3>Contact support</h3>
+                    <p class="support-note">A private thread with the owner. Never paste a password, card number or ID scan.</p>
+                    <form id="supportNewForm" class="support-form">
+                        <label for="supportSubject">Subject</label>
+                        <input id="supportSubject" maxlength="140" minlength="5" required placeholder="Short summary">
+                        <label for="supportCategory">Category</label>
+                        <select id="supportCategory">
+                            ${categories.map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join('')}
+                        </select>
+                        <label for="supportBody">Message</label>
+                        <textarea id="supportBody" rows="4" maxlength="4000" minlength="10" required placeholder="What happened, and what did you expect?"></textarea>
+                        <button type="submit" class="btn-primary">Open ticket</button>
+                    </form>
+                </div>
+                <div class="portal-card">
+                    <h3>Your tickets</h3>
+                    <div class="support-list">${rows}</div>
+                    <div id="supportThread"></div>
+                </div>`;
+
+            container.querySelectorAll('[data-support-open]').forEach((button) => {
+                button.addEventListener('click', () => openSupportThread(button.getAttribute('data-support-open')));
+            });
+            if (openSupportTicketId) openSupportThread(openSupportTicketId);
+        }
+
+        async function openSupportThread(ticketId) {
+            openSupportTicketId = ticketId;
+            const ticket = supportTicketsCache.find((row) => row.id === ticketId);
+            const box = document.getElementById('supportThread');
+            if (!ticket || !box) return;
+            document.querySelectorAll('[data-support-open]').forEach((button) => {
+                button.classList.toggle('active', button.getAttribute('data-support-open') === ticketId);
+            });
+            box.innerHTML = '<p class="support-note">Loading thread…</p>';
+            let messages = [];
+            try {
+                messages = await window.GahonshDB.Support.messages(ticketId);
+            } catch (err) {
+                box.innerHTML = '<p class="support-note">The thread could not be loaded. Try again.</p>';
+                return;
+            }
+            box.innerHTML = `
+                <h4 style="margin:16px 0 4px;">${escapeHtml(ticket.subject)}</h4>
+                <p class="support-meta">${escapeHtml(ticket.category)} · ${escapeHtml(supportStatusLabel(ticket.status))}</p>
+                <div class="support-messages">
+                    ${messages.map((message) => `
+                        <div class="support-message${message.is_staff ? ' staff' : ''}">
+                            <p class="support-meta">${message.is_staff ? 'Support' : 'You'} · ${new Date(message.created_at).toLocaleString()}</p>
+                            <p>${escapeHtml(message.body).replace(/\n/g, '<br>')}</p>
+                        </div>`).join('')}
+                </div>
+                ${ticket.status === 'closed' ? '<p class="support-note">This ticket is closed. Open a new one if you need more help.</p>' : `
+                    <form id="supportReplyForm" class="support-form">
+                        <label for="supportReply">Reply</label>
+                        <textarea id="supportReply" rows="3" maxlength="4000" required></textarea>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                            <button type="submit" class="btn-primary">Send reply</button>
+                            <button type="button" class="btn-outline" data-support-close="${escapeHtml(ticket.id)}">Close ticket</button>
+                        </div>
+                    </form>`}`;
+        }
+
         document.getElementById('tabJobsOrProposals').onclick = () => {
             activateTab('tabJobsOrProposals');
             if (currentUser) loadUserActivity(currentUser.profile?.role || 'freelancer').catch((err) => renderPortalError(err, 'loadUserActivity'));
@@ -1456,6 +1603,11 @@
             if (currentUser) loadUserActivity(currentUser.profile?.role || 'freelancer').catch((err) => renderPortalError(err, 'loadNotifications'));
         };
 
+        document.getElementById('tabSupport').onclick = () => {
+            activateTab('tabSupport');
+            if (currentUser) loadSupport().catch((err) => renderPortalError(err, 'loadSupport'));
+        };
+
         document.getElementById('tabRecords').onclick = () => {
             activateTab('tabRecords');
             if (currentUser) loadRecords().catch((err) => renderPortalError(err, 'loadRecords'));
@@ -1463,6 +1615,46 @@
 
         // Record downloads and client sign-off use event delegation so no
         // database value ever enters an inline handler.
+        document.getElementById('tabListingsContainer').addEventListener('click', async (e) => {
+            const closeTicket = e.target.closest('[data-support-close]');
+            if (closeTicket) {
+                try {
+                    await window.GahonshDB.Support.close(closeTicket.getAttribute('data-support-close'));
+                    window.GahonshAuthUI?.showToast?.('Ticket closed.');
+                    await loadSupport();
+                } catch (err) {
+                    window.GahonshAuthUI?.showToast?.(err.message || 'Could not close the ticket.');
+                }
+            }
+        });
+
+        document.getElementById('tabListingsContainer').addEventListener('submit', async (e) => {
+            const form = e.target;
+            if (form.id !== 'supportNewForm' && form.id !== 'supportReplyForm') return;
+            e.preventDefault();
+            const submit = form.querySelector('button[type="submit"]');
+            if (submit) submit.disabled = true;
+            try {
+                if (form.id === 'supportNewForm') {
+                    const ticketId = await window.GahonshDB.Support.open({
+                        subject: document.getElementById('supportSubject').value,
+                        category: document.getElementById('supportCategory').value,
+                        body: document.getElementById('supportBody').value
+                    });
+                    openSupportTicketId = ticketId;
+                    window.GahonshAuthUI?.showToast?.('Ticket opened. The owner will answer here.');
+                } else {
+                    await window.GahonshDB.Support.reply(openSupportTicketId, document.getElementById('supportReply').value);
+                    window.GahonshAuthUI?.showToast?.('Reply sent.');
+                }
+                await loadSupport();
+            } catch (err) {
+                window.GahonshAuthUI?.showToast?.(err.message || 'Could not send that.');
+            } finally {
+                if (submit) submit.disabled = false;
+            }
+        });
+
         document.getElementById('tabListingsContainer').addEventListener('click', async (e) => {
             const downloadBtn = e.target.closest('[data-record-download]');
             if (downloadBtn) {

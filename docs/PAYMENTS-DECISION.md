@@ -1,8 +1,16 @@
 # Payments: the Phase 2 decision
 
-Status: **proposal, waiting on the owner.** Nothing in this document is built.
-It exists so the decision is made once, with the numbers on the table, instead
-of drifting into a payment button that moves no money.
+Status: **the record layer is built; collection is not.** The owner can record
+a payment that happened outside the platform (amount, method, reference, 2%
+fee), and a provider webhook can store its raw event once. There is still no
+checkout, no escrow, no payout and no provider account. The decision below —
+who collects, in which currency, who carries the loss — is still the owner's,
+and nothing may be advertised as payment collection before it is made.
+
+Built on 2026-12-02: `payment_transactions`, `payment_events`,
+`platform_fee()`, `record_payment()` (owner only), `record_payment_event()`
+(service-role only) and `supabase/functions/payment-webhook` with HMAC
+verification. See `docs/DEV-STATUS-2026-12.md`, Cycle 4.
 
 Checked 2026-11-24. Fees change; re-read the provider pages before signing.
 

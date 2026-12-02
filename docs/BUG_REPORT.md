@@ -1843,3 +1843,33 @@ duplicated indexes and the four duplicated permissive policies left by
 `20261118`, each guarded on the current object existing. The new
 `20261206000000_add_job_alerts.sql` adds the saved-search table, its owner-only
 policy and the notification trigger.
+
+---
+
+## Cycle 4 (2026-12-02) — support threads and the payment record
+
+### A revoked grant is not an empty list
+
+The first payment tests read `payment_transactions` as `anon` and expected zero
+rows. The table is revoked from `anon` entirely, so PostgreSQL raises
+`permission denied` instead. The behaviour is right — a signed-out visitor must
+not learn whether a payment exists — but the assertion was wrong, and a test
+that expects the wrong error hides a regression in either direction. It now
+asserts the refusal.
+
+The same applies to `payment_events`: no browser role holds a grant, so even an
+admin gets `permission denied`, not an empty set. Only `service_role` reads the
+raw provider payloads.
+
+### Staff identity is derived, never sent
+
+`support_messages.is_staff` looks like a field a caller could set. It is not:
+the table has no INSERT policy and the only writer is
+`reply_support_ticket()`, which sets it from `public.is_admin()`. The local
+engine mirrors that, and `npm run test:local` asserts a member reply is never
+staff.
+
+### The admin payment form had no labels
+
+Four fields were wrapped in a `<label>` without `for`, which the accessibility
+check does not accept. Each now has an `id` and a matching `for`.

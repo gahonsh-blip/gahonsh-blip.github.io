@@ -2498,6 +2498,121 @@
         return wrapped;
     }
 
+    // Support tickets and the payment record. Both are records: the support
+    // thread is private to its member and the owner, and the payment ledger
+    // stores what the owner confirmed, with the fee computed on the server.
+    const SUPPORT_CATEGORIES = ['General', 'Account', 'Payments', 'Projects', 'Verification', 'Report a problem'];
+
+    const Support = {
+        async list() {
+            const client = await getClient();
+            if (!client) return [];
+            const { data, error } = await client
+                .from('support_tickets')
+                .select('*')
+                .order('last_message_at', { ascending: false });
+            if (error) throw error;
+            return data || [];
+        },
+
+        async messages(ticketId) {
+            const client = await getClient();
+            if (!client || !ticketId) return [];
+            const { data, error } = await client
+                .from('support_messages')
+                .select('*')
+                .eq('ticket_id', ticketId)
+                .order('created_at', { ascending: true });
+            if (error) throw error;
+            return data || [];
+        },
+
+        async open({ subject, category = 'General', body } = {}) {
+            const client = await getClient();
+            if (!client) throw new Error('Supabase not configured');
+            const userId = await currentUserId(client);
+            if (!userId) throw new Error('Please sign in to contact support.');
+            const cleanSubject = String(subject == null ? '' : subject).trim();
+            const cleanBody = String(body == null ? '' : body).trim();
+            const cleanCategory = String(category == null ? '' : category).trim() || 'General';
+            if (cleanSubject.length < 5 || cleanSubject.length > 140) {
+                throw new Error('A subject must be 5 to 140 characters.');
+            }
+            if (cleanCategory.length > 40) {
+                throw new Error('A category can be at most 40 characters.');
+            }
+            if (cleanBody.length < 10 || cleanBody.length > 4000) {
+                throw new Error('A message must be 10 to 4000 characters.');
+            }
+            const { data, error } = await client.rpc('open_support_ticket', {
+                p_subject: cleanSubject,
+                p_category: cleanCategory,
+                p_body: cleanBody
+            });
+            if (error) throw error;
+            return data;
+        },
+
+        async reply(ticketId, body) {
+            const client = await getClient();
+            if (!client) throw new Error('Supabase not configured');
+            const cleanBody = String(body == null ? '' : body).trim();
+            if (cleanBody.length < 1 || cleanBody.length > 4000) {
+                throw new Error('A message must be 1 to 4000 characters.');
+            }
+            const { data, error } = await client.rpc('reply_support_ticket', {
+                p_ticket_id: ticketId,
+                p_body: cleanBody
+            });
+            if (error) throw error;
+            return data;
+        },
+
+        async close(ticketId) {
+            const client = await getClient();
+            if (!client) throw new Error('Supabase not configured');
+            const { error } = await client.rpc('close_support_ticket', { p_ticket_id: ticketId });
+            if (error) throw error;
+            return true;
+        }
+    };
+
+    const PAYMENT_METHODS = ['upi', 'bank_transfer', 'card', 'other'];
+
+    const Payments = {
+        async list() {
+            const client = await getClient();
+            if (!client) return [];
+            const { data, error } = await client
+                .from('payment_transactions')
+                .select('*')
+                .order('created_at', { ascending: false });
+            if (error) throw error;
+            return data || [];
+        },
+
+        async record({ contractId, amount, method, reference = null, note = null } = {}) {
+            const client = await getClient();
+            if (!client) throw new Error('Supabase not configured');
+            const value = Math.round(Number(amount) * 100) / 100;
+            if (!Number.isFinite(value) || value <= 0 || value > 10000000) {
+                throw new Error('A payment amount must be between 0 and 10,000,000.');
+            }
+            if (!PAYMENT_METHODS.includes(method)) {
+                throw new Error('Choose a payment method: upi, bank_transfer, card or other.');
+            }
+            const { data, error } = await client.rpc('record_payment', {
+                p_contract_id: contractId,
+                p_amount: value,
+                p_method: method,
+                p_reference: reference ? String(reference).trim() : null,
+                p_note: note ? String(note).trim() : null
+            });
+            if (error) throw error;
+            return data;
+        }
+    };
+
     const _local = localEngine();
     const AuthProxy = withFallback(Auth, _local && _local.Auth, 'Auth');
     const ProfilesProxy = withFallback(Profiles, _local && _local.Profiles, 'Profiles');
@@ -2519,6 +2634,8 @@
     const NotificationsProxy = withFallback(Notifications, _local && _local.Notifications, 'Notifications');
     const VerificationProxy = withFallback(Verification, _local && _local.Verification, 'Verification');
     const TimesheetsProxy = withFallback(Timesheets, _local && _local.Timesheets, 'Timesheets');
+    const SupportProxy = withFallback(Support, _local && _local.Support, 'Support');
+    const PaymentsProxy = withFallback(Payments, _local && _local.Payments, 'Payments');
 
     // Export services onto global GahonshDB namespace
     window.GahonshDB = {
@@ -2544,6 +2661,8 @@
         Catalog: CatalogProxy,
         Notifications: NotificationsProxy,
         Verification: VerificationProxy,
-        Timesheets: TimesheetsProxy
+        Timesheets: TimesheetsProxy,
+        Support: SupportProxy,
+        Payments: PaymentsProxy
     };
 })();

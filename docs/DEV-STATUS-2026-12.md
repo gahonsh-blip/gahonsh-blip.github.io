@@ -258,3 +258,83 @@ numbers. Until then the site keeps running on the older rules.
 The next cycle that can actually move the money gap needs three inputs from the
 owner: a provider account, the webhook secret, and the fee/refund rules signed
 off. Everything before that point is preparation.
+
+---
+
+# Cycle 4 — support threads and the payment record
+
+Two gaps from the competitive audit were closed without pretending a provider
+exists: a member had no way to ask for help inside the product, and the platform
+had no record of a payment even when one happened.
+
+## Support tickets
+
+- `support_tickets` + `support_messages`. A thread is readable by its member and
+  the owner, and by nobody else.
+- Every write is an RPC: `open_support_ticket()`, `reply_support_ticket()`,
+  `close_support_ticket()`. There is no INSERT policy, so a crafted request
+  cannot skip the rules.
+- `is_staff` is derived from `public.is_admin()` on the server. A member cannot
+  post as support by sending `is_staff: true`.
+- A staff reply sets the ticket to `answered` and notifies the member; a member
+  reply reopens it; a closed ticket refuses new messages.
+- The portal's **Support** tab opens and reads threads. `admin.html` → **Support**
+  shows the queue, the full thread, a reply box and a close button.
+
+## The payment record
+
+- `payment_transactions` stores a payment the owner confirmed outside the
+  platform: amount, method, reference, the 2% fee and the freelancer's net.
+- The parties come from the contract. The fee comes from `platform_fee()`, a SQL
+  function, so a browser cannot record a smaller fee than the published policy.
+- `payment_events` stores raw provider webhooks, unique on
+  `(provider, event_id)`, readable only by `service_role`.
+- `supabase/functions/payment-webhook` verifies HMAC-SHA256 against
+  `PAYMENT_WEBHOOK_SECRET` before parsing the body, answers 401 on a bad
+  signature and 503 when no secret is configured.
+- `admin.html` → **Payments** records a payment and lists the ledger with the
+  fee and the net amount. The page states that no money moves.
+
+**What this is not.** There is no checkout, no card field, no escrow and no
+payout. The site still makes no payment-protection claim, and `test:content`
+still enforces that.
+
+## Bugs found while building (and fixed)
+
+1. **The first version of the payment tests expected an empty list, not an
+   error.** `payment_transactions` and `payment_events` are revoked from `anon`,
+   so a signed-out read is a permission error, not zero rows. The test now
+   asserts the refusal, which is the stronger guarantee.
+2. **The admin payment form had four unlabelled fields.** `npm run test:a11y`
+   caught it before the branch was pushed; each label now has a `for`/`id` pair.
+
+## Verification
+
+```
+npm test           nine suites pass
+                   a11y 23 pages · security 128 files · schema 121 refs / 70 objects
+                   local engine 252 cases (+23) · content 23 · chat 65 · email 27
+                   leads · payment webhook (16 signature/handler cases)
+npm run check:sql  passed, including:
+                   a member can open a support ticket
+                   another member cannot read, reply to or close it
+                   a member cannot insert a ticket row directly
+                   a staff reply is marked staff, sets answered, notifies the member
+                   a member reply reopens the ticket
+                   a closed ticket refuses another reply
+                   a member cannot record a payment
+                   the fee is 2% and rounds to paise
+                   the parties come from the contract
+                   a stranger and a signed-out visitor read no payment
+                   a cancelled contract cannot carry a payment
+                   a provider event is recorded once and only by service_role
+npm run build      passed
+```
+
+## Still blocked on the owner
+
+| Item | Needs |
+|---|---|
+| Real collection | A provider account (Razorpay Route / Cashfree Easy Split), KYC, the webhook secret, and the fee/refund rule signed off |
+| Provider-specific webhook mapping | The provider's event schema; the current handler stores the raw event only |
+| Payout and reconciliation | The provider's payout API and a bank account; not buildable before that |
