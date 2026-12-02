@@ -175,3 +175,22 @@ attached in that project, whatever the committed SQL says.
   them, and `admin_profiles` exists and is gated by `is_admin()`.
 - `npm run test:schema` — every client table/view/RPC reference resolves to an
   object in `docs/marketplace-schema.sql`.
+
+## Support threads and payment records
+
+- **A support thread is private.** `support_tickets` and `support_messages` have
+  no INSERT or UPDATE policy for a browser role. The only writers are
+  `open_support_ticket()`, `reply_support_ticket()` and
+  `close_support_ticket()`, which check the caller is the member or an admin.
+  `is_staff` is set from `public.is_admin()` on the server, so a crafted request
+  cannot post as support.
+- **A payment row carries no card data.** `payment_transactions` stores the
+  amount, the method name, an optional reference string and the computed fee.
+  There is no PAN, CVV, expiry or bank credential column, and the browser never
+  sends one.
+- **The fee is server-side.** `platform_fee()` computes the 2% in SQL; the
+  browser cannot record a smaller fee than the published policy.
+- **Provider payloads are service-role only.** `payment_events` has RLS on and
+  no policy, and no grant to `anon` or `authenticated`. The webhook verifies an
+  HMAC-SHA256 signature before it parses the body, and refuses to run without
+  `PAYMENT_WEBHOOK_SECRET`.

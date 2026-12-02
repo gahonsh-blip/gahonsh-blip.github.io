@@ -445,6 +445,132 @@ check('a non-matching job writes no alert',
     (await one(`select count(*)::int c from public.notifications where type = 'job_alert' and link = $1`,
         ['job-details.html?id=' + nonMatching.id])).c === 0);
 
+// ------------------------------------------- 4d. support tickets ------------
+// A thread is private to its member and the owner. Writes go through the RPCs,
+// so a member cannot post as staff and cannot read someone else's thread.
+const ticketOwner = await member('Neha Rao', 'freelancer');
+const ticketStranger = await member('Vikram Sen', 'freelancer');
+
+const ticketId = (await as(ticketOwner, () => one(
+    `select public.open_support_ticket($1, $2, $3) as id`,
+    ['Cannot upload my resume', 'Profile', 'The PDF upload fails with a network error every time.']))).id;
+check('a member can open a support ticket', !!ticketId);
+const firstMessage = await one(
+    'select * from public.support_messages where ticket_id = $1', [ticketId]);
+check('the opening message is stored with the ticket',
+    firstMessage?.is_staff === false && firstMessage?.sender_id === ticketOwner);
+check('a new ticket starts open',
+    (await one('select status from public.support_tickets where id = $1', [ticketId])).status === 'open');
+check('the owner is told about a new ticket',
+    (await one(`select count(*)::int c from public.notifications
+                where type = 'support' and user_id = $1`, [admin])).c >= 1);
+check('another member cannot read the thread',
+    (await as(ticketStranger, () => db.query('select * from public.support_tickets'))).rows.length === 0);
+check('another member cannot reply',
+    !!(await expectError(() => as(ticketStranger, () => db.query(
+        'select public.reply_support_ticket($1, $2)',
+        [ticketId, 'I am not part of this thread but I am replying anyway.'])))));
+check('another member cannot close it',
+    !!(await expectError(() => as(ticketStranger, () => db.query(
+        'select public.close_support_ticket($1)', [ticketId])))));
+check('a member cannot insert a ticket row directly',
+    !!(await expectError(() => as(ticketStranger, () => db.query(
+        `insert into public.support_tickets (user_id, subject) values ($1, 'Direct insert')`,
+        [ticketStranger])))));
+check('a subject shorter than five characters is refused',
+    !!(await expectError(() => as(ticketOwner, () => db.query(
+        `select public.open_support_ticket('Hi', 'General', 'This body is long enough to pass.')`)))));
+
+const staffReply = (await as(admin, () => one(
+    'select public.reply_support_ticket($1, $2) as id',
+    [ticketId, 'Please try a smaller PDF; the limit is 25 MB. Tell me if it still fails.']))).id;
+check('the owner can reply', !!staffReply);
+check('the reply is marked as staff',
+    (await one('select is_staff from public.support_messages where id = $1', [staffReply])).is_staff === true);
+check('a staff reply moves the ticket to answered',
+    (await one('select status from public.support_tickets where id = $1', [ticketId])).status === 'answered');
+check('the member is told about the reply',
+    (await one(`select count(*)::int c from public.notifications
+                where type = 'support' and user_id = $1 and title like 'Support replied%'`, [ticketOwner])).c >= 1);
+
+await as(ticketOwner, () => db.query(
+    'select public.reply_support_ticket($1, $2)',
+    [ticketId, 'The smaller file worked, thank you. One more question about the size limit.']));
+check('a member reply reopens the ticket',
+    (await one('select status from public.support_tickets where id = $1', [ticketId])).status === 'open');
+check('a member reply is not marked as staff',
+    (await one(`select is_staff from public.support_messages
+                where ticket_id = $1 order by created_at desc limit 1`, [ticketId])).is_staff === false);
+
+await as(ticketOwner, () => db.query('select public.close_support_ticket($1)', [ticketId]));
+check('the member can close their own ticket',
+    (await one('select status from public.support_tickets where id = $1', [ticketId])).status === 'closed');
+check('a closed ticket refuses another reply',
+    /closed/i.test(await expectError(() => as(ticketOwner, () => db.query(
+        'select public.reply_support_ticket($1, $2)',
+        [ticketId, 'One more thing after closing the thread.']))) || ''));
+
+// ------------------------------------------- 4e. payment record -------------
+// Record-only: the owner confirms a payment that happened outside the platform.
+const paymentContract = await makeContract('fixed', 1200);
+check('a member cannot record a payment',
+    /Only the owner/i.test(await expectError(() => as(client, () => db.query(
+        'select public.record_payment($1, $2, $3)',
+        [paymentContract, 1200, 'upi']))) || ''));
+check('the fee is 2% of the amount',
+    Number((await one('select public.platform_fee(1000) as fee')).fee) === 20);
+check('the fee rounds to paise',
+    Number((await one('select public.platform_fee(999.99) as fee')).fee) === 20);
+
+const paymentId = (await as(admin, () => one(
+    'select public.record_payment($1, $2, $3, $4) as id',
+    [paymentContract, 1000, 'upi', 'UPI-8891']))).id;
+const payment = await one('select * from public.payment_transactions where id = $1', [paymentId]);
+check('the ledger stores the fee and the net amount',
+    Number(payment.platform_fee) === 20 && Number(payment.net_amount) === 980);
+check('the parties come from the contract, not the caller',
+    payment.client_id === client && payment.freelancer_id === freelancer);
+check('the freelancer is told a payment was recorded',
+    (await one(`select count(*)::int c from public.notifications
+                where type = 'payment' and user_id = $1`, [freelancer])).c >= 1);
+check('the client reads their own payment',
+    (await as(client, () => db.query('select * from public.payment_transactions'))).rows.length === 1);
+check('a stranger reads no payment',
+    (await as(ticketStranger, () => db.query('select * from public.payment_transactions'))).rows.length === 0);
+await db.exec('reset role');
+await db.exec('set role anon');
+const anonPayments = await expectError(() => db.query('select count(*) from public.payment_transactions'));
+await db.exec('reset role');
+check('a signed-out visitor cannot read payments',
+    /permission denied/i.test(anonPayments || ''), anonPayments || '');
+check('a cancelled contract cannot carry a payment',
+    /active or completed/i.test(await expectError(() => as(admin, () => db.query(
+        'select public.record_payment($1, $2, $3)',
+        [legacyContract, 100, 'upi']))) || ''));
+check('a zero amount is refused',
+    /between 0 and/i.test(await expectError(() => as(admin, () => db.query(
+        'select public.record_payment($1, $2, $3)',
+        [paymentContract, 0, 'upi']))) || ''));
+check('an unknown method is refused',
+    /payment method/i.test(await expectError(() => as(admin, () => db.query(
+        'select public.record_payment($1, $2, $3)',
+        [paymentContract, 100, 'crypto']))) || ''));
+
+// A webhook event is service-role only and idempotent.
+await db.exec('set role service_role');
+const eventNew = (await one(
+    `select public.record_payment_event('razorpay', 'evt_1', 'payment.captured', '{"amount":1000}'::jsonb) as ok`)).ok;
+const eventAgain = (await one(
+    `select public.record_payment_event('razorpay', 'evt_1', 'payment.captured', '{"amount":1000}'::jsonb) as ok`)).ok;
+await db.exec('reset role');
+check('a new provider event is recorded once', eventNew === true && eventAgain === false);
+check('a member cannot execute record_payment_event',
+    /permission denied/i.test(await expectError(() => as(admin, () => db.query(
+        `select public.record_payment_event('razorpay', 'evt_2', 'payment.captured')`))) || ''));
+check('a member cannot read raw provider events',
+    /permission denied/i.test(await expectError(() => as(admin, () => db.query(
+        'select * from public.payment_events'))) || ''));
+
 // ------------------------------------------- 5. drift repair (live project) --
 // The live project (evdpmombgymthzqegqwr) had lost `profiles.email` and
 // `profiles.phone_number`, so `admin_profiles` and `admin_overview()` could not

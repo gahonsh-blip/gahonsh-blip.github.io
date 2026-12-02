@@ -33,6 +33,13 @@ The application integrates with Supabase via the client-side JavaScript SDK (`@s
 | `getContracts(userId)` | `SELECT * FROM contracts` | Fetches active and past contracts for the authenticated user. |
 | `getTalents(filters)` | `SELECT * FROM public_profiles` | Retrieves verified freelancer profiles with skill and rate filtering. |
 | `getPublicProfile(userId)` | `SELECT * FROM public_profiles WHERE id = ...` | Retrieves a public talent profile. Email, phone number and password material are never part of this view. |
+| `Support.list()` | `SELECT ... FROM support_tickets` | The signed-in member's tickets (an admin sees all). Owner-scoped by RLS. |
+| `Support.open({subject, category, body})` | `rpc('open_support_ticket', ...)` | Opens a thread with its first message and notifies the owner. Subject 5–140, body 10–4000 characters. |
+| `Support.messages(ticketId)` | `SELECT ... FROM support_messages` | The thread. A non-party gets an empty list. |
+| `Support.reply(ticketId, body)` | `rpc('reply_support_ticket', ...)` | A member or the owner replies. `is_staff` is derived on the server; a staff reply sets `answered`, a member reply reopens it. |
+| `Support.close(ticketId)` | `rpc('close_support_ticket', ...)` | The member or the owner closes the thread. A closed thread refuses new replies. |
+| `Payments.list()` | `SELECT ... FROM payment_transactions` | The payments the caller is a party to (an admin sees all). |
+| `Payments.record({contractId, amount, method, reference, note})` | `rpc('record_payment', ...)` | Owner only. Records an off-platform payment; the parties come from the contract and the 2% fee is computed by `platform_fee()`. |
 | `JobAlerts.list()` | `SELECT ... FROM job_alerts` | The signed-in member's saved searches. Owner-scoped by RLS. |
 | `JobAlerts.create({name, ...filters})` | `INSERT INTO job_alerts (...)` | Saves the current job filters. The name is trimmed to 1–80 characters; an empty name is refused in both engines. |
 | `JobAlerts.setActive(id, isActive)` | `UPDATE job_alerts SET is_active = ...` | Pauses or resumes one saved search. Only the owner's row is touched. |

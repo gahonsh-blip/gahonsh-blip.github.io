@@ -1259,6 +1259,83 @@ async function refuse(fn) {
     (await DB.Notifications.list())
       .filter((n) => n.type === 'job_alert' && n.link === 'job-details.html?id=' + ownJob.id).length === 0);
 
+  // --- support tickets ----------------------------------------------------
+  await DB.Auth.signIn(freelancers[0]._email, password);
+  const ticket = await DB.Support.open({
+    subject: 'Cannot upload my resume',
+    category: 'Profile',
+    body: 'The PDF upload fails with a network error every time I try it.'
+  });
+  check('a member can open a support ticket', !!ticket.id && ticket.status === 'open');
+  check('a subject shorter than five characters is refused',
+    await refuse(() => DB.Support.open({ subject: 'Hi', body: 'This body is long enough to pass.' })) !== null);
+  check('a short message is refused',
+    await refuse(() => DB.Support.open({ subject: 'A real subject', body: 'short' })) !== null);
+  const firstThread = await DB.Support.messages(ticket.id);
+  check('the opening message is stored with the ticket',
+    firstThread.length === 1 && firstThread[0].is_staff === false);
+
+  await DB.Auth.signIn(freelancers[1]._email, password);
+  check('another member cannot read the thread',
+    (await DB.Support.list()).every((row) => row.id !== ticket.id));
+  check('another member cannot read its messages',
+    (await DB.Support.messages(ticket.id)).length === 0);
+  check('another member cannot reply',
+    await refuse(() => DB.Support.reply(ticket.id, 'I am not part of this thread.')) !== null);
+  check('another member cannot close it',
+    await refuse(() => DB.Support.close(ticket.id)) !== null);
+
+  // The owner account is created here because the demo set has no admin.
+  await DB.Auth.signUp('owner.audit@example.com', password, 'Owner Audit');
+  const auditProfiles = read(ctx, 'profiles');
+  auditProfiles.find((row) => row._email === 'owner.audit@example.com').role = 'admin';
+  write(ctx, 'profiles', auditProfiles);
+  const staffReply = await DB.Support.reply(ticket.id, 'Please try a smaller PDF; the limit is 25 MB.');
+  check('the owner can reply', !!staffReply.id && staffReply.is_staff === true);
+  check('a staff reply moves the ticket to answered',
+    (await DB.Support.list()).find((row) => row.id === ticket.id).status === 'answered');
+
+  await DB.Auth.signIn(freelancers[0]._email, password);
+  check('the member is told about the reply',
+    (await DB.Notifications.list()).some((n) => n.type === 'support' && /replied/.test(n.title)));
+  const memberReply = await DB.Support.reply(ticket.id, 'The smaller file worked, thank you.');
+  check('a member reply reopens the ticket and is not staff',
+    memberReply.is_staff === false &&
+    (await DB.Support.list()).find((row) => row.id === ticket.id).status === 'open');
+  await DB.Support.close(ticket.id);
+  check('the member can close their own ticket',
+    (await DB.Support.list()).find((row) => row.id === ticket.id).status === 'closed');
+  check('a closed ticket refuses another reply',
+    await refuse(() => DB.Support.reply(ticket.id, 'One more thing after closing.')) !== null);
+
+  // --- payment ledger (record only) ---------------------------------------
+  check('a member cannot record a payment',
+    await refuse(() => DB.Payments.record({ contractId: hourlyContractId, amount: 1000, method: 'upi' })) !== null);
+
+  await DB.Auth.signIn('owner.audit@example.com', password);
+  const payment = await DB.Payments.record({
+    contractId: hourlyContractId, amount: 1000, method: 'upi', reference: 'UPI-8891'
+  });
+  check('the owner can record a payment', !!payment.id && payment.status === 'recorded');
+  check('the ledger stores the 2% fee and the net amount',
+    payment.platform_fee === 20 && payment.net_amount === 980);
+  check('the parties come from the contract',
+    payment.client_id === client.id && payment.freelancer_id === freelancers[0].id);
+  check('a zero amount is refused',
+    await refuse(() => DB.Payments.record({ contractId: hourlyContractId, amount: 0, method: 'upi' })) !== null);
+  check('an unknown method is refused',
+    await refuse(() => DB.Payments.record({ contractId: hourlyContractId, amount: 100, method: 'crypto' })) !== null);
+
+  await DB.Auth.signIn(client._email, password);
+  check('the client reads their own payment',
+    (await DB.Payments.list()).some((row) => row.id === payment.id));
+  await DB.Auth.signIn(freelancers[1]._email, password);
+  check('a stranger reads no payment',
+    (await DB.Payments.list()).every((row) => row.id !== payment.id));
+  await DB.Auth.signIn(freelancers[0]._email, password);
+  check('the freelancer is told a payment was recorded',
+    (await DB.Notifications.list()).some((n) => n.type === 'payment'));
+
   await DB.Auth.signOut();
   check('a signed-out visitor sees no hours',
     (await DB.Timesheets.list(hourlyContractId)).length === 0);

@@ -108,6 +108,8 @@
         <button class="tab" data-tab="verification">Verification</button>
         <button class="tab" data-tab="disputes">Disputes</button>
         <button class="tab" data-tab="reports">Reports</button>
+        <button class="tab" data-tab="support">Support</button>
+        <button class="tab" data-tab="payments">Payments</button>
     </div>
 
     <div class="toolbar">
@@ -131,10 +133,12 @@
 let client = null;
 let me = null;
 let tab = 'enquiries';
-let cache = { people: [], jobs: [], proposals: [], contracts: [], enquiries: [], verification: [], disputes: [], reports: [] };
+let cache = { people: [], jobs: [], proposals: [], contracts: [], enquiries: [], verification: [], disputes: [], reports: [], support: [], payments: [] };
+let adminThread = null;
 
 const esc = v => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const money = v => { const n = Number(v); return isFinite(n) && n > 0 ? '$' + n.toLocaleString('en-US', {maximumFractionDigits: 0}) : '—'; };
+const inr = v => '₹' + Number(v || 0).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const date = v => v ? new Date(v).toLocaleDateString('en-GB', {day:'2-digit', month:'short', year:'numeric'}) : '—';
 const pill = v => `<span class="pill ${esc(v)}">${esc(v)}</span>`;
 
@@ -266,7 +270,33 @@ async function loadAll(){
         }
     })();
 
-    const [overview, people, jobs, proposals, contracts, enquiries, verification, disputes, reports] = await Promise.all([
+    const supportTask = (async () => {
+        try {
+            if (!window.GahonshDB?.Support?.list) return [];
+            return await window.GahonshDB.Support.list();
+        } catch (e) {
+            if (/PGRST205|could not find the table|PGRST202/i.test(String(e.message || e))) {
+                gaps.push('support tickets');
+            }
+            console.warn(e.message);
+            return [];
+        }
+    })();
+
+    const paymentsTask = (async () => {
+        try {
+            if (!window.GahonshDB?.Payments?.list) return [];
+            return await window.GahonshDB.Payments.list();
+        } catch (e) {
+            if (/PGRST205|could not find the table|PGRST202/i.test(String(e.message || e))) {
+                gaps.push('the payment ledger');
+            }
+            console.warn(e.message);
+            return [];
+        }
+    })();
+
+    const [overview, people, jobs, proposals, contracts, enquiries, verification, disputes, reports, support, payments] = await Promise.all([
         overviewTask,
         q(async () => {
             const full = await client.rpc('admin_profiles');
@@ -285,10 +315,12 @@ async function loadAll(){
         q(() => client.from('contact_messages').select('*').order('created_at', {ascending:false}).limit(300)),
         verificationTask,
         disputesTask,
-        reportsTask
+        reportsTask,
+        supportTask,
+        paymentsTask
     ]);
 
-    cache = { people, jobs, proposals, contracts, enquiries, verification, disputes, reports };
+    cache = { people, jobs, proposals, contracts, enquiries, verification, disputes, reports, support, payments };
     showDeployWarning(gaps);
     renderKpis(overview || {});
     renderTable();
@@ -460,6 +492,86 @@ function renderTable(){
             : `<div class="empty">No contracts yet.</div>`;
     }
 
+    if(tab === 'support'){
+        if(adminThread){
+            const t = adminThread.ticket;
+            rows = `<button class="btn btn-sm" data-action="support-back">← Back to queue</button>
+                <h3 style="margin:14px 0 4px">${esc(t.subject)}</h3>
+                <p class="muted" style="margin:0 0 12px">${esc(t.category)} · ${esc(t.status)}</p>
+                <div>${adminThread.messages.map(m => `
+                    <div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px">
+                        <div class="muted" style="font-size:.75rem">${m.is_staff ? 'Support' : esc((cache.people.find(p => p.id === m.sender_id) || {}).full_name || 'Member')} · ${date(m.created_at)}</div>
+                        <p style="margin:6px 0 0;white-space:pre-wrap">${esc(m.body)}</p>
+                    </div>`).join('')}</div>
+                ${t.status === 'closed'
+                    ? '<p class="muted">This ticket is closed.</p>'
+                    : `<form id="supportAdminReply" style="margin-top:14px">
+                        <label for="supportAdminBody" style="font-size:.8rem;color:var(--slate)">Reply to the member</label>
+                        <textarea id="supportAdminBody" name="body" rows="4" maxlength="4000" required style="width:100%;margin:6px 0 10px;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--text)"></textarea>
+                        <button class="btn btn-sm" type="submit">Send reply</button>
+                        <button class="btn btn-sm" type="button" data-action="support-close" data-id="${esc(t.id)}">Close ticket</button>
+                    </form>`}`;
+        } else {
+            const list = cache.support;
+            rows = list.length ? `<table><thead><tr><th>Member</th><th>Subject</th><th>Category</th><th>Status</th><th>Last message</th><th></th></tr></thead><tbody>` +
+                list.map(t => `<tr>
+                    <td>${esc((cache.people.find(p => p.id === t.user_id) || {}).full_name || 'Member')}</td>
+                    <td><strong>${esc(t.subject)}</strong></td>
+                    <td>${esc(t.category)}</td>
+                    <td>${pill(t.status)}</td>
+                    <td>${date(t.last_message_at)}</td>
+                    <td><button class="btn btn-sm" data-action="support-open" data-id="${esc(t.id)}">Open thread</button></td>
+                </tr>`).join('') + '</tbody></table>'
+                : `<div class="empty">No support tickets yet. A member opens one from the portal's Support tab.</div>`;
+        }
+    }
+
+    if(tab === 'payments'){
+        const list = cache.payments;
+        const openContracts = cache.contracts.filter(c => c.status === 'active' || c.status === 'completed');
+        const form = `<form id="paymentForm" style="background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:16px">
+            <p style="margin:0 0 4px;font-weight:600">Record a payment</p>
+            <p class="muted" style="margin:0 0 12px;font-size:.8rem">This is a record of a payment that happened outside Gahonsh. No money moves and no card data is stored.</p>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px">
+                <label for="payContract" style="font-size:.78rem;color:var(--slate)">Contract
+                    <select id="payContract" name="contractId" required style="width:100%;margin-top:4px;padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)">
+                        <option value="">Choose a contract</option>
+                        ${openContracts.map(c => `<option value="${esc(c.id)}">${esc((cache.jobs.find(j => j.id === c.job_id) || {}).title || c.id)} — ${inr(c.agreed_amount)}</option>`).join('')}
+                    </select>
+                </label>
+                <label for="payAmount" style="font-size:.78rem;color:var(--slate)">Amount (INR)
+                    <input id="payAmount" name="amount" type="number" min="1" step="0.01" required style="width:100%;margin-top:4px;padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)">
+                </label>
+                <label for="payMethod" style="font-size:.78rem;color:var(--slate)">Method
+                    <select id="payMethod" name="method" style="width:100%;margin-top:4px;padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)">
+                        <option value="upi">UPI</option>
+                        <option value="bank_transfer">Bank transfer</option>
+                        <option value="card">Card</option>
+                        <option value="other">Other</option>
+                    </select>
+                </label>
+                <label for="payReference" style="font-size:.78rem;color:var(--slate)">Reference
+                    <input id="payReference" name="reference" maxlength="120" style="width:100%;margin-top:4px;padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)">
+                </label>
+            </div>
+            <button class="btn btn-sm" type="submit" style="margin-top:12px">Record payment</button>
+        </form>`;
+        rows = form + (list.length ? `<table><thead><tr><th>Project</th><th>Amount</th><th>Fee (2%)</th><th>Freelancer net</th><th>Method</th><th>Reference</th><th>Recorded</th></tr></thead><tbody>` +
+            list.map(p => {
+                const job = cache.jobs.find(j => j.id === ((cache.contracts.find(c => c.id === p.contract_id) || {}).job_id || '')) || {};
+                return `<tr>
+                    <td><strong>${esc(job.title || 'Contract')}</strong></td>
+                    <td>${inr(p.amount)}</td>
+                    <td>${inr(p.platform_fee)}</td>
+                    <td>${inr(p.net_amount)}</td>
+                    <td>${esc(p.method)}</td>
+                    <td>${esc(p.reference || '—')}</td>
+                    <td>${date(p.created_at)}</td>
+                </tr>`;
+            }).join('') + '</tbody></table>'
+            : `<div class="empty">No payments recorded yet. The ledger stays empty until the owner records one.</div>`);
+    }
+
     if(tab === 'enquiries'){
         let list = cache.enquiries;
         if(term) list = list.filter(m => (m.name||'').toLowerCase().includes(term) || (m.email||'').toLowerCase().includes(term) || (m.message||'').toLowerCase().includes(term));
@@ -490,6 +602,67 @@ document.getElementById('tableArea').addEventListener('click', (e) => {
     else if(btn.dataset.action === 'verify-reject') decideVerification(id, false);
     else if(btn.dataset.action === 'resolve-dispute') resolveDispute(id);
     else if(btn.dataset.action === 'report-status') setReportStatus(id, btn.dataset.value);
+    else if(btn.dataset.action === 'support-open') openSupportThread(id);
+    else if(btn.dataset.action === 'support-back') { adminThread = null; renderTable(); }
+    else if(btn.dataset.action === 'support-close') closeSupportTicket(id);
+});
+
+async function openSupportThread(id){
+    const ticket = cache.support.find(t => t.id === id);
+    if(!ticket) return;
+    adminThread = { ticket, messages: [] };
+    renderTable();
+    try{
+        adminThread.messages = await window.GahonshDB.Support.messages(id);
+    }catch(err){
+        alert(err.message || 'The thread could not be loaded.');
+    }
+    renderTable();
+}
+
+async function closeSupportTicket(id){
+    if(!confirm('Close this ticket?')) return;
+    try{
+        await window.GahonshDB.Support.close(id);
+    }catch(err){
+        alert(err.message || 'The ticket could not be closed.');
+        return;
+    }
+    adminThread = null;
+    await loadAll();
+}
+
+document.getElementById('tableArea').addEventListener('submit', async (e) => {
+    if(e.target.id === 'supportAdminReply'){
+        e.preventDefault();
+        const body = document.getElementById('supportAdminBody').value;
+        try{
+            await window.GahonshDB.Support.reply(adminThread.ticket.id, body);
+            adminThread.messages = await window.GahonshDB.Support.messages(adminThread.ticket.id);
+            adminThread.ticket = (await window.GahonshDB.Support.list()).find(t => t.id === adminThread.ticket.id) || adminThread.ticket;
+            await loadAll();
+            adminThread = { ticket: cache.support.find(t => t.id === adminThread.ticket.id) || adminThread.ticket, messages: adminThread.messages };
+            renderTable();
+        }catch(err){
+            alert(err.message || 'The reply could not be sent.');
+        }
+    }
+
+    if(e.target.id === 'paymentForm'){
+        e.preventDefault();
+        const data = new FormData(e.target);
+        try{
+            await window.GahonshDB.Payments.record({
+                contractId: data.get('contractId'),
+                amount: data.get('amount'),
+                method: data.get('method'),
+                reference: data.get('reference') || null
+            });
+            await loadAll();
+        }catch(err){
+            alert(err.message || 'The payment could not be recorded.');
+        }
+    }
 });
 
 async function resolveDispute(id){

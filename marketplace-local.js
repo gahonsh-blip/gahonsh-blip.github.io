@@ -2830,6 +2830,208 @@
      * immediately on page load could read an empty table before the seed
      * promise has written it.
      */
+    // ------------------------------------------------------------------
+    // Support tickets. Writes go through this service, never through a raw
+    // table write, so a member cannot post as staff or open a thread for
+    // someone else. The live schema enforces the same rules in the RPCs.
+    // ------------------------------------------------------------------
+    const SUPPORT_CATEGORIES = ['General', 'Account', 'Payments', 'Projects', 'Verification', 'Report a problem'];
+
+    function supportTicketFor(ticketId, profile) {
+        const ticket = readTable('support_tickets').find((t) => t.id === ticketId);
+        if (!ticket) return null;
+        if (ticket.user_id !== profile.id && profile.role !== 'admin') return null;
+        return ticket;
+    }
+
+    const Support = {
+        async list() {
+            const profile = currentUserRecord();
+            if (!profile) return [];
+            return readTable('support_tickets')
+                .filter((t) => t.user_id === profile.id || profile.role === 'admin')
+                .sort((a, b) => new Date(b.last_message_at) - new Date(a.last_message_at))
+                .map(clone);
+        },
+
+        async messages(ticketId) {
+            const profile = currentUserRecord();
+            if (!profile) return [];
+            if (!supportTicketFor(ticketId, profile)) return [];
+            return readTable('support_messages')
+                .filter((m) => m.ticket_id === ticketId)
+                .sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
+                .map(clone);
+        },
+
+        async open({ subject, category = 'General', body } = {}) {
+            const profile = requireUser('Please sign in to contact support.');
+            const cleanSubject = String(subject == null ? '' : subject).trim();
+            const cleanBody = String(body == null ? '' : body).trim();
+            const cleanCategory = String(category == null ? '' : category).trim() || 'General';
+            if (cleanSubject.length < 5 || cleanSubject.length > 140) {
+                throw new Error('A subject must be 5 to 140 characters.');
+            }
+            if (cleanCategory.length > 40) {
+                throw new Error('A category can be at most 40 characters.');
+            }
+            if (cleanBody.length < 10 || cleanBody.length > 4000) {
+                throw new Error('A message must be 10 to 4000 characters.');
+            }
+
+            const ticket = {
+                id: newId('ticket'),
+                user_id: profile.id,
+                subject: cleanSubject,
+                category: cleanCategory,
+                status: 'open',
+                last_message_at: nowIso(),
+                created_at: nowIso(),
+                updated_at: nowIso()
+            };
+            const rows = readTable('support_tickets');
+            rows.push(ticket);
+            writeTable('support_tickets', rows);
+
+            const messages = readTable('support_messages');
+            messages.push({
+                id: newId('support-message'),
+                ticket_id: ticket.id,
+                sender_id: profile.id,
+                body: cleanBody,
+                is_staff: profile.role === 'admin',
+                created_at: nowIso()
+            });
+            writeTable('support_messages', messages);
+
+            readTable('profiles')
+                .filter((row) => row.role === 'admin')
+                .forEach((admin) => pushNotification(
+                    admin.id, 'support', 'New support ticket', cleanSubject,
+                    'marketplace-dashboard.html#support'));
+
+            return clone(ticket);
+        },
+
+        async reply(ticketId, body) {
+            const profile = requireUser('Please sign in to reply.');
+            const ticket = supportTicketFor(ticketId, profile);
+            if (!ticket) throw new Error('Support ticket not found.');
+            if (ticket.status === 'closed') {
+                throw new Error('This ticket is closed. Open a new one instead.');
+            }
+            const cleanBody = String(body == null ? '' : body).trim();
+            if (cleanBody.length < 1 || cleanBody.length > 4000) {
+                throw new Error('A message must be 1 to 4000 characters.');
+            }
+            const isStaff = profile.role === 'admin';
+
+            const messages = readTable('support_messages');
+            const message = {
+                id: newId('support-message'),
+                ticket_id: ticketId,
+                sender_id: profile.id,
+                body: cleanBody,
+                is_staff: isStaff,
+                created_at: nowIso()
+            };
+            messages.push(message);
+            writeTable('support_messages', messages);
+
+            const rows = readTable('support_tickets');
+            const index = rows.findIndex((row) => row.id === ticketId);
+            rows[index] = Object.assign({}, rows[index], {
+                status: isStaff ? 'answered' : 'open',
+                last_message_at: nowIso(),
+                updated_at: nowIso()
+            });
+            writeTable('support_tickets', rows);
+
+            if (isStaff) {
+                pushNotification(ticket.user_id, 'support', 'Support replied to your ticket',
+                    ticket.subject, 'marketplace-dashboard.html#support');
+            }
+
+            return clone(message);
+        },
+
+        async close(ticketId) {
+            const profile = requireUser('Please sign in.');
+            const ticket = supportTicketFor(ticketId, profile);
+            if (!ticket) throw new Error('Support ticket not found.');
+            const rows = readTable('support_tickets');
+            const index = rows.findIndex((row) => row.id === ticketId);
+            rows[index] = Object.assign({}, rows[index], { status: 'closed', updated_at: nowIso() });
+            writeTable('support_tickets', rows);
+            return true;
+        }
+    };
+
+    // ------------------------------------------------------------------
+    // Payment ledger. Record-only: the owner confirms a payment that happened
+    // outside the platform. The fee is computed here with the same 2% the SQL
+    // function uses; no money moves and no card data is stored.
+    // ------------------------------------------------------------------
+    const PAYMENT_METHODS = ['upi', 'bank_transfer', 'card', 'other'];
+
+    const Payments = {
+        async list() {
+            const profile = currentUserRecord();
+            if (!profile) return [];
+            return readTable('payment_transactions')
+                .filter((row) => profile.role === 'admin'
+                    || row.client_id === profile.id || row.freelancer_id === profile.id)
+                .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+                .map(clone);
+        },
+
+        async record({ contractId, amount, method, reference = null, note = null } = {}) {
+            const profile = requireUser('Please sign in.');
+            if (profile.role !== 'admin') {
+                throw new Error('Only the owner can record a payment.');
+            }
+            const contract = readTable('contracts').find((row) => row.id === contractId);
+            if (!contract) throw new Error('Contract not found.');
+            if (contract.status !== 'active' && contract.status !== 'completed') {
+                throw new Error('Only an active or completed contract can carry a payment record.');
+            }
+            const value = Math.round(Number(amount) * 100) / 100;
+            if (!Number.isFinite(value) || value <= 0 || value > 10000000) {
+                throw new Error('A payment amount must be between 0 and 10,000,000.');
+            }
+            if (!PAYMENT_METHODS.includes(method)) {
+                throw new Error('Choose a payment method: upi, bank_transfer, card or other.');
+            }
+            const fee = Math.round(value * 0.02 * 100) / 100;
+            const row = {
+                id: newId('payment'),
+                contract_id: contractId,
+                client_id: contract.client_id,
+                freelancer_id: contract.freelancer_id,
+                recorded_by: profile.id,
+                amount: value,
+                platform_fee: fee,
+                net_amount: Math.round((value - fee) * 100) / 100,
+                currency: 'INR',
+                method,
+                reference: reference ? String(reference).trim().slice(0, 120) || null : null,
+                note: note ? String(note).trim().slice(0, 500) || null : null,
+                status: 'recorded',
+                created_at: nowIso()
+            };
+            const rows = readTable('payment_transactions');
+            rows.push(row);
+            writeTable('payment_transactions', rows);
+
+            pushNotification(contract.freelancer_id, 'payment',
+                'A payment was recorded on your contract',
+                'The owner recorded a payment. This is a record, not a payout.',
+                'marketplace-dashboard.html#contracts');
+
+            return clone(row);
+        }
+    };
+
     function readyAware(service) {
         const wrapped = {};
         Object.keys(service).forEach(function (name) {
@@ -2862,6 +3064,8 @@
         Notifications: readyAware(Notifications),
         Verification: readyAware(Verification),
         Timesheets: readyAware(Timesheets),
+        Support: readyAware(Support),
+        Payments: readyAware(Payments),
         ready: () => _ready,
         // Test/demo helpers
         _demoPassword: DEMO_PASSWORD,
@@ -2870,7 +3074,8 @@
                 'contract_milestones', 'reviews', 'saved_jobs', 'saved_talent',
                 'invitations', 'service_packages', 'notifications', 'messages',
                 'verification_requests', 'contract_timesheets', 'disputes',
-                'job_reports'].forEach((t) => {
+                'job_reports', 'support_tickets', 'support_messages',
+                'payment_transactions'].forEach((t) => {
                 try { localStorage.removeItem(PREFIX + t); } catch (e) { /* ignore */ }
             });
             writeSession(null);
