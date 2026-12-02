@@ -358,6 +358,8 @@
         if (readTable('invitations').length === 0) writeTable('invitations', []);
         if (readTable('notifications').length === 0) writeTable('notifications', []);
         if (readTable('service_packages').length === 0) writeTable('service_packages', seedPackages());
+        if (readTable('disputes').length === 0) writeTable('disputes', []);
+        if (readTable('job_reports').length === 0) writeTable('job_reports', []);
     }
 
     // ------------------------------------------------------------------
@@ -1279,12 +1281,33 @@
         },
 
         async raiseDispute(contractId) {
+            // Legacy no-reason entry point. Delegate so the contract never sits
+            // disputed with no case for an admin to resolve.
+            await Disputes.open(contractId, 'Dispute opened from the contract card.');
+            const contracts = readTable('contracts');
+            return decorateContract(contracts.find((c) => c.id === contractId));
+        }
+    };
+
+    // ------------------------------------------------------------------
+    // Disputes and job reports (mirrors disputes / job_reports, the
+    // open_contract_dispute / resolve_dispute RPCs and trg_dispute_notify).
+    // Both are written records: no money moves.
+    // ------------------------------------------------------------------
+    const DISPUTE_OUTCOMES = ['resolved_client', 'resolved_freelancer', 'split', 'withdrawn'];
+
+    const Disputes = {
+        async open(contractId, reason) {
             const profile = requireUser('Please sign in to raise a dispute.');
+            const clean = String(reason || '').trim();
+            if (clean.length < 20) throw new Error('Describe the problem in at least 20 characters.');
+            if (clean.length > 4000) throw new Error('Keep the description under 4000 characters.');
+
             const contracts = readTable('contracts');
             const index = contracts.findIndex((c) => c.id === contractId);
             if (index < 0) throw new Error('Contract not found.');
             const contract = contracts[index];
-            // Mirrors raise_contract_dispute(): the two parties, or an admin.
+            // Mirrors open_contract_dispute(): the two parties, or an admin.
             if (contract.client_id !== profile.id && contract.freelancer_id !== profile.id
                 && profile.role !== 'admin') {
                 throw new Error('Only the client or the freelancer can dispute this contract.');
@@ -1293,11 +1316,194 @@
                 throw new Error('Only active contracts can be disputed.');
             }
 
+            const disputes = readTable('disputes');
+            // Mirrors disputes_one_open_idx: one open case per contract.
+            if (disputes.some((d) => d.contract_id === contractId
+                && (d.status === 'open' || d.status === 'under_review'))) {
+                throw new Error('This contract already has an open dispute.');
+            }
+
             const now = nowIso();
+            const dispute = {
+                id: newId('dispute'),
+                contract_id: contractId,
+                opened_by: profile.id,
+                reason: clean,
+                status: 'open',
+                resolution_note: null,
+                resolved_by: null,
+                resolved_at: null,
+                created_at: now,
+                updated_at: now
+            };
+            disputes.push(dispute);
+            writeTable('disputes', disputes);
+
             // The job stays in_progress: the engagement is under review, not over.
             contracts[index] = Object.assign({}, contract, { status: 'disputed', updated_at: now });
             writeTable('contracts', contracts);
-            return decorateContract(contracts[index]);
+
+            const other = contract.client_id === profile.id ? contract.freelancer_id : contract.client_id;
+            const job = readTable('jobs').find((j) => j.id === contract.job_id);
+            pushNotification(
+                other,
+                'dispute',
+                'A dispute was raised on "' + (job ? job.title : 'your contract') + '"',
+                'The case is on the contract card. Gahonsh acknowledges it within 2 business days.',
+                'marketplace-dashboard.html#contracts'
+            );
+
+            return dispute.id;
+        },
+
+        async listForContract(contractId) {
+            const profile = currentUserRecord();
+            if (!profile) return [];
+            const contract = readTable('contracts').find((c) => c.id === contractId);
+            if (!contract) return [];
+            // Mirrors disputes_party_read: the parties or an admin only.
+            if (contract.client_id !== profile.id && contract.freelancer_id !== profile.id
+                && profile.role !== 'admin') {
+                return [];
+            }
+            return readTable('disputes')
+                .filter((d) => d.contract_id === contractId)
+                .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+        },
+
+        async listOpen() {
+            const profile = currentUserRecord();
+            if (!profile || profile.role !== 'admin') return [];
+            const contracts = readTable('contracts');
+            return readTable('disputes')
+                .filter((d) => d.status === 'open' || d.status === 'under_review')
+                .sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
+                .map((d) => Object.assign({}, d, {
+                    contract: contracts.find((c) => c.id === d.contract_id) || null,
+                    opener: findProfile(d.opened_by)
+                }));
+        },
+
+        async resolve(disputeId, outcome, note) {
+            const profile = requireUser('Please sign in to resolve a dispute.');
+            if (profile.role !== 'admin') throw new Error('Only an admin can resolve a dispute.');
+            if (!DISPUTE_OUTCOMES.includes(outcome)) throw new Error('Unknown dispute outcome.');
+
+            const clean = String(note || '').trim();
+            if (outcome !== 'withdrawn' && clean.length < 10) {
+                throw new Error('Write a resolution note of at least 10 characters.');
+            }
+
+            const disputes = readTable('disputes');
+            const index = disputes.findIndex((d) => d.id === disputeId);
+            if (index < 0) throw new Error('Dispute not found.');
+            const dispute = disputes[index];
+            if (!['open', 'under_review'].includes(dispute.status)) {
+                throw new Error('This dispute is already closed.');
+            }
+
+            const now = nowIso();
+            disputes[index] = Object.assign({}, dispute, {
+                status: outcome,
+                resolution_note: clean || null,
+                resolved_by: profile.id,
+                resolved_at: now,
+                updated_at: now
+            });
+            writeTable('disputes', disputes);
+
+            const contracts = readTable('contracts');
+            const cIndex = contracts.findIndex((c) => c.id === dispute.contract_id);
+            if (cIndex >= 0 && contracts[cIndex].status === 'disputed') {
+                const nextStatus = outcome === 'withdrawn' ? 'active' : 'cancelled';
+                contracts[cIndex] = Object.assign({}, contracts[cIndex], {
+                    status: nextStatus,
+                    updated_at: now
+                });
+                writeTable('contracts', contracts);
+            }
+
+            const contract = contracts.find((c) => c.id === dispute.contract_id);
+            if (contract) {
+                const title = 'Dispute ' + String(outcome).replace(/_/g, ' ');
+                [contract.client_id, contract.freelancer_id].forEach((userId) => {
+                    pushNotification(
+                        userId,
+                        'dispute',
+                        title,
+                        clean || 'The case was updated.',
+                        'marketplace-dashboard.html#contracts'
+                    );
+                });
+            }
+
+            return disputeId;
+        }
+    };
+
+    const REPORT_STATUSES = ['open', 'reviewed', 'removed', 'dismissed'];
+
+    const Reports = {
+        async create({ jobId, reason, email = null } = {}) {
+            if (!jobId) throw new Error('A project is required.');
+            const clean = String(reason || '').trim();
+            if (clean.length < 10) throw new Error('Describe the problem in at least 10 characters.');
+            if (clean.length > 2000) throw new Error('Keep the report under 2000 characters.');
+
+            const address = String(email || '').trim();
+            if (address && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address)) {
+                throw new Error('That email address does not look right.');
+            }
+            if (!readTable('jobs').some((j) => j.id === jobId)) throw new Error('Job not found.');
+
+            const profile = currentUserRecord();
+            const now = nowIso();
+            const reports = readTable('job_reports');
+            reports.push({
+                id: newId('report'),
+                job_id: jobId,
+                reporter_id: profile ? profile.id : null,
+                reporter_email: address || null,
+                reason: clean,
+                status: 'open',
+                reviewed_by: null,
+                reviewed_at: null,
+                created_at: now,
+                updated_at: now
+            });
+            writeTable('job_reports', reports);
+            return true;
+        },
+
+        async list() {
+            const profile = currentUserRecord();
+            if (!profile || profile.role !== 'admin') return [];
+            const jobs = readTable('jobs');
+            return readTable('job_reports')
+                .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+                .map((r) => Object.assign({}, r, {
+                    job: jobs.find((j) => j.id === r.job_id) || null
+                }));
+        },
+
+        async setStatus(reportId, status) {
+            const profile = requireUser('Please sign in.');
+            if (profile.role !== 'admin') throw new Error('Only an admin can review a report.');
+            if (!REPORT_STATUSES.includes(status)) throw new Error('Unknown report status.');
+
+            const reports = readTable('job_reports');
+            const index = reports.findIndex((r) => r.id === reportId);
+            if (index < 0) throw new Error('Report not found.');
+
+            const now = nowIso();
+            reports[index] = Object.assign({}, reports[index], {
+                status,
+                reviewed_by: profile.id,
+                reviewed_at: now,
+                updated_at: now
+            });
+            writeTable('job_reports', reports);
+            return true;
         }
     };
 
@@ -2539,6 +2745,8 @@
         Jobs: readyAware(Jobs),
         Proposals: readyAware(Proposals),
         Contracts: readyAware(Contracts),
+        Disputes: readyAware(Disputes),
+        Reports: readyAware(Reports),
         Records: readyAware(Records),
         Files: readyAware(Files),
         Milestones: readyAware(Milestones),
@@ -2558,7 +2766,8 @@
             ['profiles', 'jobs', 'proposals', 'contracts', 'file_transfers',
                 'contract_milestones', 'reviews', 'saved_jobs', 'saved_talent',
                 'invitations', 'service_packages', 'notifications', 'messages',
-                'verification_requests', 'contract_timesheets'].forEach((t) => {
+                'verification_requests', 'contract_timesheets', 'disputes',
+                'job_reports'].forEach((t) => {
                 try { localStorage.removeItem(PREFIX + t); } catch (e) { /* ignore */ }
             });
             writeSession(null);

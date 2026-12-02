@@ -37,6 +37,17 @@
     var id = jobId();
     var email = (window.GAHONSH_USER_EMAIL || '').trim();
     if (kind === 'job-report') {
+      // The marketplace service validates the report and writes the same row
+      // the admin Reports tab reads. It also works on the offline engine, so a
+      // report is never lost just because the live project is unreachable.
+      if (window.GahonshDB && window.GahonshDB.Reports && typeof window.GahonshDB.Reports.create === 'function') {
+        try {
+          await window.GahonshDB.Reports.create({ jobId: id, reason: reason, email: email || null });
+          return { ok: true, via: 'job_reports' };
+        } catch (err) {
+          console.warn('[GahonshReport] job_reports write failed:', err && err.message);
+        }
+      }
       var direct = await post('job_reports', { job_id: id, reason: reason, reporter_email: email || null });
       if (direct.ok) return { ok: true, via: 'job_reports' };
     }

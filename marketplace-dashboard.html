@@ -590,8 +590,8 @@
     <script src="script.js"></script>
     <script src="theme.js"></script>
     <script src="supabase-config.js?v=8"></script>
-    <script src="marketplace-local.js?v=11"></script>
-    <script src="supabase-client.js?v=11"></script>
+    <script src="marketplace-local.js?v=12"></script>
+    <script src="supabase-client.js?v=12"></script>
     <script src="auth.js"></script>
     <script src="records.js?v=6"></script>
     <script src="assets/js/file-transfer.js?v=7"></script>
@@ -1078,6 +1078,7 @@
                     </div>
                     <div class="ms-host" data-milestones-for="${escapeHtml(c.id)}"></div>
                     ${c.job?.job_type === 'hourly' ? `<div class="ms-host" data-timesheets-for="${escapeHtml(c.id)}"></div>` : ''}
+                    ${c.status === 'disputed' ? `<div class="dispute-host" data-dispute-for="${escapeHtml(c.id)}"></div>` : ''}
                     <div class="gft-host" data-job-id="${safeId}" data-can-upload="${(c.status === 'active' || isClient) ? '1' : '0'}"></div>
                 </div>
             `;
@@ -1085,6 +1086,38 @@
             mountContractTransfers();
             mountContractMilestones(contracts);
             mountContractTimesheets(contracts);
+            mountContractDisputes(contracts);
+        }
+
+        // A disputed contract shows the written case and the admin outcome.
+        // The reason is a member's own text, so it is escaped before it becomes
+        // markup; a missing record is a message, never an empty box.
+        async function mountContractDisputes(contracts) {
+            if (!window.isMarketplaceReady()) return;
+            const disputed = (contracts || []).filter((c) => c.status === 'disputed');
+            for (const contract of disputed) {
+                const host = document.querySelector(`[data-dispute-for="${contract.id}"]`);
+                if (!host) continue;
+                try {
+                    const rows = await window.GahonshDB.Disputes.listForContract(contract.id);
+                    if (!rows.length) {
+                        host.innerHTML = '<p style="font-size:0.85rem;color:var(--text-slate);margin-top:10px;">This contract is under review. No written case is stored yet; use Raise a dispute to add one.</p>';
+                        continue;
+                    }
+                    host.innerHTML = rows.map((d) => `
+                        <div style="border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:10px;">
+                            <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                                <strong style="font-size:0.9rem;">Dispute: ${escapeHtml(String(d.status || '').replace(/_/g, ' '))}</strong>
+                                <span style="font-size:0.78rem;color:var(--text-slate);">${new Date(d.created_at).toLocaleDateString()}</span>
+                            </div>
+                            <p style="font-size:0.85rem;margin:8px 0 0;white-space:pre-wrap;">${escapeHtml(d.reason || '')}</p>
+                            ${d.resolution_note ? `<p style="font-size:0.85rem;margin:8px 0 0;color:var(--accent-cyan);">Outcome: ${escapeHtml(d.resolution_note)}</p>` : ''}
+                        </div>`).join('');
+                } catch (err) {
+                    console.warn('[marketplace-dashboard] disputes failed:', err);
+                    host.innerHTML = '<p style="font-size:0.85rem;color:var(--text-slate);margin-top:10px;">The dispute record could not be loaded.</p>';
+                }
+            }
         }
 
         async function loadRecords() {
@@ -1671,17 +1704,22 @@
 
             const disputeBtn = e.target.closest('[data-dispute-contract]');
             if (disputeBtn) {
-                if (!confirm('Put this contract under review? Both sides keep their access, and Gahonsh asks for each side of the story before giving a written view. See the Dispute, Cancellation & Refund Policy for the timeline.')) return;
+                const reason = prompt('Describe what went wrong (at least 20 characters). Both sides and Gahonsh can read this.');
+                if (reason === null) return;
+                if (reason.trim().length < 20) {
+                    window.GahonshAuthUI.showToast('Describe the problem in at least 20 characters.');
+                    return;
+                }
                 disputeBtn.disabled = true;
                 try {
                     if (!window.isMarketplaceReady()) throw new Error('Marketplace service is unavailable.');
-                    await window.GahonshDB.Contracts.raiseDispute(disputeBtn.dataset.disputeContract);
-                    window.GahonshAuthUI.showToast('Dispute opened. Write to gahonsh@gmail.com with the project link and your evidence.');
+                    await window.GahonshDB.Disputes.open(disputeBtn.dataset.disputeContract, reason);
+                    window.GahonshAuthUI.showToast('Dispute opened. Gahonsh acknowledges it within 2 business days.');
                     await loadContracts();
                 } catch (err) {
-                    console.error('[marketplace-dashboard] raiseDispute failed:', err);
+                    console.error('[marketplace-dashboard] open dispute failed:', err);
                     const message = window.GahonshDB.isBackendNotProvisioned(err)
-                        ? 'The live database is missing raise_contract_dispute. Run docs/marketplace-schema.sql once, then refresh.'
+                        ? 'The live database is missing open_contract_dispute. Run docs/marketplace-schema.sql once, then refresh.'
                         : (err.message || 'please try again.');
                     window.GahonshAuthUI.showToast('Could not open the dispute: ' + message);
                     disputeBtn.disabled = false;

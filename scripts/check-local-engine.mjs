@@ -958,6 +958,123 @@ async function refuse(fn) {
   check('a cancelled contract cannot be disputed',
     await refuse(() => DB.Contracts.raiseDispute(cancelContractId)) !== null);
 
+  // --- dispute records and job reports -----------------------------------
+  // open_contract_dispute() carries the reason; resolve_dispute() is admin-only
+  // and is the only path out of 'disputed'. A report is a public write that
+  // only an admin reads. Neither moves money.
+  await DB.Auth.signIn(recordClient._email, password);
+  const caseJob = await DB.Jobs.createJob({
+    title: 'Dispute record check',
+    description: 'A project used to verify the written dispute record and its outcome.',
+    category: 'Web Engineering',
+    job_type: 'fixed',
+    budget_min: 150,
+    required_skills: ['Testing']
+  });
+  await DB.Auth.signIn(freelancers[0]._email, password);
+  const caseProposal = await DB.Proposals.submitProposal(caseJob.id, 'I can deliver this scope within a week.', 150, 6);
+  await DB.Auth.signIn(recordClient._email, password);
+  const caseContractId = await DB.Contracts.acceptProposalAndHire(caseProposal.id);
+
+  check('a dispute with a short reason is refused',
+    await refuse(() => DB.Disputes.open(caseContractId, 'too short')) !== null);
+
+  await DB.Auth.signIn(freelancers[0]._email, password);
+  const caseId = await DB.Disputes.open(
+    caseContractId,
+    'The delivered files do not match the agreed scope and one page is missing.'
+  );
+  check('a party can open a dispute with a written reason',
+    typeof caseId === 'string' && caseId.startsWith('dispute-'));
+  check('the contract moves to disputed',
+    read(ctx, 'contracts').find((c) => c.id === caseContractId).status === 'disputed');
+  check('the job stays in progress',
+    read(ctx, 'jobs').find((j) => j.id === caseJob.id).status === 'in_progress');
+
+  const caseRows = await DB.Disputes.listForContract(caseContractId);
+  check('both parties can read the written case',
+    caseRows.length === 1 && /do not match/.test(caseRows[0].reason));
+  check('the other party is notified about the case',
+    read(ctx, 'notifications').some((n) => n.user_id === recordClient.id && n.type === 'dispute'));
+
+  await DB.Auth.signIn(freelancers[2]._email, password);
+  check('a stranger cannot read another contract dispute',
+    (await DB.Disputes.listForContract(caseContractId)).length === 0);
+
+  await DB.Auth.signIn(recordClient._email, password);
+  check('a second open case is refused',
+    await refuse(() => DB.Disputes.open(
+      caseContractId,
+      'A second complaint about the same contract is not a new case.'
+    )) !== null);
+  check('a non-admin cannot resolve a dispute',
+    await refuse(() => DB.Disputes.resolve(caseId, 'split', 'A reasonable split of the work.')) !== null);
+
+  // Promote a member the way the provisioning step does, then act as them.
+  write(ctx, 'profiles', read(ctx, 'profiles').map((p) =>
+    p.id === freelancers[2].id ? Object.assign({}, p, { role: 'admin' }) : p));
+  await DB.Auth.signIn(freelancers[2]._email, password);
+  const openCases = await DB.Disputes.listOpen();
+  check('the admin sees the open case', openCases.some((c) => c.id === caseId));
+  check('an admin cannot resolve without a note',
+    await refuse(() => DB.Disputes.resolve(caseId, 'split', '')) !== null);
+
+  const resolvedCase = await DB.Disputes.resolve(caseId, 'split', 'Both sides supplied evidence; the work stops here.');
+  check('an admin can resolve a dispute', resolvedCase === caseId);
+  check('a resolved dispute ends the contract as cancelled',
+    read(ctx, 'contracts').find((c) => c.id === caseContractId).status === 'cancelled');
+  check('a closed dispute cannot be resolved twice',
+    await refuse(() => DB.Disputes.resolve(caseId, 'split', 'Trying to resolve it again.')) !== null);
+
+  // A page cached before the written case existed still calls the no-reason
+  // entry point; it must leave a case behind or the contract cannot be closed.
+  await DB.Auth.signIn(recordClient._email, password);
+  const legacyJob = await DB.Jobs.createJob({
+    title: 'Legacy dispute path',
+    description: 'A project used to verify the no-reason dispute entry point.',
+    category: 'Web Engineering',
+    job_type: 'fixed',
+    budget_min: 120,
+    required_skills: ['Testing']
+  });
+  await DB.Auth.signIn(freelancers[0]._email, password);
+  const legacyProposal = await DB.Proposals.submitProposal(legacyJob.id, 'I can deliver this small scope.', 120, 5);
+  await DB.Auth.signIn(recordClient._email, password);
+  const legacyContractId = await DB.Contracts.acceptProposalAndHire(legacyProposal.id);
+  await DB.Auth.signIn(freelancers[0]._email, password);
+  await DB.Contracts.raiseDispute(legacyContractId);
+  const legacyCases = await DB.Disputes.listForContract(legacyContractId);
+  check('the legacy no-reason call leaves a resolvable case',
+    legacyCases.length === 1 && legacyCases[0].reason.length >= 20);
+
+  // Job reports: anyone may write one; only an admin reads the queue.
+  await DB.Auth.signOut();
+  check('a report needs a reason of at least 10 characters',
+    await refuse(() => DB.Reports.create({ jobId: caseJob.id, reason: 'short' })) !== null);
+  check('a report needs a real project',
+    await refuse(() => DB.Reports.create({
+      jobId: 'job-does-not-exist',
+      reason: 'This project asks for money upfront.'
+    })) !== null);
+  check('a signed-out visitor can report a project',
+    (await DB.Reports.create({
+      jobId: caseJob.id,
+      reason: 'This project asks for an upfront payment before any work.'
+    })) === true);
+
+  await DB.Auth.signIn(recordClient._email, password);
+  check('a non-admin gets an empty report queue', (await DB.Reports.list()).length === 0);
+
+  await DB.Auth.signIn(freelancers[2]._email, password);
+  const reportQueue = await DB.Reports.list();
+  check('the admin sees the report queue', reportQueue.length === 1);
+  check('an admin can mark a report reviewed',
+    (await DB.Reports.setStatus(reportQueue[0].id, 'reviewed')) === true);
+  check('the reviewed status is stored',
+    read(ctx, 'job_reports')[0].status === 'reviewed');
+  check('an unknown report status is refused',
+    await refuse(() => DB.Reports.setStatus(reportQueue[0].id, 'ignored')) !== null);
+
   // ---- Email preference (profile consent flag) ---------------------------
   // The flag decides whether a notification is also emailed. If the offline
   // engine loses it, a member who opted out keeps getting mail on the fallback

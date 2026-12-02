@@ -284,6 +284,90 @@ check('the score mixes completion and rating', score?.success_score === 70, Stri
 check('a member with no history has no score',
     (await one('select success_score from public.worker_ratings where reviewee_id = $1', [other]))?.success_score == null);
 
+// --------------------------------------- 4b. disputes and job reports -----
+// A dispute records the reason and flips the contract; only an admin resolves
+// it. A job report is a public write that only an admin reads.
+const disputeContract = await makeContract('fixed', 900);
+const shortReason = await expectError(() => as(freelancer, () => db.query(
+    'select public.open_contract_dispute($1, $2)', [disputeContract, 'too short'])));
+check('a dispute needs a reason of at least 20 characters',
+    /at least 20/i.test(shortReason || ''), shortReason);
+
+const strangerReason = await expectError(() => as(other, () => db.query(
+    'select public.open_contract_dispute($1, $2)',
+    [disputeContract, 'This is not my contract and I should not be able to open a case.'])));
+check('a stranger cannot dispute another contract',
+    /Only the client or the freelancer/i.test(strangerReason || ''), strangerReason);
+
+const disputeId = (await as(freelancer, () => one(
+    'select public.open_contract_dispute($1, $2) as id',
+    [disputeContract, 'The delivered files do not match the agreed scope and one page is missing.']))).id;
+check('a party can open a written dispute', !!disputeId);
+check('the contract moves to disputed',
+    (await one('select status from public.contracts where id = $1', [disputeContract])).status === 'disputed');
+check('one open case per contract',
+    !!(await expectError(() => as(freelancer, () => db.query(
+        'select public.open_contract_dispute($1, $2)',
+        [disputeContract, 'A second complaint about the same contract is not a new case.'])))));
+check('a member cannot resolve a dispute',
+    /Only an admin/i.test(await expectError(() => as(client, () => db.query(
+        'select public.resolve_dispute($1, $2, $3)',
+        [disputeId, 'split', 'A reasonable split of the work.']))) || ''));
+
+const noResolutionNote = await expectError(() => as(admin, () => db.query(
+    'select public.resolve_dispute($1, $2, null)', [disputeId, 'split'])));
+check('a resolution must carry a note', /resolution note/i.test(noResolutionNote || ''), noResolutionNote);
+
+await as(admin, () => db.query(
+    'select public.resolve_dispute($1, $2, $3)',
+    [disputeId, 'split', 'Both sides supplied evidence; the work stops here.']));
+const closed = await one('select * from public.disputes where id = $1', [disputeId]);
+check('the admin outcome is stored',
+    closed?.status === 'split' && closed?.resolved_by === admin && !!closed?.resolved_at);
+check('a resolved dispute ends the contract as cancelled',
+    (await one('select status from public.contracts where id = $1', [disputeContract])).status === 'cancelled');
+check('a closed dispute cannot be resolved twice',
+    !!(await expectError(() => as(admin, () => db.query(
+        'select public.resolve_dispute($1, $2, $3)',
+        [disputeId, 'split', 'Trying to resolve it again.'])))));
+check('both parties are told about the outcome',
+    (await one(`select count(*)::int c from public.notifications
+                where type = 'dispute' and user_id in ($1, $2)`, [client, freelancer])).c >= 2);
+
+const disputeJob = await one('select job_id from public.contracts where id = $1', [disputeContract]);
+const anonReport = await expectError(() => db.exec(
+    `set role anon; insert into public.job_reports (job_id, reason)
+     values ('${disputeJob.job_id}', 'This project asks for an upfront payment before any work.')`));
+check('a signed-out visitor can report a project', anonReport === null, anonReport || '');
+await db.exec('reset role');
+check('a member cannot read the report queue',
+    (await as(freelancer, () => db.query('select * from public.job_reports'))).rows.length === 0);
+const adminReports = await as(admin, () => db.query('select * from public.job_reports'));
+check('an admin reads the report queue', adminReports.rows.length === 1);
+const reportId = adminReports.rows[0].id;
+await as(admin, () => db.query(
+    `update public.job_reports set status = 'reviewed', reviewed_by = $2, reviewed_at = now() where id = $1`,
+    [reportId, admin]));
+check('an admin can record a report decision',
+    (await one('select status from public.job_reports where id = $1', [reportId])).status === 'reviewed');
+check('a member cannot change a report',
+    await (async () => {
+        await as(freelancer, () => db.query(
+            `update public.job_reports set status = 'removed' where id = $1`, [reportId]));
+        return (await one('select status from public.job_reports where id = $1', [reportId])).status === 'reviewed';
+    })());
+
+// A page cached before the written case existed still calls the no-reason RPC.
+// It must leave a case behind, or the contract can never be resolved.
+const legacyContract = await makeContract('fixed', 700);
+const legacyReturn = (await as(client, () => one(
+    'select public.raise_contract_dispute($1) as id', [legacyContract]))).id;
+check('the legacy no-reason call still disputes the contract',
+    legacyReturn === legacyContract &&
+    (await one('select status from public.contracts where id = $1', [legacyContract])).status === 'disputed');
+check('the legacy call leaves a case an admin can resolve',
+    (await one('select count(*)::int c from public.disputes where contract_id = $1', [legacyContract])).c === 1);
+
 // ------------------------------------------- 5. drift repair (live project) --
 // The live project (evdpmombgymthzqegqwr) had lost `profiles.email` and
 // `profiles.phone_number`, so `admin_profiles` and `admin_overview()` could not
@@ -297,6 +381,11 @@ await db.exec(`
   drop function if exists public.protect_profile_immutable_fields() cascade;
   alter table public.profiles drop column if exists email;
   alter table public.profiles drop column if exists phone_number;
+  alter table public.disputes drop column if exists resolved_by;
+  alter table public.disputes drop column if exists updated_at;
+  alter table public.job_reports drop column if exists reviewed_by;
+  alter table public.job_reports drop column if exists reviewed_at;
+  alter table public.job_reports drop column if exists updated_at;
 `);
 const drifted = await one(`select count(*)::int n from information_schema.columns
     where table_schema = 'public' and table_name = 'profiles'
@@ -311,6 +400,15 @@ const restored = await one(`select count(*)::int n from information_schema.colum
     where table_schema = 'public' and table_name = 'profiles'
       and column_name in ('email', 'phone_number')`);
 check('the schema restores profiles.email and phone_number', restored.n === 2, String(restored.n));
+
+const restoredDispute = await one(`select count(*)::int n from information_schema.columns
+    where table_schema = 'public' and table_name = 'disputes'
+      and column_name in ('resolved_by', 'updated_at')`);
+check('the schema restores the dispute repair columns', restoredDispute.n === 2, String(restoredDispute.n));
+const restoredReports = await one(`select count(*)::int n from information_schema.columns
+    where table_schema = 'public' and table_name = 'job_reports'
+      and column_name in ('reviewed_by', 'reviewed_at', 'updated_at')`);
+check('the schema restores the report repair columns', restoredReports.n === 3, String(restoredReports.n));
 check('admin_profiles is created once the columns exist',
     (await one(`select to_regclass('public.admin_profiles') is not null ok`)).ok === true);
 check('admin_overview() is created once the columns exist',
@@ -348,6 +446,9 @@ for (const fn of [
     'public.decide_verification(uuid, boolean, text)',
     'public.complete_contract(uuid)',
     'public.set_proposal_status(uuid, public.proposal_status)',
+    'public.open_contract_dispute(uuid, text)',
+    'public.resolve_dispute(uuid, text, text)',
+    'public.raise_contract_dispute(uuid)',
 ]) {
     const can = await one(`select has_function_privilege('anon', $1, 'execute') ok`, [fn]);
     check(`anon cannot execute ${fn}`, can.ok === false);
@@ -375,6 +476,8 @@ for (const fn of [
     'public.get_my_record()',
     'public.get_worker_record(uuid)',
     'public.raise_contract_dispute(uuid)',
+    'public.open_contract_dispute(uuid, text)',
+    'public.resolve_dispute(uuid, text, text)',
     'public.set_proposal_status(uuid, public.proposal_status)',
 ]) {
     const can = await one(`select has_function_privilege('authenticated', $1, 'execute') ok`, [fn]);
