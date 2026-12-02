@@ -38,8 +38,10 @@ The production database schema is defined in `docs/marketplace-schema.sql`.
 ### Public Views
 
 - `public_profiles` — Exposes safe, non-sensitive profile information (`id`, `full_name`, `avatar_url`, `role`, `location`, `bio`, `title`, `hourly_rate`, `skills`, `is_verified`, `created_at`) for public marketplace talent discovery, plus resume metadata (`resume_name`, `resume_size_bytes`, `resume_updated_at`, `has_resume`). `email`, `phone_number` and the storage path are never exposed.
-- `admin_profiles` — Owner-only directory (`id`, `full_name`, `email`, `role`, `is_verified`, `location`, `title`, `hourly_rate`, `created_at`). The view is granted to `authenticated`, but its `WHERE public.is_admin()` clause returns zero rows for everyone else, so the admin page can show contact email without granting it to the public roles.
-- `worker_ratings` — Aggregates `reviews` into `reviewee_id`, `avg_rating`, `review_count`, and joins `contracts` for `completed_contracts`, `cancelled_contracts`, `completion_rate`, and `success_score`. The score is 60% completion rate plus 40% rating scaled to 100, and it is `NULL` — not zero — for a member with no finished work and no reviews, so a new profile is never scored as a failure. It runs with the view owner's privileges so anonymous visitors can read the aggregate while the base `reviews` rows stay participant-protected.
+`public_profiles` is the only public view, and it runs with `security_invoker = on`.
+
+- `admin_profiles()` — Owner-only directory **function**, not a view (`id`, `full_name`, `email`, `role`, `is_verified`, `location`, `title`, `hourly_rate`, `created_at`). It is `SECURITY DEFINER` because `email` is not granted to `anon` or `authenticated`; the `IF NOT public.is_admin() THEN RETURN;` gate returns zero rows for everyone else. It is granted to `authenticated` only. The admin page calls it through `.rpc('admin_profiles')`.
+- `worker_ratings` — A **table**, not a view, holding `reviewee_id`, `avg_rating`, `review_count`, `completed_contracts`, `cancelled_contracts`, `completion_rate` and `success_score`. Triggers on `contracts` and `reviews` call `refresh_worker_rating()` for the affected member. The score is 60% completion rate plus 40% rating scaled to 100, and it is `NULL` — not zero — for a member with no finished work and no reviews. A table is used because a definer view bypasses RLS and an invoker view would return nothing to a visitor, since the base rows are participant-only. `anon` holds `SELECT` on the aggregate only.
 
 ---
 

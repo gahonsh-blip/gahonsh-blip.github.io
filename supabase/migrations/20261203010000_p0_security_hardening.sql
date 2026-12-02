@@ -101,27 +101,60 @@ BEGIN
     END IF;
 END $$;
 
--- --------------------------------- 3. no SECURITY DEFINER function runs for anon
+-- --------------------------------- 3. definer functions: revoke, then grant by name
+-- PostgreSQL grants EXECUTE on every function to PUBLIC, and Supabase's default
+-- privileges add anon and authenticated. Granting `authenticated` to every
+-- definer function is not safe: `provision_admin_user()` promotes any id to
+-- admin and is service-role only, so a blanket grant lets a signed-in member
+-- make themselves an owner. Revoke everything, then grant only the calls a page
+-- actually makes.
 DO $$
 DECLARE r record;
 BEGIN
     FOR r IN
-        SELECT p.oid::regprocedure AS sig, p.proname
+        SELECT p.oid::regprocedure AS sig
         FROM pg_proc p
         JOIN pg_namespace n ON n.oid = p.pronamespace
         WHERE n.nspname = 'public'
           AND p.prosecdef
-          -- keep the trigger helpers callable by the engine, not by anon anyway
           AND p.prorettype <> 'trigger'::regtype
+          AND p.proname NOT IN (
+              'is_admin', 'can_access_job_files', 'can_upload_job_files',
+              'get_worker_record', 'get_client_record'
+          )
     LOOP
         EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', r.sig);
         EXECUTE format('REVOKE ALL ON FUNCTION %s FROM anon', r.sig);
-        EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO authenticated', r.sig);
+        EXECUTE format('REVOKE ALL ON FUNCTION %s FROM authenticated', r.sig);
     END LOOP;
 END $$;
 
--- Functions that only ever return the caller's own rows can also serve the
--- service role and admins; nothing is granted back to anon.
+-- Public read surface: these gate their own rows and anon needs them for the
+-- directory, the rating aggregate and the storage policies.
+GRANT EXECUTE ON FUNCTION public.is_admin() TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.can_access_job_files(TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.can_upload_job_files(TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_worker_record(UUID) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_client_record(UUID) TO anon, authenticated;
+
+-- Signed-in member actions.
+GRANT EXECUTE ON FUNCTION public.get_my_record() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.accept_proposal_and_create_contract(UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.set_proposal_status(UUID, proposal_status) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.complete_contract(UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.cancel_contract(UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.raise_contract_dispute(UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.open_contract_dispute(UUID, TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.resolve_dispute(UUID, TEXT, TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_overview() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_profiles() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.decide_verification(UUID, BOOLEAN, TEXT) TO authenticated;
+
+-- Server-side only.
+GRANT EXECUTE ON FUNCTION public.provision_admin_user(UUID) TO service_role;
+GRANT EXECUTE ON FUNCTION public.claim_email_batch(INTEGER) TO service_role;
+GRANT EXECUTE ON FUNCTION public.settle_email(UUID, BOOLEAN, TEXT, TEXT) TO service_role;
+GRANT EXECUTE ON FUNCTION public.notify_user(UUID, TEXT, TEXT, TEXT, TEXT) TO service_role;
 
 COMMIT;
 

@@ -16,7 +16,7 @@
  * Without the package the script says so and exits 0, so `npm test` stays green
  * on a machine that has not installed it.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -375,7 +375,7 @@ check('the legacy call leaves a case an admin can resolve',
 // reproduces that exact state and proves the committed schema repairs it.
 await db.exec('reset role');
 await db.exec(`
-  drop view if exists public.admin_profiles cascade;
+  drop function if exists public.admin_profiles();
   drop function if exists public.admin_overview();
   drop trigger if exists trg_protect_profile_fields on public.profiles;
   drop function if exists public.protect_profile_immutable_fields() cascade;
@@ -409,8 +409,8 @@ const restoredReports = await one(`select count(*)::int n from information_schem
     where table_schema = 'public' and table_name = 'job_reports'
       and column_name in ('reviewed_by', 'reviewed_at', 'updated_at')`);
 check('the schema restores the report repair columns', restoredReports.n === 3, String(restoredReports.n));
-check('admin_profiles is created once the columns exist',
-    (await one(`select to_regclass('public.admin_profiles') is not null ok`)).ok === true);
+check('admin_profiles() is created once the columns exist',
+    (await one(`select to_regprocedure('public.admin_profiles()') is not null ok`)).ok === true);
 check('admin_overview() is created once the columns exist',
     (await one(`select to_regprocedure('public.admin_overview()') is not null ok`)).ok === true);
 const immutability = await one(`select count(*)::int n from pg_trigger
@@ -436,8 +436,8 @@ const invoker = await one(`select coalesce(array_to_string(c.reloptions, ','), '
 check('public_profiles runs as the caller so RLS applies',
     /security_invoker=(on|true)/.test(invoker.opts), invoker.opts);
 
-const adminDef = await one(`select pg_get_viewdef('public.admin_profiles'::regclass, true) def`);
-check('admin_profiles gates its own rows on is_admin()', /is_admin\(\)/.test(adminDef.def));
+const adminDef = await one(`select prosrc def from pg_proc where oid = 'public.admin_profiles()'::regprocedure`);
+check('admin_profiles() gates its own rows on is_admin()', /is_admin\(\)/.test(adminDef.def));
 
 for (const fn of [
     'public.provision_admin_user(uuid)',
@@ -449,9 +449,23 @@ for (const fn of [
     'public.open_contract_dispute(uuid, text)',
     'public.resolve_dispute(uuid, text, text)',
     'public.raise_contract_dispute(uuid)',
+    'public.admin_profiles()',
 ]) {
     const can = await one(`select has_function_privilege('anon', $1, 'execute') ok`, [fn]);
     check(`anon cannot execute ${fn}`, can.ok === false);
+}
+
+// A definer function that promotes a user to admin must never be reachable
+// from a signed-in browser. The P0 migration once granted every definer
+// function to `authenticated`, which made this a self-service escalation.
+for (const fn of [
+    'public.provision_admin_user(uuid)',
+    'public.notify_user(uuid, text, text, text, text)',
+    'public.claim_email_batch(integer)',
+    'public.settle_email(uuid, boolean, text, text)',
+]) {
+    const can = await one(`select has_function_privilege('authenticated', $1, 'execute') ok`, [fn]);
+    check(`a signed-in member cannot execute ${fn}`, can.ok === false);
 }
 
 for (const fn of [
@@ -479,6 +493,7 @@ for (const fn of [
     'public.open_contract_dispute(uuid, text)',
     'public.resolve_dispute(uuid, text, text)',
     'public.set_proposal_status(uuid, public.proposal_status)',
+    'public.admin_profiles()',
 ]) {
     const can = await one(`select has_function_privilege('authenticated', $1, 'execute') ok`, [fn]);
     check(`a signed-in member can execute ${fn}`, can.ok === true);
@@ -487,11 +502,11 @@ for (const fn of [
 const viewer = await member('Viewer Rao');
 const boss = await member('Boss Rao', 'admin');
 await as(viewer, async () => {
-    const rows = await db.query('select * from public.admin_profiles');
-    check('a non-admin sees no rows in admin_profiles', rows.rows.length === 0, String(rows.rows.length));
+    const rows = await db.query('select * from public.admin_profiles()');
+    check('a non-admin sees no rows in admin_profiles()', rows.rows.length === 0, String(rows.rows.length));
 });
 await as(boss, async () => {
-    const rows = await db.query('select * from public.admin_profiles');
+    const rows = await db.query('select * from public.admin_profiles()');
     check('an admin sees the directory, email included',
         rows.rows.length > 0 && rows.rows.every((r) => typeof r.email === 'string'),
         String(rows.rows.length));
@@ -546,31 +561,96 @@ check('every row policy wraps auth.uid()/is_admin() in a subquery',
     unwrapped.rows.length === 0,
     unwrapped.rows.map((r) => `${r.tablename}.${r.policyname}`).join(','));
 
-// `worker_ratings` must stay owner-privileged. A visitor holds a SELECT grant on
-// `contracts` and on `reviews`, but RLS hides the contract rows from them, so a
-// `security_invoker` view would still return a row — with the rating and an
-// empty contract history — and the public success score would silently drop to
-// "no work done". Measured below rather than assumed.
+// `worker_ratings` is a trigger-maintained table, not a view. A visitor holds
+// no grant on contracts or reviews, so an invoker view would return nothing;
+// a definer view would be the Advisor's Critical finding. The table carries the
+// aggregate and the base rows stay private.
 await db.exec('reset role');
 await db.exec('set role anon');
 const visitorContracts = await one('select count(*)::int n from public.contracts');
-const definerScore = await one(
+const publicScore = await one(
     'select completed_contracts, success_score from public.worker_ratings where reviewee_id = $1',
     [freelancer]);
 await db.exec('reset role');
 check('a visitor sees no contract rows through RLS', visitorContracts.n === 0, String(visitorContracts.n));
-check('the owner-privileged score still counts the finished contract',
-    Number(definerScore?.completed_contracts) === 1, String(definerScore?.completed_contracts));
+check('a visitor still reads the public aggregate',
+    Number(publicScore?.completed_contracts) === 1, String(publicScore?.completed_contracts));
+check('worker_ratings is a table, not a view',
+    (await one(`select relkind from pg_class where oid = 'public.worker_ratings'::regclass`)).relkind === 'r');
 
-await db.exec('alter view public.worker_ratings set (security_invoker = on)');
-await db.exec('set role anon');
-const invokerScore = await one(
-    'select completed_contracts, success_score from public.worker_ratings where reviewee_id = $1',
-    [freelancer]);
+const definerViews = await db.query(`select c.relname, coalesce(array_to_string(c.reloptions, ','), '') opts
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relkind = 'v'`);
+check('no public view runs with the owner\'s privileges',
+    definerViews.rows.every((r) => /security_invoker=(on|true)/.test(r.opts)),
+    definerViews.rows.filter((r) => !/security_invoker=(on|true)/.test(r.opts)).map((r) => r.relname).join(','));
+
+const unsafeGuards = await db.query(`select p.proname from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.prosecdef
+      and (p.prosrc ~ '(<>|!=)\\s*auth\\.uid\\(\\)' or p.prosrc ~ 'auth\\.uid\\(\\)\\s*(<>|!=)')`);
+check('no definer function compares a column with auth.uid() using <>',
+    unsafeGuards.rows.length === 0, unsafeGuards.rows.map((r) => r.proname).join(','));
+
+const anonDefiners = await db.query(`select p.proname from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.prosecdef
+      and p.prorettype <> 'trigger'::regtype
+      and has_function_privilege('anon', p.oid, 'execute')
+      and p.proname not in ('is_admin', 'can_access_job_files', 'can_upload_job_files',
+                            'get_worker_record', 'get_client_record')`);
+check('anon can execute only the public read helpers',
+    anonDefiners.rows.length === 0, anonDefiners.rows.map((r) => r.proname).join(','));
+
+// --------------------------------- 7. the migrations land in the same shape --
+// The schema file is the repair path, but a deployment applies migrations. They
+// must run in order on top of the schema without error, and leave the same
+// security invariants in place. This is what catches a hardening migration that
+// is silently undone by a later one.
 await db.exec('reset role');
-await db.exec('alter view public.worker_ratings set (security_invoker = off)');
-check('security_invoker would report an empty history, so it stays off',
-    Number(invokerScore?.completed_contracts) === 0, String(invokerScore?.completed_contracts));
+const migrationDir = join(ROOT, 'supabase', 'migrations');
+const migrationFiles = readdirSync(migrationDir).filter((f) => f.endsWith('.sql')).sort();
+let failedMigration = '';
+let migrationError = null;
+for (const file of migrationFiles) {
+    const sql = readFileSync(join(migrationDir, file), 'utf8');
+    const err = await expectError(() => db.exec(sql));
+    if (err) {
+        failedMigration = file;
+        migrationError = err;
+        break;
+    }
+}
+check('every migration applies on top of the committed schema',
+    migrationError === null, `${failedMigration}: ${migrationError}`);
+check('admin_profiles() survives the migrations',
+    (await one(`select to_regprocedure('public.admin_profiles()') is not null ok`)).ok === true);
+check('worker_ratings is still a table after the migrations',
+    (await one(`select relkind from pg_class where oid = 'public.worker_ratings'::regclass`)).relkind === 'r');
+const postViews = await db.query(`select c.relname, coalesce(array_to_string(c.reloptions, ','), '') opts
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relkind = 'v'`);
+check('no view is owner-privileged after the migrations',
+    postViews.rows.every((r) => /security_invoker=(on|true)/.test(r.opts)),
+    postViews.rows.filter((r) => !/security_invoker=(on|true)/.test(r.opts)).map((r) => r.relname).join(','));
+const postAnon = await db.query(`select p.proname from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.prosecdef
+      and p.prorettype <> 'trigger'::regtype
+      and has_function_privilege('anon', p.oid, 'execute')
+      and p.proname not in ('is_admin', 'can_access_job_files', 'can_upload_job_files',
+                            'get_worker_record', 'get_client_record')`);
+check('anon still reaches only the public read helpers after the migrations',
+    postAnon.rows.length === 0, postAnon.rows.map((r) => r.proname).join(','));
+const postInternal = await db.query(`select p.proname from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.prosecdef
+      and p.proname in ('provision_admin_user','notify_user','claim_email_batch','settle_email')
+      and has_function_privilege('authenticated', p.oid, 'execute')`);
+check('the migrations do not grant internal definer functions to members',
+    postInternal.rows.length === 0, postInternal.rows.map((r) => r.proname).join(','));
+check('a signed-in member can still call admin_profiles() after the migrations',
+    (await one(`select has_function_privilege('authenticated', 'public.admin_profiles()', 'execute') ok`)).ok === true);
 
 console.log(failures
     ? `\nsql check failed: ${failures} case(s)`

@@ -141,6 +141,9 @@ the migrations in this order and stop when `check:live` is clean:
 | `20261129000000_restore_profile_pii_columns.sql` | restores PII columns behind the grants |
 | `20261201000000_add_email_outbox.sql` | `email_outbox`, queue and claim functions |
 | `20261202000000_add_verification_and_timesheets.sql` | `verification_requests`, `contract_timesheets`, `decide_verification`, the success score on `worker_ratings` |
+| `20261203000000_add_disputes_and_job_reports.sql` | `disputes`, `job_reports`, `open_contract_dispute`, `resolve_dispute` |
+| `20261203010000_p0_security_hardening.sql` | auth guards on the contract RPCs, definer grants by name, `security_invoker` on `public_profiles` |
+| `20261204000000_harden_views_and_definer_guards.sql` | `worker_ratings` table, `admin_profiles()` function, re-grants. **Apply this last; it is the repair path for a project that already ran an earlier build** |
 
 **Before you run it.** Take a backup first: Dashboard → Database → Backups →
 *Create backup* (or `pg_dump` with the connection string). The schema only adds

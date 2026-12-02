@@ -120,11 +120,17 @@ if (!publicView) {
     fail('docs/marketplace-schema.sql', 'public_profiles exposes email/phone_number');
 }
 
-if (!/CREATE OR REPLACE VIEW public\.admin_profiles AS[\s\S]*?WHERE public\.is_admin\(\)/i.test(schema)) {
-    fail('docs/marketplace-schema.sql', 'admin_profiles view is missing or not gated by is_admin()');
+if (!/CREATE OR REPLACE FUNCTION public\.admin_profiles\(\)[\s\S]*?IF NOT public\.is_admin\(\)[\s\S]*?RETURN;/i.test(schema)) {
+    fail('docs/marketplace-schema.sql', 'admin_profiles() is missing or not gated by is_admin()');
 }
-if (/GRANT SELECT ON public\.admin_profiles TO[^;]*\banon\b/i.test(schema)) {
-    fail('docs/marketplace-schema.sql', 'admin_profiles is granted to anon');
+if (/GRANT EXECUTE ON FUNCTION public\.admin_profiles\(\) TO[^;]*\banon\b/i.test(schema)) {
+    fail('docs/marketplace-schema.sql', 'admin_profiles() is executable by anon');
+}
+if (/CREATE OR REPLACE VIEW public\.worker_ratings/i.test(schema)) {
+    fail('docs/marketplace-schema.sql', 'worker_ratings is a view again; it must be the trigger-maintained table');
+}
+if (/CREATE OR REPLACE VIEW public\.[a-z_]+ AS(?!\s*SELECT)/i.test(schema)) {
+    fail('docs/marketplace-schema.sql', 'a view is defined without a checked column list');
 }
 
 for (const file of ['supabase-client.js', 'marketplace-local.js']) {

@@ -145,11 +145,19 @@ async function boot(){
     const { data: { session } } = await client.auth.getSession();
     if(!session){ showGate(); return; }
 
-    // admin_profiles is the admin-gated view that can read the private email
-    // column. Fall back to the safe profile columns on an older deployment
-    // that has not applied the privacy migration yet.
-    let profileRes = await client.from('admin_profiles').select('id, full_name, email, role').eq('id', session.user.id).single();
-    if(profileRes.error){
+    // admin_profiles() is the admin-gated function that can read the private
+    // email column. Fall back to the safe profile columns on an older
+    // deployment that has not applied the privacy migration yet.
+    let profileRes = await client.rpc('admin_profiles');
+    const adminRow = !profileRes.error
+        ? (profileRes.data || []).find(p => p.id === session.user.id) || null
+        : null;
+    if(adminRow){
+        profileRes = { data: adminRow, error: null };
+    } else {
+        // No row means this account is not the owner (the function returns an
+        // empty set) or the deployment is older. Read the safe columns so the
+        // page can say which one it is.
         profileRes = await client.from('profiles').select('id, full_name, role').eq('id', session.user.id).single();
         if(!profileRes.error && profileRes.data) profileRes.data.email = session.user.email;
     }
@@ -261,12 +269,10 @@ async function loadAll(){
     const [overview, people, jobs, proposals, contracts, enquiries, verification, disputes, reports] = await Promise.all([
         overviewTask,
         q(async () => {
-            const full = await client.from('admin_profiles')
-                .select('id, full_name, email, role, is_verified, location, title, hourly_rate, created_at')
-                .order('created_at', {ascending:false}).limit(500);
+            const full = await client.rpc('admin_profiles');
             if(!full.error) return full;
-            console.warn('admin_profiles is not available; apply the profile privacy migration.', full.error.message);
-            if (/PGRST205|could not find the table/i.test(String(full.error.message || ''))) {
+            console.warn('admin_profiles() is not available; apply the profile privacy migration.', full.error.message);
+            if (/PGRST202|PGRST205|could not find the (table|function)/i.test(String(full.error.message || ''))) {
                 gaps.push('member email addresses');
             }
             return client.from('profiles')

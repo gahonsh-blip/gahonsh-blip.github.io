@@ -24,11 +24,16 @@ Fixed in `supabase/migrations/20261203010000_p0_security_hardening.sql`:
 
 ## P0-2 — SECURITY DEFINER views bypassed RLS (fixed)
 
-`public.public_profiles` and `public.worker_ratings` now get
-`ALTER VIEW ... SET (security_invoker = true)`, so the caller's RLS applies
-instead of the view owner's rights. The migration also raises a notice if
-`public_profiles` exposes `email`, `phone` or `phone_number`, because contact
-details must never be public.
+`public.public_profiles` gets `ALTER VIEW ... SET (security_invoker = true)`, so
+the caller's RLS applies instead of the view owner's rights. The migration also
+raises a notice if `public_profiles` exposes `email`, `phone` or `phone_number`,
+because contact details must never be public.
+
+`worker_ratings` could not follow: an invoker view returns nothing to a visitor,
+because `contracts` and `reviews` are party-only. It is now a table maintained by
+triggers on those two tables, so the aggregate is public and the base rows stay
+private. `admin_profiles` became a gated `SECURITY DEFINER` function for the same
+reason (it reads `email`). No public view is owner-privileged any more.
 
 ## P0-3 — SECURITY DEFINER functions executable by `anon` (fixed)
 

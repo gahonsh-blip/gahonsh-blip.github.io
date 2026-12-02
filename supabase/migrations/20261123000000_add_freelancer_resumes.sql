@@ -33,6 +33,10 @@ ALTER TABLE public.profiles
     ADD CONSTRAINT profiles_resume_size_bytes_check
     CHECK (resume_size_bytes IS NULL OR resume_size_bytes >= 0);
 
+-- A project created from the schema has a wider view (it already includes the
+-- availability columns), and CREATE OR REPLACE cannot drop columns. Rebuild it;
+-- the later discovery migration restores the full column list.
+DROP VIEW IF EXISTS public.public_profiles;
 CREATE OR REPLACE VIEW public.public_profiles AS
 SELECT
     id,

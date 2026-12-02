@@ -185,12 +185,16 @@ async function main() {
     `HTTP ${proposals.status}, ${proposalRows} row(s) visible to this account`);
 
   // --- deployment gaps that weaken the admin page (not security holes) -----
-  const adminView = await api('GET', '/rest/v1/admin_profiles?select=id&limit=1');
+  const adminView = await api('POST', '/rest/v1/rpc/admin_profiles', {});
   if (adminView.status === 404) {
-    record('WARN', 'admin_profiles view exists',
-      'missing — run docs/marketplace-schema.sql to create it');
+    record('WARN', 'admin_profiles() exists',
+      'missing — apply supabase/migrations/20261204000000_harden_views_and_definer_guards.sql');
+  } else if (adminView.status === 401 || adminView.status === 403) {
+    record('PASS', 'admin_profiles() exists and is not anonymous', `HTTP ${adminView.status}`);
+  } else if (Array.isArray(adminView.json) && adminView.json.length === 0) {
+    record('PASS', 'admin_profiles() exists and returns no rows to a non-admin', `HTTP ${adminView.status}`);
   } else {
-    record('PASS', 'admin_profiles view exists', `HTTP ${adminView.status}`);
+    record('FAIL', 'admin_profiles() leaks rows to a non-admin', `HTTP ${adminView.status}`);
   }
 
   const enquiries = await api('GET', '/rest/v1/contact_messages?select=id&limit=1');
