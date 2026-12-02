@@ -1805,3 +1805,41 @@ confirmation, the badge flips to `cancelled`, the job closes, and the buttons
 disappear; after a reload the badge is still `cancelled`. Dispute flips the
 contract to `disputed`, leaves the job `in_progress`, and removes the buttons.
 No console error in either run.
+
+---
+
+## Cycle 3 (2026-12-02) — saved-search alerts and the duplicate-index cleanup
+
+### The alert fired twice
+
+`notify_job_alerts()` originally guarded duplicates with
+`NOT EXISTS (SELECT 1 FROM public.notifications WHERE ...)`. A trigger runs
+inside the `INSERT` statement that fired it, and every query in that statement
+uses the same snapshot, so the guard could not see the row the previous loop
+iteration had just inserted. Two saved searches matching one job produced two
+notifications for the same member.
+
+Fix: collect the members already notified in a `UUID[]` for the duration of the
+loop. The database cannot see its own uncommitted insert from a later query in
+the same statement, so the state has to live in the function.
+
+The offline engine did not have this bug: it pushes each notification into the
+array it is checking, so the next iteration sees it. `npm run check:sql` and
+`npm run test:local` now assert one notification per member per job in both.
+
+### The duplicate-index check was wrong
+
+The check grouped indexes by `(table, columns)`. A partial unique index
+(`idx_single_accepted_proposal_per_job`, `WHERE status = 'accepted'`) shares its
+columns with a plain `job_id` index but is a different object with a different
+job. The check reported it as a duplicate. It now groups by the full definition,
+including `indpred`, `indexprs` and `indisunique`, which matches what the
+Advisor flags.
+
+### What the cleanup migration does
+
+`20261205000000_dedupe_indexes_and_policies.sql` drops the three genuinely
+duplicated indexes and the four duplicated permissive policies left by
+`20261118`, each guarded on the current object existing. The new
+`20261206000000_add_job_alerts.sql` adds the saved-search table, its owner-only
+policy and the notification trigger.

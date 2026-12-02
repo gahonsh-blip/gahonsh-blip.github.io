@@ -46,10 +46,11 @@ Repository guide for AI agents and human contributors working on the
     which passes an `IF ... THEN RAISE` guard. `npm run check:sql` greps for the
     unsafe form and asserts anon cannot execute any internal definer function.
 11. **Index the foreign keys, wrap the policy calls.** Every FK column must be the
-   leading column of an index (section 14), no two indexes may cover the same
-   columns, and every row policy must call `(select auth.uid())` /
+   leading column of an index (section 14), no two indexes may share a
+   definition (a partial unique index is a different object, not a duplicate),
+   and every row policy must call `(select auth.uid())` /
    `(select public.is_admin())` rather than the bare function. `npm run check:sql`
-   fails on all three.
+   fails on all three, on the schema and again after every migration.
 12. **Keep the schema and the client in step.** Any table, view or function the
    client reaches through PostgREST must exist in `docs/marketplace-schema.sql`
    (`npm run test:schema` enforces this). New tables need RLS plus policies, and
@@ -90,6 +91,10 @@ work, both keep shortlists, and every contract has a private thread.
   `Request this package` deep-links to `post-job.html?package=<id>`, which
   pre-fills the brief. Packages are the freelancer's own quote; no money moves.
 - **`jobs.html`** — save/unsave jobs (`SavedJobs`) and filter to saved only.
+  The hero also carries a **saved search** row: `Save this search` stores the
+  current filters in `job_alerts` and `JobAlerts` lists, applies, pauses and
+  deletes them. A trigger on `jobs` writes the alert, so it arrives with the tab
+  closed. Matching is the filter set only — no ranking, no recommendation.
 - **`marketplace-dashboard.html`** — tabs are My Posted Projects, Active
   Contracts, Shortlist, Invitations, Notifications and My Record. Tabs are
   hash-addressable (`#primary`, `#contracts`, `#shortlist`, `#invitations`,
@@ -449,6 +454,12 @@ no API key; keep it that way.
   resume to that payload, keep the call fire-and-forget, and raise it from
   every proposal path. Automatic email to the client needs a mail provider and
   must not be advertised before one exists.
+- **A trigger that notifies several rows in one statement must de-duplicate in
+  memory.** The rows it inserts are not visible to a later query in the same
+  statement, so a `NOT EXISTS (SELECT ... FROM notifications)` guard inside a
+  `FOR` loop cannot see the notification the previous iteration wrote.
+  `notify_job_alerts()` keeps a `UUID[]` of members already notified; without
+  it, two matching saved searches produced two notifications for one job.
 - **A page that loads the chat loads the bell.** `npm run test:chat` fails if a
   page has one without the other, or loads the bell twice.
 

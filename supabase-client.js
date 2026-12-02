@@ -1481,6 +1481,91 @@
         }
     };
 
+    // Saved searches. The filters are the same ones the jobs page applies; the
+    // matching and the notification are done by a trigger on `jobs`, so a
+    // browser that is closed still gets the alert.
+    const JOB_ALERT_TYPES = ['fixed', 'hourly'];
+    const JOB_ALERT_LEVELS = ['entry', 'intermediate', 'expert'];
+
+    function normaliseJobAlert(input) {
+        const name = String(input && input.name || '').trim();
+        if (!name) throw new Error('Give this search a name.');
+        if (name.length > 80) throw new Error('A saved search name can be at most 80 characters.');
+        const searchText = String(input && input.search_text || '').trim();
+        if (searchText.length > 120) throw new Error('Search text can be at most 120 characters.');
+        const category = String(input && input.category || '').trim();
+        if (category.length > 80) throw new Error('Category can be at most 80 characters.');
+        const jobType = input && input.job_type && input.job_type !== 'all' ? String(input.job_type) : null;
+        if (jobType && !JOB_ALERT_TYPES.includes(jobType)) throw new Error('Unknown job type.');
+        const level = input && input.experience_level && input.experience_level !== 'all'
+            ? String(input.experience_level) : null;
+        if (level && !JOB_ALERT_LEVELS.includes(level)) throw new Error('Unknown experience level.');
+        return {
+            name,
+            search_text: searchText || null,
+            category: category && category !== 'all' ? category : null,
+            job_type: jobType,
+            experience_level: level
+        };
+    }
+
+    const JobAlerts = {
+        async list() {
+            const client = await getClient();
+            if (!client) return [];
+            const userId = await currentUserId(client);
+            if (!userId) return [];
+            const { data, error } = await client
+                .from('job_alerts')
+                .select('id, name, search_text, category, job_type, experience_level, is_active, created_at')
+                .eq('user_id', userId)
+                .order('created_at', { ascending: false });
+            if (error) throw error;
+            return data || [];
+        },
+
+        async create(input) {
+            const client = await getClient();
+            if (!client) throw new Error('Supabase not configured');
+            const userId = await currentUserId(client);
+            if (!userId) throw new Error('Sign in to save a search.');
+            const row = Object.assign({ user_id: userId }, normaliseJobAlert(input));
+            const { data, error } = await client.from('job_alerts').insert(row).select().single();
+            if (error) throw error;
+            return data;
+        },
+
+        async setActive(id, isActive) {
+            const client = await getClient();
+            if (!client) throw new Error('Supabase not configured');
+            const userId = await currentUserId(client);
+            if (!userId) throw new Error('Sign in to change your saved searches.');
+            const { data, error } = await client
+                .from('job_alerts')
+                .update({ is_active: !!isActive, updated_at: new Date().toISOString() })
+                .eq('id', id)
+                .eq('user_id', userId)
+                .select()
+                .single();
+            if (error) throw error;
+            return data;
+        },
+
+        async remove(id) {
+            const client = await getClient();
+            if (!client) throw new Error('Supabase not configured');
+            const userId = await currentUserId(client);
+            if (!userId) throw new Error('Sign in to change your saved searches.');
+            const { error } = await client
+                .from('job_alerts')
+                .delete()
+                .eq('id', id)
+                .eq('user_id', userId);
+            if (error) throw error;
+            return true;
+        }
+    };
+
     const SavedTalent = {
         async ids() {
             const client = await getClient();
@@ -2428,6 +2513,7 @@
     const ReviewsProxy = withFallback(Reviews, _local && _local.Reviews, 'Reviews');
     const SavedJobsProxy = withFallback(SavedJobs, _local && _local.SavedJobs, 'SavedJobs');
     const SavedTalentProxy = withFallback(SavedTalent, _local && _local.SavedTalent, 'SavedTalent');
+    const JobAlertsProxy = withFallback(JobAlerts, _local && _local.JobAlerts, 'JobAlerts');
     const InvitationsProxy = withFallback(Invitations, _local && _local.Invitations, 'Invitations');
     const CatalogProxy = withFallback(Catalog, _local && _local.Catalog, 'Catalog');
     const NotificationsProxy = withFallback(Notifications, _local && _local.Notifications, 'Notifications');
@@ -2453,6 +2539,7 @@
         Reviews: ReviewsProxy,
         SavedJobs: SavedJobsProxy,
         SavedTalent: SavedTalentProxy,
+        JobAlerts: JobAlertsProxy,
         Invitations: InvitationsProxy,
         Catalog: CatalogProxy,
         Notifications: NotificationsProxy,

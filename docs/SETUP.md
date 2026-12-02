@@ -144,6 +144,8 @@ the migrations in this order and stop when `check:live` is clean:
 | `20261203000000_add_disputes_and_job_reports.sql` | `disputes`, `job_reports`, `open_contract_dispute`, `resolve_dispute` |
 | `20261203010000_p0_security_hardening.sql` | auth guards on the contract RPCs, definer grants by name, `security_invoker` on `public_profiles` |
 | `20261204000000_harden_views_and_definer_guards.sql` | `worker_ratings` table, `admin_profiles()` function, re-grants. **Apply this last; it is the repair path for a project that already ran an earlier build** |
+| `20261205000000_dedupe_indexes_and_policies.sql` | drops the duplicate indexes and permissive policies the first capacity migration left behind (guarded: only when the current object exists) |
+| `20261206000000_add_job_alerts.sql` | `job_alerts` saved searches and the `notify_job_alerts()` trigger |
 
 **Before you run it.** Take a backup first: Dashboard → Database → Backups →
 *Create backup* (or `pg_dump` with the connection string). The schema only adds

@@ -1185,6 +1185,80 @@ async function refuse(fn) {
   check('the contract keeps the approved day',
     (await DB.Timesheets.list(hourlyContractId)).filter((t) => t.status === 'approved').length === 1);
 
+  // --- saved searches (job alerts) ---------------------------------------
+  await DB.Auth.signIn(freelancers[0]._email, password);
+  const alert = await DB.JobAlerts.create({
+    name: 'Excel alerts', search_text: 'Excel', category: 'Excel Automation',
+    job_type: 'fixed', experience_level: 'intermediate'
+  });
+  check('a member can save a search', !!alert.id);
+  check('a blank search name is refused',
+    await refuse(() => DB.JobAlerts.create({ name: '   ' })) !== null);
+
+  await DB.Auth.signIn(freelancers[1]._email, password);
+  check('a saved search is private to its owner',
+    (await DB.JobAlerts.list()).every((row) => row.user_id !== freelancers[0].id));
+  await DB.JobAlerts.remove(alert.id);
+  await DB.Auth.signIn(freelancers[0]._email, password);
+  check("a member cannot delete another member's search",
+    (await DB.JobAlerts.list()).some((row) => row.id === alert.id));
+
+  await DB.Auth.signIn(client._email, password);
+  const alertJob = await DB.Jobs.createJob({
+    title: 'Excel automation for payroll',
+    description: 'Build an Excel workbook that imports payroll data and validates every row.',
+    category: 'Excel Automation', job_type: 'fixed', experience_level: 'intermediate',
+    budget_min: 500, budget_max: 900, required_skills: ['Excel', 'VBA']
+  });
+  await DB.Auth.signIn(freelancers[0]._email, password);
+  const alertNotes = (await DB.Notifications.list())
+    .filter((n) => n.type === 'job_alert' && n.link === 'job-details.html?id=' + alertJob.id);
+  check('a matching job alerts the saved search owner', alertNotes.length === 1);
+  check('the alert links to the job', alertNotes[0].link.startsWith('job-details.html?id='));
+
+  // A second matching search must not double the alert.
+  await DB.JobAlerts.create({ name: 'All Excel work', category: 'Excel Automation' });
+  await DB.Auth.signIn(client._email, password);
+  const alertJob2 = await DB.Jobs.createJob({
+    title: 'Excel dashboard refresh',
+    description: 'Refresh an Excel dashboard that summarises monthly sales by region.',
+    category: 'Excel Automation', job_type: 'fixed', experience_level: 'intermediate',
+    budget_min: 400, budget_max: 700, required_skills: ['Excel']
+  });
+  await DB.Auth.signIn(freelancers[0]._email, password);
+  check('one alert per member per job even with two matching searches',
+    (await DB.Notifications.list())
+      .filter((n) => n.type === 'job_alert' && n.link === 'job-details.html?id=' + alertJob2.id).length === 1);
+
+  // Paused searches write nothing.
+  for (const row of await DB.JobAlerts.list()) {
+    await DB.JobAlerts.setActive(row.id, false);
+  }
+  await DB.Auth.signIn(client._email, password);
+  const pausedJob = await DB.Jobs.createJob({
+    title: 'Excel invoice template',
+    description: 'A reusable Excel invoice template with formulas and a print layout.',
+    category: 'Excel Automation', job_type: 'fixed', experience_level: 'intermediate',
+    budget_min: 200, budget_max: 400, required_skills: ['Excel']
+  });
+  await DB.Auth.signIn(freelancers[0]._email, password);
+  check('a paused search writes no alert',
+    (await DB.Notifications.list())
+      .filter((n) => n.type === 'job_alert' && n.link === 'job-details.html?id=' + pausedJob.id).length === 0);
+
+  // The client's own search never alerts them about their own post.
+  await DB.Auth.signIn(client._email, password);
+  await DB.JobAlerts.create({ name: 'My own posts', category: 'Excel Automation' });
+  const ownJob = await DB.Jobs.createJob({
+    title: 'Excel model for budgeting',
+    description: 'Build a budgeting model in Excel with three scenarios and a summary tab.',
+    category: 'Excel Automation', job_type: 'fixed', experience_level: 'intermediate',
+    budget_min: 600, budget_max: 1200, required_skills: ['Excel']
+  });
+  check('a client is not alerted about their own job',
+    (await DB.Notifications.list())
+      .filter((n) => n.type === 'job_alert' && n.link === 'job-details.html?id=' + ownJob.id).length === 0);
+
   await DB.Auth.signOut();
   check('a signed-out visitor sees no hours',
     (await DB.Timesheets.list(hourlyContractId)).length === 0);

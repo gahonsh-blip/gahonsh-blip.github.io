@@ -588,6 +588,66 @@
             .job-budget-badge { white-space: normal; }
             .job-card-footer { flex-wrap: wrap; gap: 12px; }
         }
+
+        /* Saved searches: a compact row under the hero search. */
+        .job-alerts-save {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: center;
+            margin-top: 14px;
+        }
+        .job-alerts-save input {
+            min-height: 44px;
+            padding: 0 14px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background: var(--bg-card);
+            color: var(--text-main);
+            flex: 1 1 220px;
+            max-width: 320px;
+            min-width: 0;
+        }
+        .job-alerts-save button { min-height: 44px; }
+        .job-alerts-panel {
+            max-width: 900px;
+            margin: 18px auto 0;
+            padding: 14px 16px;
+            text-align: left;
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            background: var(--bg-card);
+        }
+        .job-alerts-panel[hidden] { display: none; }
+        .job-alerts-head p { margin: 0 0 6px; color: var(--text-slate); font-size: 0.82rem; }
+        .job-alert-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 0;
+            border-top: 1px solid var(--border-color);
+        }
+        .job-alert-row:first-of-type { border-top: 0; }
+        .job-alert-name { font-weight: 600; color: var(--text-main); }
+        .job-alert-filters { flex: 1 1 200px; min-width: 0; color: var(--text-slate); font-size: 0.8rem; }
+        .job-alert-row button {
+            min-height: 40px;
+            padding: 0 12px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background: transparent;
+            color: var(--text-main);
+            cursor: pointer;
+        }
+        .job-alert-row button[data-alert-apply] { border-color: var(--border-hover); color: var(--accent-cyan); }
+        .job-alert-row button[data-alert-delete] { color: #fca5a5; }
+        body.light-mode .job-alert-row button[data-alert-delete] { color: #b91c1c; }
+        body.light-mode .job-alert-row button[data-alert-apply] { color: #047857; }
+        @media (max-width: 600px) {
+            .job-alerts-save { flex-direction: column; align-items: stretch; }
+            .job-alerts-save input { max-width: none; }
+        }
     </style>
 <link rel="stylesheet" href="theme.css?v=9">
 </head>
@@ -657,6 +717,14 @@
                     <i class="fa-solid fa-magnifying-glass"></i> Search Jobs
                 </button>
             </div>
+
+            <div class="job-alerts-save">
+                <input type="text" id="alertNameInput" maxlength="80" placeholder="Name this search (optional)" aria-label="Name for this saved search">
+                <button type="button" class="btn-search" id="btnSaveSearch">
+                    <i class="fa-regular fa-bell"></i> Save this search
+                </button>
+            </div>
+            <div class="job-alerts-panel" id="jobAlertsPanel" aria-live="polite" hidden></div>
         </div>
     </section>
 
@@ -825,8 +893,8 @@
     <script src="script.js"></script>
     <script src="theme.js"></script>
     <script src="supabase-config.js?v=8"></script>
-    <script src="marketplace-local.js?v=12"></script>
-    <script src="supabase-client.js?v=12"></script>
+    <script src="marketplace-local.js?v=13"></script>
+    <script src="supabase-client.js?v=13"></script>
     <script src="auth.js"></script>
 
     <script>
@@ -1053,6 +1121,134 @@
             }
         });
 
+        // ---- Saved searches (job alerts) ------------------------------------
+        // The filters are stored, the matching happens in the database trigger,
+        // so a member is alerted even with the tab closed.
+        let cachedAlerts = [];
+
+        function currentJobFilters() {
+            return {
+                search_text: document.getElementById('jobSearchInput').value.trim(),
+                category: document.querySelector('input[name="filterCategory"]:checked')?.value || 'all',
+                job_type: document.querySelector('input[name="filterType"]:checked')?.value || 'all',
+                experience_level: document.querySelector('input[name="filterExperience"]:checked')?.value || 'all'
+            };
+        }
+
+        function describeAlert(alert) {
+            const bits = [];
+            if (alert.search_text) bits.push('"' + alert.search_text + '"');
+            if (alert.category && alert.category !== 'all') bits.push(alert.category);
+            if (alert.job_type) bits.push(alert.job_type === 'fixed' ? 'Fixed price' : 'Hourly');
+            if (alert.experience_level) bits.push(alert.experience_level);
+            return bits.join(' · ') || 'Every new job';
+        }
+
+        async function renderJobAlerts() {
+            const panel = document.getElementById('jobAlertsPanel');
+            if (!panel) return;
+            const ui = window.GahonshAuthUI;
+            const signedIn = ui && ui.getCurrentUser && ui.getCurrentUser();
+            if (!signedIn || !window.isMarketplaceReady()) {
+                cachedAlerts = [];
+                panel.hidden = true;
+                panel.innerHTML = '';
+                return;
+            }
+            try {
+                cachedAlerts = await window.GahonshDB.JobAlerts.list();
+            } catch (err) {
+                console.warn('[Jobs Feed] saved searches unavailable:', err);
+                cachedAlerts = [];
+            }
+            if (!cachedAlerts.length) {
+                panel.hidden = true;
+                panel.innerHTML = '';
+                return;
+            }
+            panel.hidden = false;
+            panel.innerHTML = '<div class="job-alerts-head"><p>Saved searches — an in-app alert is written when a new job matches.</p></div>' +
+                cachedAlerts.map((alert) => `
+                    <div class="job-alert-row">
+                        <span class="job-alert-name">${escapeHtml(alert.name)}</span>
+                        <span class="job-alert-filters">${escapeHtml(describeAlert(alert))}</span>
+                        <button type="button" data-alert-apply="${escapeHtml(alert.id)}">Apply</button>
+                        <button type="button" data-alert-toggle="${escapeHtml(alert.id)}">${alert.is_active ? 'Pause' : 'Resume'}</button>
+                        <button type="button" data-alert-delete="${escapeHtml(alert.id)}">Delete</button>
+                    </div>`).join('');
+        }
+
+        document.getElementById('btnSaveSearch').addEventListener('click', async () => {
+            const ui = window.GahonshAuthUI;
+            if (!ui || !ui.getCurrentUser || !ui.getCurrentUser()) {
+                if (ui && ui.showToast) ui.showToast('Sign in to save this search and get job alerts.', 'info');
+                if (ui && ui.openAuthModal) ui.openAuthModal('signin');
+                return;
+            }
+            const filters = currentJobFilters();
+            const typed = document.getElementById('alertNameInput').value.trim();
+            const fallback = [
+                filters.category !== 'all' ? filters.category : null,
+                filters.search_text ? '"' + filters.search_text + '"' : null,
+                filters.job_type !== 'all' ? filters.job_type : null
+            ].filter(Boolean).join(' · ') || 'All new jobs';
+            try {
+                await window.GahonshDB.JobAlerts.create(Object.assign({ name: typed || fallback }, filters));
+                document.getElementById('alertNameInput').value = '';
+                if (ui.showToast) ui.showToast('Saved. You will be alerted when a matching job is posted.', 'success');
+                renderJobAlerts();
+            } catch (err) {
+                if (ui.showToast) ui.showToast(err.message || 'Could not save this search.', 'error');
+            }
+        });
+
+        document.getElementById('jobAlertsPanel').addEventListener('click', async (event) => {
+            const ui = window.GahonshAuthUI;
+            const applyBtn = event.target.closest('[data-alert-apply]');
+            const toggleBtn = event.target.closest('[data-alert-toggle]');
+            const deleteBtn = event.target.closest('[data-alert-delete]');
+
+            if (applyBtn) {
+                const alert = cachedAlerts.find((row) => row.id === applyBtn.getAttribute('data-alert-apply'));
+                if (!alert) return;
+                document.getElementById('jobSearchInput').value = alert.search_text || '';
+                const setRadio = (name, value) => {
+                    const input = document.querySelector(`input[name="${name}"][value="${value}"]`);
+                    if (input) input.checked = true;
+                };
+                setRadio('filterCategory', alert.category || 'all');
+                setRadio('filterType', alert.job_type || 'all');
+                setRadio('filterExperience', alert.experience_level || 'all');
+                loadJobs();
+                document.getElementById('jobsListContainer').scrollIntoView({ behavior: 'smooth', block: 'start' });
+                return;
+            }
+
+            if (toggleBtn) {
+                const id = toggleBtn.getAttribute('data-alert-toggle');
+                const alert = cachedAlerts.find((row) => row.id === id);
+                if (!alert) return;
+                try {
+                    await window.GahonshDB.JobAlerts.setActive(id, !alert.is_active);
+                    renderJobAlerts();
+                } catch (err) {
+                    if (ui && ui.showToast) ui.showToast(err.message || 'Could not update this search.', 'error');
+                }
+                return;
+            }
+
+            if (deleteBtn) {
+                const id = deleteBtn.getAttribute('data-alert-delete');
+                try {
+                    await window.GahonshDB.JobAlerts.remove(id);
+                    if (ui && ui.showToast) ui.showToast('Saved search removed.', 'success');
+                    renderJobAlerts();
+                } catch (err) {
+                    if (ui && ui.showToast) ui.showToast(err.message || 'Could not remove this search.', 'error');
+                }
+            }
+        });
+
         // Mobile Nav Trigger
         document.getElementById('mobile-menu-open-btn').onclick = () => {
             document.getElementById('menu-overlay').classList.add('active');
@@ -1068,7 +1264,10 @@
         };
 
         // Initial Load
-        document.addEventListener('DOMContentLoaded', loadJobs);
+        document.addEventListener('DOMContentLoaded', () => {
+            loadJobs();
+            renderJobAlerts();
+        });
     </script>
 <script src="chat-widget.js?v=8" defer></script>
 <script src="notification-bell.js?v=1" defer></script>
