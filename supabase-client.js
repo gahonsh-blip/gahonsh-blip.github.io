@@ -1002,6 +1002,147 @@
     };
 
     // ========================================================================
+    // 5. DISPUTES AND JOB REPORTS (WRITTEN RECORDS, NO MONEY)
+    // ========================================================================
+    // A dispute is the written record of a disagreement about one contract: the
+    // reason, who raised it and the admin outcome. It is not an escrow hold.
+    // `open_contract_dispute()` flips the contract to `disputed`; `resolve_dispute()`
+    // is admin-only and returns the contract to `active` on a withdrawal or ends
+    // it as `cancelled` on every other outcome.
+    const DISPUTE_OUTCOMES = ['resolved_client', 'resolved_freelancer', 'split', 'withdrawn'];
+
+    const Disputes = {
+        async open(contractId, reason) {
+            const client = await getClient();
+            if (!client) throw new Error('Supabase not configured');
+            const user = (await client.auth.getUser())?.data?.user;
+            if (!user) throw new Error('Please sign in to raise a dispute.');
+            if (!contractId) throw new Error('A contract is required.');
+
+            const clean = String(reason || '').trim();
+            if (clean.length < 20) throw new Error('Describe the problem in at least 20 characters.');
+            if (clean.length > 4000) throw new Error('Keep the description under 4000 characters.');
+
+            const { data, error } = await client.rpc('open_contract_dispute', {
+                p_contract_id: contractId,
+                p_reason: clean
+            });
+            if (error) throw error;
+            return data;
+        },
+
+        async listForContract(contractId) {
+            const client = await getClient();
+            if (!client || !contractId) return [];
+            const { data, error } = await client
+                .from('disputes')
+                .select('*')
+                .eq('contract_id', contractId)
+                .order('created_at', { ascending: false });
+            if (error) throw error;
+            return data || [];
+        },
+
+        /** Admin queue: every case that still needs a decision. */
+        async listOpen() {
+            const client = await getClient();
+            if (!client) return [];
+            const { data, error } = await client
+                .from('disputes')
+                .select(`
+                    *,
+                    contract:contracts!disputes_contract_id_fkey (id, job_id, client_id, freelancer_id, agreed_amount, status),
+                    opener:profiles!disputes_opened_by_fkey (id, full_name)
+                `)
+                .in('status', ['open', 'under_review'])
+                .order('created_at', { ascending: true });
+            if (error) throw error;
+            return data || [];
+        },
+
+        async resolve(disputeId, outcome, note) {
+            const client = await getClient();
+            if (!client) throw new Error('Supabase not configured');
+            const user = (await client.auth.getUser())?.data?.user;
+            if (!user) throw new Error('Please sign in to resolve a dispute.');
+            if (!DISPUTE_OUTCOMES.includes(outcome)) throw new Error('Unknown dispute outcome.');
+
+            const clean = String(note || '').trim();
+            if (outcome !== 'withdrawn' && clean.length < 10) {
+                throw new Error('Write a resolution note of at least 10 characters.');
+            }
+
+            const { data, error } = await client.rpc('resolve_dispute', {
+                p_dispute_id: disputeId,
+                p_outcome: outcome,
+                p_note: clean || null
+            });
+            if (error) throw error;
+            return data;
+        }
+    };
+
+    const REPORT_STATUSES = ['open', 'reviewed', 'removed', 'dismissed'];
+
+    const Reports = {
+        async create({ jobId, reason, email = null } = {}) {
+            const client = await getClient();
+            if (!client) throw new Error('Supabase not configured');
+            if (!jobId) throw new Error('A project is required.');
+
+            const clean = String(reason || '').trim();
+            if (clean.length < 10) throw new Error('Describe the problem in at least 10 characters.');
+            if (clean.length > 2000) throw new Error('Keep the report under 2000 characters.');
+
+            const address = String(email || '').trim();
+            if (address && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address)) {
+                throw new Error('That email address does not look right.');
+            }
+
+            const user = (await client.auth.getUser())?.data?.user;
+            const { error } = await client.from('job_reports').insert({
+                job_id: jobId,
+                reporter_id: user ? user.id : null,
+                reporter_email: address || null,
+                reason: clean
+            });
+            if (error) throw error;
+            return true;
+        },
+
+        /** Admin queue. The RLS policy returns rows only to an admin. */
+        async list() {
+            const client = await getClient();
+            if (!client) return [];
+            const { data, error } = await client
+                .from('job_reports')
+                .select(`
+                    *,
+                    job:jobs!job_reports_job_id_fkey (id, title, status)
+                `)
+                .order('created_at', { ascending: false });
+            if (error) throw error;
+            return data || [];
+        },
+
+        async setStatus(reportId, status) {
+            const client = await getClient();
+            if (!client) throw new Error('Supabase not configured');
+            if (!REPORT_STATUSES.includes(status)) throw new Error('Unknown report status.');
+            const user = (await client.auth.getUser())?.data?.user;
+            if (!user) throw new Error('Please sign in.');
+
+            const { error } = await client.from('job_reports').update({
+                status,
+                reviewed_by: user.id,
+                reviewed_at: new Date().toISOString()
+            }).eq('id', reportId);
+            if (error) throw error;
+            return true;
+        }
+    };
+
+    // ========================================================================
     // 5a. CONTRACT MILESTONES (MANUAL CHECKLIST)
     // ========================================================================
     // A written plan the client and the freelancer keep together. Nothing here
@@ -2278,6 +2419,8 @@
     const JobsProxy = withFallback(Jobs, _local && _local.Jobs, 'Jobs');
     const ProposalsProxy = withFallback(Proposals, _local && _local.Proposals, 'Proposals');
     const ContractsProxy = withFallback(Contracts, _local && _local.Contracts, 'Contracts');
+    const DisputesProxy = withFallback(Disputes, _local && _local.Disputes, 'Disputes');
+    const ReportsProxy = withFallback(Reports, _local && _local.Reports, 'Reports');
     const RecordsProxy = withFallback(Records, _local && _local.Records, 'Records');
     const FilesProxy = withFallback(Files, _local && _local.Files, 'Files');
     const MilestonesProxy = withFallback(Milestones, _local && _local.Milestones, 'Milestones');
@@ -2301,6 +2444,8 @@
         Jobs: JobsProxy,
         Proposals: ProposalsProxy,
         Contracts: ContractsProxy,
+        Disputes: DisputesProxy,
+        Reports: ReportsProxy,
         Records: RecordsProxy,
         Files: FilesProxy,
         Milestones: MilestonesProxy,

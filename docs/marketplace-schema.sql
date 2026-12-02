@@ -65,6 +65,18 @@ EXCEPTION
     WHEN duplicate_object THEN null;
 END $$;
 
+DO $$ BEGIN
+    CREATE TYPE dispute_status AS ENUM ('open', 'under_review', 'resolved_client', 'resolved_freelancer', 'split', 'withdrawn');
+EXCEPTION
+    WHEN duplicate_object THEN null;
+END $$;
+
+DO $$ BEGIN
+    CREATE TYPE report_status AS ENUM ('open', 'reviewed', 'removed', 'dismissed');
+EXCEPTION
+    WHEN duplicate_object THEN null;
+END $$;
+
 -- ----------------------------------------------------------------------------
 -- 2. PROFILES TABLE (STRICTLY PRIVATE - STORES AUTH & PROFILE STATE)
 -- ----------------------------------------------------------------------------
@@ -714,6 +726,76 @@ BEGIN
 EXCEPTION WHEN OTHERS THEN
     RAISE NOTICE 'Email drain not scheduled: %', SQLERRM;
 END $$;
+
+-- ----------------------------------------------------------------------------
+-- 7h. DISPUTES AND JOB REPORTS (WRITTEN RECORDS, NO MONEY)
+-- ----------------------------------------------------------------------------
+-- A dispute is the written record of a disagreement about one contract: who
+-- raised it, why, and what an admin decided. It is not an escrow hold and it
+-- cannot move money; the contract moves to `disputed` so the record shows the
+-- engagement is under review. `open_contract_dispute()` and
+-- `resolve_dispute()` in §9a are the only writers, and both enforce the party
+-- and admin rules below.
+CREATE TABLE IF NOT EXISTS public.disputes (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    contract_id UUID NOT NULL REFERENCES public.contracts(id) ON DELETE CASCADE,
+    opened_by UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    reason TEXT NOT NULL CHECK (char_length(btrim(reason)) BETWEEN 20 AND 4000),
+    status dispute_status NOT NULL DEFAULT 'open',
+    resolution_note TEXT CHECK (resolution_note IS NULL OR char_length(btrim(resolution_note)) BETWEEN 10 AND 4000),
+    resolved_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+    resolved_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT TIMEZONE('utc', NOW()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT TIMEZONE('utc', NOW())
+);
+
+CREATE INDEX IF NOT EXISTS disputes_contract_idx
+    ON public.disputes (contract_id, created_at DESC);
+
+-- One open case per contract. A second complaint is a reply on the same case,
+-- not a second dispute, so the admin queue cannot fill with duplicates.
+CREATE UNIQUE INDEX IF NOT EXISTS disputes_one_open_idx
+    ON public.disputes (contract_id)
+    WHERE status IN ('open', 'under_review');
+
+-- A job report is a public write and an admin read. It carries the reporter's
+-- account when there is one, an optional email when there is not, and the
+-- owner's decision. It never carries a copy of the job.
+CREATE TABLE IF NOT EXISTS public.job_reports (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    job_id UUID NOT NULL REFERENCES public.jobs(id) ON DELETE CASCADE,
+    reporter_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+    reporter_email TEXT CHECK (reporter_email IS NULL OR reporter_email ~* '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'),
+    reason TEXT NOT NULL CHECK (char_length(btrim(reason)) BETWEEN 10 AND 2000),
+    status report_status NOT NULL DEFAULT 'open',
+    reviewed_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+    reviewed_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT TIMEZONE('utc', NOW()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT TIMEZONE('utc', NOW())
+);
+
+CREATE INDEX IF NOT EXISTS job_reports_job_idx
+    ON public.job_reports (job_id, created_at DESC);
+
+-- Disputes are written through the RPC; the table grants stay minimal. A
+-- report is the one table an anonymous visitor may insert into, because a
+-- signed-out reader must be able to report a suspicious project.
+REVOKE ALL ON public.disputes FROM anon, authenticated;
+GRANT SELECT, INSERT ON public.disputes TO authenticated;
+REVOKE ALL ON public.job_reports FROM anon, authenticated;
+GRANT INSERT ON public.job_reports TO anon, authenticated;
+GRANT SELECT, UPDATE ON public.job_reports TO authenticated;
+
+-- Repair path for a project that ran the earlier draft of the dispute
+-- migration: the tables exist, but these columns do not, and
+-- CREATE TABLE IF NOT EXISTS would not add them.
+ALTER TABLE public.disputes
+    ADD COLUMN IF NOT EXISTS resolved_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT TIMEZONE('utc', NOW());
+ALTER TABLE public.job_reports
+    ADD COLUMN IF NOT EXISTS reviewed_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT TIMEZONE('utc', NOW());
 
 -- ----------------------------------------------------------------------------
 -- 8. HELPER FUNCTIONS & TRIGGERS
@@ -1723,8 +1805,9 @@ $$;
 
 GRANT EXECUTE ON FUNCTION public.cancel_contract(UUID) TO authenticated;
 
--- A dispute freezes the contract record without ending the engagement: the job
--- stays in progress so neither side is forced to continue as if nothing happened.
+-- Legacy no-reason entry point, kept for pages cached before the written case
+-- existed. It delegates so every disputed contract has a case an admin can
+-- resolve; the portal calls the reason-carrying open_contract_dispute().
 CREATE OR REPLACE FUNCTION public.raise_contract_dispute(p_contract_id UUID)
 RETURNS UUID
 LANGUAGE plpgsql
@@ -1732,8 +1815,39 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 DECLARE
-    v_contract public.contracts%ROWTYPE;
+    v_uid UUID := auth.uid();
 BEGIN
+    IF v_uid IS NULL THEN
+        RAISE EXCEPTION 'Not authenticated.' USING ERRCODE = '28000';
+    END IF;
+
+    PERFORM public.open_contract_dispute(p_contract_id, 'Dispute opened from the contract card.');
+    RETURN p_contract_id;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.raise_contract_dispute(UUID) TO authenticated;
+
+-- The reason-carrying version of the same action. The portal calls this so the
+-- record says *why* the engagement is under review, and one open case per
+-- contract is enforced by disputes_one_open_idx. No money moves: the contract
+-- status changes, the job stays in progress.
+CREATE OR REPLACE FUNCTION public.open_contract_dispute(p_contract_id UUID, p_reason TEXT)
+RETURNS UUID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_contract public.contracts%ROWTYPE;
+    v_reason TEXT := btrim(COALESCE(p_reason, ''));
+    v_uid UUID := auth.uid();
+    v_id UUID;
+BEGIN
+    IF v_uid IS NULL THEN
+        RAISE EXCEPTION 'Not authenticated.' USING ERRCODE = '28000';
+    END IF;
+
     SELECT * INTO v_contract
     FROM public.contracts
     WHERE id = p_contract_id
@@ -1743,8 +1857,8 @@ BEGIN
         RAISE EXCEPTION 'Contract not found.';
     END IF;
 
-    IF v_contract.client_id <> auth.uid()
-       AND v_contract.freelancer_id <> auth.uid()
+    IF v_contract.client_id IS DISTINCT FROM v_uid
+       AND v_contract.freelancer_id IS DISTINCT FROM v_uid
        AND NOT public.is_admin() THEN
         RAISE EXCEPTION 'Only the client or the freelancer can dispute this contract.';
     END IF;
@@ -1753,15 +1867,154 @@ BEGIN
         RAISE EXCEPTION 'Only active contracts can be disputed.';
     END IF;
 
+    IF char_length(v_reason) < 20 THEN
+        RAISE EXCEPTION 'Describe the problem in at least 20 characters.';
+    END IF;
+
+    IF char_length(v_reason) > 4000 THEN
+        RAISE EXCEPTION 'Keep the description under 4000 characters.';
+    END IF;
+
+    INSERT INTO public.disputes (contract_id, opened_by, reason)
+    VALUES (p_contract_id, v_uid, v_reason)
+    RETURNING id INTO v_id;
+
     UPDATE public.contracts
     SET status = 'disputed', updated_at = TIMEZONE('utc', NOW())
     WHERE id = p_contract_id;
 
-    RETURN p_contract_id;
+    RETURN v_id;
 END;
 $$;
 
-GRANT EXECUTE ON FUNCTION public.raise_contract_dispute(UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.open_contract_dispute(UUID, TEXT) TO authenticated;
+
+-- An admin closes a case with a written outcome. `withdrawn` returns the
+-- contract to active so the work can continue; every other outcome ends the
+-- engagement as cancelled, because the platform cannot move money and a
+-- "resolved" case must not look like a live contract. A note is required for
+-- every outcome except a withdrawal.
+CREATE OR REPLACE FUNCTION public.resolve_dispute(
+    p_dispute_id UUID,
+    p_outcome TEXT,
+    p_note TEXT DEFAULT NULL
+)
+RETURNS UUID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_dispute public.disputes%ROWTYPE;
+    v_status dispute_status;
+    v_note TEXT := NULLIF(btrim(COALESCE(p_note, '')), '');
+    v_contract_status contract_status;
+BEGIN
+    IF NOT public.is_admin() THEN
+        RAISE EXCEPTION 'Only an admin can resolve a dispute.';
+    END IF;
+
+    IF p_outcome IS NULL OR p_outcome NOT IN
+        ('resolved_client', 'resolved_freelancer', 'split', 'withdrawn') THEN
+        RAISE EXCEPTION 'Unknown dispute outcome.';
+    END IF;
+    v_status := p_outcome::dispute_status;
+
+    SELECT * INTO v_dispute
+    FROM public.disputes
+    WHERE id = p_dispute_id
+    FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Dispute not found.';
+    END IF;
+
+    IF v_dispute.status NOT IN ('open', 'under_review') THEN
+        RAISE EXCEPTION 'This dispute is already closed.';
+    END IF;
+
+    IF v_status = 'withdrawn' THEN
+        v_contract_status := 'active';
+    ELSE
+        IF v_note IS NULL OR char_length(v_note) < 10 THEN
+            RAISE EXCEPTION 'Write a resolution note of at least 10 characters.';
+        END IF;
+        v_contract_status := 'cancelled';
+    END IF;
+
+    UPDATE public.disputes
+    SET status = v_status,
+        resolution_note = v_note,
+        resolved_by = auth.uid(),
+        resolved_at = TIMEZONE('utc', NOW()),
+        updated_at = TIMEZONE('utc', NOW())
+    WHERE id = p_dispute_id;
+
+    UPDATE public.contracts
+    SET status = v_contract_status, updated_at = TIMEZONE('utc', NOW())
+    WHERE id = v_dispute.contract_id
+      AND status = 'disputed';
+
+    RETURN p_dispute_id;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.resolve_dispute(UUID, TEXT, TEXT) TO authenticated;
+
+-- Both parties hear about a case, and about its outcome. The writer is
+-- SECURITY DEFINER because a member must not be able to post a notification
+-- into someone else's list; notify_user() is the only writer.
+CREATE OR REPLACE FUNCTION public.notify_on_dispute()
+RETURNS TRIGGER AS $$
+DECLARE
+    v_client UUID;
+    v_freelancer UUID;
+    v_title TEXT;
+    v_other UUID;
+BEGIN
+    SELECT c.client_id, c.freelancer_id, j.title
+      INTO v_client, v_freelancer, v_title
+      FROM public.contracts c
+      JOIN public.jobs j ON j.id = c.job_id
+     WHERE c.id = NEW.contract_id;
+
+    IF TG_OP = 'INSERT' THEN
+        v_other := CASE WHEN NEW.opened_by = v_client THEN v_freelancer ELSE v_client END;
+        PERFORM public.notify_user(
+            v_other,
+            'dispute',
+            'A dispute was raised on "' || COALESCE(v_title, 'your contract') || '"',
+            'The case is on the contract card. Gahonsh acknowledges it within 2 business days.',
+            'marketplace-dashboard.html#contracts'
+        );
+        RETURN NEW;
+    END IF;
+
+    IF NEW.status IS DISTINCT FROM OLD.status THEN
+        PERFORM public.notify_user(
+            v_client,
+            'dispute',
+            'Dispute ' || REPLACE(NEW.status::TEXT, '_', ' '),
+            COALESCE(NEW.resolution_note, 'The case was updated.'),
+            'marketplace-dashboard.html#contracts'
+        );
+        PERFORM public.notify_user(
+            v_freelancer,
+            'dispute',
+            'Dispute ' || REPLACE(NEW.status::TEXT, '_', ' '),
+            COALESCE(NEW.resolution_note, 'The case was updated.'),
+            'marketplace-dashboard.html#contracts'
+        );
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
+
+DROP TRIGGER IF EXISTS trg_dispute_notify ON public.disputes;
+CREATE TRIGGER trg_dispute_notify
+AFTER INSERT OR UPDATE OF status ON public.disputes
+FOR EACH ROW EXECUTE FUNCTION public.notify_on_dispute();
 
 -- ----------------------------------------------------------------------------
 -- 10. ADMIN PROVISIONING (RESTRICTED EXECUTION)
@@ -2242,6 +2495,67 @@ CREATE POLICY "Members delete their notifications"
 ON public.notifications FOR DELETE
 TO authenticated
 USING (user_id = (select auth.uid()));
+
+-- ----------------------------------------------------------------------------
+-- 11b. DISPUTES AND JOB REPORTS POLICIES
+-- ----------------------------------------------------------------------------
+-- Disputes: the two parties and an admin read the case. Only a party opens
+-- one, and `open_contract_dispute()` (§9a) is the path that also flips the
+-- contract; the insert policy is a second gate for a direct PostgREST write.
+ALTER TABLE public.disputes ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS disputes_party_read ON public.disputes;
+CREATE POLICY disputes_party_read ON public.disputes FOR SELECT
+TO authenticated
+USING (
+    (select public.is_admin())
+    OR EXISTS (
+        SELECT 1 FROM public.contracts c
+        WHERE c.id = disputes.contract_id
+          AND (c.client_id = (select auth.uid()) OR c.freelancer_id = (select auth.uid()))
+    )
+);
+
+DROP POLICY IF EXISTS disputes_party_open ON public.disputes;
+CREATE POLICY disputes_party_open ON public.disputes FOR INSERT
+TO authenticated
+WITH CHECK (
+    opened_by = (select auth.uid())
+    AND status = 'open'
+    AND EXISTS (
+        SELECT 1 FROM public.contracts c
+        WHERE c.id = disputes.contract_id
+          AND c.status IN ('active', 'disputed')
+          AND (c.client_id = (select auth.uid()) OR c.freelancer_id = (select auth.uid()))
+    )
+);
+
+DROP POLICY IF EXISTS disputes_admin_update ON public.disputes;
+CREATE POLICY disputes_admin_update ON public.disputes FOR UPDATE
+TO authenticated
+USING ((select public.is_admin()))
+WITH CHECK ((select public.is_admin()));
+
+-- Job reports: anyone may report, including a signed-out visitor, but a
+-- signed-in reporter cannot file under someone else's account. Only an admin
+-- reads the queue or records a decision.
+ALTER TABLE public.job_reports ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS job_reports_anyone_insert ON public.job_reports;
+CREATE POLICY job_reports_anyone_insert ON public.job_reports FOR INSERT
+TO anon, authenticated
+WITH CHECK (reporter_id IS NULL OR reporter_id = (select auth.uid()));
+
+DROP POLICY IF EXISTS job_reports_admin_read ON public.job_reports;
+CREATE POLICY job_reports_admin_read ON public.job_reports FOR SELECT
+TO authenticated
+USING ((select public.is_admin()));
+
+DROP POLICY IF EXISTS job_reports_admin_update ON public.job_reports;
+CREATE POLICY job_reports_admin_update ON public.job_reports FOR UPDATE
+TO authenticated
+USING ((select public.is_admin()))
+WITH CHECK ((select public.is_admin()));
 
 -- ----------------------------------------------------------------------------
 -- 12. STORAGE BUCKET FOR IN-SITE FILE TRANSFER
@@ -2752,6 +3066,8 @@ GRANT EXECUTE ON FUNCTION public.set_proposal_status(UUID, proposal_status) TO a
 GRANT EXECUTE ON FUNCTION public.complete_contract(UUID) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.cancel_contract(UUID) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.raise_contract_dispute(UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.open_contract_dispute(UUID, TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.resolve_dispute(UUID, TEXT, TEXT) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_overview() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.decide_verification(UUID, BOOLEAN, TEXT) TO authenticated;
 
@@ -2796,3 +3112,7 @@ CREATE INDEX IF NOT EXISTS contract_milestones_created_by_fk_idx ON public.contr
 CREATE INDEX IF NOT EXISTS contract_timesheets_freelancer_id_fk_idx ON public.contract_timesheets (freelancer_id);
 CREATE INDEX IF NOT EXISTS contract_timesheets_reviewed_by_fk_idx ON public.contract_timesheets (reviewed_by);
 CREATE INDEX IF NOT EXISTS verification_requests_decided_by_fk_idx ON public.verification_requests (decided_by);
+CREATE INDEX IF NOT EXISTS disputes_opened_by_fk_idx ON public.disputes (opened_by);
+CREATE INDEX IF NOT EXISTS disputes_resolved_by_fk_idx ON public.disputes (resolved_by);
+CREATE INDEX IF NOT EXISTS job_reports_reporter_id_fk_idx ON public.job_reports (reporter_id);
+CREATE INDEX IF NOT EXISTS job_reports_reviewed_by_fk_idx ON public.job_reports (reviewed_by);

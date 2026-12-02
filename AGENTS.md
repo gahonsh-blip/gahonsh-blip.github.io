@@ -107,6 +107,23 @@ implemented in both `supabase-client.js` and `marketplace-local.js` — change
 them together and run `npm run test:local`, which asserts the party and
 stranger rules.
 
+### Disputes and project reports
+
+A disputed contract carries a written case in `public.disputes`.
+`open_contract_dispute(contract_id, reason)` takes the opener's account (20+
+characters), flips the contract to `disputed`, and notifies the other party.
+`resolve_dispute(case, outcome, note)` is admin-only: `withdrawn` returns the
+contract to `active`, every other outcome cancels it, and a note of 10+
+characters is required. One open case per contract, enforced by a partial unique
+index. The portal lists the case and its outcome on the disputed card;
+`admin.html` has **Disputes** and **Reports** tabs.
+
+`public.job_reports` is the "Report this project" record. Anyone, including a
+signed-out visitor, may write one with a reason of 10+ characters; only an admin
+may read the queue or change its status, and a report never closes a job by
+itself. `GahonshDB.Disputes` / `GahonshDB.Reports` exist in both engines, and
+`npm run test:local` plus `npm run check:sql` cover the rules.
+
 ## Main Menu Contract
 
 The header nav is duplicated in every page's inline markup, so the main menu
@@ -214,9 +231,11 @@ must be kept in sync manually. The shared behaviour lives in `theme.css`
     `trg_protect_profile_fields`, and a project missing that trigger lets any
     client become an admin.
   - `npm run check:sql` — loads `docs/marketplace-schema.sql` into a real
-    PostgreSQL (PGlite in WASM) and drives the outbox, verification and
-    timesheet rules: who may approve a badge, whether hours can be logged twice
-    on one day, whether a stranded email claim comes back. Needs
+    PostgreSQL (PGlite in WASM) and drives the outbox, verification, timesheet,
+    dispute and job-report rules: who may approve a badge, whether hours can be
+    logged twice on one day, whether a stranded email claim comes back, whether
+    a stranger can open or resolve a case, and whether a report queue is
+    admin-only. Needs
     `npm i --no-save @electric-sql/pglite`; without it the script says so and
     exits 0. Run it after touching a policy, trigger or RPC.
   - `npm run test:local` — runs `marketplace-local.js` in a sandbox and asserts
