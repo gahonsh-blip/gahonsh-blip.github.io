@@ -355,6 +355,7 @@
         if (readTable('reviews').length === 0) writeTable('reviews', []);
         if (readTable('saved_jobs').length === 0) writeTable('saved_jobs', []);
         if (readTable('saved_talent').length === 0) writeTable('saved_talent', []);
+        if (readTable('job_alerts').length === 0) writeTable('job_alerts', []);
         if (readTable('invitations').length === 0) writeTable('invitations', []);
         if (readTable('notifications').length === 0) writeTable('notifications', []);
         if (readTable('service_packages').length === 0) writeTable('service_packages', seedPackages());
@@ -914,6 +915,7 @@
             const rows = readTable('jobs');
             rows.push(job);
             writeTable('jobs', rows);
+            notifyMatchingAlerts(job);
             return decorateJob(job);
         },
 
@@ -1716,6 +1718,106 @@
         async toggle(jobId) {
             const ids = await SavedJobs.ids();
             return ids.includes(jobId) ? SavedJobs.remove(jobId) : SavedJobs.save(jobId);
+        }
+    };
+
+    const JOB_ALERT_TYPES = ['fixed', 'hourly'];
+    const JOB_ALERT_LEVELS = ['entry', 'intermediate', 'expert'];
+
+    function normaliseJobAlert(input) {
+        const name = String(input && input.name || '').trim();
+        if (!name) throw new Error('Give this search a name.');
+        if (name.length > 80) throw new Error('A saved search name can be at most 80 characters.');
+        const searchText = String(input && input.search_text || '').trim();
+        if (searchText.length > 120) throw new Error('Search text can be at most 120 characters.');
+        const category = String(input && input.category || '').trim();
+        if (category.length > 80) throw new Error('Category can be at most 80 characters.');
+        const jobType = input && input.job_type && input.job_type !== 'all' ? String(input.job_type) : null;
+        if (jobType && !JOB_ALERT_TYPES.includes(jobType)) throw new Error('Unknown job type.');
+        const level = input && input.experience_level && input.experience_level !== 'all'
+            ? String(input.experience_level) : null;
+        if (level && !JOB_ALERT_LEVELS.includes(level)) throw new Error('Unknown experience level.');
+        return {
+            name,
+            search_text: searchText || null,
+            category: category && category !== 'all' ? category : null,
+            job_type: jobType,
+            experience_level: level
+        };
+    }
+
+    // Mirrors notify_job_alerts(): one notification per (member, job), never to
+    // the client who posted it.
+    function notifyMatchingAlerts(job) {
+        if (!job || job.status !== 'open') return;
+        const link = `job-details.html?id=${job.id}`;
+        const notifications = readTable('notifications');
+        let changed = false;
+        readTable('job_alerts').forEach((alert) => {
+            if (!alert.is_active || alert.user_id === job.client_id) return;
+            if (alert.category && alert.category !== 'all' && alert.category !== job.category) return;
+            if (alert.job_type && alert.job_type !== job.job_type) return;
+            if (alert.experience_level && alert.experience_level !== job.experience_level) return;
+            const text = String(alert.search_text || '').trim().toLowerCase();
+            if (text) {
+                const hay = `${job.title || ''} ${(job.required_skills || []).join(' ')}`.toLowerCase();
+                if (!hay.includes(text)) return;
+            }
+            if (notifications.some((n) => n.user_id === alert.user_id && n.type === 'job_alert' && n.link === link)) return;
+            notifications.push({
+                id: newId('notification'),
+                user_id: alert.user_id,
+                type: 'job_alert',
+                title: `New job matches "${alert.name}"`.slice(0, 140),
+                body: job.title,
+                link,
+                is_read: false,
+                created_at: nowIso()
+            });
+            changed = true;
+        });
+        if (changed) writeTable('notifications', notifications);
+    }
+
+    const JobAlerts = {
+        async list() {
+            const profile = currentUserRecord();
+            if (!profile) return [];
+            return readTable('job_alerts')
+                .filter((row) => row.user_id === profile.id)
+                .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+        },
+
+        async create(input) {
+            const profile = requireUser('Sign in to save a search.');
+            const rows = readTable('job_alerts');
+            const row = Object.assign({
+                id: newId('alert'),
+                user_id: profile.id,
+                is_active: true,
+                created_at: nowIso(),
+                updated_at: nowIso()
+            }, normaliseJobAlert(input));
+            rows.push(row);
+            writeTable('job_alerts', rows);
+            return row;
+        },
+
+        async setActive(id, isActive) {
+            const profile = requireUser('Sign in to change your saved searches.');
+            const rows = readTable('job_alerts');
+            const index = rows.findIndex((row) => row.id === id && row.user_id === profile.id);
+            if (index < 0) throw new Error('Saved search not found.');
+            rows[index] = Object.assign({}, rows[index], { is_active: !!isActive, updated_at: nowIso() });
+            writeTable('job_alerts', rows);
+            return rows[index];
+        },
+
+        async remove(id) {
+            const profile = requireUser('Sign in to change your saved searches.');
+            writeTable('job_alerts', readTable('job_alerts')
+                .filter((row) => !(row.id === id && row.user_id === profile.id)));
+            return true;
         }
     };
 
@@ -2754,6 +2856,7 @@
         Reviews: readyAware(Reviews),
         SavedJobs: readyAware(SavedJobs),
         SavedTalent: readyAware(SavedTalent),
+        JobAlerts: readyAware(JobAlerts),
         Invitations: readyAware(Invitations),
         Catalog: readyAware(Catalog),
         Notifications: readyAware(Notifications),

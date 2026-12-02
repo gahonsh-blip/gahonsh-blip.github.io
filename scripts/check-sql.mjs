@@ -368,6 +368,83 @@ check('the legacy no-reason call still disputes the contract',
 check('the legacy call leaves a case an admin can resolve',
     (await one('select count(*)::int c from public.disputes where contract_id = $1', [legacyContract])).c === 1);
 
+// ------------------------------------------- 4c. saved searches -------------
+// A saved search is private, and the trigger on `jobs` is the alert. One
+// notification per (member, job), never to the client who posted it.
+const alertOwner = await member('Sana Iqbal', 'freelancer');
+const alertOther = await member('Imran Das', 'freelancer');
+
+const alert = await as(alertOwner, () => one(
+    `insert into public.job_alerts (user_id, name, search_text, category, job_type, experience_level)
+     values ($1, 'Excel builds', 'Excel', 'Excel Automation', 'fixed', 'intermediate')
+     returning *`, [alertOwner]));
+check('a member can save a search', !!alert?.id && alert.user_id === alertOwner);
+check('a saved search is private to its owner',
+    (await as(alertOther, () => db.query('select * from public.job_alerts'))).rows.length === 0);
+check('a member cannot create a search for someone else',
+    !!(await expectError(() => as(alertOther, () => db.query(
+        `insert into public.job_alerts (user_id, name) values ($1, 'Not mine')`, [alertOwner])))));
+check('a blank search name is refused',
+    !!(await expectError(() => as(alertOwner, () => db.query(
+        `insert into public.job_alerts (user_id, name) values ($1, '   ')`, [alertOwner])))));
+await as(alertOther, () => db.query(`update public.job_alerts set name = 'stolen' where id = $1`, [alert.id]));
+check('a member cannot edit another member\'s search',
+    (await one('select name from public.job_alerts where id = $1', [alert.id])).name === 'Excel builds');
+await as(alertOther, () => db.query('delete from public.job_alerts where id = $1', [alert.id]));
+check('a member cannot delete another member\'s search',
+    (await one('select count(*)::int c from public.job_alerts where id = $1', [alert.id])).c === 1);
+
+const matchingJob = await as(client, () => one(
+    `insert into public.jobs (client_id, title, description, category, job_type, experience_level, required_skills, status)
+     values ($1, 'Excel automation for payroll',
+             'Build an Excel workbook that imports payroll data and validates every row.',
+             'Excel Automation', 'fixed', 'intermediate', array['Excel', 'VBA'], 'open')
+     returning id`, [client]));
+const alertsForJob = await db.query(
+    `select user_id from public.notifications where type = 'job_alert' and link = $1`,
+    ['job-details.html?id=' + matchingJob.id]);
+check('a matching job notifies the saved search owner',
+    alertsForJob.rows.length === 1 && alertsForJob.rows[0].user_id === alertOwner);
+check('the client who posted the job is not notified',
+    !alertsForJob.rows.some((row) => row.user_id === client));
+
+// Two alerts for the same member must still produce one notification per job.
+await as(alertOwner, () => db.query(
+    `insert into public.job_alerts (user_id, name, category) values ($1, 'All Excel work', 'Excel Automation')`,
+    [alertOwner]));
+const secondMatch = await as(client, () => one(
+    `insert into public.jobs (client_id, title, description, category, job_type, experience_level, status)
+     values ($1, 'Excel dashboard refresh',
+             'Refresh an Excel dashboard that summarises monthly sales by region.',
+             'Excel Automation', 'fixed', 'intermediate', 'open')
+     returning id`, [client]));
+const secondCount = (await one(
+    `select count(*)::int c from public.notifications where type = 'job_alert' and link = $1`,
+    ['job-details.html?id=' + secondMatch.id])).c;
+check('one notification per member per job even with two matching searches',
+    secondCount === 1, String(secondCount));
+
+// A paused search and a non-matching job write nothing.
+await as(alertOwner, () => db.query(
+    `update public.job_alerts set is_active = false where user_id = $1`, [alertOwner]));
+const pausedMatch = await as(client, () => one(
+    `insert into public.jobs (client_id, title, description, category, job_type, experience_level, status)
+     values ($1, 'Excel invoice template', 'A reusable Excel invoice template with formulas.',
+             'Excel Automation', 'fixed', 'intermediate', 'open')
+     returning id`, [client]));
+check('a paused search writes no alert',
+    (await one(`select count(*)::int c from public.notifications where type = 'job_alert' and link = $1`,
+        ['job-details.html?id=' + pausedMatch.id])).c === 0);
+
+const nonMatching = await as(client, () => one(
+    `insert into public.jobs (client_id, title, description, category, job_type, status)
+     values ($1, 'Logo redesign', 'A new logo and a small brand sheet for the studio.',
+             'PDF & Design', 'hourly', 'open')
+     returning id`, [client]));
+check('a non-matching job writes no alert',
+    (await one(`select count(*)::int c from public.notifications where type = 'job_alert' and link = $1`,
+        ['job-details.html?id=' + nonMatching.id])).c === 0);
+
 // ------------------------------------------- 5. drift repair (live project) --
 // The live project (evdpmombgymthzqegqwr) had lost `profiles.email` and
 // `profiles.phone_number`, so `admin_profiles` and `admin_overview()` could not
@@ -538,9 +615,9 @@ const dupIndexes = await db.query(`select indrelid::regclass::text tbl,
     from pg_index
     where indrelid in (select oid from pg_class
                        where relnamespace = 'public'::regnamespace and relkind = 'r')
-    group by indrelid, indkey
+    group by indrelid, indkey, indpred, indexprs, indisunique
     having count(*) > 1`);
-check('no two indexes cover the same columns', dupIndexes.rows.length === 0,
+check('no two indexes have the same definition', dupIndexes.rows.length === 0,
     dupIndexes.rows.map((r) => `${r.tbl}: ${r.idxs}`).join(' ; '));
 
 // `(select auth.uid())` is evaluated once per statement; a bare `auth.uid()`
@@ -649,6 +726,23 @@ const postInternal = await db.query(`select p.proname from pg_proc p
       and has_function_privilege('authenticated', p.oid, 'execute')`);
 check('the migrations do not grant internal definer functions to members',
     postInternal.rows.length === 0, postInternal.rows.map((r) => r.proname).join(','));
+const postDupIndexes = await db.query(`select indrelid::regclass::text tbl
+    from pg_index
+    where indrelid in (select oid from pg_class
+                       where relnamespace = 'public'::regnamespace and relkind = 'r')
+    group by indrelid, indkey, indpred, indexprs, indisunique
+    having count(*) > 1`);
+check('the migrations leave no duplicate index',
+    postDupIndexes.rows.length === 0, postDupIndexes.rows.map((r) => r.tbl).join(','));
+const postMultiPolicies = await db.query(`select tablename, cmd, count(*)::int n
+    from pg_policies where schemaname = 'public' and permissive = 'PERMISSIVE'
+    group by tablename, cmd, roles having count(*) > 1`);
+check('the migrations leave no two permissive policies for one command',
+    postMultiPolicies.rows.length === 0,
+    postMultiPolicies.rows.map((r) => `${r.tablename}.${r.cmd}`).join(','));
+check('a member still manages their own saved searches after the migrations',
+    (await one(`select has_table_privilege('authenticated', 'public.job_alerts', 'select') ok`)).ok === true);
+
 check('a signed-in member can still call admin_profiles() after the migrations',
     (await one(`select has_function_privilege('authenticated', 'public.admin_profiles()', 'execute') ok`)).ok === true);
 

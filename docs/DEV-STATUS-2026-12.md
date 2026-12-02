@@ -158,3 +158,103 @@ allowlist, which is a public read surface with its own test.
 Payments, escrow, payout, refunds, Admin 2FA, the admin audit log and account
 suspension remain missing. The fee policy is a display rule, not an enforced
 charge. Nothing in this cycle changes that.
+
+---
+
+# Cycle 3 — saved searches, and the Advisor cleanup the schema owed
+
+The competitive audit lists "Job Alerts and Saved Searches" as a P1 gap and the
+live Advisor still reports duplicate indexes and duplicate permissive policies.
+Both are now built and tested in the repository. Payments are **not** in this
+cycle: they need a provider account and a legal decision, not more code.
+
+## What was built
+
+**Saved searches with real alerts** (`job_alerts`, `JobAlerts`).
+
+- A member saves the filters the jobs page already applies: keyword, category,
+  type and experience level. The row is private to its owner (`user_id =
+  (select auth.uid())`).
+- `jobs.html` gained a `Save this search` row and a panel that lists saved
+  searches with **Apply**, **Pause / Resume** and **Delete**. Saving while
+  signed out opens the normal auth modal.
+- The alert is written by `notify_job_alerts()`, an `AFTER INSERT` trigger on
+  `jobs`. It runs in the database, so it arrives with the browser closed. It
+  never notifies the client who posted the job, and it writes one notification
+  per member per job.
+- `marketplace-local.js` mirrors the service and the matching, so the feature
+  works on the offline engine too.
+
+**Advisor cleanup** (`20261205000000_dedupe_indexes_and_policies.sql`).
+
+The first capacity migration created its own index and policy names for objects
+the schema later owned. On a project that ran both, that left:
+
+- two indexes on `jobs(client_id)`, `proposals(freelancer_id)` and
+  `contracts(job_id)`;
+- two permissive policies for `reviews` SELECT and INSERT, and for `messages`
+  SELECT and INSERT, one of each using a bare `auth.uid()`.
+
+The repair drops the older object only when the current one exists, so a
+project that ran migrations only keeps its access.
+
+## Bugs found while building (and fixed)
+
+1. **The alert de-duplication did not work.** The trigger used
+   `NOT EXISTS (SELECT 1 FROM notifications ...)` to avoid a second alert for
+   the same job. Rows inserted earlier in the same statement are not visible to
+   a later query in that statement, so two matching searches wrote two
+   notifications. The fix keeps a `UUID[]` of members already notified for the
+   duration of the loop. `npm run check:sql` and `npm run test:local` both pin
+   it.
+2. **The duplicate-index check produced false positives.** It grouped by
+   `(table, columns)` only, so a partial unique index such as
+   `idx_single_accepted_proposal_per_job` looked like a duplicate of the plain
+   `job_id` index. The check now groups by the full definition, including the
+   predicate and uniqueness, which is what the Advisor means.
+3. **The new migration enabled RLS before creating the table.** Caught by the
+   migration-order test (`every migration applies on top of the committed
+   schema`) before it reached a branch.
+
+## Verification
+
+```
+npm test           all eight suites pass
+                   a11y 23 pages, security 126 files, schema 114 refs / 60 objects,
+                   local engine 229 cases (+9), content 23, chat 65, email 27, leads
+npm run check:sql  passed — schema and every migration, including:
+                   a saved search is private to its owner
+                   a matching job notifies the saved search owner
+                   the client who posted the job is not notified
+                   one notification per member per job even with two matching searches
+                   a paused search writes no alert
+                   a non-matching job writes no alert
+                   the migrations leave no duplicate index
+                   the migrations leave no two permissive policies for one command
+npm run build      passed — lint, pages, sitemap, SQL parse
+```
+
+## What the live Advisor numbers mean now
+
+The live project still shows 17 `anon`-executable and 28
+`authenticated`-executable definer functions, 30 RLS init-plan findings, 5
+duplicate indexes and 2 multiple-permissive policies. None of that is a code
+gap any more: it is the state of a database that has not had the migrations
+applied. Applying `20261204`, `20261205` and `20261206` is what changes those
+numbers. Until then the site keeps running on the older rules.
+
+## What is still missing, and why it cannot be "just built"
+
+| Gap | Blocker |
+|---|---|
+| Payment collection, funded milestones, payout, refunds, reconciliation | A provider account (Razorpay Route / Cashfree Easy Split), KYC, webhook secrets, and a decision on who holds the money. A fake checkout would be a claim without a feature, which `npm run test:content` refuses |
+| Payment-linked disputes | Follows the ledger above; the record layer already exists |
+| Hourly work diary with screenshots | Product decision plus storage cost; the timesheet record exists |
+| Realtime messaging | Needs the Supabase Realtime publication enabled on `messages`; the table and RLS are ready |
+| Support ticket lifecycle | `contact_messages` is a one-way inbox; a thread model is a separate cycle |
+| PWA / push | Needs a service worker and VAPID keys; the site is responsive today |
+| AI matching | Deliberately not built: the assistant is a deterministic knowledge base, no LLM key in the repo |
+
+The next cycle that can actually move the money gap needs three inputs from the
+owner: a provider account, the webhook secret, and the fee/refund rules signed
+off. Everything before that point is preparation.
