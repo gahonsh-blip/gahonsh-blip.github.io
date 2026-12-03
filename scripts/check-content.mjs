@@ -19,6 +19,11 @@
 //  10. The portal load must time out instead of sitting on its placeholder.
 //  11. Every indexable page needs 500+ words of crawlable copy in `.page-info`.
 //      `npm run audit:live` measures the deployed copy the same way.
+//  12. An in-page link (`href="#id"`) must resolve to an element on the page.
+//  13. A page with the shared main menu must carry every menu item, and its
+//      active link must say aria-current="page". The legal shell carries the
+//      compact set instead.
+//  14. A noindex page must not canonicalise to a different URL.
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -216,6 +221,71 @@ for (const page of pages) {
                 fail(page, `${name}?v=${version} but ${seen.page} loads v=${seen.version}`);
             }
         }
+    }
+}
+
+// 12. An in-page link must land somewhere. `href="#chat"` on the marketing
+//     pages pointed at an id no element carried, so the click jumped to the top
+//     of the page and left a fragment in the URL that resolved to nothing.
+//     A bare `href="#"` is a JS hook and is ignored here.
+const CHAT_WIDGET = read('chat-widget.js');
+if (!/id="chat"/.test(CHAT_WIDGET)) {
+    fail('chat-widget.js', 'the #chat anchor target is gone; index.html and contact.html link to it');
+}
+const RUNTIME_IDS = new Set(['chat']); // injected by chat-widget.js
+for (const page of pages) {
+    const html = read(page);
+    const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
+    const seen = new Set();
+    for (const m of html.matchAll(/href="#([^"]+)"/g)) {
+        const target = m[1];
+        if (seen.has(target)) continue;
+        seen.add(target);
+        if (!ids.has(target) && !RUNTIME_IDS.has(target)) {
+            fail(page, `in-page link #${target} has no element with that id`);
+        }
+    }
+}
+
+// 13. The shared main menu is duplicated per page, so a page that drops an item
+//     is a dead end nobody notices. The legal pages and fees.html shipped with a
+//     five-item menu while every other page carried ten.
+const MENU_TARGETS = [
+    'index.html', 'jobs.html', 'find-talent.html', 'post-job.html',
+    'marketplace-dashboard.html', 'about.html', 'services.html',
+    'portfolio.html', 'pricing.html', 'contact.html',
+];
+// The legal shell (.legal-topbar) is deliberately compact, but it still has to
+// reach the marketplace and the policy pages.
+const LEGAL_TARGETS = ['index.html', 'jobs.html', 'find-talent.html', 'post-job.html', 'pricing.html', 'fees.html', 'contact.html'];
+for (const page of pages) {
+    const html = read(page);
+    const header = (html.match(/<header[\s\S]*?<\/header>/i) || [''])[0];
+    if (!/<nav[\s>]/i.test(header)) continue; // page uses its own shell
+    const targets = /legal-topbar/.test(header) ? LEGAL_TARGETS : MENU_TARGETS;
+    for (const target of targets) {
+        if (!header.includes(`href="${target}"`)) {
+            fail(page, `main menu is missing ${target}`);
+        }
+    }
+    const active = [...html.matchAll(/<a\b[^>]*class="[^"]*\bactive\b[^"]*"[^>]*>/g)];
+    for (const m of active) {
+        if (!/aria-current=/.test(m[0])) {
+            fail(page, `active nav link needs aria-current="page": ${m[0].slice(0, 80)}`);
+        }
+    }
+}
+
+// 14. A noindex page that also names a canonical for a *different* URL sends
+//     two contradictory instructions, and the canonical is ignored.
+for (const page of pages) {
+    const html = read(page);
+    if (!/<meta\s+name="robots"\s+content="[^"]*noindex/i.test(html)) continue;
+    const canonical = (html.match(/<link rel="canonical" href="([^"]+)"/) || [])[1];
+    if (!canonical) continue;
+    const slug = canonical.split('/').pop() || 'index.html';
+    if (slug !== page) {
+        fail(page, `noindex page canonicalises to ${canonical}; point it at itself or drop the canonical`);
     }
 }
 

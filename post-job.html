@@ -7,6 +7,7 @@
     <link rel="icon" type="image/png" href="assets/logo.png">
     <meta name="description" content="Post your freelance project on Gahonsh. Reach elite Excel experts, full-stack engineers, and digital specialists worldwide.">
     <link rel="canonical" href="https://gahonsh-blip.github.io/post-job.html">
+    <meta property="og:url" content="https://gahonsh-blip.github.io/post-job.html">
     <meta name="robots" content="index, follow">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -282,7 +283,7 @@
         <a href="index.html">Home</a>
         <a href="jobs.html">Find Work</a>
         <a href="find-talent.html">Find Talent</a>
-        <a href="post-job.html" class="active">Post a Job</a>
+        <a href="post-job.html" class="active" aria-current="page">Post a Job</a>
         <a href="marketplace-dashboard.html">Portal</a>
         <a href="about.html">About</a>
         <a href="services.html">Services</a>
@@ -298,7 +299,7 @@
             <a href="index.html">Home</a>
             <a href="jobs.html">Find Work</a>
             <a href="find-talent.html">Find Talent</a>
-            <a href="post-job.html" class="active">Post a Job</a>
+            <a href="post-job.html" class="active" aria-current="page">Post a Job</a>
             <a href="marketplace-dashboard.html">Portal</a>
             <a href="about.html">About</a>
             <div class="dropdown">
@@ -322,7 +323,8 @@
                 <p>Describe your technical requirements and connect with top-tier freelancers within minutes.</p>
             </div>
 
-            <form id="postJobForm">
+            <noscript><p class="sub-label" style="margin-bottom:14px;">Posting a project needs JavaScript. Enable it, or email <a href="mailto:gahonsh@gmail.com">gahonsh@gmail.com</a> with the brief.</p></noscript>
+            <form id="postJobForm" style="display:none">
                 <div id="catalogPrefillBanner" style="display:none; margin-bottom:18px; padding:12px 16px; background:rgba(0,255,204,0.07); border:1px solid rgba(0,255,204,0.35); border-radius:10px; font-size:0.9rem; color:var(--text-main);"></div>
                 <div class="form-group">
                     <label for="jobTitle">Project Title *</label>
@@ -519,11 +521,11 @@
         </div>
     </footer>
 
-    <script src="script.js"></script>
-    <script src="theme.js"></script>
+    <script src="script.js?v=1"></script>
+    <script src="theme.js?v=1"></script>
     <script src="supabase-config.js?v=8"></script>
     <script src="marketplace-local.js?v=13"></script>
-    <script src="supabase-client.js?v=13"></script>
+    <script src="supabase-client.js?v=14"></script>
     <script src="auth.js?v=1"></script>
 
     <script>
@@ -590,9 +592,11 @@
 
         // Enforce role access on page load: only clients / admins may post jobs.
         // The Supabase RLS policy remains the authoritative security boundary.
+        // The form stays hidden until the async role check has answered, so a
+        // freelancer (or a signed-out visitor) never gets a live form that the
+        // check is about to take away, and no submission can race the check.
         async function enforcePostJobAccess() {
             const user = await resolveCurrentUser();
-            document.getElementById('postJobForm').style.display = 'block';
 
             if (!user) {
                 showPostJobBlocked(
@@ -612,6 +616,7 @@
                 return;
             }
 
+            document.getElementById('postJobForm').style.display = 'block';
             const banner = document.getElementById('postJobBlockedBanner');
             if (banner) banner.style.display = 'none';
         }
@@ -781,7 +786,7 @@
             enforcePostJobAccess();
         });
     </script>
-<script src="chat-widget.js?v=8" defer></script>
+<script src="chat-widget.js?v=9" defer></script>
 <script src="notification-bell.js?v=1" defer></script>
 </body>
 </html>

@@ -7,6 +7,7 @@
     <link rel="icon" type="image/png" href="assets/logo.png">
     <meta name="description" content="Manage your active projects, submitted proposals, contracts, and freelance profile on Gahonsh Marketplace Portal.">
     <link rel="canonical" href="https://gahonsh-blip.github.io/marketplace-dashboard.html">
+    <meta property="og:url" content="https://gahonsh-blip.github.io/marketplace-dashboard.html">
     <meta name="robots" content="index, follow">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -363,6 +364,7 @@
         .ms-review textarea { flex: 1 1 220px; min-height: 38px; resize: vertical; }
         .ms-review button { border: none; border-radius: 6px; padding: 9px 16px; background: var(--accent-green); color: #04121a; font-weight: 700; cursor: pointer; min-height: 38px; }
         .ms-stars { color: #C9922E; letter-spacing: 0.08em; }
+        body.light-mode .ms-stars { color: #8a5a00; }
         @media (max-width: 640px) { .ms-form { grid-template-columns: 1fr; } }
         .status-in_progress, .status-active { background: rgba(0, 119, 255, 0.15); color: var(--accent-blue); }
         .status-completed { background: rgba(16, 185, 129, 0.15); color: var(--accent-green); }
@@ -462,7 +464,7 @@
         <a href="jobs.html">Find Work</a>
         <a href="find-talent.html">Find Talent</a>
         <a href="post-job.html">Post a Job</a>
-        <a href="marketplace-dashboard.html" class="active">Portal</a>
+        <a href="marketplace-dashboard.html" class="active" aria-current="page">Portal</a>
         <a href="about.html">About</a>
         <a href="services.html">Services</a>
         <a href="portfolio.html">Portfolio</a>
@@ -478,7 +480,7 @@
             <a href="jobs.html">Find Work</a>
             <a href="find-talent.html">Find Talent</a>
             <a href="post-job.html">Post a Job</a>
-            <a href="marketplace-dashboard.html" class="active">Portal</a>
+            <a href="marketplace-dashboard.html" class="active" aria-current="page">Portal</a>
             <a href="about.html">About</a>
             <div class="dropdown">
                 <a href="services.html">Services <i class="fa-solid fa-chevron-down" style="font-size:0.7rem; margin-left:3px;"></i></a>
@@ -636,11 +638,11 @@
         </div>
     </footer>
 
-    <script src="script.js"></script>
-    <script src="theme.js"></script>
+    <script src="script.js?v=1"></script>
+    <script src="theme.js?v=1"></script>
     <script src="supabase-config.js?v=8"></script>
     <script src="marketplace-local.js?v=13"></script>
-    <script src="supabase-client.js?v=13"></script>
+    <script src="supabase-client.js?v=14"></script>
     <script src="auth.js?v=1"></script>
     <script src="records.js?v=6"></script>
     <script src="assets/js/file-transfer.js?v=7"></script>
@@ -2031,8 +2033,8 @@
             setTimeout(initDashboard, 300);
         });
     </script>
-<script src="chat-widget.js?v=8" defer></script>
+<script src="chat-widget.js?v=9" defer></script>
 <script src="notification-bell.js?v=1" defer></script>
-<script src="marketplace-trust.js" defer></script>
+<script src="marketplace-trust.js?v=1" defer></script>
 </body>
 </html>

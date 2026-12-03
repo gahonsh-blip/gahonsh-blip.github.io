@@ -24,6 +24,7 @@ import { Blob } from 'node:buffer';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ENGINE = join(ROOT, 'marketplace-local.js');
+const CLIENT = join(ROOT, 'supabase-client.js');
 const PREFIX = 'gahonsh_mkt_v1_';
 
 // Minimal in-memory IndexedDB covering the open/transaction/put/get/delete
@@ -101,6 +102,42 @@ function makeContext() {
   sandbox.self = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(readFileSync(ENGINE, 'utf8'), sandbox, { filename: ENGINE });
+  return sandbox;
+}
+
+/**
+ * Loads supabase-client.js with the SDK deliberately absent, so `getClient()`
+ * takes the same path a browser does when the CDN is blocked. The script tag it
+ * appends fires `onerror`, which is what a 404 or a firewall produces.
+ */
+function makeClientContext(warnings) {
+  const sandbox = {
+    console: {
+      log: () => {},
+      info: () => {},
+      warn: (...args) => warnings.push(args.map(String).join(' ')),
+      error: (...args) => warnings.push('error ' + args.map(String).join(' '))
+    },
+    setTimeout,
+    clearTimeout,
+    URL,
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} }
+  };
+  sandbox.window = sandbox;
+  sandbox.self = sandbox;
+  sandbox.isSupabaseConfigured = () => true;
+  sandbox.GAHONSH_CONFIG = { SUPABASE_URL: 'https://example.invalid', SUPABASE_ANON_KEY: 'test-key' };
+  sandbox.document = {
+    createElement: () => ({ set src(value) { this._src = value; }, get src() { return this._src; } }),
+    head: {
+      appendChild: (node) => {
+        setTimeout(() => { if (node.onerror) node.onerror(new Error('blocked')); }, 0);
+      }
+    }
+  };
+  sandbox.fetch = () => Promise.reject(new TypeError('Failed to fetch'));
+  vm.createContext(sandbox);
+  vm.runInContext(readFileSync(CLIENT, 'utf8'), sandbox, { filename: CLIENT });
   return sandbox;
 }
 
@@ -1339,6 +1376,26 @@ async function refuse(fn) {
   await DB.Auth.signOut();
   check('a signed-out visitor sees no hours',
     (await DB.Timesheets.list(hourlyContractId)).length === 0);
+
+  // --- supabase-client.js must survive a blocked SDK -----------------------
+  // The CDN load used to reject `_initPromise`, so every later call threw
+  // "Cannot read properties of undefined (reading 'createClient')" and the page
+  // never reached the local engine. `getClient()` has to answer null instead.
+  const warnings = [];
+  const sdk = makeClientContext(warnings);
+  let threw = null;
+  let firstClient;
+  let secondClient;
+  try {
+    firstClient = await sdk.GahonshDB.getClient();
+    secondClient = await sdk.GahonshDB.getClient();
+  } catch (e) { threw = e.message || String(e); }
+  check('a blocked SDK does not throw out of getClient()', threw === null, threw || '');
+  check('a blocked SDK resolves to the local engine (null client)',
+    firstClient === null && secondClient === null);
+  check('a blocked SDK is reported once, not silently swallowed',
+    warnings.filter((w) => /SDK unavailable/.test(w)).length === 1,
+    warnings.join(' | '));
 
   if (failures.length) {
     console.error('\nlocal engine check failed: ' + failures.length + ' case(s).');

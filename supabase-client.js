@@ -8,6 +8,8 @@
 
     let _client = null;
     let _initPromise = null;
+    let _sdkFailedAt = 0;
+    const SDK_RETRY_MS = 60000;
 
     /**
      * Neutralizes PostgREST filter syntax inside a user-supplied search term.
@@ -67,6 +69,36 @@
     }
 
     /**
+     * Makes sure the Supabase JS SDK is on the page. A blocked CDN (offline,
+     * firewall, ad blocker) must not poison the client: the old code let the
+     * rejected script load escape, so `_initPromise` stayed rejected forever
+     * and every later call threw "Cannot read properties of undefined
+     * (reading 'createClient')" instead of using the local engine.
+     * A failure is remembered for a minute so a page with several services
+     * does not retry the CDN on every call.
+     */
+    async function ensureSdk() {
+        if (window.supabase && typeof window.supabase.createClient === 'function') return true;
+        if (Date.now() - _sdkFailedAt < SDK_RETRY_MS) return false;
+
+        try {
+            await new Promise((resolve, reject) => {
+                const script = document.createElement('script');
+                script.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';
+                script.onload = resolve;
+                script.onerror = () => reject(new Error('Failed to load Supabase JS SDK'));
+                document.head.appendChild(script);
+            });
+        } catch (err) {
+            _sdkFailedAt = Date.now();
+            console.warn('[Gahonsh Marketplace] Supabase JS SDK unavailable — using the local marketplace engine.', err && err.message);
+            return false;
+        }
+
+        return !!(window.supabase && typeof window.supabase.createClient === 'function');
+    }
+
+    /**
      * Initializes the Supabase JS client safely
      */
     async function getClient() {
@@ -79,15 +111,9 @@
                 return null;
             }
 
-            // Ensure supabase JS library is loaded from CDN if not already present
-            if (typeof window.supabase === 'undefined') {
-                await new Promise((resolve, reject) => {
-                    const script = document.createElement('script');
-                    script.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';
-                    script.onload = resolve;
-                    script.onerror = () => reject(new Error('Failed to load Supabase JS SDK'));
-                    document.head.appendChild(script);
-                });
+            if (!(await ensureSdk())) {
+                _initPromise = null;
+                return null;
             }
 
             try {
@@ -106,6 +132,7 @@
                 return _client;
             } catch (err) {
                 console.error('[Gahonsh Marketplace] Initialization error:', err);
+                _initPromise = null;
                 return null;
             }
         })();

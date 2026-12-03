@@ -557,6 +557,10 @@
     var root = el('div', '');
     root.id = 'gc-root';
     root.innerHTML = ''
+        // Anchor target for the `href="#chat"` CTAs on the marketing pages.
+        // Without it the link jumped to the top of the page and left a `#chat`
+        // fragment in the URL that pointed at nothing.
+        + '<span id="chat" aria-hidden="true"></span>'
         + '<button id="gc-launch" aria-label="Open chat">'
         + '<span id="gc-badge">1</span><span id="gc-dot"></span>'
         + '<svg viewBox="0 0 24 24"><path d="M12 3C6.9 3 2.8 6.5 2.8 10.9c0 2.4 1.2 4.6 3.2 6.1v3.6l3.3-1.8c.9.2 1.8.3 2.7.3 5.1 0 9.2-3.5 9.2-7.9S17.1 3 12 3zm1.1 10.7-2.3-2.4-4.3 2.4 4.7-5 2.4 2.4 4.2-2.4-4.7 5z"/></svg>'
