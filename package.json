@@ -24,7 +24,8 @@
     "check:sql": "node scripts/check-sql.mjs",
     "sql:apply": "node scripts/build-apply-sql.mjs",
     "test:payments": "node scripts/check-payment-webhook.mjs",
-    "e2e:live": "node scripts/e2e-live.mjs"
+    "e2e:live": "node scripts/e2e-live.mjs",
+    "check:auth-email": "node scripts/check-auth-email.mjs"
   },
   "dependencies": {
     "express": "^4.19.2"

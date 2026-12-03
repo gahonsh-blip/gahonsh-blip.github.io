@@ -331,29 +331,102 @@ npm run check:sql             # the rules themselves, on a real PostgreSQL
 
 ---
 
-### Step 0 — Email confirmation and SMTP (before the beta)
+## Step 0 — Auth email: custom SMTP (required for public launch)
 
-The deployed project currently has `mailer_autoconfirm = false`, so **every new
-account must click a confirmation link before it can sign in**, and the link is
-sent by Supabase's built-in sender. That sender is rate-limited (two signups in
-one hour already answer `429 email rate limit exceeded`) and is not meant for
-production mail.
+Measured on the deployed project, 2026-12-02:
 
-Two consequences, both real:
+```
+GET /auth/v1/settings   → mailer_autoconfirm: false
+POST /auth/v1/signup    → 429 email rate limit exceeded
+```
 
-1. A member who never receives the link cannot sign in at all. `auth.js` now
-   says so in plain words and resends the link when they try to sign in.
-2. A launch with real traffic will fail at the signup form, not later.
+Email confirmation is required, and the link is sent by Supabase's **built-in
+sender**: about **2 emails an hour, to team addresses only**. So the first real
+signup in an hour works and the next one does not. For a marketplace that starts
+at "create an account", that is a launch blocker — and turning confirmation off
+is not the public answer, because then anyone can register an address they do
+not own.
 
-Fix it one of two ways:
+Custom SMTP fixes it. `npm run check:auth-email` measures whether it is in place.
 
-- **Beta, closed:** Authentication → Providers → Email → turn **Confirm email**
-  off while you test. New accounts sign in immediately.
-- **Public:** Authentication → SMTP Settings → add the Resend SMTP credentials
-  (`smtp.resend.com`, port 465, user `resend`, password = the API key) and keep
-  confirmation on. Raise *Rate Limits → Emails per hour* to match the plan.
+### 0.1 You need a domain first
 
-Verify with `npm run e2e:live` (see `docs/DEV-STATUS-2026-12.md`, Cycle 6).
+Resend (and every reputable sender) refuses to send from a domain it has not
+verified. `gahonsh-blip.github.io` is GitHub's domain and cannot be verified, so
+buy or use one you control (for example `gahonsh.com`) and put auth mail on a
+subdomain: `auth.gahonsh.com`. Keeping auth mail apart from marketing means a
+spam complaint about a newsletter never touches password resets.
+
+Without a domain, the only option is **Confirm email off**, which is fine for a
+closed beta and wrong for launch.
+
+### 0.2 Verify the domain in Resend
+
+1. resend.com → Domains → Add Domain → `auth.gahonsh.com`.
+2. Add the records Resend lists at your DNS provider:
+   - `MX` and a `TXT` (SPF) on the host Resend names,
+   - a `TXT` at `resend._domainkey` (DKIM),
+   - a DMARC record is worth adding now: `_dmarc` → `v=DMARC1; p=none; rua=mailto:gahonsh@gmail.com`.
+3. Wait for Resend to show **Verified** (usually minutes, up to 72 hours).
+4. API Keys → Create → permission **Sending access**, domain `auth.gahonsh.com`.
+   Copy the `re_...` key once — Resend will not show it again.
+
+### 0.3 Point Supabase at it
+
+Authentication → Emails → **SMTP Settings** → Enable Custom SMTP:
+
+| Field | Value |
+|---|---|
+| Sender email | `no-reply@auth.gahonsh.com` (must be on the verified domain) |
+| Sender name | `Gahonsh` |
+| Host | `smtp.resend.com` |
+| Port | `465` (implicit TLS) or `587` (STARTTLS) |
+| Username | `resend` |
+| Password | the `re_...` API key |
+
+Then **Authentication → Rate Limits → Emails per hour**: saving custom SMTP
+starts the cap at **30/hour**, which is still low for launch. Set it to your
+expected peak signups (100 is a reasonable start).
+
+### 0.4 Make the confirmation link land on the site
+
+Authentication → URL Configuration:
+
+- **Site URL**: `https://gahonsh-blip.github.io/`
+- **Redirect URLs**: add `https://gahonsh-blip.github.io/**`
+
+A confirmation link points at the Site URL. If that still says
+`http://localhost:3000`, every new member confirms into a dead page.
+
+### 0.5 Prove it, do not assume it
+
+```
+npm run check:auth-email      # ok  the mailer accepted a signup
+npm run e2e:live              # the whole flow, two real accounts
+```
+
+Then sign up once with a Gmail address and an Outlook address, open the link,
+and check it lands on the marketplace signed in. Resend's dashboard shows the
+delivery and any bounce.
+
+### Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `429` still | custom SMTP not saved, or the limit was never raised | save 0.3, then 0.4's rate limit |
+| `535 authentication failed` | password is not a valid Resend key | paste the full `re_...` key |
+| `550` / Resend shows nothing | sender is not on the verified domain | fix Sender email |
+| Mail arrives, link goes to localhost | Site URL not set | 0.4 |
+| Resend log shows sent, inbox empty | SPF/DKIM not published | finish 0.2, check DMARC |
+
+### If you would rather not click through the dashboard
+
+The same seven values can be set through the Management API
+(`PATCH /v1/projects/{ref}/config/auth` with `external_email_enabled`,
+`smtp_host`, `smtp_port`, `smtp_user`, `smtp_pass`, `smtp_admin_email`,
+`smtp_sender_name`). Give the agent a short-lived personal access token and the
+Resend key and it can apply them; the domain verification in 0.2 is still yours
+to do.
 
 ## Step 4: Automatic email (optional, recommended)
 
