@@ -198,9 +198,15 @@ if (!/saveLeadToSupabase/.test(chat) || !/saveLeadToFormspree/.test(chat)) {
     fail('chat-widget.js', 'chat lead capture needs the dashboard write plus a Formspree fallback');
 }
 
-// 12. A completed contract must not leave a milestone open forever.
+// 12. A completed contract must not leave a milestone open forever, and must
+//     not close with nothing signed off. The portal once completed a contract
+//     that had no milestones at all, which contradicted the documented rule
+//     that "completed" always means the client accepted something.
 if (!/milestone' \+ \(open\.length|still open/.test(portal)) {
     fail('marketplace-dashboard.html', 'completion must be blocked while a milestone is open');
+}
+if (!/accepted\.length/.test(portal) || !/no accepted milestone yet/.test(portal)) {
+    fail('marketplace-dashboard.html', 'completion must require at least one accepted milestone');
 }
 
 // 13. GitHub Pages serves assets with cache-control: max-age=600 and the

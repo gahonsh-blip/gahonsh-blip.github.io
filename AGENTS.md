@@ -323,7 +323,9 @@ movement: there is still no escrow and no payment processing.
   must mirror them and `npm run test:local` asserts it.
 - **Contract completion.** `contracts.status` only moves `active` →
   `completed`, and only once a milestone is accepted, so "completed" always
-  means the client checked something. Do not add a client-side shortcut.
+  means the client checked something. Do not add a client-side shortcut, and do
+  not treat "no open milestones" as satisfied when there are none at all: the
+  portal requires at least one `accepted` row before it calls `complete_contract`.
 - **Proposal review.** Shortlist / decline go through the
   `set_proposal_status()` RPC; withdraw is the freelancer's own update. Hiring
   stays in `accept_proposal_and_create_contract()`, the only path that creates
