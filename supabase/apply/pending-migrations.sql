@@ -1,5 +1,5 @@
 -- Gahonsh marketplace: pending migrations, paste-ready
--- Generated 2026-12-02T12:06:42.667Z by scripts/build-apply-sql.mjs
+-- Generated 2026-12-03T04:32:59.174Z by scripts/build-apply-sql.mjs
 --
 -- Apply in the Supabase SQL editor, top to bottom, once. The editor runs the
 -- whole script as one transaction, so a failing statement rolls everything back.
@@ -13,6 +13,7 @@
 --   20261205000000_dedupe_indexes_and_policies.sql
 --   20261206000000_add_job_alerts.sql
 --   20261207000000_add_support_and_payment_ledger.sql
+--   20261208000000_lock_worker_ratings.sql
 
 -- ==========================================================================
 -- 20261202000000_add_verification_and_timesheets.sql
@@ -2253,6 +2254,29 @@ REVOKE ALL ON FUNCTION public.record_payment_event(TEXT, TEXT, TEXT, JSONB) FROM
 GRANT EXECUTE ON FUNCTION public.record_payment_event(TEXT, TEXT, TEXT, JSONB) TO service_role;
 
 COMMIT;
+
+
+-- ==========================================================================
+-- 20261208000000_lock_worker_ratings.sql
+-- ==========================================================================
+-- The ratings aggregate was readable and writable by anyone holding the public
+-- anon key: the table had no RLS, and Supabase's default privileges grant
+-- INSERT/UPDATE/DELETE on every new table in `public` to anon and authenticated.
+-- A member could set their own avg_rating to 5 or delete a competitor's row.
+--
+-- The aggregate is meant to be public to read and written only by the
+-- SECURITY DEFINER trigger, so the repair is: enable RLS, revoke the write
+-- grants, and allow SELECT to everyone. Idempotent and safe to re-run.
+
+ALTER TABLE public.worker_ratings ENABLE ROW LEVEL SECURITY;
+
+REVOKE INSERT, UPDATE, DELETE ON public.worker_ratings FROM anon, authenticated;
+
+GRANT SELECT ON public.worker_ratings TO anon, authenticated;
+
+DROP POLICY IF EXISTS worker_ratings_public_read ON public.worker_ratings;
+CREATE POLICY worker_ratings_public_read ON public.worker_ratings
+    FOR SELECT TO anon, authenticated USING (true);
 
 
 -- ==========================================================================

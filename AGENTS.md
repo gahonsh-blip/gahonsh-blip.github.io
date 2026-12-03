@@ -17,7 +17,7 @@ Repository guide for AI agents and human contributors working on the
 2. **Keep paths relative.** Links and assets use relative paths (`index.html`, `assets/logo.png`, `theme.css`). Do not introduce absolute local paths.
 3. **No secrets in code.** Never commit database service-role secret keys, admin passwords, or personal credentials. The public Supabase `anon` key, Formspree endpoint, and WhatsApp number are public client-side contact points.
 4. **Preserve SEO & Metadata assets.** `sitemap.xml`, `robots.txt`, `metadata.json`, Open Graph meta tags, Google verification file (`googleb9deb43124fcee02.html`), and JSON-LD structured data must remain intact and updated when URLs change.
-5. **Enforce Row Level Security (RLS).** Any new tables in `docs/marketplace-schema.sql` must enforce RLS and validate user identity (`auth.uid()`).
+5. **Enforce Row Level Security (RLS).** Any new tables in `docs/marketplace-schema.sql` must enforce RLS and validate user identity (`auth.uid()`). Supabase grants `INSERT`/`UPDATE`/`DELETE` on every new table in `public` to `anon` and `authenticated` by default, so a table that forgets `ENABLE ROW LEVEL SECURITY` is a public write endpoint, not a private one. A server-maintained table (like `worker_ratings`) needs RLS plus `REVOKE INSERT, UPDATE, DELETE`. `npm run check:sql` fails on any public table without RLS.
 6. **Grant functions explicitly.** PostgreSQL gives `PUBLIC` (so `anon`) `EXECUTE` on
    every new function. Section 13 of the schema revokes that blanket grant, so a
    new function is *not* callable from the browser until it is granted there. Add

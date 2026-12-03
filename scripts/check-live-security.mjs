@@ -177,6 +177,22 @@ async function main() {
   record(selfSave.status === 400 || selfSave.status === 403 ? 'PASS' : 'FAIL',
     'a member cannot save themselves as talent', `HTTP ${selfSave.status}`);
 
+  // --- the ratings aggregate is read-only ---------------------------------
+  // The table is public to read and written only by a SECURITY DEFINER trigger.
+  // Supabase's default privileges grant writes on every new table, so without
+  // RLS a member could set their own rating or delete a competitor's row.
+  const ratingInsert = await api('POST', '/rest/v1/worker_ratings',
+    { reviewee_id: me, avg_rating: 5, review_count: 999 });
+  record([200, 201].includes(ratingInsert.status) ? 'FAIL' : 'PASS',
+    'a member cannot insert a rating row', `HTTP ${ratingInsert.status}`);
+
+  const ratingPatch = await api('PATCH', `/rest/v1/worker_ratings?reviewee_id=eq.${me}`,
+    { avg_rating: 5, review_count: 999 }, { Prefer: 'return=representation' });
+  const patchedRows = Array.isArray(ratingPatch.json) ? ratingPatch.json.length : 0;
+  record(ratingPatch.status === 200 && patchedRows > 0 ? 'FAIL' : 'PASS',
+    'a member cannot rewrite their own rating',
+    `HTTP ${ratingPatch.status}, ${patchedRows} row(s) changed`);
+
   // --- proposals stay private ---------------------------------------------
   const proposals = await api('GET', '/rest/v1/proposals?select=id&limit=50');
   const proposalRows = Array.isArray(proposals.json) ? proposals.json.length : 0;

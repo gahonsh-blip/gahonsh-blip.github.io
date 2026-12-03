@@ -872,6 +872,28 @@ check('a member still manages their own saved searches after the migrations',
 check('a signed-in member can still call admin_profiles() after the migrations',
     (await one(`select has_function_privilege('authenticated', 'public.admin_profiles()', 'execute') ok`)).ok === true);
 
+// --- the ratings aggregate is public to read, server-written ---------------
+// Supabase grants INSERT/UPDATE/DELETE on every new table in `public` to anon
+// and authenticated, so a table without RLS is a public write endpoint. That
+// was worker_ratings until 20261208: a member could set their own avg_rating
+// to 5 or delete a competitor's row.
+await db.exec('set role authenticated');
+const ratingRead = await db.query('select count(*)::int c from public.worker_ratings');
+const ratingWrite = await expectError(() => db.query(
+    'update public.worker_ratings set avg_rating = 5'));
+await db.exec('reset role');
+check('a member can read the rating aggregate', ratingRead.rows[0].c >= 0);
+check('a member cannot rewrite a rating',
+    /permission denied|row-level security/i.test(ratingWrite || ''), ratingWrite || '');
+check('a signed-out visitor cannot write a rating',
+    (await one(`select has_table_privilege('anon', 'public.worker_ratings', 'update') ok`)).ok === false);
+
+const noRls = await db.query(`select c.relname from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity`);
+check('every public table has row level security enabled',
+    noRls.rows.length === 0, noRls.rows.map((r) => r.relname).join(','));
+
 console.log(failures
     ? `\nsql check failed: ${failures} case(s)`
     : '\nsql check passed.');

@@ -1873,3 +1873,30 @@ staff.
 
 Four fields were wrapped in a `<label>` without `for`, which the accessibility
 check does not accept. Each now has an `id` and a matching `for`.
+
+---
+
+## Cycle 5 (2026-12-02) — a public write endpoint behind the stars
+
+### `worker_ratings` had no RLS
+
+`worker_ratings` is the aggregate the star row and the success score read. It is
+a table, not a view, because its sources (`contracts`, `reviews`) are readable
+only by the two parties. The schema granted `SELECT` to `anon, authenticated`
+and did nothing else.
+
+Supabase grants `INSERT`/`UPDATE`/`DELETE` on every new table in `public` to
+`anon` and `authenticated` by default. So the table was writable with the
+public anon key: set your own `avg_rating` to 5, fake `review_count`, or delete
+a competitor's row. The `SECURITY DEFINER` trigger never needed that grant.
+
+Fixed by enabling RLS, revoking the three write privileges and adding a
+SELECT-only policy (`20261208000000_lock_worker_ratings.sql`).
+
+### Why no earlier test caught it
+
+Every suite tested the *rules the app enforces* — who may hire, review, log
+hours. None asked "does every public table have RLS", because the schema was
+assumed to follow rule 5. The assumption was the bug. `check:sql` now queries
+`pg_class` for tables without RLS and fails on any, so the next one is caught
+before it ships.
