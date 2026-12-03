@@ -158,6 +158,22 @@ for (const file of files) {
     }
 }
 
+// 4. A workflow must not push to the deployed branch. `main` is the live site:
+// a step that runs `git push` with `contents: write` rewrites it with no review,
+// no suite and no audit entry. That is how two `media:` commits landed on main
+// between a merged PR and the next build. Publish through a pull request.
+const workflowDir = join(root, '.github', 'workflows');
+for (const name of readdirSync(workflowDir)) {
+    if (!/\.ya?ml$/.test(name)) continue;
+    const rel = `.github/workflows/${name}`;
+    const src = readFileSync(join(workflowDir, name), 'utf8');
+    for (const [index, line] of src.split('\n').entries()) {
+        if (!/^\s*(?:-\s*)?git\s+push\b/.test(line)) continue;
+        if (/push\s+-u\s+origin\s+"?\$/.test(line)) continue;   // a feature branch
+        fail(rel, `line ${index + 1}: a workflow may not push to the deployed branch — open a pull request instead`);
+    }
+}
+
 if (failures.length) {
     console.error(`security check failed (${failures.length}):`);
     for (const f of failures) console.error('  - ' + f);

@@ -1,8 +1,13 @@
 name: Daily Short
 
-# Renders one vertical Short every morning at 08:00 IST and publishes it to
-# GitHub Pages, where social/daily.json is the manifest the Google Apps Script
-# reads at 08:30 IST. Free: Pillow and ffmpeg on the runner, voice via edge-tts.
+# Renders one vertical Short every morning at 08:00 IST and opens a pull request
+# that publishes it to GitHub Pages, where social/daily.json is the manifest the
+# Google Apps Script reads. Free: Pillow and ffmpeg on the runner, voice via
+# edge-tts.
+#
+# It opens a pull request instead of pushing to main: main is the deployed site,
+# and every change to it is reviewed and merged through a PR (see AGENTS.md).
+# Merge the PR and the Short goes live at the next Pages build.
 #
 # If the render fails, nothing is published and the Apps Script keeps uploading
 # from the pre-rendered pool (social/videos.json), so YouTube is never empty.
@@ -14,6 +19,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 concurrency:
   group: daily-short
@@ -54,7 +60,7 @@ jobs:
           test -s social/daily.json
           python3 -c "import json,pathlib,sys; m=json.load(open('social/daily.json')); p=pathlib.Path('social/media')/pathlib.Path(m['video_url']).name; print(m['date'], m['bytes'], 'bytes', p); sys.exit(0 if p.exists() and p.stat().st_size>20000 else 1)"
 
-      - name: Publish to GitHub Pages
+      - name: Open a pull request for today's Short
         run: |
           set -euo pipefail
           git config user.name "GAHONSH autopilot"
@@ -62,7 +68,12 @@ jobs:
           git add social/media social/daily.json
           if git diff --staged --quiet; then
             echo "nothing new to publish"
-          else
-            git commit -m "short: $(TZ=Asia/Kolkata date +%Y-%m-%d)"
-            git push
+            exit 0
           fi
+          BRANCH="social/short-$(TZ=Asia/Kolkata date +%Y-%m-%d)"
+          git checkout -b "$BRANCH"
+          git commit -m "short: $(TZ=Asia/Kolkata date +%Y-%m-%d)"
+          git push -u origin "$BRANCH"
+          gh pr create --base main --head "$BRANCH" \
+            --title "short: $(TZ=Asia/Kolkata date +%Y-%m-%d)" \
+            --body "Today's rendered Short, published by the Daily Short workflow. Merge to publish social/media and social/daily.json on GitHub Pages. Nothing else changes in this PR."

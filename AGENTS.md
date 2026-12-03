@@ -548,6 +548,23 @@ What that means for a contributor:
 The prompt lives in the automation record, not in the repository, so editing the
 run's behaviour means updating the automation itself.
 
+### Only a pull request reaches `main`
+
+`main` is the deployed site, so a commit that lands there without a PR ships with
+no suite run, no review and no audit entry. Two `media:` commits did exactly that
+on 2026-12-03, between a merged PR and the next Pages build, from a token outside
+this repository's workflows.
+
+- A workflow must never `git push` to the deployed branch. `npm run test:security`
+  fails on one; publish through a PR (`gh pr create`) instead, the way
+  `daily-video.yml` does.
+- If an outside token can still push, close it with a ruleset: Settings → Rules →
+  New branch ruleset → target `main` → *Require a pull request before merging* →
+  tick *Include administrators*. The API token used by the automations has no
+  administration scope, so this step needs the owner.
+- When a direct push does land, the next daily run reports it in the email
+  instead of pretending the tree is clean.
+
 ## Owner Studio Editor (local only)
 
 `dashboard.html` is a private visual editor served by `server.js`. Its write
