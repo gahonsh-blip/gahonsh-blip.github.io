@@ -1,5 +1,5 @@
 -- Gahonsh marketplace: pending migrations, paste-ready
--- Generated 2026-12-03T04:31:40.690Z by scripts/build-apply-sql.mjs
+-- Generated 2026-12-03T04:32:59.174Z by scripts/build-apply-sql.mjs
 --
 -- Apply in the Supabase SQL editor, top to bottom, once. The editor runs the
 -- whole script as one transaction, so a failing statement rolls everything back.
