@@ -26,7 +26,10 @@ label{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.06em
 input,select{width:100%;background:#0d1526;border:1px solid var(--line);border-radius:10px;color:var(--fg);padding:11px 12px;font:inherit}
 .out{font-variant-numeric:tabular-nums}
 table{width:100%;border-collapse:collapse;font-size:14.5px}
-th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left}
+/* `anywhere` is the only wrap value that shrinks a cell's min-content width,
+   so the three-column payout table fits a 320 px phone instead of pushing the
+   page sideways. `break-word` would still overflow. */
+th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;overflow-wrap:anywhere}
 th{color:var(--dim);font-weight:600;font-size:12.5px;text-transform:uppercase;letter-spacing:.05em}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .big{font-size:1.5rem;font-weight:700;color:var(--ok)}
