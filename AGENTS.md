@@ -226,6 +226,7 @@ must be kept in sync manually. The shared behaviour lives in `theme.css`
     reaches through PostgREST exists in `docs/marketplace-schema.sql`. Run it
     after adding a `.from(...)`, `.rpc(...)` or `/rest/v1/...` call, or after
     editing the schema. A missing object otherwise 404s only at runtime.
+  - `npm run e2e:live` — not part of `npm test` (it writes to the deployed project). Signs up or signs in a client and a freelancer, then drives job → proposal → hire → milestone → deliver → accept → complete → review → dispute → support ticket, plus the negative cases. Needs email confirmation off, or a working SMTP sender; see `docs/SETUP.md` "Step 0".
   - `npm run check:live` — not part of `npm test` (it needs the network). Probes
     the **deployed** project, using the URL and publishable key from
     `supabase-config.js` (or `SUPABASE_URL` / `SUPABASE_ANON_KEY`), for every

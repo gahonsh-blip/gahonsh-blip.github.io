@@ -1900,3 +1900,26 @@ hours. None asked "does every public table have RLS", because the schema was
 assumed to follow rule 5. The assumption was the bug. `check:sql` now queries
 `pg_class` for tables without RLS and fails on any, so the next one is caught
 before it ships.
+
+---
+
+## Cycle 6 (2026-12-02) — signup dead end on the deployed project
+
+### A member could create an account and never get in
+
+`mailer_autoconfirm` is `false` on the deployed project, so sign-in is refused
+until the confirmation link is opened. The link comes from Supabase's built-in
+sender, which is capped at a few messages an hour — two signups in one hour
+already answer `429 email rate limit exceeded`.
+
+The UI showed `❌ Error: Email not confirmed` and stopped there. No resend, no
+explanation, no next step: the account existed and was unusable.
+
+Fixed in `auth.js`:
+
+- provider wording is mapped to plain sentences;
+- a sign-in failure caused by an unconfirmed address resends the link and says
+  so.
+
+The rate limit itself is configuration (`docs/SETUP.md`, "Step 0"): custom SMTP,
+or confirmation off during the beta.

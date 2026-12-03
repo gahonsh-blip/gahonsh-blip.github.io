@@ -331,7 +331,31 @@ npm run check:sql             # the rules themselves, on a real PostgreSQL
 
 ---
 
-### Step 4: Automatic email (optional, recommended)
+### Step 0 — Email confirmation and SMTP (before the beta)
+
+The deployed project currently has `mailer_autoconfirm = false`, so **every new
+account must click a confirmation link before it can sign in**, and the link is
+sent by Supabase's built-in sender. That sender is rate-limited (two signups in
+one hour already answer `429 email rate limit exceeded`) and is not meant for
+production mail.
+
+Two consequences, both real:
+
+1. A member who never receives the link cannot sign in at all. `auth.js` now
+   says so in plain words and resends the link when they try to sign in.
+2. A launch with real traffic will fail at the signup form, not later.
+
+Fix it one of two ways:
+
+- **Beta, closed:** Authentication → Providers → Email → turn **Confirm email**
+  off while you test. New accounts sign in immediately.
+- **Public:** Authentication → SMTP Settings → add the Resend SMTP credentials
+  (`smtp.resend.com`, port 465, user `resend`, password = the API key) and keep
+  confirmation on. Raise *Rate Limits → Emails per hour* to match the plan.
+
+Verify with `npm run e2e:live` (see `docs/DEV-STATUS-2026-12.md`, Cycle 6).
+
+## Step 4: Automatic email (optional, recommended)
 
 A proposal, a hire or a contract update already writes an in-app notification.
 This step also emails it to the member. It is optional: without it the portal
