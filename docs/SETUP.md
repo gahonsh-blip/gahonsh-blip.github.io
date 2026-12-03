@@ -147,6 +147,7 @@ the migrations in this order and stop when `check:live` is clean:
 | `20261205000000_dedupe_indexes_and_policies.sql` | drops the duplicate indexes and permissive policies the first capacity migration left behind (guarded: only when the current object exists) |
 | `20261206000000_add_job_alerts.sql` | `job_alerts` saved searches and the `notify_job_alerts()` trigger |
 | `20261207000000_add_support_and_payment_ledger.sql` | support threads and the payment record (`payment_transactions`, `payment_events`, `platform_fee()`, the support RPCs) |
+| `20261208000000_lock_worker_ratings.sql` | enables RLS on `worker_ratings` and revokes the default write grants, so only the trigger can change a rating |
 
 **Before you run it.** Take a backup first: Dashboard → Database → Backups →
 *Create backup* (or `pg_dump` with the connection string). The schema only adds

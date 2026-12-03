@@ -338,3 +338,76 @@ npm run build      passed
 | Real collection | A provider account (Razorpay Route / Cashfree Easy Split), KYC, the webhook secret, and the fee/refund rule signed off |
 | Provider-specific webhook mapping | The provider's event schema; the current handler stores the raw event only |
 | Payout and reconciliation | The provider's payout API and a bank account; not buildable before that |
+
+---
+
+# Cycle 5 — the remaining advisor warnings, checked against the catalog
+
+The owner applied the migrations: `check:live` now passes with **41 objects and
+197 columns** on the deployed project. The remaining Supabase advisor warnings
+were re-checked against a real PostgreSQL catalog rather than by eye, because a
+warning list is a symptom and the catalog is the fact.
+
+## What the catalog said
+
+| Advisor class | Result |
+|---|---|
+| `auth_rls_initplan` (bare `auth.uid()` in a policy) | 0 — every policy uses `(select auth.uid())`, which Postgres rewrites to `( SELECT auth.uid() AS uid)` |
+| Bare `is_admin()` in a policy | 0 — all wrapped |
+| Duplicate index definitions | 0 |
+| Foreign key without a leading index | 0 |
+| View marked `security_definer` | 0 (both views are invoker) |
+| `anon` can execute an admin/ledger RPC | 0 |
+| `SECURITY DEFINER` function without a fixed `search_path` | 0 |
+| Write policy that is always `true` | 0 |
+| Public bucket | 0 (both `job-attachments` and `resumes` are private) |
+| **Table without RLS** | **1 — `worker_ratings`** |
+
+## The bug: `worker_ratings` was a public write endpoint
+
+`worker_ratings` is the public aggregate behind the stars and the success
+score. It is a table (not a view) because contracts and reviews are readable
+only by their two parties. The schema granted `SELECT` and stopped there.
+
+Supabase grants `INSERT`/`UPDATE`/`DELETE` on every new table in `public` to
+`anon` and `authenticated` by default. With no RLS, that meant **anyone holding
+the public anon key could rewrite any worker's rating**:
+
+```
+PATCH /rest/v1/worker_ratings?reviewee_id=eq.<any>   {"avg_rating": 5}
+DELETE /rest/v1/worker_ratings?reviewee_id=eq.<any>
+```
+
+The trigger that maintains the table is `SECURITY DEFINER`, so it never needed
+a member write grant. The repair is three lines, applied by
+`20261208000000_lock_worker_ratings.sql` and in the committed schema:
+
+```sql
+ALTER TABLE public.worker_ratings ENABLE ROW LEVEL SECURITY;
+REVOKE INSERT, UPDATE, DELETE ON public.worker_ratings FROM anon, authenticated;
+CREATE POLICY worker_ratings_public_read ON public.worker_ratings
+    FOR SELECT TO anon, authenticated USING (true);
+```
+
+## Guards added
+
+- `npm run check:sql` — a member can read the aggregate but cannot update it, a
+  signed-out visitor holds no write privilege, and **every public table has RLS**.
+  The last one is generic: it catches the next table that forgets.
+- `npm run check:live-security` — two live probes: a signed-in member cannot
+  insert a rating row, and a `PATCH` changes zero rows.
+
+## Warnings that are not code
+
+| Warning | Why it stays | Action |
+|---|---|---|
+| `email_outbox`, `payment_events` — RLS on, no policy | Intentional: `service_role` only | none |
+| Unused indexes | There is no traffic yet | review after the beta |
+| Leaked password protection | An Auth setting, not SQL | owner: Dashboard → Authentication → Passwords → enable |
+| `uuid-ossp` in `public` | Already provided by Supabase | leave |
+
+## Still to do
+
+Apply `20261208000000_lock_worker_ratings.sql`, then
+`npm run check:live-security` with a disposable account. Until that runs, the
+live table still accepts writes.

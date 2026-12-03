@@ -194,3 +194,14 @@ attached in that project, whatever the committed SQL says.
   no policy, and no grant to `anon` or `authenticated`. The webhook verifies an
   HMAC-SHA256 signature before it parses the body, and refuses to run without
   `PAYMENT_WEBHOOK_SECRET`.
+
+## Server-maintained tables are read-only to browsers
+
+Supabase grants `INSERT`, `UPDATE` and `DELETE` on every new table in `public`
+to `anon` and `authenticated`. A table is therefore private only if it enables
+RLS and has no write policy. `worker_ratings` is the case to remember: it is a
+trigger-maintained aggregate that is public to read, so it carries RLS, a
+SELECT-only policy and `REVOKE INSERT, UPDATE, DELETE`. Without those three, any
+visitor holding the public anon key could set their own `avg_rating` to 5 or
+delete a competitor's row. `npm run check:sql` asserts the rule for every public
+table; `npm run check:live-security` asserts it against the deployed project.

@@ -350,6 +350,17 @@ CREATE TABLE IF NOT EXISTS public.worker_ratings (
 
 GRANT SELECT ON public.worker_ratings TO anon, authenticated;
 
+-- Public to read, server-maintained on write. Supabase's default privileges
+-- hand every new table INSERT/UPDATE/DELETE to anon and authenticated, so
+-- without this block anyone holding the public key could rewrite their own
+-- rating, delete a competitor's row, or fake a review count. The trigger
+-- function is SECURITY DEFINER, so no member needs a write grant.
+ALTER TABLE public.worker_ratings ENABLE ROW LEVEL SECURITY;
+REVOKE INSERT, UPDATE, DELETE ON public.worker_ratings FROM anon, authenticated;
+DROP POLICY IF EXISTS worker_ratings_public_read ON public.worker_ratings;
+CREATE POLICY worker_ratings_public_read ON public.worker_ratings
+    FOR SELECT TO anon, authenticated USING (true);
+
 -- Recompute one worker's row from the source tables. `success_score` is 60%
 -- completion rate plus 40% rating, and NULL until there is something real to
 -- average, so a new profile is never scored zero.
