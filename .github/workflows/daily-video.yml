@@ -71,9 +71,13 @@ jobs:
             exit 0
           fi
           BRANCH="social/short-$(TZ=Asia/Kolkata date +%Y-%m-%d)"
-          git checkout -b "$BRANCH"
+          git checkout -B "$BRANCH"
           git commit -m "short: $(TZ=Asia/Kolkata date +%Y-%m-%d)"
           git push -u origin "$BRANCH"
+          if gh pr view "$BRANCH" --json number >/dev/null 2>&1; then
+            echo "a pull request for $BRANCH is already open"
+            exit 0
+          fi
           gh pr create --base main --head "$BRANCH" \
             --title "short: $(TZ=Asia/Kolkata date +%Y-%m-%d)" \
             --body "Today's rendered Short, published by the Daily Short workflow. Merge to publish social/media and social/daily.json on GitHub Pages. Nothing else changes in this PR."
