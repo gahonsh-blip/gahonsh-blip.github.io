@@ -133,12 +133,16 @@ the migrations in this order and stop when `check:live` is clean:
 
 | Migration | Adds |
 |---|---|
+| `20250913000000_harden_profiles_column_privileges.sql` | column-level `SELECT` grants on `profiles`, so `email` and `phone_number` stop being readable by `anon` |
+| `20261118000000_marketplace_scale_100_workers.sql` | `reviews`, `messages`, `worker_ratings` and the capacity indexes for a 100-worker directory |
 | `20261123000000_add_freelancer_resumes.sql` | `resumes` bucket, resume columns on `profiles` |
 | `20261124000000_harden_profiles_read_access.sql` | column-level grants on `profiles` |
 | `20261125000000_worker_client_records.sql` | `get_worker_record`, `get_client_record`, `get_my_record`, `complete_contract` |
 | `20261126000000_harden_file_transfers.sql` | `job-attachments` limits, post-completion reads |
 | `20261127000000_add_milestones_and_review_rules.sql` | `contract_milestones`, review rules |
+| `20261128000000_add_discovery_catalog_notifications.sql` | `profiles.availability`, `service_packages` (Project Catalog), `saved_jobs`, `saved_talent`, `invitations`, `notifications` |
 | `20261129000000_restore_profile_pii_columns.sql` | restores PII columns behind the grants |
+| `20261130000000_add_contract_cancellation.sql` | `cancel_contract`, `raise_contract_dispute`, and the `cancelled` / `disputed` contract transitions |
 | `20261201000000_add_email_outbox.sql` | `email_outbox`, queue and claim functions |
 | `20261202000000_add_verification_and_timesheets.sql` | `verification_requests`, `contract_timesheets`, `decide_verification`, the success score on `worker_ratings` |
 | `20261203000000_add_disputes_and_job_reports.sql` | `disputes`, `job_reports`, `open_contract_dispute`, `resolve_dispute` |
@@ -147,8 +151,8 @@ the migrations in this order and stop when `check:live` is clean:
 | `20261205000000_dedupe_indexes_and_policies.sql` | drops the duplicate indexes and permissive policies the first capacity migration left behind (guarded: only when the current object exists) |
 | `20261206000000_add_job_alerts.sql` | `job_alerts` saved searches and the `notify_job_alerts()` trigger |
 | `20261207000000_add_support_and_payment_ledger.sql` | support threads and the payment record (`payment_transactions`, `payment_events`, `platform_fee()`, the support RPCs) |
-| `20261209000000_disputes_rpc_only.sql` | revokes `INSERT` on `disputes`, so a case can only be opened by `open_contract_dispute()` and the contract always moves with it |
 | `20261208000000_lock_worker_ratings.sql` | enables RLS on `worker_ratings` and revokes the default write grants, so only the trigger can change a rating |
+| `20261209000000_disputes_rpc_only.sql` | revokes `INSERT` on `disputes`, so a case can only be opened by `open_contract_dispute()` and the contract always moves with it |
 
 **Before you run it.** Take a backup first: Dashboard → Database → Backups →
 *Create backup* (or `pg_dump` with the connection string). The schema only adds

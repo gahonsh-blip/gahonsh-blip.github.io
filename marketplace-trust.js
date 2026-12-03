@@ -5,6 +5,39 @@
   'use strict';
   var cache = null;
 
+  // The rating text and the review modal used to carry literal colours, so a
+  // reader who picked light mode got a dark modal and #C9922E stars at 2.8:1 on
+  // white. The styles live here with a light-mode variant of each literal.
+  var STYLE_ID = 'mt-style';
+  function injectStyle() {
+    if (document.getElementById(STYLE_ID)) return;
+    var style = document.createElement('style');
+    style.id = STYLE_ID;
+    style.textContent = [
+      '.mt-rating[data-mt-styled]{display:inline-block;font-size:0.78rem;letter-spacing:0.02em;color:#C9922E;margin-top:2px;}',
+      'body.light-mode .mt-rating[data-mt-styled]{color:#8a5a00;}',
+      '.mt-modal{position:fixed;inset:0;background:rgba(0,0,0,0.65);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px;}',
+      '.mt-modal-card{background:#12181f;border:1px solid #26333f;border-radius:14px;max-width:420px;width:100%;padding:20px;color:#e6edf3;font-family:inherit;}',
+      'body.light-mode .mt-modal-card{background:#ffffff;border-color:rgba(15,23,42,0.15);color:#0f172a;}',
+      '.mt-modal-card h3{margin:0 0 4px;font-size:1.05rem;}',
+      '.mt-modal-card p.mt-hint{margin:0 0 12px;font-size:0.85rem;opacity:0.75;}',
+      '.mt-star-pick{font-size:1.6rem;letter-spacing:0.15em;cursor:pointer;color:#C9922E;margin-bottom:12px;}',
+      'body.light-mode .mt-star-pick{color:#8a5a00;}',
+      '.mt-modal-card textarea{width:100%;background:#0b1117;color:#e6edf3;border:1px solid #26333f;border-radius:8px;padding:10px;font-family:inherit;}',
+      'body.light-mode .mt-modal-card textarea{background:#f8fafc;color:#0f172a;border-color:rgba(15,23,42,0.2);}',
+      '.mt-modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;}',
+      '.mt-modal-card .mt-cancel{background:transparent;color:#9fb0bf;border:1px solid #26333f;border-radius:8px;padding:8px 14px;cursor:pointer;}',
+      'body.light-mode .mt-modal-card .mt-cancel{color:#475569;border-color:rgba(15,23,42,0.2);}',
+      '.mt-modal-card .mt-save{background:#12776A;color:#fff;border:0;border-radius:8px;padding:8px 16px;cursor:pointer;font-weight:700;}'
+    ].join('\n');
+    document.head.appendChild(style);
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', injectStyle);
+  } else {
+    injectStyle();
+  }
+
   function client() {
     return (window.GahonshDB && window.GahonshDB.getClient) ? window.GahonshDB.getClient() : Promise.resolve(null);
   }
@@ -55,7 +88,7 @@
         if (el.textContent !== text) el.textContent = text;
         if (el.title !== title) el.title = title;
         if (!el.hasAttribute('data-mt-styled')) {
-          el.style.cssText = 'display:inline-block;font-size:0.78rem;letter-spacing:0.02em;color:#C9922E;margin-top:2px;';
+          el.classList.add('mt-rating');
           el.setAttribute('data-mt-styled', '');
         }
       });
@@ -66,7 +99,7 @@
 
   function modal(html) {
     var m = document.createElement('div');
-    m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.65);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px;';
+    m.className = 'mt-modal';
     m.innerHTML = html;
     m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
     document.body.appendChild(m);
@@ -84,14 +117,14 @@
     void revieweeId;
     void jobId;
     var m = modal(
-      '<div style="background:#12181f;border:1px solid #26333f;border-radius:14px;max-width:420px;width:100%;padding:20px;color:#e6edf3;font-family:inherit;">' +
-      '<h3 style="margin:0 0 4px;font-size:1.05rem;">Leave a review</h3>' +
-      '<p style="margin:0 0 12px;font-size:0.85rem;opacity:0.75;">How did this engagement go?</p>' +
-      '<div id="mt-stars" style="font-size:1.6rem;letter-spacing:0.15em;cursor:pointer;color:#C9922E;margin-bottom:12px;">☆☆☆☆☆</div>' +
-      '<textarea id="mt-comment" rows="3" placeholder="What went well? (optional)" style="width:100%;background:#0b1117;color:#e6edf3;border:1px solid #26333f;border-radius:8px;padding:10px;font-family:inherit;"></textarea>' +
-      '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;">' +
-      '<button id="mt-cancel" style="background:transparent;color:#9fb0bf;border:1px solid #26333f;border-radius:8px;padding:8px 14px;cursor:pointer;">Cancel</button>' +
-      '<button id="mt-save" style="background:#12776A;color:#fff;border:0;border-radius:8px;padding:8px 16px;cursor:pointer;font-weight:700;">Submit</button>' +
+      '<div class="mt-modal-card">' +
+      '<h3>Leave a review</h3>' +
+      '<p class="mt-hint">How did this engagement go?</p>' +
+      '<div id="mt-stars" class="mt-star-pick">☆☆☆☆☆</div>' +
+      '<textarea id="mt-comment" rows="3" placeholder="What went well? (optional)"></textarea>' +
+      '<div class="mt-modal-actions">' +
+      '<button id="mt-cancel" class="mt-cancel" type="button">Cancel</button>' +
+      '<button id="mt-save" class="mt-save" type="button">Submit</button>' +
       '</div></div>'
     );
     var rating = 0;

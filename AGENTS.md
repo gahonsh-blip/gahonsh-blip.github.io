@@ -25,6 +25,13 @@ Repository guide for AI agents and human contributors working on the
    looks like a missing function.
 7. **Preserve Demo Fallback Capability.** `marketplace-local.js` is the offline data engine; `supabase-client.js` must keep preferring a reachable Supabase project and degrade to that local engine only when the project is unreachable (or a live request fails at the network layer). Pages gate on `window.isMarketplaceReady()`, never on raw `isSupabaseConfigured()`, so the marketplace stays fully testable before live credentials exist.
    - Do **not** fall back to the local engine for a *reachable* project that has merely not been migrated yet (missing table or bucket). That splits the user's identity — Auth stays on Supabase while data goes to a per-browser store — so a signed-in user is told to sign in and an "uploaded" file never reaches the other party. Surface the deployment gap instead: `isBackendNotProvisioned()` classifies the error and the file-transfer panel shows a setup message. See `docs/SETUP.md` for the migration step.
+   - A blocked CDN must not poison the client. `ensureSdk()` guards the SDK
+     load, a failure clears `_client` and retries at most once a minute, and
+     `getClient()` answers `null` — the signal every service already reads as
+     "use the local engine". A rejected `_initPromise` was cached forever, so
+     every later call threw `Cannot read properties of undefined (reading
+     'createClient')` and the marketplace rendered blank instead of degrading.
+     `npm run test:local` loads the client with the SDK absent and asserts this.
 8. **Every `contract_status` value must be reachable.** `active` moves to
    `completed`, `cancelled` or `disputed`, and each transition is an RPC
    (`complete_contract`, `cancel_contract`, `raise_contract_dispute`) mirrored
@@ -79,7 +86,9 @@ Repository guide for AI agents and human contributors working on the
   makes a returning visitor pick up a change. Bump the token on any CSS or JS
   you edit, in every page that loads it — a page left on the old token keeps
   running stale code after the deploy. `npm run test:content` fails when pages
-  disagree on an asset version.
+  disagree on an asset version. Every local script carries a token, including
+  `theme.js`, `script.js` and `marketplace-trust.js`; an unversioned one is a
+  change that silently never reaches a returning visitor.
 - **Mobile Usability:** Maintain at least 48px minimum touch targets for all interactive mobile buttons, links, and drawer close controls. Long CTA and search rows must wrap or shrink instead of forcing a horizontal scroll at 390px or 320px; `npm run test:a11y` guards the home hero CTA and the jobs/talent search rows.
   - A grid or flex child keeps `min-width: auto`, so one unbreakable row inside a card (a long title next to a `nowrap` badge) widens the whole column past the viewport. Give the column `minmax(0, 1fr)` and the children `min-width: 0`, then wrap the inner row below 600px. Check with `document.documentElement.scrollWidth` against `window.innerWidth` in the browser; `test:a11y` guards the jobs card and the portal tab strip.
 
@@ -156,7 +165,15 @@ must be kept in sync manually. The shared behaviour lives in `theme.css`
 - **Items and order:** Home, Find Work, Find Talent, Post a Job, Portal, About,
   Services (dropdown), Portfolio, Pricing, Contact.
 - **Active state:** mark exactly one desktop `<a>` and one mobile drawer `<a>`
-  with `class="active"`. `job-details.html` marks Find Work; `home.html` marks Home.
+  with `class="active"` **and** `aria-current="page"`. `job-details.html` marks
+  Find Work; `home.html` marks Home. `npm run test:content` fails an active link
+  without it, and fails a page whose header drops a menu item.
+- **Legal shell.** `terms.html`, `privacy-policy.html`, `dispute-policy.html`
+  and `fees.html` share `.legal-topbar`, which carries the compact menu (Home,
+  Find Work, Find Talent, Post a Job, Services, Pricing, Fees, Contact). It is
+  deliberately shorter than the main nav but must still reach the marketplace
+  and the policy pages; `fees.html` was once a five-link dead end with no
+  `theme.css`, no footer and no light mode.
 - **Dropdown:** Services is a `.dropdown` wrapper containing `.dropdown-content`
   with `services.html#excel`, `#pdf`, `#web`.
 - **Responsive:** the full nav needs about 1100px to fit on one line (home.html
@@ -282,7 +299,11 @@ must be kept in sync manually. The shared behaviour lives in `theme.css`
     stay present, no page may claim payment protection the platform does not
     provide, private pages stay `noindex` and out of the sitemap, every page
     keeps one `<h1>` with no skipped level, and the portal keeps its
-    `aria-live` / error state. See `docs/SITE-AUDIT-2026-11.md`.
+    `aria-live` / error state. It also resolves every `href="#id"` against an
+    element on the page, holds the main menu (and the compact legal menu) to its
+    full item list, requires `aria-current="page"` on the active link, and fails
+    a `noindex` page that canonicalises to a different URL.
+    See `docs/SITE-AUDIT-2026-11.md` and `docs/SITE-AUDIT-2026-12.md`.
 - **Core Checks:**
   - Agency pages: Service flip cards, portfolio filters, FAQ accordions, Formspree form submission, WhatsApp deep links.
   - Marketplace pages: Job search & filters (`jobs.html`), proposal submission & hiring (`job-details.html`), job creation (`post-job.html`), talent directory (`find-talent.html`), portal tabs (`marketplace-dashboard.html`), in-site file send/receive (`job-details.html`, `marketplace-dashboard.html` contract cards), resume upload/view (`auth.js` profile modal, `find-talent.html`, `job-details.html` proposal cards), guided chat tasks (`chat-widget.js` — profile, job, proposal, resume handoff).
