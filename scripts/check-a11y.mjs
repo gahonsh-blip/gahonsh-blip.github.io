@@ -237,6 +237,17 @@ if (!portalTabs || !/flex-wrap\s*:\s*wrap/.test(portalTabs[1])) {
     fail('marketplace-dashboard.html', 'portal tab strip must wrap on narrow screens');
 }
 
+// The fees page carries a three-column payout table (Stage / What happens /
+// Who acts). "Client and freelancer" set a cell min-content of 92 px, so at
+// 320 px the table was 307 px wide inside a 246 px card and pushed the whole
+// page to scrollWidth 344. Only `overflow-wrap: anywhere` shrinks a cell's
+// min-content width — `break-word` does not — so the rule is required here.
+const feesHtml = readFileSync(join(root, 'fees.html'), 'utf8');
+const feesCells = feesHtml.match(/th\s*,\s*td\s*\{([^}]*)\}/);
+if (!feesCells || !/overflow-wrap\s*:\s*anywhere/.test(feesCells[1])) {
+    fail('fees.html', 'table cells must break long words so the payout table fits a 320 px screen');
+}
+
 if (failures.length) {
     console.error(`a11y check failed (${failures.length}):`);
     for (const f of failures) console.error('  - ' + f);

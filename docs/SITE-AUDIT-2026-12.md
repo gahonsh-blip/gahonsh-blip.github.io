@@ -77,3 +77,63 @@ shape of the bug, so a regression fails the suite rather than a browser console.
 | Disputes | Record-layer only: a case records both sides and moves the contract to `disputed`. No money is held or moved, and the policy page says so. |
 | Admin panel depth | Verification, disputes, job reports and the payment ledger have queues. Bulk actions, audit-log export and role-scoped admin permissions do not exist yet. |
 | Real end-to-end test | `npm run e2e:live` needs a deployed project and disposable accounts; it cannot run while the deployment is paused. |
+
+---
+
+# Pass — 2026-12-03 (daily site engineer)
+
+Scope: the repository's own suites, then a real-browser pass over every public
+page at 390 px and 320 px — the widths `AGENTS.md` names for the mobile
+usability rule. `npm run audit:live` and `npm run check:live` were run
+read-only; the production database was not touched.
+
+## 1. What was broken
+
+| # | Finding | Why it mattered | Fix |
+| --- | --- | --- | --- |
+| 1 | `fees.html` scrolled **sideways on a 320 px phone**. `document.documentElement.scrollWidth` was **344** against an inner width of **320**; every other page measured 312–320. | `fees.html` is in `sitemap.xml` and is linked from the footer of every page. The culprit is the three-column "Payment and payout" table: the cell "Client and freelancer" set a min-content width of 92 px, so the table measured 307 px inside a 246 px card and pushed the page 24 px past the viewport. On a 320 px Android or an iPhone SE the visitor had to drag the page left and right to read the payout rules. | `th,td` in `fees.html` now carries `overflow-wrap: anywhere`. It is the only wrap value that shrinks a cell's min-content width, so the table fits the card and the page measures **312** at 320 px. `break-word` would have looked correct and still overflowed. |
+
+## 2. New regression guard
+
+`npm run test:a11y` grew one rule, and it fails against the code above before
+the fix:
+
+- **fees table wrapping.** The `th,td` rule in `fees.html` must carry
+  `overflow-wrap: anywhere`. Verified both ways: removing the property makes
+  the suite print `fees.html: table cells must break long words so the payout
+  table fits a 320 px screen`; restoring it passes.
+
+## 3. Verified, not assumed
+
+- `npm test` — a11y 23 pages, security 130 files, schema 121 references,
+  local engine 255 cases, content 23 pages, chat 65 cases, email 27 cases,
+  leads, payment webhook: all pass.
+- `npm run lint` — 0 errors (34 JS, 24 HTML; the two warnings are the
+  Search Console verification file, which must stay byte-exact).
+  `npm run build` — lint, required pages, sitemap coverage and shipped SQL.
+- `npm run audit:live` — 16 pages, 0 structural problems (status 200, one
+  `h1`, description, canonical, 500+ words each).
+- `npm run check:live` — 41 objects and 197 columns present on the deployed
+  project (read-only).
+- Real browser, iframe at 390 px and 320 px: index, jobs, find-talent,
+  catalog, job-details, post-job, marketplace-dashboard, messages, pricing,
+  services, portfolio, fees, contact, about, terms, dispute-policy. All
+  measure `scrollWidth <= innerWidth` after the fix.
+- jsdom, Supabase unreachable, with `DOMContentLoaded` dispatched and
+  `innerText` mapped to `textContent`: every page loads its scripts without a
+  thrown error; `jobs.html` renders 3 demo cards, `find-talent.html` 3 talent
+  cards, `catalog.html` 3 packages. A full local flow — freelancer bids,
+  client hires, milestone added, message sent — renders in the portal under
+  `#contracts` ("active · Agreed: $450 · Milestones 0 of 1 accepted").
+  `post-job.html` publishes a project through its own submit handler.
+  `messages.html` shows its empty state with no `?id=`, and `job-details.html`
+  with no `?id=` shows "Project unavailable" and hides the client card.
+
+## 4. Still open (unchanged by this pass)
+
+| Item | Why it is open |
+| --- | --- |
+| Live migrations | The production project answers reads but the tables added since the last runbook step still reach it only when the owner applies `docs/SETUP.md`. Nothing in this pass deploys SQL. |
+| Payments, escrow, payouts | Not built, and no page claims otherwise. `fees.html` and `pricing.html` say so in the same words. |
+| Disputes and job reports | Record-layer only. |
+| Real end-to-end test | `npm run e2e:live` needs disposable accounts and email confirmation off; it cannot run in this pass. |

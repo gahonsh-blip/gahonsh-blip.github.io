@@ -91,6 +91,7 @@ Repository guide for AI agents and human contributors working on the
   change that silently never reaches a returning visitor.
 - **Mobile Usability:** Maintain at least 48px minimum touch targets for all interactive mobile buttons, links, and drawer close controls. Long CTA and search rows must wrap or shrink instead of forcing a horizontal scroll at 390px or 320px; `npm run test:a11y` guards the home hero CTA and the jobs/talent search rows.
   - A grid or flex child keeps `min-width: auto`, so one unbreakable row inside a card (a long title next to a `nowrap` badge) widens the whole column past the viewport. Give the column `minmax(0, 1fr)` and the children `min-width: 0`, then wrap the inner row below 600px. Check with `document.documentElement.scrollWidth` against `window.innerWidth` in the browser; `test:a11y` guards the jobs card and the portal tab strip.
+  - A `<table>` keeps its cells' min-content width, so a padded card cannot shrink it: `fees.html` measured 344px at a 320px viewport because "Client and freelancer" set a 92px cell. Table cells need `overflow-wrap: anywhere` (only that value shrinks min-content; `break-word` does not), and `test:a11y` enforces it on the fees page.
 
 ## Marketplace Discovery Surfaces
 
