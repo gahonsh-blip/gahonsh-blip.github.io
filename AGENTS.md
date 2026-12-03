@@ -30,7 +30,11 @@ Repository guide for AI agents and human contributors working on the
    (`complete_contract`, `cancel_contract`, `raise_contract_dispute`) mirrored
    in `marketplace-local.js` and exposed on the portal contract card. A state
    the schema defines but no path reaches is how a contract sat `active`
-   forever. See `docs/DISPUTES.md` before touching the contract flow.
+   forever. The case row is written by `open_contract_dispute()` alone:
+   `authenticated` has no `INSERT` on `disputes`, because a direct insert left
+   the contract `active` while a case existed, and `resolve_dispute()` only
+   moves a `disputed` contract. See `docs/DISPUTES.md` before touching the
+   contract flow.
 9. **A public view runs as the caller; a private read is a gated function.**
    Every view in `public` must set `security_invoker = on` (`npm run check:sql`
    fails otherwise). If a view needs a column the caller cannot read (`email`)

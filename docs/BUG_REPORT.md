@@ -1923,3 +1923,27 @@ Fixed in `auth.js`:
 
 The rate limit itself is configuration (`docs/SETUP.md`, "Step 0"): custom SMTP,
 or confirmation off during the beta.
+
+---
+
+## Cycle 7 (2026-12-02) — a dispute that could never be closed
+
+### `disputes` accepted a direct INSERT
+
+`authenticated` held `INSERT` on `disputes`, and the insert policy allowed a
+party to write a case on an active contract. `open_contract_dispute()` normally
+writes the case *and* moves the contract to `disputed`; a direct insert wrote
+only the case.
+
+The result was a dispute row whose contract still said `active`. Notifications
+went to both parties, the admin queue showed a case, and `resolve_dispute()`
+could not close it, because it only moves a contract out of `disputed`.
+
+Fixed by revoking `INSERT` and dropping the policy: the RPC is the only writer,
+and it is `SECURITY DEFINER`, so nothing needed the grant.
+
+### Why the first test passed when it should not have
+
+The first attempt inserted on a contract that already had an open case, so the
+`disputes_one_open_idx` unique index refused it — a pass for the wrong reason.
+The committed test now builds its own contract.

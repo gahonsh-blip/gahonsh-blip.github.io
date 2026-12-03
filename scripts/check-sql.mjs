@@ -305,6 +305,17 @@ const disputeId = (await as(freelancer, () => one(
 check('a party can open a written dispute', !!disputeId);
 check('the contract moves to disputed',
     (await one('select status from public.contracts where id = $1', [disputeContract])).status === 'disputed');
+
+// A direct INSERT would create a case without flipping the contract, so the
+// admin queue would show a dispute the contract does not know about and
+// resolve_dispute() could never close it (it only moves a `disputed` row).
+// The RPC is SECURITY DEFINER and needs no member grant.
+const directContract = await makeContract('fixed', 500);
+const directDispute = await expectError(() => as(client, () => db.query(
+    'insert into public.disputes (contract_id, opened_by, reason) values ($1, $2, $3)',
+    [directContract, client, 'Inserted directly, skipping the contract transition.'])));
+check('a party cannot insert a dispute row directly',
+    /permission denied|row-level security/i.test(directDispute || ''), directDispute || 'accepted');
 check('one open case per contract',
     !!(await expectError(() => as(freelancer, () => db.query(
         'select public.open_contract_dispute($1, $2)',

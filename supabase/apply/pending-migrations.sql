@@ -1,5 +1,5 @@
 -- Gahonsh marketplace: pending migrations, paste-ready
--- Generated 2026-12-03T04:32:59.174Z by scripts/build-apply-sql.mjs
+-- Generated 2026-12-03T05:24:28.303Z by scripts/build-apply-sql.mjs
 --
 -- Apply in the Supabase SQL editor, top to bottom, once. The editor runs the
 -- whole script as one transaction, so a failing statement rolls everything back.
@@ -14,6 +14,7 @@
 --   20261206000000_add_job_alerts.sql
 --   20261207000000_add_support_and_payment_ledger.sql
 --   20261208000000_lock_worker_ratings.sql
+--   20261209000000_disputes_rpc_only.sql
 
 -- ==========================================================================
 -- 20261202000000_add_verification_and_timesheets.sql
@@ -2277,6 +2278,24 @@ GRANT SELECT ON public.worker_ratings TO anon, authenticated;
 DROP POLICY IF EXISTS worker_ratings_public_read ON public.worker_ratings;
 CREATE POLICY worker_ratings_public_read ON public.worker_ratings
     FOR SELECT TO anon, authenticated USING (true);
+
+
+-- ==========================================================================
+-- 20261209000000_disputes_rpc_only.sql
+-- ==========================================================================
+-- A dispute must be opened by open_contract_dispute(), which inserts the case
+-- and flips the contract to `disputed` in one transaction. `authenticated`
+-- also held INSERT on the table, so a member could write a dispute row
+-- directly: the case existed, the contract stayed `active`, and
+-- resolve_dispute() (which only moves a `disputed` contract) could never close
+-- it. The RPC is SECURITY DEFINER and needs no member grant.
+--
+-- Idempotent and safe to re-run.
+
+REVOKE INSERT ON public.disputes FROM anon, authenticated;
+GRANT SELECT ON public.disputes TO authenticated;
+
+DROP POLICY IF EXISTS disputes_party_open ON public.disputes;
 
 
 -- ==========================================================================

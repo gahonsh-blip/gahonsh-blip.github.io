@@ -902,7 +902,12 @@ CREATE INDEX IF NOT EXISTS job_reports_job_idx
 -- report is the one table an anonymous visitor may insert into, because a
 -- signed-out reader must be able to report a suspicious project.
 REVOKE ALL ON public.disputes FROM anon, authenticated;
-GRANT SELECT, INSERT ON public.disputes TO authenticated;
+-- A dispute is opened only by open_contract_dispute(), which inserts the row
+-- and flips the contract in one transaction. A member INSERT would create a
+-- case the contract does not know about, and resolve_dispute() only moves a
+-- `disputed` contract, so such a case could never be closed.
+REVOKE INSERT ON public.disputes FROM anon, authenticated;
+GRANT SELECT ON public.disputes TO authenticated;
 REVOKE ALL ON public.job_reports FROM anon, authenticated;
 GRANT INSERT ON public.job_reports TO anon, authenticated;
 GRANT SELECT, UPDATE ON public.job_reports TO authenticated;
@@ -2756,19 +2761,10 @@ USING (
     )
 );
 
+-- No INSERT policy: the write privilege is revoked above and the case is
+-- created by open_contract_dispute(). Keeping a policy here would describe a
+-- path that must not exist.
 DROP POLICY IF EXISTS disputes_party_open ON public.disputes;
-CREATE POLICY disputes_party_open ON public.disputes FOR INSERT
-TO authenticated
-WITH CHECK (
-    opened_by = (select auth.uid())
-    AND status = 'open'
-    AND EXISTS (
-        SELECT 1 FROM public.contracts c
-        WHERE c.id = disputes.contract_id
-          AND c.status IN ('active', 'disputed')
-          AND (c.client_id = (select auth.uid()) OR c.freelancer_id = (select auth.uid()))
-    )
-);
 
 DROP POLICY IF EXISTS disputes_admin_update ON public.disputes;
 CREATE POLICY disputes_admin_update ON public.disputes FOR UPDATE
