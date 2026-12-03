@@ -482,3 +482,73 @@ committed, so the run is one command from that point.
 | job → proposal → hire → milestone → complete → review → dispute → support | written and ready, not yet executed live |
 | the same rules offline | pass (252 cases in `npm run test:local`) |
 | the same rules in SQL | pass (`npm run check:sql`) |
+
+---
+
+# Cycle 7 — the dispute table had a second door
+
+With the mailer still blocking a live run, the next useful thing was to attack
+the record flow in SQL: load the committed schema into a real PostgreSQL and try
+to reach each state by a path the app does not use.
+
+## What was probed
+
+Support tickets (cross-member read, reply to a stranger, reply after close),
+the payment ledger (insert, read another member's rows), timesheets (duplicate
+day, future date, fixed-price contract), verification (self-approval), and the
+dispute lifecycle.
+
+One door was open.
+
+## The bug: `disputes` accepted a direct INSERT
+
+`authenticated` held `GRANT SELECT, INSERT ON public.disputes`, and
+`disputes_party_open` allowed a party to insert `status = 'open'` on an
+`active` contract.
+
+`open_contract_dispute()` does two things in one transaction: it writes the case
+**and** moves the contract to `disputed`. A direct insert did only the first:
+
+```
+contract.status  → 'active'      (should be 'disputed')
+disputes         → 1 open case
+notifications    → both parties told a case was opened
+```
+
+`resolve_dispute()` closes a case by moving the contract from `disputed` to
+`cancelled` (or back to `active` for a withdrawal) — with the contract still
+`active`, that `UPDATE` matches nothing. The case could never be closed, and
+the admin queue would show a dispute the contract knew nothing about.
+
+Fixed by closing the second door:
+
+```sql
+REVOKE INSERT ON public.disputes FROM anon, authenticated;
+GRANT SELECT ON public.disputes TO authenticated;
+DROP POLICY IF EXISTS disputes_party_open ON public.disputes;
+```
+
+The RPC is `SECURITY DEFINER`, so it never needed the grant.
+
+## Guard
+
+`npm run check:sql` now asserts that a party cannot insert a dispute row
+directly, on a contract that has no case yet (the earlier attempt was masked by
+the one-open-case index, which is why the test builds its own contract).
+
+## What else came back clean
+
+| Probe | Result |
+|---|---|
+| a member replying to another member's support thread | refused |
+| a member reading another member's thread or messages | 0 rows |
+| a member inserting into `payment_transactions` | no grant |
+| a member reading another member's payments | 0 rows |
+| duplicate timesheet day, future date, fixed-price contract | refused |
+| a member approving their own verification | trigger forces `pending` |
+| a second dispute on the same contract | unique index refuses it |
+
+## Still pending
+
+The live E2E stays blocked on the mailer (`docs/SETUP.md`, "Step 0"). Everything
+in this cycle is verified in PostgreSQL and covered by `npm run check:sql`.
