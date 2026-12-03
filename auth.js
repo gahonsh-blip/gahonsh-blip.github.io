@@ -572,6 +572,40 @@
             }
         });
 
+        // Supabase returns provider wording ("Email not confirmed", "email rate
+        // limit exceeded") that reads like a crash. Map the ones a member can
+        // act on, and keep the rest as-is so an unknown error is never hidden.
+        function authMessage(err) {
+            const message = String((err && err.message) || err || '');
+            if (/email not confirmed/i.test(message)) {
+                return 'Your email is not confirmed yet. Open the confirmation link we sent, then sign in again.';
+            }
+            if (/email rate limit|rate limit|too many requests/i.test(message)) {
+                return 'Too many emails were sent in the last hour. Please wait a few minutes and try again.';
+            }
+            if (/user already registered|already been registered/i.test(message)) {
+                return 'An account with this email already exists. Sign in instead.';
+            }
+            if (/invalid login credentials/i.test(message)) {
+                return 'That email and password do not match an account.';
+            }
+            if (/password should be at least|password is too short/i.test(message)) {
+                return 'Choose a password of at least 6 characters.';
+            }
+            return message || 'Something went wrong. Please try again.';
+        }
+
+        // A member who never got the confirmation email has no way back in
+        // without this: sign-in fails with "Email not confirmed" forever.
+        async function resendConfirmation(email) {
+            if (!window.GahonshDB || typeof window.GahonshDB.getClient !== 'function') return false;
+            const client = await window.GahonshDB.getClient();
+            if (!client || !client.auth || typeof client.auth.resend !== 'function') return false;
+            const { error } = await client.auth.resend({ type: 'signup', email });
+            if (error) throw error;
+            return true;
+        }
+
         // Sign In Handler
         if (signInForm) {
             signInForm.onsubmit = async (e) => {
@@ -600,7 +634,16 @@
                         window.location.reload();
                     }
                 } catch (err) {
-                    showToast(`❌ Error: ${err.message || 'Failed to sign in'}`);
+                    showToast('❌ ' + authMessage(err));
+                    if (/email not confirmed/i.test(String((err && err.message) || ''))) {
+                        try {
+                            if (email && await resendConfirmation(email)) {
+                                showToast('📧 A new confirmation link is on its way.');
+                            }
+                        } catch (resendError) {
+                            // The first message already explains what to do.
+                        }
+                    }
                 } finally {
                     btn.disabled = false;
                     btn.textContent = 'Sign In';
@@ -635,7 +678,7 @@
                     signUpForm.reset();
                     await refreshUserState();
                 } catch (err) {
-                    showToast(`❌ Error: ${err.message || 'Failed to create account'}`);
+                    showToast('❌ ' + authMessage(err));
                 } finally {
                     btn.disabled = false;
                     btn.textContent = 'Create Account';

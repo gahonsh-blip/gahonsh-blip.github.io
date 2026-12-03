@@ -4,3 +4,6 @@ node_modules/
 *.zip
 *-full.txt
 _tmp_unzip/
+
+# live E2E run credentials (never commit)
+.e2e-credentials.json

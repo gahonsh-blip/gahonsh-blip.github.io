@@ -411,3 +411,74 @@ CREATE POLICY worker_ratings_public_read ON public.worker_ratings
 Apply `20261208000000_lock_worker_ratings.sql`, then
 `npm run check:live-security` with a disposable account. Until that runs, the
 live table still accepts writes.
+
+---
+
+# Cycle 6 — the live E2E run, and what stopped it at step one
+
+The owner allowed two disposable production accounts, so the flow could be
+exercised against the deployed project instead of only in PGlite.
+
+## The run
+
+`scripts/e2e-live.mjs` (`npm run e2e:live`) signs in two accounts and drives:
+
+job → proposal → hire → milestone → deliver → accept → complete → review →
+dispute → support ticket, plus the negative cases that matter (a freelancer
+cannot post in a client's name, accept their own proposal, accept their own
+milestone or complete a contract; a client cannot bid on their own job; a
+stranger cannot read a contract, a dispute or a support thread; an accepted
+milestone is final; a second review is refused; a closed ticket refuses a
+reply).
+
+## It stopped at signup, and that is the finding
+
+```
+POST /auth/v1/signup  → 429  email rate limit exceeded
+GET  /auth/v1/settings → mailer_autoconfirm: false
+```
+
+Two facts, together:
+
+1. **Email confirmation is required.** `mailer_autoconfirm = false`, so a new
+   account cannot sign in until it opens a link from an email.
+2. **The sender is Supabase's built-in one**, capped at a few messages an hour.
+   Two signups in one hour already fail with 429.
+
+So the first real user is fine and the second one in the same hour is not. On a
+marketplace whose whole funnel starts with "create an account", that is a
+launch blocker, not a test inconvenience. It also means an account can be
+created and then be permanently unusable — the user never gets the link, and
+until this cycle there was no way to ask for another.
+
+## What changed in the code
+
+`auth.js` now:
+
+- maps the provider wording to plain sentences (`Email not confirmed`,
+  `email rate limit exceeded`, `user already registered`,
+  `invalid login credentials`, short password);
+- **resends the confirmation email** when a sign-in fails because the address is
+  unconfirmed, and says a new link is on its way.
+
+That turns a dead end into a recoverable state. It does not remove the rate
+limit — only SMTP configuration can (see `docs/SETUP.md`, "Step 0").
+
+## What is needed to finish the run
+
+One of:
+
+- turn **Confirm email** off for the beta, or
+- configure the Resend SMTP credentials and raise the hourly email limit,
+
+then `npm run e2e:live` (it creates its own two accounts). The script is
+committed, so the run is one command from that point.
+
+## Status of the flow
+
+| Step | Result |
+|---|---|
+| signup | **blocked** — 429, built-in sender |
+| job → proposal → hire → milestone → complete → review → dispute → support | written and ready, not yet executed live |
+| the same rules offline | pass (252 cases in `npm run test:local`) |
+| the same rules in SQL | pass (`npm run check:sql`) |
