@@ -137,3 +137,48 @@ the fix:
 | Payments, escrow, payouts | Not built, and no page claims otherwise. `fees.html` and `pricing.html` say so in the same words. |
 | Disputes and job reports | Record-layer only. |
 | Real end-to-end test | `npm run e2e:live` needs disposable accounts and email confirmation off; it cannot run in this pass. |
+
+---
+
+# Daily pass — 2026-12-03
+
+Scope: the same nine suites, `lint`, `build`, `audit:live` (16 pages, 0
+structural problems) and `check:live` (41 objects, 197 columns present), then a
+jsdom pass over the portal with the Supabase project unreachable, driving a real
+hire through the offline engine. The production database was not touched.
+
+## What was broken
+
+| # | Finding | Why it mattered | Fix |
+| --- | --- | --- | --- |
+| 1 | The portal's **Mark complete** button completed a contract that had **no milestones at all** | The handler filtered the milestone list for `status !== 'accepted'` and only blocked when that list was non-empty, so an empty contract passed the guard. `AGENTS.md` promises that "completed" always means the client accepted something; a contract closed with nothing delivered also unlocked the review form for work that never happened. | The handler now requires at least one accepted milestone before calling `complete_contract`, and says what is missing. An unmigrated deployment (no milestone table) still completes, because there is nothing to read. |
+
+## Reproduction
+
+1. `node server.js`, then load `marketplace-dashboard.html` in jsdom with
+   `fetch` rejecting (offline engine) and the session seeded as `client-apex`.
+2. As `aditya@freelancer.demo`, `Proposals.submitProposal('demo-job-1', …, 600, 14)`.
+3. As `apex@client.demo`, `Contracts.acceptProposalAndHire(proposal.id)`.
+4. Click the `Contracts` tab, then the **Mark complete** button (`confirm` stubbed true).
+5. Expected: the contract stays `active` and the client is told a milestone must
+   be accepted. Actual (before the fix): status `completed`, the card read
+   "Milestones — No milestones yet", and a review form appeared.
+
+## Verified, not assumed
+
+- After the fix the same probe leaves the contract `active`.
+- Adding a milestone, delivering it as the freelancer and accepting it as the
+  client, then clicking **Mark complete**, still ends `completed` with
+  "1 of 1 accepted".
+- `npm test`: a11y 23 pages, security 130 files, schema 121 references, local
+  engine 255 cases, content 23 pages, chat 65 cases, email 27 cases, leads,
+  payments — all pass. `npm run lint` 0 errors; `npm run build` verified.
+- The new content rule fails against `git show HEAD:marketplace-dashboard.html`
+  and passes against the fix, so it is a real guard and not a tautology.
+
+## Still open
+
+| Item | Why it is open |
+| --- | --- |
+| `complete_contract()` has no accepted-milestone precondition | The rule is now enforced in the portal only. The RPC and `marketplace-local.js` still accept a contract with zero milestones, so a direct API call can close one. Fixing it needs a migration plus updated local-engine cases, and today's merge gate forbids `.sql`; it belongs in its own PR. |
+| Live migrations | Unchanged: the project stays paused until the owner runs `docs/SETUP.md`. |

@@ -1928,20 +1928,37 @@
             try {
                 if (!window.isMarketplaceReady()) throw new Error('Marketplace service is unavailable.');
                 // A completed contract can no longer change its milestones, so
-                // an open one would stay pending forever. Older deployments
-                // without the table return [] and are not blocked.
-                const open = (await window.GahonshDB.Milestones
-                    .list(completeBtn.dataset.completeContract)
-                    .catch(() => []))
-                    .filter((m) => m.status !== 'accepted');
-                if (open.length) {
-                    window.GahonshAuthUI.showToast(
-                        open.length + ' milestone' + (open.length > 1 ? 's are' : ' is') +
-                        ' still open. Accept or remove ' + (open.length > 1 ? 'them' : 'it') +
-                        ' before completing the contract.'
-                    );
-                    completeBtn.disabled = false;
-                    return;
+                // an open one would stay pending forever, and a contract with
+                // none at all would close with nothing signed off. An
+                // unmigrated deployment has no table, so only a readable list
+                // can block completion there.
+                let milestones = null;
+                try {
+                    milestones = await window.GahonshDB.Milestones
+                        .list(completeBtn.dataset.completeContract);
+                } catch (err) {
+                    if (!window.GahonshDB.isBackendNotProvisioned?.(err)) throw err;
+                }
+                if (milestones) {
+                    const accepted = milestones.filter((m) => m.status === 'accepted');
+                    const open = milestones.filter((m) => m.status !== 'accepted');
+                    if (!accepted.length) {
+                        window.GahonshAuthUI.showToast(
+                            'This contract has no accepted milestone yet. Add a milestone, have the ' +
+                            'freelancer deliver it and accept it — the contract is completed after that.'
+                        );
+                        completeBtn.disabled = false;
+                        return;
+                    }
+                    if (open.length) {
+                        window.GahonshAuthUI.showToast(
+                            open.length + ' milestone' + (open.length > 1 ? 's are' : ' is') +
+                            ' still open. Accept or remove ' + (open.length > 1 ? 'them' : 'it') +
+                            ' before completing the contract.'
+                        );
+                        completeBtn.disabled = false;
+                        return;
+                    }
                 }
                 await window.GahonshDB.Contracts.completeContract(completeBtn.dataset.completeContract);
                 window.GahonshAuthUI.showToast('Contract completed. It now appears in both records.');
