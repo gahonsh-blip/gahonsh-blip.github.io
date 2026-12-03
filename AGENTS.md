@@ -522,6 +522,31 @@ Two record layers, neither of which moves money.
 - **A page that loads the chat loads the bell.** `npm run test:chat` fails if a
   page has one without the other, or loads the bell twice.
 
+## Daily Maintenance Automation
+
+A cron automation ("Gahonsh Site — Daily Bug Hunt, Fix, Merge & Report", 02:30
+Asia/Kolkata) runs one cycle a day against this repository: it runs the suites,
+probes the pages the way a visitor meets them, fixes one reproducible defect,
+adds a regression guard, merges the fix to `main`, and emails the owner a
+report. The next run repeats the cycle.
+
+What that means for a contributor:
+
+- **`main` can move without a human.** Read the audit file for the month
+  (`docs/SITE-AUDIT-YYYY-MM.md`) before assuming the tree is what you left.
+- **The gate is the test suite.** The automation merges only when `npm test`,
+  `npm run lint` and `npm run build` pass and the diff carries no `.sql` file,
+  no `supabase-config.js` and no secret. A failing suite leaves the pull request
+  open instead.
+- **It never touches the live database.** No migration, no `sql:apply`, no
+  signed-in probe. The deployment stays paused until the owner runs
+  `docs/SETUP.md` by hand.
+- **Every fix ships with a guard.** If you see a new case in `scripts/check-*.mjs`
+  that reproduces a bug you have never seen, that is where it came from.
+
+The prompt lives in the automation record, not in the repository, so editing the
+run's behaviour means updating the automation itself.
+
 ## Owner Studio Editor (local only)
 
 `dashboard.html` is a private visual editor served by `server.js`. Its write
