@@ -1,17 +1,4 @@
-"""End-to-end marketplace test: client posts, worker delivers, client downloads.
-
-Run:  python3 scripts/e2e-marketplace.py
-It creates two throwaway accounts, walks the whole flow and prints PASS/FAIL per
-step. Run it after any change to jobs, proposals, contracts, storage or RLS.
-
-KNOWN BLOCKER (measured 4 Dec 2026): step 1 and 2 fail with
-  429 over_email_send_rate_limit
-because the project still uses Supabase's built-in mailer, which allows only a
-handful of signups per hour. Until custom SMTP is configured (or confirmations
-are turned off), new visitors cannot register at all, so this test cannot pass.
-Fix in the Supabase dashboard: Authentication -> Emails -> SMTP settings, or
-Authentication -> Providers -> Email -> disable "Confirm email".
-"""
+import json, urllib.request, urllib.error, time, os
 
 URL = "https://evdpmombgymthzqegqwr.supabase.co"
 KEY = "sb_publishable_2r2qEViIYoChRsXGFvpGqg__PeH8GFy"
@@ -39,12 +26,12 @@ def step(name, ok, detail=""):
     print(("PASS " if ok else "FAIL ") + name + ("  -> " + str(detail)[:180] if detail else ""))
 
 # 1. signup client
-st, res = call("POST", "/auth/v1/signup", {"email": f"e2eclient{ts}@gahonsh.test", "password": "TestPass!" + str(ts)})
+st, res = call("POST", "/auth/v1/signup", {"email": f"e2eclient{ts}@gahonsh.test", "password": "TestPass!" + str(ts), "data": {"full_name": "E2E Client", "role": "client"}})
 ctok = res.get("access_token") if isinstance(res, dict) else None
 cuid = res.get("user", {}).get("id") if isinstance(res, dict) else None
 step("1 client signup", bool(ctok), st)
 
-st, res = call("POST", "/auth/v1/signup", {"email": f"e2eworker{ts}@gahonsh.test", "password": "TestPass!" + str(ts)})
+st, res = call("POST", "/auth/v1/signup", {"email": f"e2eworker{ts}@gahonsh.test", "password": "TestPass!" + str(ts), "data": {"full_name": "E2E Worker", "role": "freelancer"}})
 wtok = res.get("access_token") if isinstance(res, dict) else None
 wuid = res.get("user", {}).get("id") if isinstance(res, dict) else None
 step("2 worker signup", bool(wtok), st)
@@ -71,7 +58,7 @@ prop_id = prop[0]["id"] if isinstance(prop, list) and prop else None
 step("4 worker proposes", bool(prop_id), st if not prop_id else prop_id)
 
 # 5. client accepts -> contract via RPC
-st, con = call("POST", "/rest/v1/rpc/accept_proposal_and_create_contract", {"p_proposal_id": prop_id}, token=ctok)
+st, con = call("POST", "/rest/v1/rpc/accept_proposal_and_create_contract", {"target_proposal_id": prop_id}, token=ctok)
 con_id = None
 if isinstance(con, dict): con_id = con.get("id") or con.get("contract_id")
 elif isinstance(con, list) and con: con_id = con[0].get("id")
@@ -90,15 +77,15 @@ if st not in (200, 201):
     try:
         with urllib.request.urlopen(req, timeout=40) as r: st = r.status
     except urllib.error.HTTPError as e: st, up = e.code, e.read().decode()[:200]
-step("6 worker uploads file", st in (200, 201), st)
+step("6 worker uploads file", st in (200, 201), str(st) + " " + str(up)[:180])
 
 # 7. register the transfer row
 st, ft = call("POST", "/rest/v1/file_transfers", {
     "job_id": job_id, "proposal_id": prop_id, "uploaded_by": wuid,
     "file_name": f"deliverable-{ts}.csv", "storage_path": path, "file_type": "text/csv",
-    "file_size_bytes": len(content), "scope": "delivery"
+    "file_size_bytes": len(content), "scope": "job"
 }, token=wtok, headers={"Prefer": "return=representation"})
-step("7 transfer row", st in (200, 201), st if st not in (200,201) else "ok")
+step("7 transfer row", st in (200, 201), (str(st) + " " + str(ft)[:180]) if st not in (200,201) else "ok")
 
 # 8. client downloads (signed url)
 st, su = call("POST", "/storage/v1/object/sign/job-attachments/" + path, {"expiresIn": 300}, token=ctok)
