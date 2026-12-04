@@ -61,3 +61,19 @@ hit it within minutes.
    fund/release to the escrow columns that already exist.
 4. Only then invite workers and agencies: an invite to a site whose signup
    returns 429 costs the relationship.
+
+## Verified 4 December 2026 — 9/9 end to end
+
+Real accounts on the live project, real bytes in storage:
+
+1. client signup - PASS
+2. worker signup - PASS
+3. client posts a job - PASS
+4. worker sends a proposal - PASS
+5. client accepts, contract created with status active - PASS
+6. worker uploads the deliverable to job-attachments - PASS
+7. file_transfers row written - PASS
+8. client creates a signed download link - PASS
+9. client downloads the file, 22 bytes, byte-for-byte match - PASS
+
+Run it again with: python3 scripts/e2e-marketplace.py

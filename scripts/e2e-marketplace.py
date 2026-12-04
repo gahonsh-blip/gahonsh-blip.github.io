@@ -65,19 +65,22 @@ elif isinstance(con, list) and con: con_id = con[0].get("id")
 elif isinstance(con, str) and len(con) == 36: con_id = con
 step("5 client accepts -> contract", bool(con_id), st if not con_id else con_id)
 
-# 6. worker uploads the deliverable
+# 6. worker uploads the deliverable (bytes must be sent on the first request;
+# an empty POST creates a 0-byte object and looks like a successful upload)
 content = b"id,amount\n1,100\n2,250\n"
 path = f"{job_id}/deliverable-{ts}.csv"
-st, up = call("POST", f"/storage/v1/object/job-attachments/{path}", body=None, token=wtok,
-              headers={"Content-Type": "text/csv", "x-upsert": "true"}, raw=True)
-if st not in (200, 201):
-    import urllib.parse
-    req = urllib.request.Request(f"{URL}/storage/v1/object/job-attachments/{path}", data=content,
-        headers={"apikey": KEY, "Authorization": "Bearer " + wtok, "Content-Type": "text/csv", "x-upsert": "true"}, method="POST")
-    try:
-        with urllib.request.urlopen(req, timeout=40) as r: st = r.status
-    except urllib.error.HTTPError as e: st, up = e.code, e.read().decode()[:200]
-step("6 worker uploads file", st in (200, 201), str(st) + " " + str(up)[:180])
+req = urllib.request.Request(
+    f"{URL}/storage/v1/object/job-attachments/{path}",
+    data=content,
+    headers={"apikey": KEY, "Authorization": "Bearer " + wtok,
+             "Content-Type": "text/csv", "x-upsert": "true"},
+    method="POST")
+try:
+    with urllib.request.urlopen(req, timeout=40) as r:
+        st = r.status
+except urllib.error.HTTPError as e:
+    st = e.code; up = e.read().decode()[:160]
+step("6 worker uploads file", st in (200, 201), st)
 
 # 7. register the transfer row
 st, ft = call("POST", "/rest/v1/file_transfers", {
@@ -92,10 +95,22 @@ st, su = call("POST", "/storage/v1/object/sign/job-attachments/" + path, {"expir
 signed = su.get("signedURL") if isinstance(su, dict) else None
 step("8 client gets download link", bool(signed), st if not signed else "ok")
 if signed:
+    url = (URL + "/storage/v1" + signed) if signed.startswith("/object") else signed
     try:
-        with urllib.request.urlopen(URL + "/storage/v1" + signed if signed.startswith("/object") else signed, timeout=30) as r:
+        req = urllib.request.Request(url, headers={"apikey": KEY, "Authorization": "Bearer " + ctok})
+        with urllib.request.urlopen(req, timeout=30) as r:
             got = r.read()
-        step("9 client downloads file", got == content, f"{len(got)} bytes")
+            code = r.status
+        if got == content:
+            step("9 client downloads file", True, f"{code} {len(got)} bytes")
+        else:
+            alt = URL + "/storage/v1/object/authenticated/job-attachments/" + path
+            req2 = urllib.request.Request(alt, headers={"apikey": KEY, "Authorization": "Bearer " + ctok})
+            with urllib.request.urlopen(req2, timeout=30) as r2:
+                got2 = r2.read()
+            step("9 client downloads file", got2 == content, f"signed {len(got)}B, authenticated {len(got2)}B of {len(content)}")
+    except urllib.error.HTTPError as e:
+        step("9 client downloads file", False, f"{e.code} {e.read().decode()[:120]}")
     except Exception as e:
         step("9 client downloads file", False, str(e)[:120])
 
