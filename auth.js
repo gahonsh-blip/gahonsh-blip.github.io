@@ -312,6 +312,7 @@
                             <input type="password" id="signUpPassword" placeholder="••••••••" required minlength="6" autocomplete="new-password">
                         </div>
                         <button type="submit" class="gahonsh-submit-btn" id="btnSubmitSignUp">Create Account</button>
+                    <p id="signUpRateHint" style="display:none;margin:10px 0 0;font-size:13px;color:#fbbf24">Mail service limit reached. Try again in a few minutes, or <a href="contact.html" style="color:#22d3ee">send us a message</a> and we will create your account.</p>
                     </form>
                 </div>
             </div>
@@ -678,7 +679,14 @@
                     signUpForm.reset();
                     await refreshUserState();
                 } catch (err) {
+                    // authMessage() already explains a rate limit in plain words; the
+                    // extra hint gives the visitor a route that works right now,
+                    // because the Supabase mailer allows only a few signups per hour.
                     showToast('❌ ' + authMessage(err));
+                    if (/rate limit|too many requests/i.test(String((err && err.message) || ''))) {
+                        const hint = document.getElementById('signUpRateHint');
+                        if (hint) hint.style.display = 'block';
+                    }
                 } finally {
                     btn.disabled = false;
                     btn.textContent = 'Create Account';

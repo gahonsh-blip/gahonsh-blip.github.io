@@ -1,0 +1,63 @@
+# Gahonsh vs Upwork: what is missing, measured 4 December 2026
+
+## The end-to-end test could not run, and that is the finding
+
+`scripts/e2e-marketplace.py` walks the whole flow: client signs up, posts a job,
+worker signs up, proposes, client accepts (contract RPC), worker uploads the
+deliverable, client downloads it.
+
+Step 1 fails today:
+
+```
+POST /auth/v1/signup -> 429
+{"error_code":"over_email_send_rate_limit","msg":"email rate limit exceeded"}
+```
+
+The project still uses Supabase's built-in mailer. That mailer allows only a
+small number of auth emails per hour, so **a new client or worker cannot
+register at all** once the hourly budget is gone. Nothing else in the flow can
+be exercised until this is fixed, and a launch that invites 100 workers would
+hit it within minutes.
+
+### The fix (owner, 2 minutes, dashboard only)
+
+1. Supabase -> Authentication -> Emails -> SMTP settings: add a real SMTP
+   provider (Brevo, Resend, Gmail SMTP all have free tiers).
+2. Or, if you want instant signup without confirmation mail:
+   Authentication -> Providers -> Email -> turn off "Confirm email".
+3. Re-run `python3 scripts/e2e-marketplace.py` and expect 9/9 PASS.
+
+## What the site already has
+
+- jobs, proposals, contracts, contract milestones, messages, notifications
+- storage bucket `job-attachments` with signed downloads
+- file_transfers rows, VirusTotal scanning rule, magic-byte and size checks
+- ratings, success score, verification requests, timesheets (SQL pending apply)
+- fees page with calculator, dispute policy, job reporting
+- admin dashboard for the owner
+
+## What Upwork has that Gahonsh still does not
+
+| Capability | Why it matters | State |
+| --- | --- | --- |
+| Working signup at volume | Without it nothing else is reachable | **Broken (429)** |
+| Funded escrow + milestone release | The trust core of every paid contract | SQL written, not applied, no payment provider |
+| Payment gateway (UPI/card) | Money cannot move today | Missing |
+| Automatic payout to worker | Worker waits on a manual transfer | Missing |
+| Hourly timesheet approval | Needed for hourly contracts | SQL written, not applied |
+| Skill tests / verified badges | Client confidence | Partial (verification requests only) |
+| Saved searches + job alerts | Worker retention | Missing |
+| Proposal templates, availability calendar | Reduces friction | Missing |
+| Connects/limits (deliberately skipped) | Upwork charges to apply; Gahonsh chose not to | By design |
+| Talent matching / invites | Faster hire | Partial (invitations table exists) |
+| Dispute review console | Owner decides with evidence | Tables only, no UI |
+
+## Order that actually unblocks a launch
+
+1. Fix signup (SMTP or confirmations off) and re-run the e2e test to 9/9.
+2. Apply `supabase/apply/pending-migrations.sql` (verification, timesheets,
+   escrow columns, P0 security).
+3. Connect a payment provider (Razorpay for UPI/INR, Stripe for cards) and wire
+   fund/release to the escrow columns that already exist.
+4. Only then invite workers and agencies: an invite to a site whose signup
+   returns 429 costs the relationship.
