@@ -277,7 +277,8 @@ state and the page handles `funded`, `released` and `refunded` separately.
 Funding marked every open `payment_orders` row for the contract, so a capture of
 a cancelled order could mark the replacement retry paid while the captured row
 stayed cancelled. The update now matches the provider order id from the event;
-`npm run check:sql` pins the late-capture case.
+`npm run check:sql` pins the late-capture case. A capture with an order id
+still recovers the one open reservation whose provider id was never persisted.
 
 ### F23 — Retries reused the receipt and the legacy capture field (medium, fixed)
 
@@ -292,8 +293,11 @@ A refund only matched `escrow_state = 'funded'`, so a refund after a confirmed
 payout changed nothing even though the payout was still `paid`. A failed
 transfer could also downgrade a confirmed `paid` payout. The refund now matches
 `funded` or `released` and keeps `paid` visible for reconciliation; a failed
-transfer keeps `paid` when it was already confirmed. Both cases are in
-`npm run check:sql`.
+transfer keeps `paid` when it was already confirmed, and a transfer that lands
+after a refund records the payout without overwriting `refunded`. A refund whose
+payment id differs from the payment that funded the contract leaves the escrow
+unchanged, so refunding a duplicate capture cannot mark the original refunded.
+All four cases are in `npm run check:sql`.
 
 ## 5. Verification run in this pass
 

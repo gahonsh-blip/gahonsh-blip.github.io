@@ -2842,7 +2842,7 @@
                 const controller = new AbortController();
                 const timer = setTimeout(
                     () => controller.abort(),
-                    Math.max(1000, Math.min(wait, deadline - Date.now()))
+                    Math.max(1000, deadline - Date.now())
                 );
                 let data = null;
                 let error = null;

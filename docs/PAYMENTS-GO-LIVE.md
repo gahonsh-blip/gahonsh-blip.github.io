@@ -215,10 +215,12 @@ and `transfer.processed`. The signing secret is `PAYMENT_WEBHOOK_SECRET`.
    **Payment health**.
 7. Re-run the four acceptance tests above.
 
-Only then switch to live keys. Use a separate test project, or reconcile every
-test-funded contract before the switch: a test-funded contract must never be
-released or transferred against live money. Set `RAZORPAY_MODE=live`, rotate to
-`rzp_live_` keys and the live webhook secret, and disable the test webhook.
+Only then switch to live keys. First stop new checkouts and wait for every
+open test order and webhook delivery to settle. Use a separate test project, or
+reconcile every test-funded contract before the switch: a test-funded contract
+must never be released or transferred against live money. Set
+`RAZORPAY_MODE=live`, rotate to `rzp_live_` keys and the live webhook secret,
+and disable the test webhook.
 
 ## Rollback
 

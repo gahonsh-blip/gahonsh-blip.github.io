@@ -3812,6 +3812,8 @@ DECLARE
     v_ref TEXT;
     v_order_id TEXT;
     v_payment_id TEXT;
+    v_refund_payment_id TEXT;
+    v_funding_payment_id TEXT;
     v_currency TEXT;
     v_amount_text TEXT;
     v_contract_id UUID;
@@ -4005,6 +4007,18 @@ BEGIN
                            updated_at = TIMEZONE('utc', NOW())
                      WHERE contract_id = v_contract_id
                        AND provider_order_id = v_order_id;
+                    -- The order function may have failed to persist the
+                    -- provider id. Recover that one unlinked open row, but
+                    -- never a replacement row that already has an id.
+                    IF NOT FOUND THEN
+                        UPDATE public.payment_orders
+                           SET status = 'paid',
+                               provider_order_id = v_order_id,
+                               updated_at = TIMEZONE('utc', NOW())
+                         WHERE contract_id = v_contract_id
+                           AND status = 'open'
+                           AND provider_order_id IS NULL;
+                    END IF;
                 ELSE
                     UPDATE public.payment_orders
                        SET status = 'paid',
@@ -4021,6 +4035,37 @@ BEGIN
         )), '');
         IF v_amount_text ~ '^[0-9]+(\.[0-9]+)?$' THEN
             v_amount := ROUND(v_amount_text::NUMERIC / 100.0, 2);
+        END IF;
+        -- A refund event names the contract, not the payment. If the provider
+        -- refunded a duplicate capture, do not mark the original escrow
+        -- refunded: compare the refund's payment id with the capture that
+        -- actually funded this contract.
+        v_refund_payment_id := NULLIF(btrim(COALESCE(
+            p_payload #>> '{payload,refund,entity,payment_id}',
+            p_payload #>> '{payload,payment,entity,id}'
+        )), '');
+        IF v_contract.escrow_reference IS NOT NULL THEN
+            SELECT e.payload #>> '{payload,payment,entity,id}'
+              INTO v_funding_payment_id
+              FROM public.payment_events e
+             WHERE e.provider = btrim(COALESCE(p_provider, ''))
+               AND e.event_id = v_contract.escrow_reference
+               AND e.event_type IN ('payment.captured', 'order.paid')
+             LIMIT 1;
+        END IF;
+        IF v_refund_payment_id IS NOT NULL AND v_funding_payment_id IS NOT NULL
+           AND v_refund_payment_id <> v_funding_payment_id THEN
+            PERFORM public.notify_user(
+                v_contract.client_id, 'payment', 'Refund for a different payment',
+                'A provider refund named a payment that did not fund this contract. The escrow was left unchanged; contact support.',
+                'marketplace-dashboard.html#contracts'
+            );
+            PERFORM public.notify_user(
+                v_contract.freelancer_id, 'payment', 'Refund for a different payment',
+                'A provider refund named a payment that did not fund this contract. The escrow was left unchanged; contact support.',
+                'marketplace-dashboard.html#contracts'
+            );
+            RETURN TRUE;
         END IF;
         -- A partial refund leaves part of the escrow held. Marking the whole
         -- contract refunded would overstate it, so record and notify instead.
@@ -4067,7 +4112,7 @@ BEGIN
             v_amount := ROUND(v_amount_text::NUMERIC / 100.0, 2);
         END IF;
         UPDATE public.contracts
-           SET escrow_state = 'released',
+           SET escrow_state = CASE WHEN escrow_state = 'refunded' THEN 'refunded' ELSE 'released' END,
                escrow_released_at = COALESCE(escrow_released_at, TIMEZONE('utc', NOW())),
                payout_state = 'paid',
                payout_amount = COALESCE(
@@ -4085,7 +4130,7 @@ BEGIN
                ),
                payout_confirmed_at = TIMEZONE('utc', NOW()),
                updated_at = TIMEZONE('utc', NOW())
-         WHERE id = v_contract_id AND escrow_state IN ('funded', 'released');
+         WHERE id = v_contract_id AND escrow_state IN ('funded', 'released', 'refunded');
         IF FOUND THEN
             PERFORM public.notify_user(
                 v_contract.freelancer_id, 'payment', 'Payout confirmed by the provider',
@@ -4099,16 +4144,29 @@ BEGIN
                updated_at = TIMEZONE('utc', NOW())
          WHERE id = v_contract_id AND escrow_state IN ('funded', 'released');
         IF FOUND THEN
-            PERFORM public.notify_user(
-                v_contract.client_id, 'payment', 'Payout failed',
-                'The provider reported that the payout failed. The owner must retry the transfer.',
-                'marketplace-dashboard.html#contracts'
-            );
-            PERFORM public.notify_user(
-                v_contract.freelancer_id, 'payment', 'Payout failed',
-                'The provider reported that the payout failed. The owner must retry the transfer.',
-                'marketplace-dashboard.html#contracts'
-            );
+            IF v_contract.payout_state = 'paid' THEN
+                PERFORM public.notify_user(
+                    v_contract.client_id, 'payment', 'Transfer failed after payout',
+                    'A transfer failed after the payout was already confirmed. Do not send a second transfer; reconcile it with the provider.',
+                    'marketplace-dashboard.html#contracts'
+                );
+                PERFORM public.notify_user(
+                    v_contract.freelancer_id, 'payment', 'Transfer failed after payout',
+                    'A transfer failed after the payout was already confirmed. Do not send a second transfer; reconcile it with the provider.',
+                    'marketplace-dashboard.html#contracts'
+                );
+            ELSE
+                PERFORM public.notify_user(
+                    v_contract.client_id, 'payment', 'Payout failed',
+                    'The provider reported that the payout failed. The owner must retry the transfer.',
+                    'marketplace-dashboard.html#contracts'
+                );
+                PERFORM public.notify_user(
+                    v_contract.freelancer_id, 'payment', 'Payout failed',
+                    'The provider reported that the payout failed. The owner must retry the transfer.',
+                    'marketplace-dashboard.html#contracts'
+                );
+            END IF;
         END IF;
     END IF;
 

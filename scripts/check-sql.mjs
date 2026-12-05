@@ -587,8 +587,8 @@ check('a member cannot read raw provider events',
 // owner after a milestone is accepted, and refunded by the owner or a provider
 // refund. A member can do none of it.
 const escrowContract = await makeContract('fixed', 1500);
-const escrowPayload = (contractId, amount) => JSON.stringify({
-    payload: { payment: { entity: { amount, notes: { contract_id: contractId } } } }
+const escrowPayload = (contractId, amount, paymentId) => JSON.stringify({
+    payload: { payment: { entity: { id: paymentId, amount, notes: { contract_id: contractId } } } }
 });
 
 await db.exec('set role service_role');
@@ -666,8 +666,10 @@ check('the owner refunds a funded escrow',
     (await one('select escrow_state from public.contracts where id = $1', [refundContract])).escrow_state === 'refunded');
 
 const providerRefundContract = await makeContract('fixed', 1000);
-const refundPayload = (contractId, amount, status) => JSON.stringify({
-    payload: { refund: { entity: { amount, status, notes: { contract_id: contractId } } } }
+const refundPayload = (contractId, amount, status, paymentId) => JSON.stringify({
+    payload: { refund: { entity: {
+        amount, status, payment_id: paymentId, notes: { contract_id: contractId }
+    } } }
 });
 const transferPayload = (contractId, amount, status) => JSON.stringify({
     payload: { transfer: { entity: { amount, status, notes: { contract_id: contractId } } } }
@@ -692,6 +694,27 @@ await one(
 await db.exec('reset role');
 check('a processed provider refund moves a funded escrow to refunded',
     (await one('select escrow_state from public.contracts where id = $1', [providerRefundContract])).escrow_state === 'refunded');
+
+// A duplicate capture refunded by the provider must not mark the original
+// escrow refunded.
+const duplicateRefundContract = await makeContract('fixed', 1000);
+await db.exec('set role service_role');
+await one(
+    `select public.record_payment_event('razorpay', 'evt_dup_fund', 'payment.captured', $1::jsonb)`,
+    [escrowPayload(duplicateRefundContract, 100000, 'pay_original_1')]);
+await one(
+    `select public.record_payment_event('razorpay', 'evt_dup_refund', 'refund.processed', $1::jsonb)`,
+    [refundPayload(duplicateRefundContract, 100000, 'processed', 'pay_duplicate_1')]);
+await db.exec('reset role');
+check('a refund for a duplicate payment leaves the original escrow funded',
+    (await one('select escrow_state from public.contracts where id = $1', [duplicateRefundContract])).escrow_state === 'funded');
+await db.exec('set role service_role');
+await one(
+    `select public.record_payment_event('razorpay', 'evt_dup_refund_original', 'refund.processed', $1::jsonb)`,
+    [refundPayload(duplicateRefundContract, 100000, 'processed', 'pay_original_1')]);
+await db.exec('reset role');
+check('a refund for the funding payment still refunds the escrow',
+    (await one('select escrow_state from public.contracts where id = $1', [duplicateRefundContract])).escrow_state === 'refunded');
 
 const partialRefundContract = await makeContract('fixed', 1000);
 await db.exec('set role service_role');
@@ -789,6 +812,43 @@ const refundedPayout = await one(
 check('a refund after a confirmed payout marks refunded and keeps paid visible',
     refundedPayout.escrow_state === 'refunded'
     && refundedPayout.payout_state === 'paid');
+
+// A transfer that lands after a refund must be recorded, not overwrite the
+// refund back to released.
+const refundThenPayoutContract = await makeContract('fixed', 1000);
+await db.exec('set role service_role');
+await one(
+    `select public.record_payment_event('razorpay', 'evt_rp_fund', 'payment.captured', $1::jsonb)`,
+    [escrowPayload(refundThenPayoutContract, 100000)]);
+await one(
+    `select public.record_payment_event('razorpay', 'evt_rp_refund', 'refund.processed', $1::jsonb)`,
+    [refundPayload(refundThenPayoutContract, 100000, 'processed')]);
+await one(
+    `select public.record_payment_event('razorpay', 'evt_rp_transfer', 'transfer.processed', $1::jsonb)`,
+    [transferPayload(refundThenPayoutContract, 98000, 'processed')]);
+await db.exec('reset role');
+const refundThenPayout = await one(
+    'select escrow_state, payout_state from public.contracts where id = $1',
+    [refundThenPayoutContract]);
+check('a transfer after a refund records the payout and keeps refunded',
+    refundThenPayout.escrow_state === 'refunded'
+    && refundThenPayout.payout_state === 'paid');
+
+// A late failed transfer must not downgrade a confirmed payout.
+const lateFailedPayoutContract = await makeContract('fixed', 1000);
+await db.exec('set role service_role');
+await one(
+    `select public.record_payment_event('razorpay', 'evt_lf_fund', 'payment.captured', $1::jsonb)`,
+    [escrowPayload(lateFailedPayoutContract, 100000)]);
+await one(
+    `select public.record_payment_event('razorpay', 'evt_lf_paid', 'transfer.processed', $1::jsonb)`,
+    [transferPayload(lateFailedPayoutContract, 98000, 'processed')]);
+await one(
+    `select public.record_payment_event('razorpay', 'evt_lf_failed', 'transfer.failed', $1::jsonb)`,
+    [transferPayload(lateFailedPayoutContract, 98000, 'failed')]);
+await db.exec('reset role');
+check('a late failed transfer keeps a confirmed payout paid',
+    (await one('select payout_state from public.contracts where id = $1', [lateFailedPayoutContract])).payout_state === 'paid');
 
 const failedPayoutContract = await makeContract('fixed', 1000);
 await db.exec('set role service_role');
@@ -991,6 +1051,24 @@ check('a late capture marks the captured order, not the open retry',
     (await one('select status from public.payment_orders where id = $1', [failedReservation])).status === 'paid'
     && (await one('select status from public.payment_orders where id = $1', [retryAfterFailure])).status === 'open'
     && (await one('select escrow_state from public.contracts where id = $1', [failedCheckoutContract])).escrow_state === 'funded');
+
+// If the order function could not persist the provider id, a capture with the
+// order id still recovers that one unlinked open reservation.
+const unlinkedContract = await makeContract('fixed', 1000);
+await db.exec('set role service_role');
+const unlinkedReservation = (await one(
+    'select public.reserve_payment_order($1, $2, $3) as id',
+    [unlinkedContract, 1000, 'INR'])).id;
+await one(
+    `select public.record_payment_event('razorpay', 'evt_unlinked_capture', 'payment.captured', $1::jsonb)`,
+    [JSON.stringify({ payload: { payment: { entity: {
+        id: 'pay_unlinked_1', order_id: 'order_unlinked_1', amount: 100000, currency: 'INR',
+        notes: { contract_id: unlinkedContract }
+    } } } })]);
+await db.exec('reset role');
+check('a capture recovers the one unlinked open reservation',
+    (await one('select status from public.payment_orders where id = $1', [unlinkedReservation])).status === 'paid'
+    && (await one('select escrow_state from public.contracts where id = $1', [unlinkedContract])).escrow_state === 'funded');
 
 // ------------------------------------------- 4g. payout accounts ------------
 check('a member cannot set a payout account',
