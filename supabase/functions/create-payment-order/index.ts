@@ -86,32 +86,27 @@ Deno.serve(async (request: Request) => {
         return json({ error: 'This contract already has an escrow record.' }, 409);
     }
 
-    // A second order while the first checkout is still open lets the client pay
-    // twice: the webhook funds from the first capture and ignores the second.
-    // Order rows are recorded in payment_events, which only this function and
-    // the webhook write, so the guard needs no extra table.
-    const since = new Date(Date.now() - 30 * 60 * 1000).toISOString();
-    const { data: inFlight, error: inFlightError } = await admin
-        .from('payment_events')
-        .select('event_id')
-        .eq('provider', 'razorpay-order')
-        .eq('event_type', 'order.created')
-        .gte('received_at', since)
-        .filter('payload->>contract_id', 'eq', contractId)
-        .limit(1)
-        .maybeSingle();
-    if (inFlightError) {
-        return json({ error: 'The payment state could not be read.' }, 500);
-    }
-    if (inFlight) {
-        return json({ error: 'A payment for this contract is already in progress. Finish it or wait 30 minutes.' }, 409);
-    }
-
     let orderBody;
     try {
         orderBody = buildOrderBody({ amount: contract.agreed_amount, contractId });
     } catch (err) {
         return json({ error: (err as Error).message }, 400);
+    }
+
+    // One open checkout per contract. The partial unique index behind this RPC
+    // makes the reservation atomic: a concurrent request gets NULL instead of
+    // creating a second order, so the client cannot pay twice while the first
+    // webhook is still in flight.
+    const { data: reservationId, error: reserveError } = await admin.rpc('reserve_payment_order', {
+        p_contract_id: contractId,
+        p_amount: contract.agreed_amount,
+        p_currency: 'INR'
+    });
+    if (reserveError) {
+        return json({ error: 'The payment state could not be read.' }, 500);
+    }
+    if (!reservationId) {
+        return json({ error: 'A payment for this contract is already in progress. Finish it or wait 30 minutes.' }, 409);
     }
 
     const response = await fetch('https://api.razorpay.com/v1/orders', {
@@ -124,24 +119,21 @@ Deno.serve(async (request: Request) => {
     });
     const order = await response.json().catch(() => null);
     if (!response.ok || !order?.id) {
-        // 502 tells the page the provider failed; the raw provider error stays
-        // out of the browser because it can name the key or the account.
+        // Release the slot so the client can retry immediately; 502 tells the
+        // page the provider failed. The raw provider error stays out of the
+        // browser because it can name the key or the account.
+        await admin.from('payment_orders')
+            .update({ status: 'cancelled', updated_at: new Date().toISOString() })
+            .eq('id', reservationId);
         return json({ error: 'The payment provider refused the order.' }, 502);
     }
 
-    // Best effort: the order exists at the provider, so a failed insert must not
-    // turn a usable checkout into an error. It only weakens the double-pay guard.
-    const { error: recordError } = await admin.from('payment_events').insert({
-        provider: 'razorpay-order',
-        event_id: order.id,
-        event_type: 'order.created',
-        payload: {
-            contract_id: contractId,
-            order_id: order.id,
-            amount: order.amount,
-            currency: order.currency
-        }
-    });
+    // Best effort: the order exists at the provider, so a failed update must not
+    // turn a usable checkout into an error. The reservation expires in 30
+    // minutes anyway.
+    const { error: recordError } = await admin.from('payment_orders')
+        .update({ provider_order_id: order.id, updated_at: new Date().toISOString() })
+        .eq('id', reservationId);
     if (recordError) {
         console.error('Could not record the payment order', recordError.message);
     }
