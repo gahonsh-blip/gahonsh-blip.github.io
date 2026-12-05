@@ -346,6 +346,34 @@ if (!/sortEl\.value = 'match'/.test(talentPage)) {
     fail('find-talent.html', 'a job-scoped search should default the sort control to Best match');
 }
 
+// 17. A catalog package prefills the job brief, so the two pages must share one
+//     category vocabulary. A package category the job form does not list left
+//     the select on its first option, and the brief was published under
+//     "Excel Automation" whatever the package was — the category the feed
+//     filter and the saved-search alert match on. The catalog filter may only
+//     offer categories the package form can actually produce.
+const catalogPage = read('catalog.html');
+const postJobPage = read('post-job.html');
+function selectValues(html, id) {
+    const block = (html.match(new RegExp(`<select[^>]*id="${id}"[^>]*>([\\s\\S]*?)</select>`)) || [])[1] || '';
+    return [...block.matchAll(/<option value="([^"]*)"/g)].map((m) => m[1]);
+}
+const jobCategories = selectValues(postJobPage, 'jobCategory');
+const packageCategories = selectValues(catalogPage, 'packageCategory');
+for (const value of packageCategories) {
+    if (!jobCategories.includes(value)) {
+        fail('catalog.html', `package category "${value}" is not a job category, so Request this package cannot prefill it`);
+    }
+}
+for (const value of selectValues(catalogPage, 'catalogCategory').filter((v) => v !== 'all')) {
+    if (!packageCategories.includes(value)) {
+        fail('catalog.html', `the catalog filter offers "${value}", which the package form cannot produce`);
+    }
+}
+if (!/categorySelect\.value = '';/.test(postJobPage)) {
+    fail('post-job.html', 'an unlisted package category must clear the category select, not keep the first option');
+}
+
 if (failures.length) {
     console.error(`content check failed (${failures.length}):`);
     for (const f of failures) console.error('  - ' + f);

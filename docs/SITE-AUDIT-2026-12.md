@@ -257,3 +257,62 @@ The remaining Advisor items are owner settings, listed under *Still open*.
 | Razorpay KYC and test-mode keys | The test-mode integration is built and covered by `npm run test:razorpay`; the owner still adds `rzp_test_` keys and runs one checkout. See [RAZORPAY-TEST-MODE.md](RAZORPAY-TEST-MODE.md). |
 | Live payment migration | `npm run check:live` reports 11 missing payment objects (9 contract columns and 2 RPCs). Apply `20261214000000_payment_payout_proof.sql` and `20261215000000_payment_failed_checkout.sql` (or the full schema) before a test checkout. |
 | Admin audit log, real-time chat, email delivery monitoring | New tables/RPCs and a migration; they belong in their own PR so the `.sql` change can be reviewed and applied deliberately. |
+
+---
+
+# Daily run — 2026-12-05
+
+Date: 2026-12-05
+Scope: the Project Catalog → job brief hand-off (`catalog.html` →
+`post-job.html?package=<id>`), the catalog filter vocabulary, and the offline
+seed package. Method: `npm test`, `npm run lint`, `npm run build`,
+`npm run audit:live`, plus a jsdom pass over the real pages with the Supabase
+project unreachable. The production database was **not** touched.
+
+## Findings
+
+| # | Finding | Why it mattered | Fix |
+| --- | --- | --- | --- |
+| 1 | `post-job.html` prefilled the category only when the package's category matched a job category, and otherwise **left the select on its first option** (`Excel Automation`) | `Request this package` on the seeded "Five-Page Business Website Build" package produced a brief titled *Five-Page Business Website Build*, priced 850, described as a website — filed under **Excel Automation**. The category is what the jobs feed filters on and what a saved-search alert matches (`a.category = NEW.category`), so a freelancer alerting on `Web Engineering` never saw it, and an Excel freelancer did. | An unlisted package category now clears the select (`value = ''`), so the `required` control blocks publish until the client chooses, and the prefill banner names the package category and asks for a job category. |
+| 2 | `catalog.html`'s filter offered **Web Development**, a value the package form cannot produce (its options are Excel Automation, Web Engineering, PDF & Design, Python & AI, Data & Analytics) | The option could only ever return an empty grid on the live site, and the two vocabularies are what allowed finding 1 to happen at all. | The filter now lists exactly the package form's categories, in the same order. |
+| 3 | The offline seed package `package-2` carried `category: 'Web Development'` | The demo catalogue held a package in a category no package form can create, so the offline demo exercised the mismatch from finding 1 instead of the real flow. | Seeded as `Web Engineering`, the same value the package form and the job form use. |
+
+## Reproduction
+
+1. `node server.js`, open `http://127.0.0.1:3000/catalog.html`, click **Request
+   this package** on *Five-Page Business Website Build*.
+2. Before: `post-job.html?package=package-2` showed title *Five-Page Business
+   Website Build*, budget `850`, and category **Excel Automation**
+   (`document.getElementById('jobCategory').value === 'Excel Automation'`).
+3. After: category `Web Engineering` for the aligned seed, and for any package
+   whose category the job form does not list the select is empty
+   (`selectedIndex === -1`, `required === true`) with a banner that says the
+   package category is not a job category. Verified with a synthetic legacy
+   package (`category: 'Web Development'`).
+
+## New regression guard
+
+`npm run test:content` rule 17: every `packageCategory` option must also be a
+`jobCategory` option, every `catalogCategory` filter value must be a package
+category, and `post-job.html` must clear the select for an unlisted package
+category. Re-adding `Web Development` to the package form fails the rule with
+*"package category "Web Development" is not a job category"*.
+
+## Verified, not assumed
+
+- `npm test` — all eleven suites pass (234 `ok` lines), including
+  `test:content` (23 pages) and `test:local` (offline engine unchanged).
+- `npm run lint` 0 errors; `npm run build` verified pages, sitemap and SQL.
+- `npm run audit:live` — 16 pages, 0 structural problems.
+- jsdom pass with the project unreachable: `index`, `jobs`, `catalog`,
+  `job-details`, `find-talent` (with and without `?job=`), portal, `post-job`,
+  `messages`, `admin` and the legal pages render with no console error. The
+  full offline flow (sign-up → post → proposal → hire → milestone → message →
+  complete → review) ran through `GahonshDB` without a dead end.
+
+## Still open
+
+| Item | Why it is open |
+| --- | --- |
+| `scripts/e2e-live.mjs` and `scripts/check-live-security.mjs` post a job with `category: 'Web Development'` | They are signed-in live probes that write to the deployed project, which this run must not touch. A live job in that category is still filterable only through `All categories`; the prefill now handles it correctly. |
+| `complete_contract()` does not require an accepted milestone | The portal enforces it (`marketplace-dashboard.html`) and `AGENTS.md` documents it as a UI guard; adding it to the RPC needs a `.sql` change and a live migration, which the merge gate forbids today. |

@@ -104,6 +104,10 @@ work, both keep shortlists, and every contract has a private thread.
 - **`catalog.html`** — Project Catalog of fixed-price `service_packages` tiers.
   `Request this package` deep-links to `post-job.html?package=<id>`, which
   pre-fills the brief. Packages are the freelancer's own quote; no money moves.
+  A package category must also be a job category: the deep link pre-fills that
+  select, and a value the job form lacks used to leave the brief filed under
+  `Excel Automation` — the field the feed filter and saved-search alerts match
+  on. `npm run test:content` rule 17 holds the three option lists together.
 - **`jobs.html`** — save/unsave jobs (`SavedJobs`) and filter to saved only.
   The hero also carries a **saved search** row: `Save this search` stores the
   current filters in `job_alerts` and `JobAlerts` lists, applies, pauses and
