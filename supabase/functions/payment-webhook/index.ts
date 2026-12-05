@@ -15,6 +15,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
 import { verifySignature } from './signature.mjs';
+import { signatureFromHeaders, normalizeEvent } from './razorpay.mjs';
 
 function json(body: unknown, status = 200): Response {
     return new Response(JSON.stringify(body), {
@@ -33,22 +34,25 @@ Deno.serve(async (request: Request) => {
         return json({ error: 'Webhook is not configured.' }, 503);
     }
 
+    const provider = Deno.env.get('PAYMENT_PROVIDER_NAME') || 'provider';
+
     const raw = await request.text();
-    const header = request.headers.get('x-payment-signature') || request.headers.get('stripe-signature');
+    const header = signatureFromHeaders(request.headers, provider);
     if (!(await verifySignature(secret, raw, header))) {
         return json({ error: 'Invalid signature.' }, 401);
     }
 
-    let event: { id?: string; type?: string; [key: string]: unknown };
+    let body: Record<string, unknown>;
     try {
-        event = JSON.parse(raw);
+        body = JSON.parse(raw);
     } catch {
         return json({ error: 'Body is not JSON.' }, 400);
     }
 
-    const eventId = typeof event.id === 'string' ? event.id.trim() : '';
-    const eventType = typeof event.type === 'string' ? event.type.trim() : '';
-    if (!eventId || !eventType) {
+    // Razorpay carries the event type in the body's `event` field and the
+    // dedupe id in `X-Razorpay-Event-Id`; other providers use `id`/`type`.
+    const event = normalizeEvent(body, request.headers, provider);
+    if (!event.eventId || !event.eventType) {
         return json({ error: 'Event id and type are required.' }, 400);
     }
 
@@ -58,15 +62,12 @@ Deno.serve(async (request: Request) => {
         return json({ error: 'Webhook is not configured.' }, 503);
     }
 
-    // The adapter names the provider (razorpay, cashfree, …). A default keeps a
-    // single-provider deployment working without extra configuration.
-    const provider = Deno.env.get('PAYMENT_PROVIDER_NAME') || 'provider';
     const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
     const { data, error } = await admin.rpc('record_payment_event', {
-        p_provider: provider,
-        p_event_id: eventId,
-        p_event_type: eventType,
-        p_payload: event
+        p_provider: event.provider,
+        p_event_id: event.eventId,
+        p_event_type: event.eventType,
+        p_payload: event.payload
     });
 
     if (error) {

@@ -369,6 +369,11 @@
                             <input type="text" id="editProfileSkills" placeholder="e.g. React, Node.js, Excel VBA, PostgreSQL">
                         </div>
                         <div class="gahonsh-input-group">
+                            <label for="editProfilePortfolio">Portfolio Website</label>
+                            <input type="url" id="editProfilePortfolio" placeholder="https://your-portfolio.com" aria-describedby="editProfilePortfolioHint">
+                            <span id="editProfilePortfolioHint" style="display:block; color:#8a99ad; font-size:0.72rem; margin-top:4px;">Optional. Shown on your talent card so clients can open your work.</span>
+                        </div>
+                        <div class="gahonsh-input-group">
                             <label>Professional Bio / About</label>
                             <textarea id="editProfileBio" rows="4" placeholder="Describe your experience, technical expertise, and delivered solutions..."></textarea>
                         </div>
@@ -730,6 +735,13 @@
                         && String(emailToggle.checked) !== emailToggle.dataset.initial) {
                         updates.email_notifications = emailToggle.checked;
                     }
+                    // Send the link only when it changed, so a project that has
+                    // not run the portfolio migration still saves the rest.
+                    const portfolioInput = document.getElementById('editProfilePortfolio');
+                    if (portfolioInput && portfolioInput.dataset.initial !== undefined
+                        && portfolioInput.value.trim() !== portfolioInput.dataset.initial) {
+                        updates.portfolio_url = portfolioInput.value.trim();
+                    }
                     await window.GahonshDB.Profiles.updateMyProfile(updates);
 
                     showToast('✅ Profile updated successfully!');
@@ -992,6 +1004,11 @@
                     document.getElementById('editProfileRate').value = profile.hourly_rate || 0;
                     document.getElementById('editProfileSkills').value = Array.isArray(profile.skills) ? profile.skills.join(', ') : '';
                     document.getElementById('editProfileBio').value = profile.bio || '';
+                    const portfolioInput = document.getElementById('editProfilePortfolio');
+                    if (portfolioInput) {
+                        portfolioInput.value = profile.portfolio_url || '';
+                        portfolioInput.dataset.initial = portfolioInput.value;
+                    }
                     const emailToggle = document.getElementById('editProfileEmailNotifications');
                     if (emailToggle) {
                         emailToggle.checked = profile.email_notifications !== false;

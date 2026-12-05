@@ -582,6 +582,130 @@ check('a member cannot read raw provider events',
     /permission denied/i.test(await expectError(() => as(admin, () => db.query(
         'select * from public.payment_events'))) || ''));
 
+// ------------------------------------------- 4f. escrow ---------------------
+// Escrow is funded only by a captured provider event, released only by the
+// owner after a milestone is accepted, and refunded by the owner or a provider
+// refund. A member can do none of it.
+const escrowContract = await makeContract('fixed', 2000);
+const escrowPayload = (contractId, amount) => JSON.stringify({
+    payload: { payment: { entity: { amount, notes: { contract_id: contractId } } } }
+});
+
+await db.exec('set role service_role');
+const escrowNew = (await one(
+    `select public.record_payment_event('razorpay', 'evt_escrow_1', 'payment.captured', $1::jsonb) as ok`,
+    [escrowPayload(escrowContract, 150000)])).ok;
+const escrowAgain = (await one(
+    `select public.record_payment_event('razorpay', 'evt_escrow_1', 'payment.captured', $1::jsonb) as ok`,
+    [escrowPayload(escrowContract, 999999)])).ok;
+await db.exec('reset role');
+const funded = await one(
+    'select escrow_state, escrow_amount from public.contracts where id = $1', [escrowContract]);
+check('a captured payment funds escrow',
+    escrowNew === true && funded.escrow_state === 'funded' && Number(funded.escrow_amount) === 1500);
+check('a duplicate provider event cannot change the funded amount',
+    escrowAgain === false && Number(funded.escrow_amount) === 1500);
+
+const authorizedContract = await makeContract('fixed', 1000);
+await db.exec('set role service_role');
+await one(
+    `select public.record_payment_event('razorpay', 'evt_auth_1', 'payment.authorized', $1::jsonb)`,
+    [escrowPayload(authorizedContract, 100000)]);
+await db.exec('reset role');
+check('an authorization alone does not fund escrow',
+    (await one('select escrow_state from public.contracts where id = $1', [authorizedContract])).escrow_state === 'none');
+
+check('a member cannot release escrow',
+    /Only the owner/i.test(await expectError(() => as(client, () => db.query(
+        'select public.release_escrow($1, $2)',
+        [escrowContract, 'Release the held funds now.']))) || ''));
+check('escrow release needs an accepted milestone',
+    /milestone/i.test(await expectError(() => as(admin, () => db.query(
+        'select public.release_escrow($1, $2)',
+        [escrowContract, 'Release the held funds now.']))) || ''));
+
+// The client signs off a delivered milestone; only then may the owner release.
+const escrowMilestone = await as(freelancer, () => one(
+    `insert into public.contract_milestones (contract_id, title, amount, created_by)
+     values ($1, 'Final delivery', 1500, $2) returning id`, [escrowContract, freelancer]));
+await as(freelancer, () => db.query(
+    `update public.contract_milestones set status = 'delivered' where id = $1`, [escrowMilestone.id]));
+await as(client, () => db.query(
+    `update public.contract_milestones set status = 'accepted' where id = $1`, [escrowMilestone.id]));
+check('escrow release needs a written reason',
+    /10 characters/i.test(await expectError(() => as(admin, () => db.query(
+        'select public.release_escrow($1, $2)',
+        [escrowContract, 'done']))) || ''));
+await as(admin, () => db.query(
+    'select public.release_escrow($1, $2)',
+    [escrowContract, 'Client accepted the final milestone; releasing the held funds.']));
+check('the owner releases a funded escrow after a milestone is accepted',
+    (await one('select escrow_state from public.contracts where id = $1', [escrowContract])).escrow_state === 'released');
+check('a released escrow cannot be released again',
+    /Only a funded escrow/i.test(await expectError(() => as(admin, () => db.query(
+        'select public.release_escrow($1, $2)',
+        [escrowContract, 'Trying to release the same escrow a second time.']))) || ''));
+
+const refundContract = await makeContract('fixed', 1000);
+await db.exec('set role service_role');
+await one(
+    `select public.record_payment_event('razorpay', 'evt_refund_fund', 'payment.captured', $1::jsonb)`,
+    [escrowPayload(refundContract, 100000)]);
+await db.exec('reset role');
+check('a member cannot refund escrow',
+    /Only the owner/i.test(await expectError(() => as(client, () => db.query(
+        'select public.refund_escrow($1, $2)',
+        [refundContract, 'Give the client the money back.']))) || ''));
+check('escrow refund needs a written reason',
+    /10 characters/i.test(await expectError(() => as(admin, () => db.query(
+        'select public.refund_escrow($1, $2)', [refundContract, 'no']))) || ''));
+await as(admin, () => db.query(
+    'select public.refund_escrow($1, $2)',
+    [refundContract, 'Client asked for a refund in writing before work started.']));
+check('the owner refunds a funded escrow',
+    (await one('select escrow_state from public.contracts where id = $1', [refundContract])).escrow_state === 'refunded');
+
+const providerRefundContract = await makeContract('fixed', 1000);
+await db.exec('set role service_role');
+await one(
+    `select public.record_payment_event('razorpay', 'evt_pr_fund', 'payment.captured', $1::jsonb)`,
+    [escrowPayload(providerRefundContract, 100000)]);
+await one(
+    `select public.record_payment_event('razorpay', 'evt_pr_refund', 'refund.created', $1::jsonb)`,
+    [JSON.stringify({ payload: { refund: { entity: { amount: 100000, notes: { contract_id: providerRefundContract } } } } })]);
+await db.exec('reset role');
+check('a provider refund event moves a funded escrow to refunded',
+    (await one('select escrow_state from public.contracts where id = $1', [providerRefundContract])).escrow_state === 'refunded');
+
+// ------------------------------------------- 4g. payout accounts ------------
+check('a member cannot set a payout account',
+    /Only the owner/i.test(await expectError(() => as(freelancer, () => db.query(
+        'select public.set_payout_account($1, $2, $3, $4)',
+        [freelancer, 'razorpay', 'acc_self', 'active']))) || ''));
+check('a payout account belongs to a freelancer',
+    /belongs to a freelancer/i.test(await expectError(() => as(admin, () => db.query(
+        'select public.set_payout_account($1, $2, $3, $4)',
+        [client, 'razorpay', 'acc_client', 'active']))) || ''));
+const payoutId = (await as(admin, () => one(
+    'select public.set_payout_account($1, $2, $3, $4) as id',
+    [freelancer, 'razorpay', 'acc_test_123', 'pending']))).id;
+check('the owner links a payout account',
+    !!payoutId && (await one('select status from public.payout_accounts where id = $1', [payoutId])).status === 'pending');
+check('the freelancer reads their own payout account',
+    (await as(freelancer, () => db.query('select * from public.payout_accounts'))).rows.length === 1);
+check('a stranger reads no payout account',
+    (await as(ticketStranger, () => db.query('select * from public.payout_accounts'))).rows.length === 0);
+await as(admin, () => db.query(
+    'select public.set_payout_account($1, $2, $3, $4)',
+    [freelancer, 'razorpay', 'acc_test_123', 'active']));
+check('re-linking the same account updates its status',
+    (await one('select status from public.payout_accounts where freelancer_id = $1', [freelancer])).status === 'active');
+await db.exec('set role anon');
+const anonPayouts = await expectError(() => db.query('select count(*) from public.payout_accounts'));
+await db.exec('reset role');
+check('a signed-out visitor cannot read payout accounts',
+    /permission denied/i.test(anonPayouts || ''), anonPayouts || '');
+
 // ------------------------------------------- 5. drift repair (live project) --
 // The live project (evdpmombgymthzqegqwr) had lost `profiles.email` and
 // `profiles.phone_number`, so `admin_profiles` and `admin_overview()` could not
@@ -649,6 +773,15 @@ const invoker = await one(`select coalesce(array_to_string(c.reloptions, ','), '
     where n.nspname = 'public' and c.relname = 'public_profiles'`);
 check('public_profiles runs as the caller so RLS applies',
     /security_invoker=(on|true)/.test(invoker.opts), invoker.opts);
+
+check('public_profiles exposes the portfolio link',
+    (await one(`select count(*)::int c from information_schema.columns
+                where table_schema = 'public' and table_name = 'public_profiles'
+                  and column_name = 'portfolio_url'`)).c === 1);
+const badPortfolio = await expectError(() => db.query(
+    `update public.profiles set portfolio_url = 'javascript:alert(1)' where id = $1`, [client]));
+check('a javascript: portfolio link is refused by the database',
+    /portfolio_url_safe|violates check constraint/i.test(badPortfolio || ''), badPortfolio || '');
 
 const adminDef = await one(`select prosrc def from pg_proc where oid = 'public.admin_profiles()'::regprocedure`);
 check('admin_profiles() gates its own rows on is_admin()', /is_admin\(\)/.test(adminDef.def));

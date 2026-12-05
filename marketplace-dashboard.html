@@ -641,14 +641,15 @@
     <script src="script.js?v=1"></script>
     <script src="theme.js?v=1"></script>
     <script src="supabase-config.js?v=8"></script>
-    <script src="marketplace-local.js?v=13"></script>
-    <script src="supabase-client.js?v=14"></script>
-    <script src="auth.js?v=1"></script>
+    <script src="marketplace-local.js?v=14"></script>
+    <script src="supabase-client.js?v=16"></script>
+    <script src="auth.js?v=2"></script>
     <script src="records.js?v=6"></script>
     <script src="assets/js/file-transfer.js?v=7"></script>
     <script>
         let currentUser = null;
         let currentTab = 'primary'; // 'primary', 'contracts' or 'records'
+        let escrowCheckoutEnabled = false;
         let myRecord = null;
 
         function escapeHtml(value) {
@@ -720,6 +721,10 @@
 
                 mountAvailabilityControl(role);
                 refreshNotificationBadge();
+
+                if (window.isMarketplaceReady() && window.GahonshDB?.Payments?.checkoutAvailable) {
+                    escrowCheckoutEnabled = await window.GahonshDB.Payments.checkoutAvailable().catch(() => false);
+                }
 
                 await withPortalTimeout(loadUserActivity(role));
                 applyTabFromHash();
@@ -1104,6 +1109,21 @@
                 const workerNote = !isClient && c.status === 'active'
                     ? '<p style="font-size:0.8rem; color:var(--text-slate); margin-top:6px;">The client marks this contract complete. It then appears in both records.</p>'
                     : '';
+                const escrowText = c.escrow_state === 'funded'
+                    ? `Escrow held: $${Number(c.escrow_amount || c.agreed_amount) || 0}`
+                    : c.escrow_state === 'released'
+                        ? 'Escrow released to the freelancer'
+                        : c.escrow_state === 'refunded'
+                            ? 'Escrow refunded to the client'
+                            : '';
+                const escrowLine = escrowText
+                    ? `<p style="font-size:0.85rem; color:var(--text-slate); margin-top:4px;">${escapeHtml(escrowText)}</p>`
+                    : '';
+                const canFund = isClient && c.status === 'active'
+                    && (c.escrow_state || 'none') === 'none' && escrowCheckoutEnabled;
+                const fundBtn = canFund
+                    ? `<button type="button" class="btn-outline" data-fund-escrow="${escapeHtml(c.id)}"><i class="fa-solid fa-lock"></i> Fund escrow</button>`
+                    : '';
                 // Both parties can stop an engagement or put it under review;
                 // the RPCs enforce the same rule. Neither action moves money.
                 const stopButtons = c.status === 'active'
@@ -1120,8 +1140,10 @@
                                 ${otherLabel}: <strong>${otherName}</strong> • Hired on ${new Date(c.created_at).toLocaleDateString()}
                             </p>
                             ${workerNote}
+                            ${escrowLine}
                         </div>
                         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                            ${fundBtn}
                             ${completeBtn}
                             ${stopButtons}
                             <a href="job-details.html?id=${encodeURIComponent(c.job?.id || '')}" class="btn-outline">View Project Details</a>
@@ -1892,6 +1914,19 @@
                         : (err.message || 'please try again.');
                     window.GahonshAuthUI.showToast('Could not cancel the contract: ' + message);
                     cancelBtn.disabled = false;
+                }
+                return;
+            }
+
+            const fundBtn = e.target.closest('[data-fund-escrow]');
+            if (fundBtn) {
+                fundBtn.disabled = true;
+                try {
+                    if (!window.isMarketplaceReady()) throw new Error('Marketplace service is unavailable.');
+                    await window.GahonshDB.Payments.startCheckout(fundBtn.dataset.fundEscrow);
+                } catch (err) {
+                    window.GahonshAuthUI.showToast(err.message || 'The checkout could not be started.');
+                    fundBtn.disabled = false;
                 }
                 return;
             }

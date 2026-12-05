@@ -364,24 +364,53 @@ after changing either. Existing Supabase projects need
 `supabase/migrations/20261123000000_add_freelancer_resumes.sql`; fresh
 installs get the bucket and columns from `docs/marketplace-schema.sql`.
 
-## Payments (not built)
+## Payments, escrow and payout accounts
 
-The marketplace does not move money. `docs/PAYMENTS-DECISION.md` holds the
-provider comparison (Razorpay Route vs Stripe Connect vs record-only), the
-verified fee facts, the recommendation and the acceptance criteria for the day
-it is built. Two rules until then:
+The marketplace still does not move money by itself. `docs/PAYMENTS-DECISION.md`
+holds the provider comparison (Razorpay Route vs Stripe Connect vs record-only),
+the verified fee facts and the recommendation. `docs/PAYMENTS-GO-LIVE.md` is the
+ordered runbook. The ledger, RLS, 2% server-side fee, HMAC webhook, Razorpay
+mapping, escrow state machine and order function are built and tested; no
+provider is connected, so nothing is charged and no payout is sent.
 
-- **No claim without a feature.** `npm run test:content` fails a page that says
-  escrow, payment protection, "payment verified" or money-back guarantee.
-- **No "funded" milestone.** Milestones are a written checklist; the word
-  "funded" is a promise that money arrived.
-
-`docs/PAYMENTS-GO-LIVE.md` is the ordered runbook to turn real money on. Steps
-that need the owner's merchant account or secret keys are marked there; the rest
-(ledger, RLS, 2% server-side fee, HMAC webhook, idempotency) is live and covered
-by `npm run check:sql` and `npm run test:payments`. Do not add escrow columns
-before a provider webhook is the only thing that can set them — a `funded` flag
-a browser can write is a false record.
+- **Only a verified event funds escrow.** `record_payment_event()` is
+  `service_role` only; there is no `fund_escrow` RPC and no member or admin can
+  execute it. `payment.captured` / `order.paid` move `none` -> `funded`.
+  `payment.authorized` records the event but does **not** fund, because an
+  authorization is a hold, not a capture. A `refund.*` event moves `funded` ->
+  `refunded`; a `transfer.*` event moves `funded` -> `released`. Every update is
+  guarded on the current state, so a retry cannot double it.
+- **The owner's release is gated.** `release_escrow()` requires an accepted
+  milestone and a 10-character note; `refund_escrow()` requires the same note.
+  Both refuse a contract that is not `funded`. The admin page exposes them from
+  **Admin → Payments**; the portal shows the escrow state on the contract card.
+- **No invented amount.** Only `escrow_state` has a `DEFAULT 'none'`. The
+  amount, funded time and reference are written by the event; a migration leaves
+  them `NULL`.
+- **Payout accounts are owner-written.** `payout_accounts` maps a freelancer to
+  a provider linked account. A member could redirect a payout if they could
+  write `provider_account_id`, so only `set_payout_account()` (admin) writes;
+  the freelancer reads their own row through RLS.
+- **The browser never sends an amount.** `supabase/functions/create-payment-order`
+  reads `contracts.agreed_amount`, converts to paise once, requires the caller
+  to be the contract's client, and returns only the public key id and order id.
+  Without `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` it answers `503`, and the
+  portal hides **Fund escrow** unless the health check says `enabled: true`, so
+  an unconfigured deployment never offers a checkout that cannot succeed.
+- **Native Razorpay shape is mapped in one place.**
+  `supabase/functions/payment-webhook/razorpay.mjs` reads
+  `X-Razorpay-Signature`, takes the event id from `X-Razorpay-Event-Id` and the
+  type from the body's `event` field, and reads `notes.contract_id` from the
+  payment, order, refund or transfer entity. `npm run test:payments` pins the
+  mapping with a real signature over a Razorpay-shaped body.
+- **No claim without a feature.** `npm run test:content` allows the word
+  "escrow" only while the schema implements it, and still fails "escrow
+  protection", "payment protection", "payment verified" and "money-back
+  guarantee". A milestone is a written checklist; "funded" describes escrow
+  money a webhook confirmed, never a milestone.
+- **Keep the two engines in step.** Escrow and payouts are server-only: the
+  offline engine has no `Payments` escrow methods, and the portal hides the Fund
+  button offline. `npm run check:sql` covers every transition and refusal.
 
 ## Verification and Hourly Timesheets
 

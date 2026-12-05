@@ -368,6 +368,19 @@ async function refuse(fn) {
     await refuse(() => DB.Profiles.updateMyProfile({ skills: 'Excel' })) !== null);
   check('rejects an unsafe avatar URL',
     await refuse(() => DB.Profiles.updateMyProfile({ avatar_url: 'javascript:alert(1)' })) !== null);
+  check('rejects an unsafe portfolio link',
+    await refuse(() => DB.Profiles.updateMyProfile({ portfolio_url: 'javascript:alert(1)' })) !== null);
+  // The sign-up above switched the current user, so sign back in before
+  // writing a field we then read from this freelancer's public profile.
+  await DB.Auth.signIn(freelancers[0]._email, password);
+  await DB.Profiles.updateMyProfile({ portfolio_url: 'https://portfolio.example.com/me' });
+  const withPortfolio = await DB.Profiles.getPublicProfile(freelancers[0].id);
+  check('a saved portfolio link is visible on the public profile',
+    !!withPortfolio && withPortfolio.portfolio_url === 'https://portfolio.example.com/me');
+  await DB.Profiles.updateMyProfile({ portfolio_url: '' });
+  const clearedPortfolio = await DB.Profiles.getPublicProfile(freelancers[0].id);
+  check('an empty portfolio link clears the field',
+    !!clearedPortfolio && !clearedPortfolio.portfolio_url);
 
   // --- worker and client records -----------------------------------------
   // A completed contract must move both public summaries and the private

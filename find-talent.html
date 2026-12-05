@@ -469,7 +469,7 @@
         }
         .talent-actions .btn-hire-talent { flex: 1 1 150px; }
 
-        .btn-resume {
+        .btn-resume, .btn-portfolio {
             display: inline-flex;
             align-items: center;
             justify-content: center;
@@ -485,11 +485,12 @@
             text-decoration: none;
             transition: border-color 0.2s, background 0.2s;
         }
-        .btn-resume:hover {
+        .btn-resume:hover, .btn-portfolio:hover {
             border-color: var(--accent-cyan);
             background: rgba(0, 255, 204, 0.06);
         }
         .btn-resume i { color: #ef4444; }
+        .btn-portfolio i { color: var(--accent-cyan); }
 
         /* Resume PDF viewer */
         .resume-modal {
@@ -890,9 +891,9 @@
     <script src="script.js?v=1"></script>
     <script src="theme.js?v=1"></script>
     <script src="supabase-config.js?v=8"></script>
-    <script src="marketplace-local.js?v=13"></script>
-    <script src="supabase-client.js?v=14"></script>
-    <script src="auth.js?v=1"></script>
+    <script src="marketplace-local.js?v=14"></script>
+    <script src="supabase-client.js?v=16"></script>
+    <script src="auth.js?v=2"></script>
     <script src="records.js?v=6"></script>
 
     <script>
@@ -1014,6 +1015,12 @@
                            <i class="fa-solid fa-file-pdf"></i> Resume
                        </button>`
                     : '';
+                const portfolio = typeof t.portfolio_url === 'string' ? t.portfolio_url.trim() : '';
+                const portfolioBtn = /^https?:\/\//i.test(portfolio)
+                    ? `<a class="btn-portfolio" href="${escapeHtml(portfolio)}" target="_blank" rel="noopener noreferrer" aria-label="Open ${name}'s portfolio site">
+                           <i class="fa-solid fa-briefcase"></i> Portfolio
+                       </a>`
+                    : '';
 
                 const availability = t.availability || 'available';
                 const availabilityLabel = availability === 'available'
@@ -1049,6 +1056,7 @@
                                 <i class="fa-solid fa-envelope-open-text"></i> Invite
                             </button>
                             ${resumeBtn}
+                            ${portfolioBtn}
                             <a href="contact.html?invite=${encodeURIComponent(t.id)}" class="btn-hire-talent">
                                 <i class="fa-solid fa-paper-plane"></i> Contact & Hire
                             </a>

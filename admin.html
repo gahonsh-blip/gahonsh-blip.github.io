@@ -127,8 +127,8 @@
 </main>
 
 <script src="supabase-config.js?v=8"></script>
-<script src="marketplace-local.js?v=13"></script>
-<script src="supabase-client.js?v=14"></script>
+<script src="marketplace-local.js?v=14"></script>
+<script src="supabase-client.js?v=16"></script>
 <script>
 let client = null;
 let me = null;
@@ -311,7 +311,18 @@ async function loadAll(){
         }),
         q(() => client.from('jobs').select('id, title, status, category, budget_min, proposals_count, created_at, client_id').order('created_at', {ascending:false}).limit(300)),
         q(() => client.from('proposals').select('id, job_id, freelancer_id, bid_amount, delivery_time_days, status, created_at').order('created_at', {ascending:false}).limit(300)),
-        q(() => client.from('contracts').select('id, job_id, client_id, freelancer_id, agreed_amount, status, created_at').order('created_at', {ascending:false}).limit(300)),
+        q(async () => {
+            const base = 'id, job_id, client_id, freelancer_id, agreed_amount, status, created_at';
+            const full = await client.from('contracts')
+                .select(base + ', escrow_state, escrow_amount, escrow_funded_at, escrow_released_at')
+                .order('created_at', {ascending:false}).limit(300);
+            if (!full.error) return full;
+            if (/escrow_state|escrow_amount/i.test(String(full.error.message || ''))) {
+                gaps.push('escrow (apply the escrow migration)');
+                return client.from('contracts').select(base).order('created_at', {ascending:false}).limit(300);
+            }
+            throw full.error;
+        }),
         q(() => client.from('contact_messages').select('*').order('created_at', {ascending:false}).limit(300)),
         verificationTask,
         disputesTask,
@@ -556,7 +567,26 @@ function renderTable(){
             </div>
             <button class="btn btn-sm" type="submit" style="margin-top:12px">Record payment</button>
         </form>`;
-        rows = form + (list.length ? `<table><thead><tr><th>Project</th><th>Amount</th><th>Fee (2%)</th><th>Freelancer net</th><th>Method</th><th>Reference</th><th>Recorded</th></tr></thead><tbody>` +
+        const fundedContracts = cache.contracts.filter(c => c.escrow_state === 'funded');
+        const escrowBlock = fundedContracts.length ? `<div style="background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:16px">
+            <p style="margin:0 0 4px;font-weight:600">Escrow held for a contract</p>
+            <p class="muted" style="margin:0 0 12px;font-size:.8rem">A verified provider payment funded this escrow. Release it after the client accepts a milestone, or refund it. This records your decision; it moves no money by itself.</p>
+            <table><thead><tr><th>Project</th><th>Held</th><th>Funded</th><th></th></tr></thead><tbody>
+                ${fundedContracts.map(c => {
+                    const job = cache.jobs.find(j => j.id === c.job_id) || {};
+                    return `<tr>
+                        <td><strong>${esc(job.title || 'Contract')}</strong></td>
+                        <td>${inr(c.escrow_amount || c.agreed_amount)}</td>
+                        <td>${date(c.escrow_funded_at)}</td>
+                        <td style="white-space:nowrap">
+                            <button class="btn btn-sm" data-action="release-escrow" data-id="${esc(c.id)}">Release</button>
+                            <button class="btn btn-sm" data-action="refund-escrow" data-id="${esc(c.id)}">Refund</button>
+                        </td>
+                    </tr>`;
+                }).join('')}
+            </tbody></table>
+        </div>` : '';
+        rows = form + escrowBlock + (list.length ? `<table><thead><tr><th>Project</th><th>Amount</th><th>Fee (2%)</th><th>Freelancer net</th><th>Method</th><th>Reference</th><th>Recorded</th></tr></thead><tbody>` +
             list.map(p => {
                 const job = cache.jobs.find(j => j.id === ((cache.contracts.find(c => c.id === p.contract_id) || {}).job_id || '')) || {};
                 return `<tr>
@@ -601,6 +631,8 @@ document.getElementById('tableArea').addEventListener('click', (e) => {
     else if(btn.dataset.action === 'verify-approve') decideVerification(id, true);
     else if(btn.dataset.action === 'verify-reject') decideVerification(id, false);
     else if(btn.dataset.action === 'resolve-dispute') resolveDispute(id);
+    else if(btn.dataset.action === 'release-escrow') releaseEscrow(id);
+    else if(btn.dataset.action === 'refund-escrow') refundEscrow(id);
     else if(btn.dataset.action === 'report-status') setReportStatus(id, btn.dataset.value);
     else if(btn.dataset.action === 'support-open') openSupportThread(id);
     else if(btn.dataset.action === 'support-back') { adminThread = null; renderTable(); }
@@ -686,6 +718,38 @@ async function resolveDispute(id){
         await window.GahonshDB.Disputes.resolve(id, clean, note);
     }catch(err){
         alert(err.message || 'The dispute could not be updated.');
+        return;
+    }
+    await loadAll();
+}
+
+async function releaseEscrow(id){
+    const note = prompt('Release note (at least 10 characters). Both parties see this.');
+    if(note === null) return;
+    if(note.trim().length < 10){
+        alert('Write at least 10 characters explaining the release.');
+        return;
+    }
+    try{
+        await window.GahonshDB.Payments.releaseEscrow({ contractId: id, note });
+    }catch(err){
+        alert(err.message || 'The escrow could not be released.');
+        return;
+    }
+    await loadAll();
+}
+
+async function refundEscrow(id){
+    const note = prompt('Refund note (at least 10 characters). Both parties see this.');
+    if(note === null) return;
+    if(note.trim().length < 10){
+        alert('Write at least 10 characters explaining the refund.');
+        return;
+    }
+    try{
+        await window.GahonshDB.Payments.refundEscrow({ contractId: id, note });
+    }catch(err){
+        alert(err.message || 'The escrow could not be refunded.');
         return;
     }
     await loadAll();

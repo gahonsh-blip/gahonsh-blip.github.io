@@ -1,7 +1,8 @@
 # Payments: the go-live runbook
 
-Status on 5 December 2026: **the record layer is live and verified; no provider
-is connected; escrow is intentionally absent.**
+Status on 5 December 2026: **the escrow state machine and the Razorpay order
+function are built and tested; no provider is connected, so no money moves and
+no page claims otherwise.**
 
 This file is the ordered procedure to turn real money on. It exists because the
 last step needs the owner's merchant account and secret keys, which must never
@@ -12,7 +13,7 @@ Read [PAYMENTS-DECISION.md](PAYMENTS-DECISION.md) first: it compares Razorpay
 Route, Stripe Connect and record-only, and recommends Razorpay Route first for an
 Indian owner-operator.
 
-## What is live today
+## What is built today
 
 | Layer | State | Evidence |
 | --- | --- | --- |
@@ -20,48 +21,75 @@ Indian owner-operator.
 | `payment_events` raw provider events | Live, RLS on, no policy, service-role only | `npm run check:sql` |
 | `platform_fee()` | Live, 2%, computed on the server | `npm run check:sql` |
 | `record_payment()` | Live, owner-only, parties derived from the contract | `npm run check:sql` |
-| `record_payment_event()` | Live, service-role only, idempotent on `(provider, event_id)` | `npm run check:sql` |
-| `payment-webhook` Edge Function | Written, HMAC-SHA256 verified, refuses without its secret | `npm run test:payments` |
-| Checkout / escrow / payout | **Not built** | this document |
+| `record_payment_event()` | Live, service-role only, idempotent, funds escrow | `npm run check:sql` |
+| `contracts.escrow_state` + amount/time columns | Built, `DEFAULT 'none'`, only the webhook or the owner moves it | `npm run check:sql` |
+| `release_escrow()` / `refund_escrow()` | Built, owner-only, funded-only, written note, release needs an accepted milestone | `npm run check:sql` |
+| `payout_accounts` + `set_payout_account()` | Built, owner-only write, freelancer reads own row | `npm run check:sql` |
+| `payment-webhook` Edge Function | Built, HMAC-SHA256, native Razorpay headers and body mapped | `npm run test:payments` |
+| `create-payment-order` Edge Function | Built, keys from the environment, amount from the contract, caller must be the client | `npm run test:payments` |
+| Portal **Fund escrow** button | Built, shown only when the order function answers `enabled: true` | browser |
+| Checkout / payout provider connected | **Not connected** — needs the owner's keys and KYC | this document |
 
-No page claims escrow, payment protection or a funded milestone;
-`npm run test:content` fails the build if one does.
+No page claims escrow protection, payment protection or a funded milestone.
+The word "escrow" is allowed only because the schema implements it; a strong
+protection claim still fails `npm run test:content`.
 
-## Why escrow columns are not added yet
+## Why the escrow columns are safe now
 
-An earlier draft added `escrow_state`, `escrow_amount`, `escrow_funded_at`,
-`escrow_released_at`, `payout_due_at` and `fund_escrow` / `release_escrow`
-RPCs. They were removed, and the reason is still correct:
+An earlier draft was removed because a `funded` flag a browser could set is a
+promise that money arrived. That objection is still right, and the current
+design answers it:
 
-> Gahonsh has no payment provider, no page claims to hold funds, and a `funded`
-> state that records a transfer nobody made is a false record.
-
-A `funded` flag that a browser or an admin can set is a promise that money
-arrived. Until a provider webhook is the **only** thing that can set it, the
-column would lie. So it waits for step 2 below.
+- **Only the webhook funds.** `record_payment_event()` is `service_role` only.
+  A member and an admin cannot execute it, and there is no `fund_escrow` RPC.
+  `payment.captured` / `order.paid` move `none` -> `funded`; `payment.authorized`
+  records the event but does **not** fund, because an authorization is a hold,
+  not a capture.
+- **Only a verified event can refund or release from the provider side.** A
+  `refund.*` event moves `funded` -> `refunded`; a `transfer.*` event moves
+  `funded` -> `released`.
+- **The owner's own release is gated.** `release_escrow()` requires an accepted
+  milestone and a 10-character note; `refund_escrow()` requires the same note.
+  Both refuse a contract that is not `funded`, so a second call cannot
+  double-release.
+- **The amount is not invented.** Only `escrow_state` has a `DEFAULT`. The
+  amount, funded time and reference are written by the event; a migration leaves
+  them `NULL`.
+- **The browser never sends an amount.** `create-payment-order` reads
+  `contracts.agreed_amount`, converts to paise once, and returns only the public
+  key id and order id. The key secret never leaves the function.
 
 ## The four acceptance tests
 
 Run these before and after any payment change. All four pass today.
 
 1. **Database rules** — `npm run check:sql`
-   Expect: `a member cannot record a payment`, `the fee is 2% of the amount`,
-   `the parties come from the contract, not the caller`, `a stranger reads no
-   payment`, `a signed-out visitor cannot read payments`, `a new provider event
-   is recorded once`, `a member cannot execute record_payment_event`,
-   `a member cannot read raw provider events`, then `sql check passed.`
-2. **Webhook signature and secrets** — `npm run test:payments`
+   Expect the existing payment cases plus: `a captured payment funds escrow`,
+   `a duplicate provider event cannot change the funded amount`,
+   `an authorization alone does not fund escrow`, `a member cannot release
+   escrow`, `escrow release needs an accepted milestone`, `escrow release needs
+   a written reason`, `the owner releases a funded escrow after a milestone is
+   accepted`, `a released escrow cannot be released again`, `a member cannot
+   refund escrow`, `the owner refunds a funded escrow`, `a provider refund event
+   moves a funded escrow to refunded`, `a member cannot set a payout account`,
+   `a payout account belongs to a freelancer`, `the freelancer reads their own
+   payout account`, `a stranger reads no payout account`, `a signed-out visitor
+   cannot read payout accounts`, then `sql check passed.`
+2. **Webhook and order function** — `npm run test:payments`
    Expect: a signed body verifies; a tampered body, wrong secret, malformed
-   header and empty secret are refused; the handler reads its secret from the
-   environment, refuses to run without one, verifies before parsing; no provider
-   key is committed.
+   header and empty secret are refused; the Razorpay header/body shape maps to
+   the same `(provider, event_id)` record; the order function reads its keys
+   from the environment, refuses without them, verifies the caller, reads the
+   amount from the contract, requires the contract client and returns no secret;
+   no provider key is committed.
 3. **No false claim** — `npm run test:content`
    Expect: `content check passed: 23 pages verified.`
 4. **Live surface** — signed-out probes. Use the real publishable key and read
    the response **body**, not only the status: a missing key would be rejected
    at the API gateway with `401` too, so status alone proves nothing. Expect
-   `payment_transactions`, `payment_events`, `record_payment` and
-   `record_payment_event` to answer `401` **with a PostgREST permission error**
+   `payment_transactions`, `payment_events`, `payout_accounts`, `record_payment`,
+   `record_payment_event`, `release_escrow`, `refund_escrow` and
+   `set_payout_account` to answer `401` **with a PostgREST permission error**
    (`code` `42501` / `permission denied`). Confirm the objects exist separately
    with `npm run check:live`, which lists every object and column. A gateway
    rejection must not pass this check.
@@ -75,7 +103,7 @@ secret and cannot be done from this repository.
 
 1. Choose Razorpay Route (recommended) or Stripe Connect.
 2. Complete business KYC (PAN, GST, bank proof for India).
-3. Get **test-mode** keys first. Do not use live keys until step 5 passes.
+3. Get **test-mode** keys first. Do not use live keys until step 4 passes.
 
 ### Step 1 — set the secrets in Supabase (owner)
 
@@ -89,76 +117,46 @@ supabase secrets set RAZORPAY_KEY_SECRET=<test key secret>
 Never put any of these in `supabase-config.js`, a page, a migration or a commit.
 `npm run test:payments` fails the build on a key-shaped string.
 
-### Step 2 — add the escrow schema, webhook-write only
+### Step 2 — apply the migrations
 
-Add a migration that:
+```bash
+psql "$SUPABASE_DB_URL" -f supabase/migrations/20261210000000_add_portfolio_link.sql
+psql "$SUPABASE_DB_URL" -f supabase/migrations/20261211000000_add_escrow_and_payouts.sql
+```
 
-- adds `escrow_state` to `contracts` with `DEFAULT 'none'`
-  (`none`/`funded`/`released`/`refunded`), plus `escrow_amount`,
-  `escrow_funded_at`, `escrow_released_at` and `payout_due_at` as nullable
-  columns with **no** default — a literal `'none'` default on a numeric or
-  timestamp column fails the migration;
-- adds **no** `fund_escrow` / `release_escrow` RPC callable by a member;
-- lets only `record_payment_event()` (service-role) move `escrow_state` to
-  `funded`, after it has written the verified event;
-- indexes every new foreign key and keeps every policy wrapping
-  `(select auth.uid())`.
+Or paste `docs/marketplace-schema.sql` into the Supabase SQL editor; it is
+idempotent. Then run `npm run check:live` and `npm run check:live-security`.
+The admin page shows a setup gap instead of an empty escrow block when the
+columns are missing.
 
-Then `npm run check:sql` must still pass, including a new case that a client and
-an admin cannot set `funded` directly.
+### Step 3 — deploy the two functions
 
-### Step 3 — provider adapter Edge Function
+```bash
+supabase functions deploy payment-webhook --no-verify-jwt
+supabase functions deploy create-payment-order
+```
 
-Add `supabase/functions/create-payment-order` that:
+`payment-webhook` is called by the provider, so it must not require a Supabase
+JWT; it verifies the provider signature itself. `create-payment-order` **must**
+require the caller's JWT and does.
 
-- reads the key id and secret from the environment and answers `503` when either
-  is missing;
-- requires a signed-in caller and checks the caller is the contract's client;
-- computes the amount **from the contract on the server**, never from the
-  request body;
-- returns only the public key id and the provider order id, never the secret.
+Point the Razorpay dashboard webhook at
+`https://<project>.supabase.co/functions/v1/payment-webhook` and subscribe to
+`payment.captured`, `payment.authorized`, `refund.created` and
+`transfer.processed`. The signing secret is `PAYMENT_WEBHOOK_SECRET`.
 
-### Step 3b — map the inbound Razorpay webhook
-
-The existing `payment-webhook` handler expects a generic event with top-level
-`id` and `type`, and reads the signature from `x-payment-signature` or
-`stripe-signature`. A **native Razorpay** request is different and would be
-rejected today:
-
-| Razorpay sends | Handler expects |
-| --- | --- |
-| `X-Razorpay-Signature` header | `x-payment-signature` / `stripe-signature` |
-| event id in `x-razorpay-event-id` header | top-level `id` |
-| event name in the `event` field | top-level `type` |
-| payload under `payload` | the whole body |
-
-So before Step 5, add a Razorpay branch to the handler that:
-
-- verifies `X-Razorpay-Signature` as an HMAC over the **raw** body before
-  parsing, using `PAYMENT_WEBHOOK_SECRET`;
-- takes the event id from `x-razorpay-event-id` and the type from `event`;
-- calls `record_payment_event(provider, eventId, eventType, payload)` with the
-  mapped values, so the `(provider, event_id)` idempotency still holds;
-- keeps the existing `503` when the secret is missing and the `401` on a bad
-  signature.
-
-Add a case to `npm run test:payments` for the Razorpay header and body shape, so
-a provider change cannot silently break inbound events.
-
-### Step 4 — UI, only after step 2 exists
-
-Add **Pay** on an accepted contract and a **Settled** badge that reads
-`escrow_state`. Do not use the word "funded" until a webhook has set it. Update
-`terms.html` refund rules before the first real charge.
-
-### Step 5 — test mode end to end (owner + agent)
+### Step 4 — test mode end to end (owner + agent)
 
 1. Two real test accounts, one client and one freelancer.
-2. Client pays a milestone in test mode.
+2. Client opens **Fund escrow** on an active contract and pays in test mode.
 3. Exactly one `payment_events` row, and the contract moves to `funded` only
-   after the verified webhook.
-4. Release pays the freelancer minus the 2% fee.
-5. Re-run the four acceptance tests above.
+   after the verified webhook. A replayed event returns `false` and writes
+   nothing.
+4. The client accepts a milestone; the owner releases escrow from **Admin ->
+   Payments**. The contract moves to `released`.
+5. Refund the next test payment from the Razorpay dashboard; the contract moves
+   to `refunded`.
+6. Re-run the four acceptance tests above.
 
 Only then switch to live keys.
 
@@ -166,8 +164,10 @@ Only then switch to live keys.
 
 The ledger is append-only and the escrow columns default to `none`, so turning
 the feature off is a UI switch, not a data repair. If a webhook is misconfigured,
-it answers `503` and records nothing; if a duplicate arrives, `record_payment_event()`
-returns `false` and writes nothing.
+it answers `503` and records nothing; if a duplicate arrives,
+`record_payment_event()` returns `false` and writes nothing. The portal hides
+**Fund escrow** unless `create-payment-order` answers `enabled: true`, so an
+unconfigured deployment never offers a checkout that cannot succeed.
 
 ## Open questions still owned by the owner
 
@@ -175,3 +175,4 @@ returns `false` and writes nothing.
 2. Sole proprietor or private limited company?
 3. What is the platform fee? (2% is the current `platform_fee()` default.)
 4. Who arbitrates a dispute, and is TDS withheld on payouts?
+5. Is the freelancer paid on each accepted milestone, or once at completion?
