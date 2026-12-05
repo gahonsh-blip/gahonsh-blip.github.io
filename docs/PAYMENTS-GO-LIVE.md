@@ -21,7 +21,7 @@ Indian owner-operator.
 | `payment_events` raw provider events | Live, RLS on, no policy, service-role only | `npm run check:sql` |
 | `platform_fee()` | Live, 2%, computed on the server | `npm run check:sql` |
 | `record_payment()` | Live, owner-only, parties derived from the contract | `npm run check:sql` |
-| `record_payment_event()` | Live, service-role only, idempotent, funds escrow | `npm run check:sql` |
+| `record_payment_event()` | Live, service-role only, idempotent; funds only a matching captured amount; refunds/releases only on processed events | `npm run check:sql` |
 | `contracts.escrow_state` + amount/time columns | Built, `DEFAULT 'none'`, only the webhook or the owner moves it | `npm run check:sql` |
 | `release_escrow()` / `refund_escrow()` | Built, owner-only, funded-only, written note, release needs an accepted milestone | `npm run check:sql` |
 | `payout_accounts` + `set_payout_account()` | Built, owner-only write, freelancer reads own row | `npm run check:sql` |
@@ -45,9 +45,17 @@ design answers it:
   `payment.captured` / `order.paid` move `none` -> `funded`; `payment.authorized`
   records the event but does **not** fund, because an authorization is a hold,
   not a capture.
-- **Only a verified event can refund or release from the provider side.** A
-  `refund.*` event moves `funded` -> `refunded`; a `transfer.*` event moves
-  `funded` -> `released`.
+- **Only a processed event refunds or releases.** `refund.processed` (or a
+  refund whose entity status is `processed`) moves `funded` -> `refunded`.
+  `refund.created` while pending and `refund.failed` record the event and change
+  nothing. `transfer.processed` moves `funded` -> `released`; `transfer.failed`,
+  `transfer.cancelled` and `transfer.reversed` change nothing. A partial refund
+  (less than the escrow amount) also records and notifies without marking the
+  whole contract refunded.
+- **The amount must match the contract.** A captured amount that differs from
+  `contracts.agreed_amount` by more than a paisa records the event, funds
+  nothing, and notifies both parties. The order is created from that same
+  column, so a mismatch means a different order or a tampered request.
 - **The owner's own release is gated.** `release_escrow()` requires an accepted
   milestone and a 10-character note; `refund_escrow()` requires the same note.
   Both refuse a contract that is not `funded`, so a second call cannot
@@ -70,11 +78,15 @@ Run these before and after any payment change. All four pass today.
    escrow`, `escrow release needs an accepted milestone`, `escrow release needs
    a written reason`, `the owner releases a funded escrow after a milestone is
    accepted`, `a released escrow cannot be released again`, `a member cannot
-   refund escrow`, `the owner refunds a funded escrow`, `a provider refund event
-   moves a funded escrow to refunded`, `a member cannot set a payout account`,
-   `a payout account belongs to a freelancer`, `the freelancer reads their own
-   payout account`, `a stranger reads no payout account`, `a signed-out visitor
-   cannot read payout accounts`, then `sql check passed.`
+   refund escrow`, `the owner refunds a funded escrow`, `a pending or failed refund does not
+   move escrow`, `a processed provider refund moves a funded escrow to
+   refunded`, `a partial refund leaves the escrow funded`, `a captured amount
+   that differs from the agreed amount does not fund`, `a failed transfer does
+   not release escrow`, `a processed transfer releases escrow`, `a member cannot
+   set a payout account`, `a payout account belongs to a freelancer`, `the
+   freelancer reads their own payout account`, `a stranger reads no payout
+   account`, `a signed-out visitor cannot read payout accounts`, then `sql check
+   passed.`
 2. **Webhook and order function** — `npm run test:payments`
    Expect: a signed body verifies; a tampered body, wrong secret, malformed
    header and empty secret are refused; the Razorpay header/body shape maps to
@@ -122,6 +134,7 @@ Never put any of these in `supabase-config.js`, a page, a migration or a commit.
 ```bash
 psql "$SUPABASE_DB_URL" -f supabase/migrations/20261210000000_add_portfolio_link.sql
 psql "$SUPABASE_DB_URL" -f supabase/migrations/20261211000000_add_escrow_and_payouts.sql
+psql "$SUPABASE_DB_URL" -f supabase/migrations/20261212000000_harden_payment_event_statuses.sql
 ```
 
 Or paste `docs/marketplace-schema.sql` into the Supabase SQL editor; it is

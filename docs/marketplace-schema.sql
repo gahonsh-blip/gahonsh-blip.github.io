@@ -3750,8 +3750,21 @@ BEGIN
 
     v_kind := CASE
         WHEN lower(btrim(COALESCE(p_event_type, ''))) IN ('payment.captured', 'order.paid') THEN 'fund'
-        WHEN lower(btrim(COALESCE(p_event_type, ''))) LIKE 'refund.%' THEN 'refund'
-        WHEN lower(btrim(COALESCE(p_event_type, ''))) LIKE 'transfer.%' THEN 'release'
+        WHEN lower(btrim(COALESCE(p_event_type, ''))) LIKE 'refund.%' THEN
+            CASE
+                WHEN lower(COALESCE(p_payload #>> '{payload,refund,entity,status}', '')) = 'failed' THEN 'other'
+                WHEN lower(btrim(p_event_type)) = 'refund.processed'
+                     OR lower(COALESCE(p_payload #>> '{payload,refund,entity,status}', '')) = 'processed' THEN 'refund'
+                ELSE 'other'
+            END
+        WHEN lower(btrim(COALESCE(p_event_type, ''))) LIKE 'transfer.%' THEN
+            CASE
+                WHEN lower(COALESCE(p_payload #>> '{payload,transfer,entity,status}', ''))
+                     IN ('failed', 'cancelled', 'reversed') THEN 'other'
+                WHEN lower(btrim(p_event_type)) = 'transfer.processed'
+                     OR lower(COALESCE(p_payload #>> '{payload,transfer,entity,status}', '')) = 'processed' THEN 'release'
+                ELSE 'other'
+            END
         ELSE 'other'
     END;
     IF v_kind = 'other' THEN
@@ -3785,6 +3798,23 @@ BEGIN
                 v_amount := ROUND(v_amount_text::NUMERIC / 100.0, 2);
             END IF;
             IF v_amount IS NOT NULL AND v_amount > 0 THEN
+                -- A captured amount that differs from the agreed amount is not
+                -- this contract's escrow. Record the event, fund nothing, and
+                -- tell both parties so the owner can reconcile it by hand.
+                IF v_contract.agreed_amount IS NOT NULL
+                   AND ABS(v_amount - v_contract.agreed_amount) > 0.01 THEN
+                    PERFORM public.notify_user(
+                        v_contract.client_id, 'payment', 'Payment amount did not match',
+                        'A provider payment did not match the agreed contract amount, so escrow was not funded. Contact support.',
+                        'marketplace-dashboard.html#contracts'
+                    );
+                    PERFORM public.notify_user(
+                        v_contract.freelancer_id, 'payment', 'Payment amount did not match',
+                        'A provider payment did not match the agreed contract amount, so escrow was not funded. Contact support.',
+                        'marketplace-dashboard.html#contracts'
+                    );
+                    RETURN TRUE;
+                END IF;
                 UPDATE public.contracts
                    SET escrow_state = 'funded',
                        escrow_amount = v_amount,
@@ -3802,6 +3832,30 @@ BEGIN
             END IF;
         END IF;
     ELSIF v_kind = 'refund' THEN
+        v_amount := NULL;
+        v_amount_text := NULLIF(btrim(COALESCE(
+            p_payload #>> '{payload,refund,entity,amount}',
+            p_payload ->> 'amount'
+        )), '');
+        IF v_amount_text ~ '^[0-9]+(\.[0-9]+)?$' THEN
+            v_amount := ROUND(v_amount_text::NUMERIC / 100.0, 2);
+        END IF;
+        -- A partial refund leaves part of the escrow held. Marking the whole
+        -- contract refunded would overstate it, so record and notify instead.
+        IF v_amount IS NOT NULL AND v_contract.escrow_amount IS NOT NULL
+           AND v_amount + 0.01 < v_contract.escrow_amount THEN
+            PERFORM public.notify_user(
+                v_contract.client_id, 'payment', 'Partial refund recorded',
+                'The provider refunded less than the escrow amount. The contract stays funded until the balance is settled.',
+                'marketplace-dashboard.html#contracts'
+            );
+            PERFORM public.notify_user(
+                v_contract.freelancer_id, 'payment', 'Partial refund recorded',
+                'The provider refunded less than the escrow amount. The contract stays funded until the balance is settled.',
+                'marketplace-dashboard.html#contracts'
+            );
+            RETURN TRUE;
+        END IF;
         UPDATE public.contracts
            SET escrow_state = 'refunded',
                escrow_released_at = TIMEZONE('utc', NOW()),

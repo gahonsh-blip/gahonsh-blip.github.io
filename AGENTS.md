@@ -375,11 +375,19 @@ provider is connected, so nothing is charged and no payout is sent.
 
 - **Only a verified event funds escrow.** `record_payment_event()` is
   `service_role` only; there is no `fund_escrow` RPC and no member or admin can
-  execute it. `payment.captured` / `order.paid` move `none` -> `funded`.
+  execute it. `payment.captured` / `order.paid` move `none` -> `funded`, but
+  only when the captured amount matches `contracts.agreed_amount`; a mismatch
+  records the event, funds nothing and notifies both parties.
   `payment.authorized` records the event but does **not** fund, because an
-  authorization is a hold, not a capture. A `refund.*` event moves `funded` ->
-  `refunded`; a `transfer.*` event moves `funded` -> `released`. Every update is
-  guarded on the current state, so a retry cannot double it.
+  authorization is a hold, not a capture.
+- **A refund or release is final only when the provider says processed.**
+  `refund.processed` (or a refund entity whose status is `processed`) moves
+  `funded` -> `refunded`; `refund.created` while pending and `refund.failed`
+  change nothing. `transfer.processed` moves `funded` -> `released`;
+  `transfer.failed`, `transfer.cancelled` and `transfer.reversed` change
+  nothing. A partial refund records and notifies but leaves the contract
+  `funded`. Every update is guarded on the current state, so a retry cannot
+  double it.
 - **The owner's release is gated.** `release_escrow()` requires an accepted
   milestone and a 10-character note; `refund_escrow()` requires the same note.
   Both refuse a contract that is not `funded`. The admin page exposes them from

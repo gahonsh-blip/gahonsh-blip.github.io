@@ -60,16 +60,31 @@ export function normalizeEvent(body, headers, provider = 'provider') {
 }
 
 // Which escrow transition, if any, an event name can cause. The database
-// applies the same list; this copy is what the JS tests pin. An authorization
-// is a hold, not a capture, so it does not fund.
-export function classifyPaymentEvent(eventType) {
+// applies the same rules; this copy is what the JS tests pin.
+//
+// Razorpay event names alone are not enough: `refund.created` can still be
+// `pending`, and `refund.failed` is a failure. Only a processed refund or a
+// processed transfer moves escrow. An authorization is a hold, not a capture,
+// so it does not fund.
+export function classifyPaymentEvent(eventType, payload = null) {
     const type = String(eventType || '').trim().toLowerCase();
-    if (type === 'payment.captured' || type === 'order.paid') {
-        return 'fund';
-    }
+    if (type === 'payment.captured' || type === 'order.paid') return 'fund';
     if (type === 'payment.authorized') return 'authorized';
-    if (type.startsWith('refund.')) return 'refund';
-    if (type.startsWith('transfer.')) return 'payout';
+
+    if (type.startsWith('refund.')) {
+        const status = String(payload?.payload?.refund?.entity?.status || '').trim().toLowerCase();
+        if (status === 'failed') return 'other';
+        if (type === 'refund.processed' || status === 'processed') return 'refund';
+        return 'other';
+    }
+
+    if (type.startsWith('transfer.')) {
+        const status = String(payload?.payload?.transfer?.entity?.status || '').trim().toLowerCase();
+        if (status === 'failed' || status === 'cancelled' || status === 'reversed') return 'other';
+        if (type === 'transfer.processed' || status === 'processed') return 'payout';
+        return 'other';
+    }
+
     return 'other';
 }
 
@@ -85,7 +100,7 @@ export function readContractRef(body) {
     const notes = payment?.notes || order?.notes || refund?.notes || transfer?.notes || {};
     const rawId = notes?.contract_id ?? source?.contract_id ?? null;
     const contractId = typeof rawId === 'string' && rawId.trim() ? rawId.trim() : null;
-    const rawAmount = payment?.amount ?? source?.amount ?? null;
+    const rawAmount = payment?.amount ?? refund?.amount ?? transfer?.amount ?? source?.amount ?? null;
     const amount = Number(rawAmount);
     const amountMinor = Number.isFinite(amount) && amount > 0 ? Math.round(amount) : null;
     return { contractId, amountMinor };

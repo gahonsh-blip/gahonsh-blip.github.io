@@ -586,7 +586,7 @@ check('a member cannot read raw provider events',
 // Escrow is funded only by a captured provider event, released only by the
 // owner after a milestone is accepted, and refunded by the owner or a provider
 // refund. A member can do none of it.
-const escrowContract = await makeContract('fixed', 2000);
+const escrowContract = await makeContract('fixed', 1500);
 const escrowPayload = (contractId, amount) => JSON.stringify({
     payload: { payment: { entity: { amount, notes: { contract_id: contractId } } } }
 });
@@ -666,16 +666,72 @@ check('the owner refunds a funded escrow',
     (await one('select escrow_state from public.contracts where id = $1', [refundContract])).escrow_state === 'refunded');
 
 const providerRefundContract = await makeContract('fixed', 1000);
+const refundPayload = (contractId, amount, status) => JSON.stringify({
+    payload: { refund: { entity: { amount, status, notes: { contract_id: contractId } } } }
+});
+const transferPayload = (contractId, amount, status) => JSON.stringify({
+    payload: { transfer: { entity: { amount, status, notes: { contract_id: contractId } } } }
+});
 await db.exec('set role service_role');
 await one(
     `select public.record_payment_event('razorpay', 'evt_pr_fund', 'payment.captured', $1::jsonb)`,
     [escrowPayload(providerRefundContract, 100000)]);
 await one(
-    `select public.record_payment_event('razorpay', 'evt_pr_refund', 'refund.created', $1::jsonb)`,
-    [JSON.stringify({ payload: { refund: { entity: { amount: 100000, notes: { contract_id: providerRefundContract } } } } })]);
+    `select public.record_payment_event('razorpay', 'evt_pr_created', 'refund.created', $1::jsonb)`,
+    [refundPayload(providerRefundContract, 100000, 'pending')]);
+await one(
+    `select public.record_payment_event('razorpay', 'evt_pr_failed', 'refund.failed', $1::jsonb)`,
+    [refundPayload(providerRefundContract, 100000, 'failed')]);
 await db.exec('reset role');
-check('a provider refund event moves a funded escrow to refunded',
+check('a pending or failed refund does not move escrow',
+    (await one('select escrow_state from public.contracts where id = $1', [providerRefundContract])).escrow_state === 'funded');
+await db.exec('set role service_role');
+await one(
+    `select public.record_payment_event('razorpay', 'evt_pr_processed', 'refund.processed', $1::jsonb)`,
+    [refundPayload(providerRefundContract, 100000, 'processed')]);
+await db.exec('reset role');
+check('a processed provider refund moves a funded escrow to refunded',
     (await one('select escrow_state from public.contracts where id = $1', [providerRefundContract])).escrow_state === 'refunded');
+
+const partialRefundContract = await makeContract('fixed', 1000);
+await db.exec('set role service_role');
+await one(
+    `select public.record_payment_event('razorpay', 'evt_partial_fund', 'payment.captured', $1::jsonb)`,
+    [escrowPayload(partialRefundContract, 100000)]);
+await one(
+    `select public.record_payment_event('razorpay', 'evt_partial_refund', 'refund.processed', $1::jsonb)`,
+    [refundPayload(partialRefundContract, 40000, 'processed')]);
+await db.exec('reset role');
+check('a partial refund leaves the escrow funded',
+    (await one('select escrow_state from public.contracts where id = $1', [partialRefundContract])).escrow_state === 'funded');
+
+const mismatchContract = await makeContract('fixed', 1000);
+await db.exec('set role service_role');
+await one(
+    `select public.record_payment_event('razorpay', 'evt_mismatch', 'payment.captured', $1::jsonb)`,
+    [escrowPayload(mismatchContract, 90000)]);
+await db.exec('reset role');
+check('a captured amount that differs from the agreed amount does not fund',
+    (await one('select escrow_state from public.contracts where id = $1', [mismatchContract])).escrow_state === 'none');
+
+const transferContract = await makeContract('fixed', 1000);
+await db.exec('set role service_role');
+await one(
+    `select public.record_payment_event('razorpay', 'evt_tr_fund', 'payment.captured', $1::jsonb)`,
+    [escrowPayload(transferContract, 100000)]);
+await one(
+    `select public.record_payment_event('razorpay', 'evt_tr_failed', 'transfer.failed', $1::jsonb)`,
+    [transferPayload(transferContract, 98000, 'failed')]);
+await db.exec('reset role');
+check('a failed transfer does not release escrow',
+    (await one('select escrow_state from public.contracts where id = $1', [transferContract])).escrow_state === 'funded');
+await db.exec('set role service_role');
+await one(
+    `select public.record_payment_event('razorpay', 'evt_tr_processed', 'transfer.processed', $1::jsonb)`,
+    [transferPayload(transferContract, 98000, 'processed')]);
+await db.exec('reset role');
+check('a processed transfer releases escrow',
+    (await one('select escrow_state from public.contracts where id = $1', [transferContract])).escrow_state === 'released');
 
 // ------------------------------------------- 4g. payout accounts ------------
 check('a member cannot set a payout account',
@@ -938,6 +994,19 @@ const unsafeGuards = await db.query(`select p.proname from pg_proc p
       and (p.prosrc ~ '(<>|!=)\\s*auth\\.uid\\(\\)' or p.prosrc ~ 'auth\\.uid\\(\\)\\s*(<>|!=)')`);
 check('no definer function compares a column with auth.uid() using <>',
     unsafeGuards.rows.length === 0, unsafeGuards.rows.map((r) => r.proname).join(','));
+
+// A SECURITY DEFINER function without a pinned search_path can be redirected
+// through a caller-controlled schema. Supabase's advisor reports this as
+// "Mutable Search Path"; the committed schema must never contain one.
+const mutablePath = await db.query(`select p.proname from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.prosecdef
+      and not exists (
+          select 1 from unnest(coalesce(p.proconfig, '{}'::text[])) c
+          where c like 'search_path=%'
+      )`);
+check('every definer function pins its search_path',
+    mutablePath.rows.length === 0, mutablePath.rows.map((r) => r.proname).join(','));
 
 const anonDefiners = await db.query(`select p.proname from pg_proc p
     join pg_namespace n on n.oid = p.pronamespace
