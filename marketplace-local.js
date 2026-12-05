@@ -194,7 +194,7 @@
                 id: 'talent-1', _email: 'aditya@freelancer.demo', full_name: 'Aditya Sharma', role: 'freelancer',
                 location: 'India', is_verified: true, avatar_url: null,
                 title: 'Senior Excel Automation & VBA Architect', hourly_rate: 45,
-                availability: 'available', availability_note: 'Taking new work this week',
+                availability: 'available', availability_note: 'Taking new work this week', portfolio_url: 'https://example.com/aditya-sharma',
                 bio: '10+ years specializing in automated macro dashboards, multi-sheet consolidation, dynamic forecasting models, and high-security Excel architectures.',
                 skills: ['Excel VBA', 'Financial Modeling', 'Pivot Tables', 'Macro Security', 'Power Query'],
                 created_at: nowIso(), updated_at: nowIso()
@@ -203,7 +203,7 @@
                 id: 'talent-2', _email: 'elena@freelancer.demo', full_name: 'Elena Rostova', role: 'freelancer',
                 location: 'Estonia', is_verified: true, avatar_url: null,
                 title: 'Full-Stack JavaScript & PostgreSQL Engineer', hourly_rate: 65,
-                availability: 'busy', availability_note: 'Two projects in flight, free next month',
+                availability: 'busy', availability_note: 'Two projects in flight, free next month', portfolio_url: 'https://example.com/elena-rostova',
                 bio: 'Passionate about building fast, responsive web portals with secure authentication, cloud APIs, and responsive mobile interfaces.',
                 skills: ['React', 'Node.js', 'PostgreSQL', 'Tailwind CSS', 'Supabase'],
                 created_at: nowIso(), updated_at: nowIso()
@@ -392,7 +392,8 @@
             resume_updated_at: profile.resume_updated_at || null,
             has_resume: !!profile.resume_name,
             availability: profile.availability || 'available',
-            availability_note: profile.availability_note || null
+            availability_note: profile.availability_note || null,
+            portfolio_url: profile.portfolio_url || null
         };
     }
 
@@ -412,7 +413,7 @@
     const PROFILE_EDITABLE_FIELDS = [
         'full_name', 'avatar_url', 'location', 'bio', 'title',
         'hourly_rate', 'skills', 'phone_number', 'availability', 'availability_note',
-        'email_notifications'
+        'portfolio_url', 'email_notifications'
     ];
 
     const AVAILABILITY_VALUES = ['available', 'busy', 'unavailable'];
@@ -471,6 +472,13 @@
         }
         if ('availability_note' in safe) {
             safe.availability_note = String(safe.availability_note || '').trim().slice(0, 120) || null;
+        }
+        if ('portfolio_url' in safe) {
+            const url = String(safe.portfolio_url || '').trim();
+            if (url && !/^https?:\/\/[^\s]+$/i.test(url)) {
+                throw new Error('Portfolio link must start with http:// or https://.');
+            }
+            safe.portfolio_url = url ? url.slice(0, 500) : null;
         }
         return safe;
     }

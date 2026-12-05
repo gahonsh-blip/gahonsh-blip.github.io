@@ -58,8 +58,20 @@ for (const page of pages) {
     // 4. Payment claims the platform cannot back up. A denial is not a claim:
     // "we do not operate an escrow account" is the sentence this rule exists to
     // encourage, so match the feature name only when it is not negated.
+    //
+    // Escrow is a real feature now: a signature-verified provider event funds
+    // a contract (`record_payment_event`), so the word is allowed while the
+    // schema implements it. A strong protection claim is still refused, because
+    // no provider is live until the owner deploys the keys and KYC.
+    const schema = read('docs/marketplace-schema.sql');
+    const escrowBuilt = /escrow_state/.test(schema) && /payment\.captured/.test(schema);
     for (const claim of [
-        /payment[- ]verified/i, /escrow/i, /payment protection/i, /money[- ]back guarantee/i,
+        /payment[- ]verified/i,
+        ...(escrowBuilt ? [] : [/escrow/i]),
+        /escrow protection/i, /escrow guarantee/i, /escrow account/i,
+        /money sits in escrow/i, /we hold (your )?(money|funds)/i,
+        /funds are safe/i, /guaranteed payment/i,
+        /payment protection/i, /money[- ]back guarantee/i,
         /milestone funding/i, /funded milestone/i, /payout queue/i, /money sits in/i,
         /client has funded it/i,
     ]) {

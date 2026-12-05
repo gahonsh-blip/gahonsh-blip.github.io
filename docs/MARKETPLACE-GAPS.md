@@ -41,24 +41,25 @@ hit it within minutes.
 | Capability | Why it matters | State |
 | --- | --- | --- |
 | Working signup at volume | Without it nothing else is reachable | **Broken (429)** |
-| Funded escrow + milestone release | The trust core of every paid contract | SQL written, not applied, no payment provider |
-| Payment gateway (UPI/card) | Money cannot move today | Missing |
-| Automatic payout to worker | Worker waits on a manual transfer | Missing |
+| Funded escrow + milestone release | The trust core of every paid contract | Built 5 Dec: webhook-only funding, owner release/refund, accepted-milestone gate; not live (no provider keys) |
+| Payment gateway (UPI/card) | Money cannot move today | Built 5 Dec: `create-payment-order` + gated **Fund escrow** button; needs owner keys/KYC |
+| Automatic payout to worker | Worker waits on a manual transfer | Partial: `payout_accounts` + `release_escrow` record; transfer API not connected |
 | Hourly timesheet approval | Needed for hourly contracts | SQL written, not applied |
 | Skill tests / verified badges | Client confidence | Partial (verification requests only) |
 | Saved searches + job alerts | Worker retention | Missing |
 | Proposal templates, availability calendar | Reduces friction | Missing |
 | Connects/limits (deliberately skipped) | Upwork charges to apply; Gahonsh chose not to | By design |
 | Talent matching / invites | Faster hire | Partial (invitations table exists) |
-| Dispute review console | Owner decides with evidence | Tables only, no UI |
+| Dispute review console | Owner decides with evidence | Built (admin **Disputes** tab) |
 
 ## Order that actually unblocks a launch
 
 1. Fix signup (SMTP or confirmations off) and re-run the e2e test to 9/9.
-2. Apply `supabase/apply/pending-migrations.sql` (verification, timesheets,
-   escrow columns, P0 security).
-3. Connect a payment provider (Razorpay for UPI/INR, Stripe for cards) and wire
-   fund/release to the escrow columns that already exist.
+2. Apply `supabase/migrations/20261211000000_add_escrow_and_payouts.sql` and the
+   earlier verification/timesheet migrations.
+3. Set the Razorpay test keys and deploy `create-payment-order` +
+   `payment-webhook`; then run the test-mode escrow flow in
+   `docs/PAYMENTS-GO-LIVE.md` Step 4.
 4. Only then invite workers and agencies: an invite to a site whose signup
    returns 429 costs the relationship.
 

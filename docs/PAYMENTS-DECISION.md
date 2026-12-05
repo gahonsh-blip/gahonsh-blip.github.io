@@ -1,22 +1,31 @@
 # Payments: the Phase 2 decision
 
-Status: **the record layer is built; collection is not.** The owner can record
-a payment that happened outside the platform (amount, method, reference, 2%
-fee), and a provider webhook can store its raw event once. There is still no
-checkout, no escrow, no payout and no provider account. The decision below —
-who collects, in which currency, who carries the loss — is still the owner's,
-and nothing may be advertised as payment collection before it is made.
+Status: **the record layer, the escrow state machine and the Razorpay order
+function are built and tested; no provider is connected, so no money moves and
+no page claims otherwise.** The owner can record a payment that happened outside
+the platform (amount, method, reference, 2% fee). A signature-verified provider
+event is the only path that funds a contract's escrow, and the owner releases or
+refunds it with a written note. There is still no live checkout (it needs the
+owner's merchant account and KYC), no payout transfer and no provider account.
+The decision below — who collects, in which currency, who carries the loss — is
+still the owner's, and nothing may be advertised as payment collection before it
+is made.
 
-Re-verified 2026-12-05: the ledger, RLS, server-side 2% fee, HMAC webhook and
-`(provider, event_id)` idempotency all pass `npm run check:sql`,
-`npm run test:payments` and `npm run test:content`; a signed-out probe gets
-`401` on every payment object. The ordered procedure to connect a provider is
+Re-verified 2026-12-05: the ledger, RLS, server-side 2% fee, HMAC webhook,
+Razorpay header/body mapping, order creation, escrow transitions and payout
+accounts all pass `npm run check:sql`, `npm run test:payments` and
+`npm run test:content`; a signed-out probe gets `401` on every payment object.
+The ordered procedure to connect a provider is
 [PAYMENTS-GO-LIVE.md](PAYMENTS-GO-LIVE.md).
 
 Built on 2026-12-02: `payment_transactions`, `payment_events`,
 `platform_fee()`, `record_payment()` (owner only), `record_payment_event()`
 (service-role only) and `supabase/functions/payment-webhook` with HMAC
-verification. See `docs/DEV-STATUS-2026-12.md`, Cycle 4.
+verification. Built on 2026-12-05: `contracts.escrow_state` and the escrow
+columns, `release_escrow()` / `refund_escrow()` (owner only), `payout_accounts`
+and `set_payout_account()`, `supabase/functions/create-payment-order`, and the
+portal's gated **Fund escrow** button. See `docs/DEV-STATUS-2026-12.md`,
+Cycle 4.
 
 Checked 2026-11-24. Fees change; re-read the provider pages before signing.
 

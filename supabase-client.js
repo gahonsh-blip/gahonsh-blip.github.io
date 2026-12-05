@@ -270,7 +270,7 @@
     const PROFILE_EDITABLE_FIELDS = [
         'full_name', 'avatar_url', 'location', 'bio', 'title',
         'hourly_rate', 'skills', 'phone_number', 'availability', 'availability_note',
-        'email_notifications'
+        'portfolio_url', 'email_notifications'
     ];
 
     const AVAILABILITY_VALUES = ['available', 'busy', 'unavailable'];
@@ -330,6 +330,13 @@
         if ('availability_note' in safe) {
             safe.availability_note = String(safe.availability_note || '').trim().slice(0, 120) || null;
         }
+        if ('portfolio_url' in safe) {
+            const url = String(safe.portfolio_url || '').trim();
+            if (url && !/^https?:\/\/[^\s]+$/i.test(url)) {
+                throw new Error('Portfolio link must start with http:// or https://.');
+            }
+            safe.portfolio_url = url ? url.slice(0, 500) : null;
+        }
         return safe;
     }
 
@@ -340,11 +347,12 @@
             const user = (await client.auth.getUser())?.data?.user;
             if (!user) return null;
 
-            // Three tiers, richest first. A project that has not run the email
-            // migration still reads its profile, minus the preference flag.
+            // Four tiers, richest first. A project that has not run the email
+            // or portfolio migration still reads its profile, minus that column.
             const baseSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, created_at, updated_at';
-            const resumeSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, created_at, updated_at';
-            const fullSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, email_notifications, created_at, updated_at';
+            const portfolioSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, portfolio_url, created_at, updated_at';
+            const resumeSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, portfolio_url, created_at, updated_at';
+            const fullSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, portfolio_url, email_notifications, created_at, updated_at';
 
             let { data, error } = await client
                 .from('profiles')
@@ -352,7 +360,7 @@
                 .eq('id', user.id)
                 .single();
 
-            for (const select of [resumeSelect, baseSelect]) {
+            for (const select of [resumeSelect, portfolioSelect, baseSelect]) {
                 if (!error || !isResumeSchemaGap(error)) break;
                 ({ data, error } = await client
                     .from('profiles')
@@ -376,16 +384,19 @@
                 throw new Error('No editable profile fields were provided.');
             }
 
-            const fullSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, email_notifications, created_at, updated_at';
-            const resumeSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, created_at, updated_at';
+            const fullSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, portfolio_url, email_notifications, created_at, updated_at';
+            const resumeSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, portfolio_url, created_at, updated_at';
+            const portfolioSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, portfolio_url, created_at, updated_at';
             const baseSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, created_at, updated_at';
 
-            // `email_notifications` needs its own migration. Drop it from the
-            // payload before retrying, but only if something else is left to
-            // save — otherwise the caller asked for the flag alone, and
-            // pretending it saved would silently ignore an opt-out.
+            // `email_notifications` and `portfolio_url` each need their own
+            // migration. Drop them from the payload before retrying, but only
+            // if something else is left to save — otherwise the caller asked
+            // for that field alone, and pretending it saved would be a lie.
             const withoutFlag = { ...safeUpdates };
             delete withoutFlag.email_notifications;
+            const withoutFlagAndPortfolio = { ...withoutFlag };
+            delete withoutFlagAndPortfolio.portfolio_url;
 
             let { data, error } = await client
                 .from('profiles')
@@ -394,7 +405,7 @@
                 .select(fullSelect)
                 .single();
 
-            for (const [payload, select] of [[withoutFlag, resumeSelect], [withoutFlag, baseSelect]]) {
+            for (const [payload, select] of [[withoutFlag, resumeSelect], [withoutFlagAndPortfolio, portfolioSelect], [withoutFlagAndPortfolio, baseSelect]]) {
                 if (!error || !isResumeSchemaGap(error)) break;
                 if (!Object.keys(payload).length) break;
                 ({ data, error } = await client
@@ -409,6 +420,10 @@
             if (error && 'email_notifications' in safeUpdates
                 && /email_notifications/i.test(String(error.message || error.details || ''))) {
                 throw new Error('Email preferences are not available on this project yet. Ask the owner to run supabase/migrations/20261201000000_add_email_outbox.sql.');
+            }
+            if (error && 'portfolio_url' in safeUpdates
+                && /portfolio_url/i.test(String(error.message || error.details || ''))) {
+                throw new Error('Portfolio links are not available on this project yet. Ask the owner to run supabase/migrations/20261210000000_add_portfolio_link.sql.');
             }
             if (error) throw error;
             return data;
@@ -2606,6 +2621,27 @@
 
     const PAYMENT_METHODS = ['upi', 'bank_transfer', 'card', 'other'];
 
+    // Razorpay's checkout script is loaded only when a payment is actually
+    // started, and a blocked CDN rejects the promise instead of leaving the
+    // button spinning forever.
+    let _razorpayScript = null;
+    function loadRazorpayCheckout() {
+        if (window.Razorpay) return Promise.resolve();
+        if (_razorpayScript) return _razorpayScript;
+        _razorpayScript = new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+            script.async = true;
+            script.onload = () => resolve();
+            script.onerror = () => {
+                _razorpayScript = null;
+                reject(new Error('The payment window could not be loaded.'));
+            };
+            document.head.appendChild(script);
+        });
+        return _razorpayScript;
+    }
+
     const Payments = {
         async list() {
             const client = await getClient();
@@ -2637,6 +2673,122 @@
             });
             if (error) throw error;
             return data;
+        },
+
+        // Escrow is funded by a verified provider event, never by this client.
+        // These two record the owner's own release/refund; the RPC enforces
+        // admin-only, funded-only and a written reason.
+        async releaseEscrow({ contractId, note } = {}) {
+            const client = await getClient();
+            if (!client) throw new Error('Supabase not configured');
+            const text = String(note || '').trim();
+            if (text.length < 10) throw new Error('Write at least 10 characters explaining the release.');
+            const { error } = await client.rpc('release_escrow', {
+                p_contract_id: contractId,
+                p_note: text
+            });
+            if (error) throw error;
+        },
+
+        async refundEscrow({ contractId, note } = {}) {
+            const client = await getClient();
+            if (!client) throw new Error('Supabase not configured');
+            const text = String(note || '').trim();
+            if (text.length < 10) throw new Error('Write at least 10 characters explaining the refund.');
+            const { error } = await client.rpc('refund_escrow', {
+                p_contract_id: contractId,
+                p_note: text
+            });
+            if (error) throw error;
+        },
+
+        // A freelancer's provider linked account. The table is RLS-scoped to the
+        // caller, and a project without the escrow migration returns null.
+        async myPayoutAccount() {
+            const client = await getClient();
+            if (!client) return null;
+            const { data, error } = await client
+                .from('payout_accounts')
+                .select('*')
+                .maybeSingle();
+            if (error) {
+                if (error.code === 'PGRST205' || /payout_accounts/i.test(String(error.message || ''))) return null;
+                throw error;
+            }
+            return data || null;
+        },
+
+        async setPayoutAccount({ freelancerId, provider = 'razorpay', accountId, status = 'pending' } = {}) {
+            const client = await getClient();
+            if (!client) throw new Error('Supabase not configured');
+            const { data, error } = await client.rpc('set_payout_account', {
+                p_freelancer_id: freelancerId,
+                p_provider: provider,
+                p_account_id: accountId,
+                p_status: status
+            });
+            if (error) throw error;
+            return data;
+        },
+
+        // True only when the deployment has Razorpay keys. The portal shows the
+        // Fund escrow button from this answer, so an unconfigured deployment
+        // never offers a checkout that cannot succeed.
+        async checkoutAvailable() {
+            const client = await getClient();
+            if (!client) return false;
+            const base = String(window.GAHONSH_CONFIG?.SUPABASE_URL || '').replace(/\/+$/, '');
+            if (!base) return false;
+            try {
+                const { data } = await client.auth.getSession();
+                const response = await fetch(`${base}/functions/v1/create-payment-order`, {
+                    method: 'GET',
+                    headers: {
+                        apikey: String(window.GAHONSH_CONFIG?.SUPABASE_ANON_KEY || ''),
+                        Authorization: `Bearer ${data?.session?.access_token || window.GAHONSH_CONFIG?.SUPABASE_ANON_KEY || ''}`
+                    }
+                });
+                return response.ok;
+            } catch {
+                return false;
+            }
+        },
+
+        // The browser sends only the contract id; the function reads the amount
+        // from the contract and returns a public order. Escrow is funded by the
+        // signed webhook, not by this call.
+        async startCheckout(contractId) {
+            const client = await getClient();
+            if (!client) throw new Error('Supabase not configured');
+            const base = String(window.GAHONSH_CONFIG?.SUPABASE_URL || '').replace(/\/+$/, '');
+            const { data } = await client.auth.getSession();
+            const token = data?.session?.access_token;
+            if (!base || !token) throw new Error('Sign in to fund escrow.');
+            const response = await fetch(`${base}/functions/v1/create-payment-order`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    apikey: String(window.GAHONSH_CONFIG?.SUPABASE_ANON_KEY || ''),
+                    Authorization: `Bearer ${token}`
+                },
+                body: JSON.stringify({ contract_id: contractId })
+            });
+            const order = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(order.error || 'The checkout could not be started.');
+            await loadRazorpayCheckout();
+            if (!window.Razorpay) throw new Error('The payment window could not be loaded.');
+            const checkout = new window.Razorpay({
+                key: order.key_id,
+                amount: order.amount,
+                currency: order.currency,
+                name: 'Gahonsh',
+                description: 'Escrow for your contract',
+                order_id: order.order_id,
+                theme: { color: '#0ea5e9' },
+                handler: () => { window.location.reload(); }
+            });
+            checkout.open();
+            return order;
         }
     };
 

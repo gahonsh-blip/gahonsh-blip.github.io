@@ -13,6 +13,13 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { signBody, verifySignature, parseSignatureHeader } from '../supabase/functions/payment-webhook/signature.mjs';
+import {
+    signatureFromHeaders, normalizeEvent, classifyPaymentEvent, readContractRef,
+    RAZORPAY_SIGNATURE_HEADER, RAZORPAY_EVENT_ID_HEADER
+} from '../supabase/functions/payment-webhook/razorpay.mjs';
+import {
+    buildOrderBody, validateOrderAmount, publicOrder, toPaise
+} from '../supabase/functions/create-payment-order/order.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const HANDLER = readFileSync(join(ROOT, 'supabase', 'functions', 'payment-webhook', 'index.ts'), 'utf8');
@@ -51,7 +58,110 @@ check('the provider name comes from the environment',
 check('the handler does not read a member session',
     !/auth\.getSession|ANON_KEY/.test(HANDLER));
 
-const committed = readFileSync(join(ROOT, 'supabase', 'functions', 'payment-webhook', 'signature.mjs'), 'utf8') + HANDLER;
+// --- Razorpay native headers and event mapping -----------------------------
+// The provider sends its own header names and puts the event type in `event`,
+// not `type`. The mapping is exercised with a real signature over a
+// Razorpay-shaped body, so "documented" cannot drift from "implemented".
+const razorpayBody = JSON.stringify({
+    event: 'payment.captured',
+    payload: {
+        payment: {
+            entity: {
+                id: 'pay_123',
+                amount: 150000,
+                currency: 'INR',
+                notes: { contract_id: '7b562419-0000-0000-0000-000000000000' }
+            }
+        }
+    }
+});
+const razorpaySignature = await signBody(secret, razorpayBody);
+const razorpayHeaders = {
+    [RAZORPAY_SIGNATURE_HEADER]: razorpaySignature,
+    [RAZORPAY_EVENT_ID_HEADER]: 'evt_razorpay_1'
+};
+
+check('the Razorpay signature header is read',
+    signatureFromHeaders(razorpayHeaders, 'razorpay') === razorpaySignature);
+check('a real Razorpay body verifies through the extracted header',
+    await verifySignature(secret, razorpayBody, signatureFromHeaders(razorpayHeaders, 'razorpay')));
+check('the Razorpay event id comes from X-Razorpay-Event-Id',
+    normalizeEvent(JSON.parse(razorpayBody), razorpayHeaders, 'razorpay').eventId === 'evt_razorpay_1');
+check('the Razorpay event type comes from the body event field',
+    normalizeEvent(JSON.parse(razorpayBody), razorpayHeaders, 'razorpay').eventType === 'payment.captured');
+check('a Razorpay body is detected even with the default provider name',
+    normalizeEvent(JSON.parse(razorpayBody), razorpayHeaders).provider === 'razorpay');
+check('a generic body still maps id/type',
+    (() => {
+        const e = normalizeEvent({ id: 'evt_2', type: 'payment' }, {}, 'provider');
+        return e.eventId === 'evt_2' && e.eventType === 'payment' && e.provider === 'provider';
+    })());
+check('a Razorpay body without an event id or type is rejected',
+    (() => {
+        const e = normalizeEvent({ event: '' }, {}, 'razorpay');
+        return !e.eventId || !e.eventType;
+    })());
+
+check('payment.captured funds escrow',
+    classifyPaymentEvent('payment.captured') === 'fund'
+    && classifyPaymentEvent('order.paid') === 'fund');
+check('an authorization is not a capture',
+    classifyPaymentEvent('payment.authorized') === 'authorized');
+check('refund events map to refund',
+    classifyPaymentEvent('refund.created') === 'refund');
+check('an unrelated event is not a money event',
+    classifyPaymentEvent('payment.failed') === 'other');
+
+const ref = readContractRef(JSON.parse(razorpayBody));
+check('the contract id is read from the payment notes',
+    ref.contractId === '7b562419-0000-0000-0000-000000000000');
+check('the amount is read in the smallest currency unit',
+    ref.amountMinor === 150000);
+check('a body with no contract reference yields null',
+    readContractRef({ event: 'payment.captured' }).contractId === null);
+
+check('the handler uses the Razorpay-aware mapping',
+    /normalizeEvent\(/.test(HANDLER) && /signatureFromHeaders\(/.test(HANDLER));
+
+// --- Razorpay order creation ------------------------------------------------
+const ORDER = readFileSync(join(ROOT, 'supabase', 'functions', 'create-payment-order', 'index.ts'), 'utf8');
+const ORDER_MODULE = readFileSync(join(ROOT, 'supabase', 'functions', 'create-payment-order', 'order.mjs'), 'utf8');
+
+check('rupees become paise with one rounding', toPaise(1200) === 120000 && toPaise(99.99) === 9999);
+check('a contract amount of ₹1,200 is accepted', validateOrderAmount(1200).ok === true
+    && validateOrderAmount(1200).paise === 120000);
+check('a zero or negative amount is refused', validateOrderAmount(0).ok === false
+    && validateOrderAmount(-5).ok === false);
+check('a non-numeric amount is refused', validateOrderAmount('abc').ok === false);
+check('an amount above the ledger cap is refused', validateOrderAmount(10000001).ok === false);
+check('the order body carries the contract id in notes',
+    (() => {
+        const body = buildOrderBody({ amount: 1200.5, contractId: '7b562419-0000-0000-0000-000000000000' });
+        return body.amount === 120050
+            && body.currency === 'INR'
+            && body.notes.contract_id === '7b562419-0000-0000-0000-000000000000'
+            && body.receipt.startsWith('contract_');
+    })());
+check('an order without a contract id is refused',
+    (() => { try { buildOrderBody({ amount: 1200 }); return false; } catch { return true; } })());
+check('the public order carries the key id, never the secret',
+    (() => {
+        const pub = publicOrder({ id: 'order_1', amount: 120000, currency: 'INR' }, 'rzp_test_public');
+        return pub.order_id === 'order_1' && pub.key_id === 'rzp_test_public' && !('secret' in pub);
+    })());
+check('the order function reads its keys from the environment',
+    /Deno\.env\.get\('RAZORPAY_KEY_ID'\)/.test(ORDER) && /Deno\.env\.get\('RAZORPAY_KEY_SECRET'\)/.test(ORDER));
+check('the order function refuses to run without keys', /503/.test(ORDER) && /enabled: false/.test(ORDER));
+check('the order function verifies the caller', /auth\.getUser\(jwt\)/.test(ORDER));
+check('the order function reads the amount from the contract', /agreed_amount/.test(ORDER));
+check('the order function requires the contract client', /client_id !== userData\.user\.id/.test(ORDER));
+check('the order function refuses an already-funded contract', /escrow_state !== 'none'/.test(ORDER));
+check('the order function calls the Razorpay orders API',
+    /api\.razorpay\.com\/v1\/orders/.test(ORDER));
+check('the order module holds no key', !/rzp_(live|test)_[A-Za-z0-9]{8,}/.test(ORDER_MODULE));
+
+const committed = readFileSync(join(ROOT, 'supabase', 'functions', 'payment-webhook', 'signature.mjs'), 'utf8')
+    + HANDLER + ORDER + ORDER_MODULE;
 check('no provider key is committed',
     !/rzp_(live|test)_[A-Za-z0-9]{8,}|sk_live_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9]{8,}/.test(committed));
 
