@@ -8,7 +8,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-const PORT = 3000;
+// `.env.example` documents PORT as configurable, so honour it instead of
+// binding 3000 and silently ignoring the operator's choice.
+const PORT = Number.parseInt(process.env.PORT, 10) || 3000;
 
 // The editor writes straight to disk, so its API must never be reachable
 // without the owner's passcode. Set STUDIO_PASS in the environment; if it is

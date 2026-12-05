@@ -77,3 +77,12 @@ Real accounts on the live project, real bytes in storage:
 9. client downloads the file, 22 bytes, byte-for-byte match - PASS
 
 Run it again with: python3 scripts/e2e-marketplace.py
+
+## Re-verified 5 December 2026 — 9/9 again
+
+The same `python3 scripts/e2e-marketplace.py` run against the live project
+passed 9/9 again (job `7e5abadd-525e-4057-8f4d-373dae6810a6`, contract
+`01a7d98d-1a21-4378-8a40-5d359c1c1769`, 22-byte download byte-for-byte).
+`npm run check:live` found all 41 objects and 197 columns, and
+`npm run audit:live` found 0 structural problems on 16 pages. Full evidence in
+[TEST-REPORT-2026-12-05.md](TEST-REPORT-2026-12-05.md).

@@ -255,17 +255,30 @@ def main():
     if size < 20000:
         raise SystemExit(f"render produced only {size} bytes, refusing to publish")
 
-    manifest = {
+    out = root / "social" / "daily.json"
+    # The caption fields belong to the Apps Script (a festival caption must
+    # never contradict an evergreen video). Rewriting the manifest used to drop
+    # them, so a render-and-merge left the post with no title, description or
+    # tags. Carry them over from the manifest already on disk.
+    previous = {}
+    if out.exists():
+        try:
+            previous = json.loads(out.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            previous = {}
+
+    manifest = {}
+    for key in ("title", "description", "tags"):
+        if key in previous:
+            manifest[key] = previous[key]
+    manifest.update({
         "date": day,
         "video_url": f"https://gahonsh-blip.github.io/social/media/{video.name}",
         "duration_seconds": round(args.seconds_per_card * len(cards), 1),
         "bytes": size,
         "source": "github-actions/pillow+ffmpeg",
         "updated": datetime.now(IST).isoformat(timespec="seconds"),
-        # title/description are filled by the Apps Script from the day's post,
-        # so a festival caption never contradicts an evergreen video.
-    }
-    out = root / "social" / "daily.json"
+    })
     out.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
     print(json.dumps({"ok": True, "video": str(video), "bytes": size, "manifest": str(out)}))
