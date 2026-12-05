@@ -57,10 +57,14 @@ Run these before and after any payment change. All four pass today.
    key is committed.
 3. **No false claim** — `npm run test:content`
    Expect: `content check passed: 23 pages verified.`
-4. **Live surface** — signed-out probes return `401` for
+4. **Live surface** — signed-out probes. Use the real publishable key and read
+   the response **body**, not only the status: a missing key would be rejected
+   at the API gateway with `401` too, so status alone proves nothing. Expect
    `payment_transactions`, `payment_events`, `record_payment` and
-   `record_payment_event`. A `401` means the object exists and RLS blocks anon,
-   which is the correct state.
+   `record_payment_event` to answer `401` **with a PostgREST permission error**
+   (`code` `42501` / `permission denied`). Confirm the objects exist separately
+   with `npm run check:live`, which lists every object and column. A gateway
+   rejection must not pass this check.
 
 ## Go-live checklist
 
@@ -89,9 +93,11 @@ Never put any of these in `supabase-config.js`, a page, a migration or a commit.
 
 Add a migration that:
 
-- adds `escrow_state` (`none`/`funded`/`released`/`refunded`), `escrow_amount`,
-  `escrow_funded_at`, `escrow_released_at`, `payout_due_at` to `contracts`, all
-  nullable and defaulting to `none`;
+- adds `escrow_state` to `contracts` with `DEFAULT 'none'`
+  (`none`/`funded`/`released`/`refunded`), plus `escrow_amount`,
+  `escrow_funded_at`, `escrow_released_at` and `payout_due_at` as nullable
+  columns with **no** default — a literal `'none'` default on a numeric or
+  timestamp column fails the migration;
 - adds **no** `fund_escrow` / `release_escrow` RPC callable by a member;
 - lets only `record_payment_event()` (service-role) move `escrow_state` to
   `funded`, after it has written the verified event;
@@ -111,6 +117,33 @@ Add `supabase/functions/create-payment-order` that:
 - computes the amount **from the contract on the server**, never from the
   request body;
 - returns only the public key id and the provider order id, never the secret.
+
+### Step 3b — map the inbound Razorpay webhook
+
+The existing `payment-webhook` handler expects a generic event with top-level
+`id` and `type`, and reads the signature from `x-payment-signature` or
+`stripe-signature`. A **native Razorpay** request is different and would be
+rejected today:
+
+| Razorpay sends | Handler expects |
+| --- | --- |
+| `X-Razorpay-Signature` header | `x-payment-signature` / `stripe-signature` |
+| event id in `x-razorpay-event-id` header | top-level `id` |
+| event name in the `event` field | top-level `type` |
+| payload under `payload` | the whole body |
+
+So before Step 5, add a Razorpay branch to the handler that:
+
+- verifies `X-Razorpay-Signature` as an HMAC over the **raw** body before
+  parsing, using `PAYMENT_WEBHOOK_SECRET`;
+- takes the event id from `x-razorpay-event-id` and the type from `event`;
+- calls `record_payment_event(provider, eventId, eventType, payload)` with the
+  mapped values, so the `(provider, event_id)` idempotency still holds;
+- keeps the existing `503` when the secret is missing and the `401` on a bad
+  signature.
+
+Add a case to `npm run test:payments` for the Razorpay header and body shape, so
+a provider change cannot silently break inbound events.
 
 ### Step 4 — UI, only after step 2 exists
 
