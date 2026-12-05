@@ -493,7 +493,7 @@
             header nav { display: none; }
         }
     </style>
-<link rel="stylesheet" href="theme.css?v=9">
+<link rel="stylesheet" href="theme.css?v=10">
 </head>
 <body>
 
@@ -627,6 +627,10 @@
                 </div>
             </div>
 
+            <div class="client-detail-item" id="clientCompanyRow" style="display:none;">
+                <i class="fa-solid fa-building"></i>
+                <span id="clientCompanyLine"></span>
+            </div>
             <div class="client-detail-item">
                 <i class="fa-solid fa-location-dot"></i>
                 <span id="clientLocation">Remote</span>
@@ -646,6 +650,9 @@
             <button type="button" class="btn-record" id="clientRecordBtn" data-record-client="" style="width:100%; margin-top:12px;">
                 <i class="fa-solid fa-clipboard-list"></i> View client record
             </button>
+            <a class="btn-record" id="matchTalentLink" href="find-talent.html" style="width:100%; margin-top:8px; text-align:center; text-decoration:none;">
+                <i class="fa-solid fa-user-check"></i> Find matching talent
+            </a>
         </aside>
     </main>
 
@@ -736,14 +743,14 @@
     <script src="script.js?v=1"></script>
     <script src="theme.js?v=1"></script>
     <script src="supabase-config.js?v=8"></script>
-    <script src="marketplace-local.js?v=14"></script>
-    <script src="supabase-client.js?v=19"></script>
-    <script src="auth.js?v=2"></script>
-    <script src="records.js?v=6"></script>
+    <script src="marketplace-local.js?v=15"></script>
+    <script src="supabase-client.js?v=20"></script>
+    <script src="auth.js?v=3"></script>
+    <script src="records.js?v=7"></script>
 
     <!-- Role-aware client/freelancer logic lives in assets/js/job-details-flow.js -->
     <script src="assets/js/file-transfer.js?v=7"></script>
-    <script src="assets/js/job-details-flow.js?v=11"></script>
+    <script src="assets/js/job-details-flow.js?v=12"></script>
     <script src="assets/js/report-issue.js?v=2" defer></script>
 <script src="chat-widget.js?v=11" defer></script>
 <script src="notification-bell.js?v=1" defer></script>

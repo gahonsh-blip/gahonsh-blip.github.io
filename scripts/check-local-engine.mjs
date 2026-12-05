@@ -382,6 +382,88 @@ async function refuse(fn) {
   check('an empty portfolio link clears the field',
     !!clearedPortfolio && !clearedPortfolio.portfolio_url);
 
+  // --- structured portfolio items ----------------------------------------
+  // One row per named project. Public read, owner-only write, and a client
+  // profile can never own freelance work.
+  const seededSamples = await DB.Portfolio.listPublic(freelancers[0].id);
+  check('a seeded work sample is public', seededSamples.length >= 1);
+  const addedSample = await DB.Portfolio.add({
+    title: 'Monthly board pack',
+    description: 'A repeatable board pack that turns three exports into one reviewed PDF.',
+    project_url: 'https://portfolio.example.com/board-pack',
+    skills: ['Excel', 'PDF']
+  });
+  check('a freelancer can add a work sample', !!addedSample && addedSample.freelancer_id === freelancers[0].id);
+  const mineSamples = await DB.Portfolio.listMine();
+  check('the owner sees the new work sample', mineSamples.some((item) => item.id === addedSample.id));
+  const publicWithSample = await DB.Profiles.getPublicProfile(freelancers[0].id);
+  check('the public profile counts the work samples', Number(publicWithSample.portfolio_count) >= 2);
+  check('rejects a work sample with a short description',
+    await refuse(() => DB.Portfolio.add({ title: 'Too short', description: 'nope' })) !== null);
+  check('rejects an unsafe work sample link',
+    await refuse(() => DB.Portfolio.add({
+      title: 'Unsafe link',
+      description: 'A work sample with a javascript link should be refused by the engine.',
+      project_url: 'javascript:alert(1)'
+    })) !== null);
+  check('rejects more than 12 skills on a work sample',
+    await refuse(() => DB.Portfolio.add({
+      title: 'Too many skills',
+      description: 'A work sample that lists more skills than the directory allows.',
+      skills: Array.from({ length: 13 }, (_, i) => `Skill ${i + 1}`)
+    })) !== null);
+  check('rejects a skill longer than 40 characters',
+    await refuse(() => DB.Portfolio.add({
+      title: 'Long skill',
+      description: 'A work sample with one skill that is far too long to display.',
+      skills: ['x'.repeat(41)]
+    })) !== null);
+  check('rejects a work sample link over 500 characters',
+    await refuse(() => DB.Portfolio.add({
+      title: 'Long link',
+      description: 'A work sample with a link longer than the public field allows.',
+      project_url: 'https://example.com/' + 'x'.repeat(500)
+    })) !== null);
+
+  await DB.Auth.signIn(freelancers[1]._email, password);
+  check('another freelancer cannot remove the work sample',
+    await refuse(() => DB.Portfolio.remove(addedSample.id)) !== null);
+  await DB.Auth.signIn('apex@client.demo', password);
+  check('a client cannot add freelance portfolio work',
+    await refuse(() => DB.Portfolio.add({
+      title: 'Client sample',
+      description: 'A client should never own a freelance work sample.'
+    })) !== null);
+  await DB.Auth.signIn(freelancers[0]._email, password);
+  check('the owner can remove the work sample',
+    (await DB.Portfolio.remove(addedSample.id)) === true &&
+    !(await DB.Portfolio.listMine()).some((item) => item.id === addedSample.id));
+
+  const ratings = await DB.Profiles.getRatings(freelancers.map((p) => p.id));
+  check('the rating map carries a public success score for matching',
+    !!ratings[freelancers[0].id] && 'success_score' in ratings[freelancers[0].id]);
+
+  // --- client business profile -------------------------------------------
+  await DB.Auth.signIn('apex@client.demo', password);
+  await DB.Profiles.updateMyProfile({
+    company_name: 'Apex Global Logistics',
+    company_industry: 'Logistics',
+    company_size: '201-500',
+    company_website: 'https://example.com/apex',
+    company_description: 'A cross-border logistics operator modernising its regional reporting workflows.'
+  });
+  const clientProfile = await DB.Profiles.getPublicProfile('client-apex');
+  check('a client business profile is public',
+    clientProfile.company_name === 'Apex Global Logistics' &&
+    clientProfile.company_industry === 'Logistics' &&
+    clientProfile.company_size === '201-500');
+  check('rejects an unsafe company website',
+    await refuse(() => DB.Profiles.updateMyProfile({ company_website: 'javascript:alert(1)' })) !== null);
+  check('rejects an unknown company size',
+    await refuse(() => DB.Profiles.updateMyProfile({ company_size: 'huge' })) !== null);
+  check('rejects a too-short company description',
+    await refuse(() => DB.Profiles.updateMyProfile({ company_description: 'short' })) !== null);
+
   // --- worker and client records -----------------------------------------
   // A completed contract must move both public summaries and the private
   // dashboard record; earnings, spend and the other party stay private.

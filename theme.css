@@ -1226,6 +1226,104 @@ body.light-mode #postJobBlockedBanner {
     line-height: 1.2;
 }
 
+.record-level {
+    display: inline-flex;
+    align-items: center;
+    margin-top: 8px !important;
+    padding: 3px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(0, 255, 204, 0.35);
+    color: #00ffcc;
+    font-size: 0.75rem !important;
+    font-weight: 700;
+}
+
+.record-company {
+    margin: 2px 0 0 !important;
+    color: var(--text-main) !important;
+    font-size: 0.9rem !important;
+    font-weight: 700;
+}
+
+.record-company-about {
+    margin: 0 0 14px;
+    color: var(--text-slate);
+    font-size: 0.88rem;
+    line-height: 1.6;
+}
+
+.record-company-link {
+    margin: 0 0 16px;
+    font-size: 0.85rem;
+}
+
+.record-company-link a {
+    color: var(--accent-cyan);
+    font-weight: 700;
+}
+
+.record-portfolio {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.record-portfolio-item {
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 14px;
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.record-portfolio-item strong {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 0.92rem;
+}
+
+.record-portfolio-item p {
+    margin: 0 0 10px;
+    color: var(--text-slate);
+    font-size: 0.82rem;
+    line-height: 1.55;
+}
+
+.record-portfolio-item a {
+    color: var(--accent-cyan);
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.record-portfolio-skills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 10px;
+}
+
+.record-portfolio-skills span {
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 3px 7px;
+    color: var(--text-slate);
+    font-size: 0.7rem;
+}
+
+body.light-mode .record-level {
+    color: #047857;
+    border-color: #047857;
+}
+
+body.light-mode .record-company-link a,
+body.light-mode .record-portfolio-item a {
+    color: #0369a1;
+}
+
+body.light-mode .record-portfolio-item {
+    background: #f8fafc;
+}
+
 .record-section-title {
     margin: 20px 0 10px;
     font-size: 0.95rem;

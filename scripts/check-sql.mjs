@@ -95,6 +95,16 @@ async function as(uid, fn) {
     }
 }
 
+async function asAnon(fn) {
+    await db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false)`);
+    await db.exec('set role anon');
+    try {
+        return await fn();
+    } finally {
+        await db.exec('reset role');
+    }
+}
+
 async function expectError(fn) {
     try {
         await fn();
@@ -145,6 +155,62 @@ const makeContract = async (type, amount) => {
 
 const hourlyContract = await makeContract('hourly', 800);
 const fixedContract = await makeContract('fixed', 5000);
+
+// ---------------------------------------------------- portfolio + company ----
+const sample = await as(freelancer, () => one(
+    `insert into public.portfolio_items (freelancer_id, title, description, project_url, skills)
+     values ($1, 'Sales consolidation workbook', 'A macro workbook that consolidates twelve regional exports into one dashboard.', 'https://example.test/work', array['Excel VBA'])
+     returning *`, [freelancer]));
+check('a freelancer can add a work sample', !!sample?.id && sample.freelancer_id === freelancer);
+check('the public directory counts the work sample',
+    (await one('select portfolio_count from public.public_profiles where id = $1', [freelancer]))?.portfolio_count === 1);
+check('a signed-out visitor can read a work sample',
+    (await asAnon(() => db.query('select id from public.portfolio_items where id = $1', [sample.id]))).rows.length === 1);
+check('another member cannot rewrite a work sample', await as(other, async () => {
+    await db.query(`update public.portfolio_items set title = 'Stolen' where id = $1`, [sample.id]);
+    return (await one('select title from public.portfolio_items where id = $1', [sample.id])).title === 'Sales consolidation workbook';
+}));
+check('another member cannot delete a work sample', await as(other, async () => {
+    await db.query('delete from public.portfolio_items where id = $1', [sample.id]);
+    return (await one('select count(*)::int as n from public.portfolio_items where id = $1', [sample.id])).n === 1;
+}));
+check('a client cannot publish freelance portfolio work',
+    /Only a freelancer/i.test(await expectError(() => as(client, () => db.query(
+        `insert into public.portfolio_items (freelancer_id, title, description)
+         values ($1, 'Client work', 'A client should never own a freelance work sample.')`, [client])))));
+check('a portfolio link must be http(s)', /project_url|check constraint/i.test(await expectError(() => as(freelancer, () => db.query(
+    `insert into public.portfolio_items (freelancer_id, title, description, project_url)
+     values ($1, 'Unsafe link', 'A work sample with a javascript link should be refused.', 'javascript:alert(1)')`, [freelancer])))));
+check('a work sample refuses more than 12 skills', /up to 12 skills/i.test(await expectError(() => as(freelancer, () => db.query(
+    `insert into public.portfolio_items (freelancer_id, title, description, skills)
+     values ($1, 'Too many skills', 'A work sample that lists more skills than the directory allows.',
+             array_fill('Skill'::text, array[13]))`, [freelancer])))));
+check('a work sample refuses a skill longer than 40 characters', /1 to 40 characters/i.test(await expectError(() => as(freelancer, () => db.query(
+    `insert into public.portfolio_items (freelancer_id, title, description, skills)
+     values ($1, 'Long skill', 'A work sample with one skill that is far too long to display.',
+             array[repeat('x', 41)])`, [freelancer])))));
+const workerRecord = (await asAnon(() => one('select public.get_worker_record($1) as record', [freelancer]))).record;
+check('the public worker record includes the work sample',
+    Array.isArray(workerRecord?.portfolio) && workerRecord.portfolio.length === 1);
+check('the public worker record exposes the success fields',
+    workerRecord?.summary && 'success_score' in workerRecord.summary && 'completion_rate' in workerRecord.summary);
+check('the owner can remove a work sample', await as(freelancer, async () => {
+    await db.query('delete from public.portfolio_items where id = $1', [sample.id]);
+    return (await one('select count(*)::int as n from public.portfolio_items where id = $1', [sample.id])).n === 0;
+}));
+
+await as(client, () => db.query(
+    `update public.profiles set company_name = 'Meera Retail', company_industry = 'Retail',
+     company_size = '11-50', company_website = 'https://example.test/meera',
+     company_description = 'A small retail business buying reporting and catalogue work.' where id = $1`, [client]));
+const companyRow = await one('select company_name, company_industry, company_size from public.public_profiles where id = $1', [client]);
+check('a client business profile is visible in the public directory',
+    companyRow?.company_name === 'Meera Retail' && companyRow?.company_industry === 'Retail' && companyRow?.company_size === '11-50');
+check('a signed-out visitor cannot edit a client business profile',
+    !!(await expectError(() => asAnon(() => db.query(
+        `update public.profiles set company_name = 'Hijacked' where id = $1`, [client])))));
+check('an invalid company size is refused', /company_size|check constraint/i.test(await expectError(() => as(client, () => db.query(
+    `update public.profiles set company_size = 'huge' where id = $1`, [client])))));
 
 // ------------------------------------------------------------ 1. outbox ----
 const queued = await one(

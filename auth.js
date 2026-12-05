@@ -8,6 +8,12 @@
 
     let _currentUser = null;
 
+    function esc(value) {
+        return String(value ?? '').replace(/[&<>"']/g, (m) => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[m]));
+    }
+
     // ========================================================================
     // 1. INJECT MODAL DOM AND STYLES
     // ========================================================================
@@ -165,6 +171,58 @@
                 outline: none;
                 border-color: #00ffcc;
                 background: rgba(255, 255, 255, 0.08);
+            }
+
+            .gahonsh-portfolio-list {
+                display: grid;
+                gap: 10px;
+                margin: 4px 0 14px;
+            }
+            .gahonsh-portfolio-item {
+                border: 1px solid rgba(255, 255, 255, 0.1);
+                border-radius: 10px;
+                padding: 12px 14px;
+                background: rgba(255, 255, 255, 0.03);
+            }
+            .gahonsh-portfolio-item strong { display: block; font-size: 0.9rem; margin-bottom: 4px; }
+            .gahonsh-portfolio-item p { margin: 0 0 6px; color: #8a99ad; font-size: 0.8rem; line-height: 1.45; }
+            .gahonsh-portfolio-item a { color: #00ffcc; font-size: 0.8rem; }
+            .gahonsh-portfolio-remove {
+                background: transparent;
+                border: 1px solid rgba(255, 255, 255, 0.15);
+                color: #fca5a5;
+                border-radius: 7px;
+                padding: 5px 9px;
+                font-size: 0.75rem;
+                cursor: pointer;
+                margin-top: 8px;
+            }
+            .gahonsh-portfolio-empty { color: #8a99ad; font-size: 0.82rem; margin: 0 0 12px; }
+            .gahonsh-portfolio-add { display: grid; gap: 8px; }
+            .gahonsh-portfolio-add input,
+            .gahonsh-portfolio-add textarea {
+                width: 100%;
+                box-sizing: border-box;
+                background: rgba(255, 255, 255, 0.04);
+                border: 1px solid rgba(255, 255, 255, 0.12);
+                border-radius: 8px;
+                padding: 9px 10px;
+                color: #fff;
+                font-family: inherit;
+                font-size: 0.84rem;
+            }
+            .gahonsh-portfolio-add textarea { min-height: 66px; resize: vertical; }
+            .gahonsh-portfolio-add button {
+                justify-self: start;
+                background: rgba(0, 255, 204, 0.12);
+                border: 1px solid rgba(0, 255, 204, 0.4);
+                color: #00ffcc;
+                border-radius: 8px;
+                padding: 9px 14px;
+                font-weight: 700;
+                font-size: 0.82rem;
+                cursor: pointer;
+                min-height: 42px;
             }
 
             .gahonsh-submit-btn {
@@ -377,6 +435,53 @@
                             <label>Professional Bio / About</label>
                             <textarea id="editProfileBio" rows="4" placeholder="Describe your experience, technical expertise, and delivered solutions..."></textarea>
                         </div>
+
+                        <div id="clientBusinessFields" style="display:none;">
+                            <div class="gahonsh-input-group">
+                                <label for="editCompanyName">Company name</label>
+                                <input type="text" id="editCompanyName" maxlength="120" placeholder="e.g. Acme Retail Pvt Ltd">
+                            </div>
+                            <div class="gahonsh-input-group">
+                                <label for="editCompanyIndustry">Industry</label>
+                                <input type="text" id="editCompanyIndustry" maxlength="80" placeholder="e.g. Retail, Logistics, Education">
+                            </div>
+                            <div class="gahonsh-input-group">
+                                <label for="editCompanySize">Company size</label>
+                                <select id="editCompanySize">
+                                    <option value="">Prefer not to say</option>
+                                    <option value="1-10">1-10 people</option>
+                                    <option value="11-50">11-50 people</option>
+                                    <option value="51-200">51-200 people</option>
+                                    <option value="201-500">201-500 people</option>
+                                    <option value="500+">500+ people</option>
+                                </select>
+                            </div>
+                            <div class="gahonsh-input-group">
+                                <label for="editCompanyWebsite">Company website</label>
+                                <input type="url" id="editCompanyWebsite" maxlength="500" placeholder="https://your-company.com">
+                            </div>
+                            <div class="gahonsh-input-group">
+                                <label for="editCompanyDescription">What your business does</label>
+                                <textarea id="editCompanyDescription" rows="3" maxlength="1000" placeholder="A short description clients can read on your record."></textarea>
+                            </div>
+                        </div>
+
+                        <div id="portfolioItemsGroup" style="display:none;">
+                            <div class="gahonsh-input-group">
+                                <label>Work samples</label>
+                                <p class="gahonsh-portfolio-empty" id="portfolioItemsHint">Add named projects so clients can see the work behind your skills.</p>
+                                <div class="gahonsh-portfolio-list" id="portfolioItemsList"></div>
+                                <div class="gahonsh-portfolio-add">
+                                    <input type="text" id="portfolioTitle" maxlength="120" placeholder="Project title (3-120 characters)" aria-label="Portfolio project title">
+                                    <textarea id="portfolioDescription" maxlength="1000" placeholder="What you built and what changed for the client (20-1000 characters)" aria-label="Portfolio project description"></textarea>
+                                    <input type="url" id="portfolioProjectUrl" maxlength="500" placeholder="Project link (optional, https://...)" aria-label="Portfolio project link">
+                                    <input type="url" id="portfolioImageUrl" maxlength="500" placeholder="Preview image link (optional, https://...)" aria-label="Portfolio preview image link">
+                                    <input type="text" id="portfolioSkills" maxlength="300" placeholder="Skills shown, comma-separated" aria-label="Portfolio skills">
+                                    <button type="button" id="btnAddPortfolioItem">Add work sample</button>
+                                </div>
+                            </div>
+                        </div>
+
                         <div class="gahonsh-input-group" style="display: flex; align-items: flex-start; gap: 10px;">
                             <input type="checkbox" id="editProfileEmailNotifications" checked style="margin-top: 4px; width: 18px; height: 18px; flex: 0 0 auto;">
                             <label for="editProfileEmailNotifications" style="margin: 0; font-size: 0.86rem; line-height: 1.45;">
@@ -726,6 +831,25 @@
                     btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...';
 
                     const updates = { title, location, hourly_rate: rate, skills, bio };
+                    const profile = window.GahonshAuthUI.getCurrentUser()?.profile || _currentUser?.profile || {};
+                    const role = profile.role;
+                    if (role === 'client') {
+                        const companyValues = {
+                            company_name: document.getElementById('editCompanyName')?.value.trim() || '',
+                            company_industry: document.getElementById('editCompanyIndustry')?.value.trim() || '',
+                            company_size: document.getElementById('editCompanySize')?.value || '',
+                            company_website: document.getElementById('editCompanyWebsite')?.value.trim() || '',
+                            company_description: document.getElementById('editCompanyDescription')?.value.trim() || ''
+                        };
+                        // Send the block when the project knows the columns (so
+                        // clearing works) or when the client actually typed a
+                        // value. A project without the migration must still save
+                        // the rest of the profile.
+                        if (Object.prototype.hasOwnProperty.call(profile, 'company_name')
+                            || Object.values(companyValues).some(Boolean)) {
+                            Object.assign(updates, companyValues);
+                        }
+                    }
                     // Only send the preference when it changed: a project that
                     // has not run the email migration must still save the rest
                     // of the profile, and an unchanged flag is not news.
@@ -1014,6 +1138,17 @@
                         emailToggle.checked = profile.email_notifications !== false;
                         emailToggle.dataset.initial = String(emailToggle.checked);
                     }
+                    const companyValues = {
+                        editCompanyName: profile.company_name || '',
+                        editCompanyIndustry: profile.company_industry || '',
+                        editCompanySize: profile.company_size || '',
+                        editCompanyWebsite: profile.company_website || '',
+                        editCompanyDescription: profile.company_description || ''
+                    };
+                    Object.entries(companyValues).forEach(([id, value]) => {
+                        const field = document.getElementById(id);
+                        if (field) field.value = value;
+                    });
                 }
             }
         } catch (err) {
@@ -1022,15 +1157,112 @@
 
         await renderVerificationState(profile);
 
-        // Resume upload is a freelancer-only capability; clients never see it.
+        // Resume upload and portfolio samples are freelancer-only capabilities.
         const role = (profile && profile.role) || _currentUser?.profile?.role;
         const resumeGroup = document.getElementById('resumeFieldGroup');
         if (resumeGroup) resumeGroup.style.display = role === 'freelancer' ? 'block' : 'none';
+        const clientFields = document.getElementById('clientBusinessFields');
+        if (clientFields) clientFields.style.display = role === 'client' ? 'block' : 'none';
+        const portfolioGroup = document.getElementById('portfolioItemsGroup');
+        if (portfolioGroup) portfolioGroup.style.display = role === 'freelancer' ? 'block' : 'none';
         if (role === 'freelancer') {
             renderResumeState(profile || _currentUser?.profile || null);
+            wirePortfolioControls();
+            loadPortfolioItems();
         }
 
         backdrop.classList.add('active');
+    }
+
+    function wirePortfolioControls() {
+        const addButton = document.getElementById('btnAddPortfolioItem');
+        if (addButton) addButton.onclick = addPortfolioItem;
+        const list = document.getElementById('portfolioItemsList');
+        if (list) {
+            list.onclick = async (event) => {
+                const button = event.target.closest && event.target.closest('[data-remove-portfolio]');
+                if (!button) return;
+                if (!window.confirm('Remove this work sample from your portfolio?')) return;
+                button.disabled = true;
+                try {
+                    await window.GahonshDB.Portfolio.remove(button.dataset.removePortfolio);
+                    showToast('Work sample removed.');
+                    await loadPortfolioItems();
+                } catch (err) {
+                    showToast('❌ ' + ((err && err.message) || 'Could not remove the work sample.'));
+                    button.disabled = false;
+                }
+            };
+        }
+    }
+
+    function renderPortfolioItems(items) {
+        const list = document.getElementById('portfolioItemsList');
+        const hint = document.getElementById('portfolioItemsHint');
+        if (!list) return;
+        if (!items.length) {
+            if (hint) hint.textContent = 'No work samples yet. Add a named project below.';
+            list.innerHTML = '';
+            return;
+        }
+        if (hint) hint.textContent = 'Shown on your Work Passport. A client can open each project from your record.';
+        list.innerHTML = items.map((item) => {
+            const link = /^https?:\/\/[^\s]+$/i.test(String(item.project_url || ''))
+                ? `<a href="${esc(item.project_url)}" target="_blank" rel="noopener noreferrer">Open project</a>`
+                : '';
+            return `<div class="gahonsh-portfolio-item">
+                <strong>${esc(item.title)}</strong>
+                <p>${esc(item.description)}</p>
+                ${link}
+                <button type="button" class="gahonsh-portfolio-remove" data-remove-portfolio="${esc(item.id)}">Remove</button>
+            </div>`;
+        }).join('');
+    }
+
+    async function loadPortfolioItems() {
+        const list = document.getElementById('portfolioItemsList');
+        const hint = document.getElementById('portfolioItemsHint');
+        if (!list || !window.GahonshDB?.Portfolio?.listMine) return;
+        if (hint) hint.textContent = 'Loading your work samples...';
+        try {
+            renderPortfolioItems(await window.GahonshDB.Portfolio.listMine());
+        } catch (err) {
+            const message = String((err && err.message) || err);
+            if (hint) {
+                hint.textContent = /could not find the table|schema cache|does not exist|PGRST205/i.test(message)
+                    ? 'Work samples are not set up on this site yet. The owner needs to apply the database migration.'
+                    : 'Could not load your work samples: ' + message;
+            }
+        }
+    }
+
+    async function addPortfolioItem() {
+        const button = document.getElementById('btnAddPortfolioItem');
+        const title = document.getElementById('portfolioTitle')?.value.trim() || '';
+        const description = document.getElementById('portfolioDescription')?.value.trim() || '';
+        const projectUrl = document.getElementById('portfolioProjectUrl')?.value.trim() || '';
+        const imageUrl = document.getElementById('portfolioImageUrl')?.value.trim() || '';
+        const skills = (document.getElementById('portfolioSkills')?.value || '')
+            .split(',').map((s) => s.trim()).filter(Boolean);
+        if (button) button.disabled = true;
+        try {
+            if (!window.GahonshDB?.Portfolio?.add) throw new Error('Marketplace service is unavailable.');
+            await window.GahonshDB.Portfolio.add({
+                title,
+                description,
+                project_url: projectUrl || null,
+                image_url: imageUrl || null,
+                skills
+            });
+            ['portfolioTitle', 'portfolioDescription', 'portfolioProjectUrl', 'portfolioImageUrl', 'portfolioSkills']
+                .forEach((id) => { const field = document.getElementById(id); if (field) field.value = ''; });
+            showToast('Work sample added to your passport.');
+            await loadPortfolioItems();
+        } catch (err) {
+            showToast('❌ ' + ((err && err.message) || 'Could not add the work sample.'));
+        } finally {
+            if (button) button.disabled = false;
+        }
     }
 
     async function refreshUserState() {

@@ -164,6 +164,19 @@ async function loadJobDetails() {
     document.getElementById('clientName').innerText = clientName;
     document.getElementById('clientAvatarLetter').innerText = clientName.charAt(0).toUpperCase();
     document.getElementById('clientLocation').innerText = currentJob.client?.location || 'Remote / Worldwide';
+    const companyRow = document.getElementById('clientCompanyRow');
+    const companyLine = document.getElementById('clientCompanyLine');
+    const companyName = currentJob.client?.company_name || '';
+    const companyMeta = [currentJob.client?.company_industry, currentJob.client?.company_size].filter(Boolean).join(' · ');
+    if (companyRow && companyLine && (companyName || companyMeta)) {
+        companyLine.textContent = companyName || companyMeta;
+        if (companyName && companyMeta) companyLine.textContent = companyName + ' · ' + companyMeta;
+        companyRow.style.display = 'flex';
+    }
+    const matchLink = document.getElementById('matchTalentLink');
+    if (matchLink && currentJob.id) {
+        matchLink.href = 'find-talent.html?job=' + encodeURIComponent(currentJob.id);
+    }
     document.getElementById('clientVerifiedTag').innerHTML = currentJob.client?.is_verified
         ? '<i class="fa-solid fa-shield-check"></i> Identity Verified'
         : '<i class="fa-regular fa-circle-question"></i> Account Holder';

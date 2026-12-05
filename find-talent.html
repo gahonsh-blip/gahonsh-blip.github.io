@@ -234,6 +234,64 @@
         .availability-pill.is-busy { color: #fbbf24; border-color: rgba(251, 191, 36, 0.5); }
         .availability-pill.is-unavailable { color: var(--text-slate); }
 
+        .talent-new {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            margin-left: 6px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            border: 1px solid rgba(0, 255, 204, 0.4);
+            color: #00ffcc;
+            font-size: 0.68rem;
+            font-weight: 700;
+            vertical-align: middle;
+        }
+
+        .talent-match {
+            margin: 0 0 12px;
+            padding: 10px 12px;
+            border: 1px solid rgba(0, 255, 204, 0.3);
+            border-radius: 10px;
+            background: rgba(0, 255, 204, 0.05);
+            color: var(--text-slate);
+            font-size: 0.8rem;
+            line-height: 1.5;
+        }
+        .talent-match strong { color: #00ffcc; }
+        .talent-match-reasons { display: block; margin-top: 3px; font-size: 0.74rem; }
+
+        .match-context {
+            max-width: 780px;
+            margin: 16px auto 0;
+            padding: 12px 16px;
+            border: 1px solid rgba(0, 255, 204, 0.3);
+            border-radius: 10px;
+            background: rgba(0, 255, 204, 0.06);
+            color: var(--text-slate);
+            font-size: 0.86rem;
+            line-height: 1.5;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .match-context strong { color: var(--text-main); }
+        .match-context a { color: var(--accent-cyan); font-weight: 700; }
+
+        body.light-mode .talent-new,
+        body.light-mode .talent-match strong,
+        body.light-mode .match-context a {
+            color: #047857;
+        }
+        body.light-mode .talent-new { border-color: #047857; }
+        body.light-mode .talent-match,
+        body.light-mode .match-context {
+            background: #ecfdf5;
+            border-color: #a7f3d0;
+        }
+        body.light-mode .match-context strong { color: #0f172a; }
+
         .btn-save-talent,
         .btn-invite-talent {
             display: inline-flex;
@@ -574,7 +632,7 @@
             .btn-resume, .btn-hire-talent { min-height: 48px; }
         }
     </style>
-<link rel="stylesheet" href="theme.css?v=9">
+<link rel="stylesheet" href="theme.css?v=10">
 </head>
 <body>
 
@@ -651,6 +709,7 @@
                 <span>Sort</span>
                 <select id="talentSortFilter" aria-label="Sort freelancers">
                     <option value="newest">Newest</option>
+                    <option value="match">Best match</option>
                     <option value="rate_low">Rate: low to high</option>
                     <option value="rate_high">Rate: high to low</option>
                 </select>
@@ -663,7 +722,12 @@
                 <input type="checkbox" id="talentSavedFilter">
                 <span>Saved only (<span id="savedTalentCount">0</span>)</span>
             </label>
+            <label class="talent-filter talent-filter-check">
+                <input type="checkbox" id="talentNewFilter">
+                <span>New talent only</span>
+            </label>
         </div>
+        <div class="match-context" id="matchContext" style="display:none;"></div>
     </section>
 
     <main class="talent-container">
@@ -891,10 +955,10 @@
     <script src="script.js?v=1"></script>
     <script src="theme.js?v=1"></script>
     <script src="supabase-config.js?v=8"></script>
-    <script src="marketplace-local.js?v=14"></script>
-    <script src="supabase-client.js?v=19"></script>
-    <script src="auth.js?v=2"></script>
-    <script src="records.js?v=6"></script>
+    <script src="marketplace-local.js?v=15"></script>
+    <script src="supabase-client.js?v=20"></script>
+    <script src="auth.js?v=3"></script>
+    <script src="records.js?v=7"></script>
 
     <script>
         const DEMO_TALENT = [
@@ -936,13 +1000,64 @@
             }[m]));
         }
 
+        function matchTalent(talent, job, rating) {
+            const required = (job.required_skills || []).map((s) => String(s || '').trim().toLowerCase()).filter(Boolean);
+            const skills = (talent.skills || []).map((s) => String(s || '').trim().toLowerCase()).filter(Boolean);
+            const matched = required.filter((needle) => skills.some((skill) => skill.includes(needle) || needle.includes(skill)));
+            const reasons = [];
+            let score = required.length ? Math.round(50 * matched.length / required.length) : 25;
+            if (matched.length) reasons.push(matched.length + ' of ' + required.length + ' required skills');
+            if (talent.is_verified) { score += 10; reasons.push('Verified profile'); }
+            if ((talent.availability || 'available') === 'available') { score += 10; reasons.push('Available now'); }
+            else if ((talent.availability || 'available') === 'busy') score += 4;
+            const reviews = Number(rating?.review_count) || 0;
+            if (reviews > 0) {
+                score += Math.round((Number(rating.avg_rating) || 0) / 5 * 20);
+                reasons.push(Number(rating.avg_rating).toFixed(1) + ' / 5 from ' + reviews + ' reviews');
+            }
+            const completed = Number(rating?.completed_contracts) || 0;
+            if (completed > 0) {
+                score += Math.min(10, completed);
+                reasons.push(completed + ' completed contract' + (completed === 1 ? '' : 's'));
+            }
+            score = Math.max(0, Math.min(100, score));
+            const label = score >= 75 ? 'Best match' : score >= 50 ? 'Good match' : 'Possible match';
+            return { score, label, reasons, matched };
+        }
+
         async function loadTalent() {
             const grid = document.getElementById('talentGrid');
             const searchVal = document.getElementById('talentSearchInput').value.trim().toLowerCase();
             const availabilityVal = document.getElementById('talentAvailabilityFilter').value;
-            const sortVal = document.getElementById('talentSortFilter').value;
+            const sortEl = document.getElementById('talentSortFilter');
+            let sortVal = sortEl.value;
             const verifiedOnly = document.getElementById('talentVerifiedFilter').checked;
             const savedOnly = document.getElementById('talentSavedFilter').checked;
+            const newOnly = document.getElementById('talentNewFilter')?.checked || false;
+            const jobParam = new URLSearchParams(window.location.search).get('job');
+            let matchJob = null;
+            if (jobParam && window.isMarketplaceReady()) {
+                try {
+                    matchJob = await window.GahonshDB.Jobs.getJobById(jobParam);
+                } catch (err) {
+                    matchJob = null;
+                }
+            }
+            const matchContext = document.getElementById('matchContext');
+            if (matchContext) {
+                if (matchJob) {
+                    matchContext.style.display = 'flex';
+                    if (sortVal === 'newest') {
+                        sortVal = 'match';
+                        sortEl.value = 'match';
+                    }
+                    matchContext.innerHTML = `<span>Matching talent for <strong>${escapeHtml(matchJob.title || 'this project')}</strong>. The score uses the required skills, verification, availability, rating and completed work on this page.</span>
+                        <a href="job-details.html?id=${encodeURIComponent(matchJob.id)}">View project</a>`;
+                } else {
+                    matchContext.style.display = 'none';
+                    matchContext.innerHTML = '';
+                }
+            }
 
             // The shortlist belongs to the signed-in client; a visitor simply
             // sees no saved state instead of an error.
@@ -984,8 +1099,30 @@
                 });
             }
 
+            let ratings = {};
+            if (window.isMarketplaceReady() && talentList.length) {
+                try {
+                    ratings = await window.GahonshDB.Profiles.getRatings(talentList.map((t) => t.id));
+                } catch (err) {
+                    ratings = {};
+                }
+            }
+            talentList = (talentList || []).map((talent) => {
+                const rating = ratings[talent.id] || null;
+                const isNew = !rating || (Number(rating.completed_contracts) === 0 && Number(rating.review_count) === 0);
+                return Object.assign({}, talent, {
+                    _rating: rating,
+                    _isNew: isNew,
+                    _match: matchJob ? matchTalent(talent, matchJob, rating) : null
+                });
+            });
+
+            if (newOnly) talentList = talentList.filter((t) => t._isNew);
             if (savedOnly) {
                 talentList = (talentList || []).filter((t) => savedIds.includes(t.id));
+            }
+            if (sortVal === 'match') {
+                talentList = talentList.slice().sort((a, b) => (b._match?.score || 0) - (a._match?.score || 0));
             }
 
             if (!talentList || talentList.length === 0) {
@@ -1008,6 +1145,10 @@
                 const initials = (t.full_name || 'F').trim().split(/\s+/).map(n => n[0]).join('').toUpperCase();
                 const skillsHtml = (t.skills || []).map(s => `<span class="talent-skill">${escapeHtml(s)}</span>`).join('');
                 const verifiedBadge = t.is_verified ? ' <i class="fa-solid fa-circle-check" title="Verified" style="color:var(--accent-cyan); font-size:0.9rem;"></i>' : '';
+                const newBadge = t._isNew ? '<span class="talent-new">New Talent</span>' : '';
+                const matchBlock = t._match
+                    ? `<div class="talent-match"><strong>${escapeHtml(t._match.label)} · ${t._match.score} / 100</strong><span class="talent-match-reasons">${escapeHtml(t._match.reasons.join(' · ') || 'No required skills listed')}</span></div>`
+                    : '';
                 const rate = Number(t.hourly_rate) > 0 ? '$' + Number(t.hourly_rate) + '/hr' : 'Rate on request';
                 const hasResume = !!(t.has_resume || t.resume_name);
                 const resumeBtn = hasResume
@@ -1036,18 +1177,19 @@
                         <div class="talent-card-header">
                             <div class="talent-avatar">${initials}</div>
                             <div>
-                                <div class="talent-name">${name}${verifiedBadge}</div>
+                                <div class="talent-name">${name}${verifiedBadge}${newBadge}</div>
                                 <div class="talent-title">${escapeHtml(t.title || 'Freelance Specialist')}</div>
                                 ${availabilityPill}
                                 <span class="mt-rating" data-rating-uid="${escapeHtml(t.id)}"></span>
                             </div>
                             <div class="talent-rate-badge">${escapeHtml(rate)}</div>
                         </div>
+                        ${matchBlock}
                         <p class="talent-bio">${escapeHtml(t.bio || 'Available for new projects. Ask for details and recent work samples.')}</p>
                         <div class="talent-skills">${skillsHtml}</div>
                         <div class="talent-actions">
                             <button type="button" class="btn-record" data-record-worker="${escapeHtml(t.id)}" data-record-name="${name}">
-                                <i class="fa-solid fa-clipboard-list"></i> Record
+                                <i class="fa-solid fa-clipboard-list"></i> Passport${Number(t.portfolio_count) > 0 ? ' · ' + Number(t.portfolio_count) : ''}
                             </button>
                             <button type="button" class="btn-save-talent${isSaved ? ' is-saved' : ''}" data-save-talent="${escapeHtml(t.id)}" aria-pressed="${isSaved ? 'true' : 'false'}">
                                 <i class="fa-${isSaved ? 'solid' : 'regular'} fa-bookmark"></i> ${isSaved ? 'Saved' : 'Save'}
@@ -1071,7 +1213,7 @@
             if (e.key === 'Enter') loadTalent();
         };
 
-        ['talentAvailabilityFilter', 'talentSortFilter', 'talentVerifiedFilter', 'talentSavedFilter'].forEach((id) => {
+        ['talentAvailabilityFilter', 'talentSortFilter', 'talentVerifiedFilter', 'talentSavedFilter', 'talentNewFilter'].forEach((id) => {
             const el = document.getElementById(id);
             if (el) el.addEventListener('change', loadTalent);
         });

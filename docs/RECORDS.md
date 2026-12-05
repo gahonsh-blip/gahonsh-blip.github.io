@@ -6,13 +6,19 @@ it does not upload record files.
 
 ## What is shown
 
-| Viewer | Worker record | Client record |
+| Viewer | Worker record (Work Passport) | Client record |
 | --- | --- | --- |
-| Anyone | Name, role, verified badge, completed jobs, active jobs, clients served, rating, recent completed project titles and dates | Name, projects posted, hires, completed projects, open projects |
+| Anyone | Name, role, verified badge, computed level, success score, completed jobs, active jobs, clients served, rating, named work samples, recent completed project titles and dates | Name, company name/industry/size/website/description, projects posted, hires, completed projects, open projects |
 | Signed-in owner | The same public summary plus private total earnings and per-project amounts | The same public summary plus private total spend and contract amounts |
 
 Public records never include earnings, budgets, spend, client identities, or
-freelancer names on the client side.
+freelancer names on the client side. The success score is 60% completion rate
+plus 40% rating and stays `NULL` for a member with no finished work and no
+reviews.
+
+Work samples come from `portfolio_items`. Only the owning freelancer may add or
+remove one; anyone may read it. A client business profile is public through
+`public_profiles`, but email and phone stay private.
 
 ## Database setup
 
@@ -32,8 +38,11 @@ The migration creates or replaces:
 - `public.complete_contract(uuid)`
 
 It assumes the base marketplace schema (including `worker_ratings`) is already
-applied. After applying it, refresh the site. Until then, the Record button and
-the portal Records tab show a setup message instead of failing silently.
+applied. The portfolio and client-business additions ship in
+`supabase/migrations/20261216000000_add_portfolio_and_client_business_profile.sql`.
+After applying it, refresh the site. Until then, the Record button, the
+portfolio block and the portal Records tab show a setup message instead of
+failing silently.
 
 ## Local export
 

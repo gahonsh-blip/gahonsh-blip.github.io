@@ -332,6 +332,20 @@ if (/form\.style\.display\s*=\s*link\s*\|\|/.test(messagesPage)) {
     fail('messages.html', 'composer is shown without a conversation; show it only for a loaded, empty thread');
 }
 
+// 16. A job-scoped talent search must sort by the match score only when the
+//     control says Best match. Treating `newest` as match too meant choosing
+//     Newest left the list in match order.
+const talentPage = read('find-talent.html');
+if (!/if \(sortVal === 'match'\)/.test(talentPage)) {
+    fail('find-talent.html', 'the match sort must run only for the Best match option');
+}
+if (/sortVal === 'newest' \|\| sortVal === 'match'/.test(talentPage)) {
+    fail('find-talent.html', 'Newest must not fall through to the match sort');
+}
+if (!/sortEl\.value = 'match'/.test(talentPage)) {
+    fail('find-talent.html', 'a job-scoped search should default the sort control to Best match');
+}
+
 if (failures.length) {
     console.error(`content check failed (${failures.length}):`);
     for (const f of failures) console.error('  - ' + f);

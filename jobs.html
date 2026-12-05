@@ -650,7 +650,7 @@
             .job-alerts-save input { max-width: none; }
         }
     </style>
-<link rel="stylesheet" href="theme.css?v=9">
+<link rel="stylesheet" href="theme.css?v=10">
 </head>
 <body>
 
@@ -894,9 +894,9 @@
     <script src="script.js?v=1"></script>
     <script src="theme.js?v=1"></script>
     <script src="supabase-config.js?v=8"></script>
-    <script src="marketplace-local.js?v=14"></script>
-    <script src="supabase-client.js?v=19"></script>
-    <script src="auth.js?v=2"></script>
+    <script src="marketplace-local.js?v=15"></script>
+    <script src="supabase-client.js?v=20"></script>
+    <script src="auth.js?v=3"></script>
 
     <script>
         // Sample fallback jobs shown when Supabase database is awaiting initial project connection
@@ -1044,6 +1044,9 @@
 
                 const clientName = escapeHtml(job.client?.full_name || 'Verified Client');
                 const clientLocation = escapeHtml(job.client?.location || 'Remote');
+                const clientIndustry = job.client?.company_industry
+                    ? ' · ' + escapeHtml(job.client.company_industry)
+                    : '';
                 const skillsHtml = (job.required_skills || []).map(s => `<span class="skill-tag">${escapeHtml(s)}</span>`).join('');
                 const jobId = encodeURIComponent(job.id);
 
@@ -1069,7 +1072,7 @@
                         <div class="job-card-footer">
                             <div class="client-info-snippet">
                                 <i class="fa-solid fa-shield-check" style="color:var(--accent-cyan);"></i>
-                                <strong>${clientName}</strong> • ${clientLocation}
+                                <strong>${clientName}</strong> • ${clientLocation}${clientIndustry}
                             </div>
                             <div class="job-card-actions">
                                 <button type="button" class="btn-save-job${savedIds.includes(job.id) ? ' is-saved' : ''}" data-save-job="${escapeHtml(job.id)}" aria-pressed="${savedIds.includes(job.id) ? 'true' : 'false'}">
