@@ -205,12 +205,14 @@ proof; it does not move money.
 - **Cancelling the provider order after a failure.** A failed checkout frees
   the local reservation so the client can retry, but the platform does not call
   the provider to cancel the old order. A late capture can still arrive. The
-  webhook marks the captured order paid, not the retry, so the two payments
-  must be reconciled. Do **not** refund the duplicate from the contract-level
-  dashboard: a refund event names the contract, not the payment, so it can mark
-  the original escrow refunded. Use the Razorpay dashboard or provider support,
-  then record the outcome by hand. `npm run check:sql` pins the record-keeping
-  half.
+  webhook marks the captured order paid, not the retry, but the reservation
+  table is not a full ledger of both captures: use the provider dashboard's
+  payment ids to identify them. Do **not** refund the duplicate from the
+  contract-level dashboard. A refund event names the contract, not the payment,
+  so it can mark the original escrow refunded; the webhook refuses that only
+  when the refund carries the other payment id. Use the Razorpay dashboard or
+  provider support, then record the outcome by hand. `npm run check:sql` pins
+  the record-keeping half.
 
 ## 8. Troubleshooting
 

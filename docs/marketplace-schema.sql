@@ -3814,6 +3814,7 @@ DECLARE
     v_payment_id TEXT;
     v_refund_payment_id TEXT;
     v_funding_payment_id TEXT;
+    v_payout_was_paid BOOLEAN;
     v_currency TEXT;
     v_amount_text TEXT;
     v_contract_id UUID;
@@ -4139,12 +4140,16 @@ BEGIN
             );
         END IF;
     ELSIF v_kind = 'payout_failed' THEN
+        -- v_contract is the row before this update; remember whether the
+        -- payout was already confirmed so the notice does not ask for a
+        -- second transfer.
+        v_payout_was_paid := (v_contract.payout_state = 'paid');
         UPDATE public.contracts
            SET payout_state = CASE WHEN payout_state = 'paid' THEN 'paid' ELSE 'failed' END,
                updated_at = TIMEZONE('utc', NOW())
          WHERE id = v_contract_id AND escrow_state IN ('funded', 'released');
         IF FOUND THEN
-            IF v_contract.payout_state = 'paid' THEN
+            IF v_payout_was_paid THEN
                 PERFORM public.notify_user(
                     v_contract.client_id, 'payment', 'Transfer failed after payout',
                     'A transfer failed after the payout was already confirmed. Do not send a second transfer; reconcile it with the provider.',
