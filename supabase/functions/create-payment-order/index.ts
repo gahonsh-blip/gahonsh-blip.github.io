@@ -86,6 +86,27 @@ Deno.serve(async (request: Request) => {
         return json({ error: 'This contract already has an escrow record.' }, 409);
     }
 
+    // A second order while the first checkout is still open lets the client pay
+    // twice: the webhook funds from the first capture and ignores the second.
+    // Order rows are recorded in payment_events, which only this function and
+    // the webhook write, so the guard needs no extra table.
+    const since = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+    const { data: inFlight, error: inFlightError } = await admin
+        .from('payment_events')
+        .select('event_id')
+        .eq('provider', 'razorpay-order')
+        .eq('event_type', 'order.created')
+        .gte('received_at', since)
+        .filter('payload->>contract_id', 'eq', contractId)
+        .limit(1)
+        .maybeSingle();
+    if (inFlightError) {
+        return json({ error: 'The payment state could not be read.' }, 500);
+    }
+    if (inFlight) {
+        return json({ error: 'A payment for this contract is already in progress. Finish it or wait 30 minutes.' }, 409);
+    }
+
     let orderBody;
     try {
         orderBody = buildOrderBody({ amount: contract.agreed_amount, contractId });
@@ -106,6 +127,23 @@ Deno.serve(async (request: Request) => {
         // 502 tells the page the provider failed; the raw provider error stays
         // out of the browser because it can name the key or the account.
         return json({ error: 'The payment provider refused the order.' }, 502);
+    }
+
+    // Best effort: the order exists at the provider, so a failed insert must not
+    // turn a usable checkout into an error. It only weakens the double-pay guard.
+    const { error: recordError } = await admin.from('payment_events').insert({
+        provider: 'razorpay-order',
+        event_id: order.id,
+        event_type: 'order.created',
+        payload: {
+            contract_id: contractId,
+            order_id: order.id,
+            amount: order.amount,
+            currency: order.currency
+        }
+    });
+    if (recordError) {
+        console.error('Could not record the payment order', recordError.message);
     }
 
     return json(publicOrder(order, keyId));
