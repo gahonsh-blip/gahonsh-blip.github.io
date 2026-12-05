@@ -4,7 +4,7 @@
 // verifies the signature, then calls record_payment_event(), which is
 // service-role only and idempotent on (provider, event_id). A provider adapter
 // (Razorpay Route, Cashfree Easy Split, …) is what maps its own payload shape
-// onto this contract; see docs/PAYMENTS.md.
+// onto this contract; see docs/PAYMENTS-DECISION.md and docs/PAYMENTS-GO-LIVE.md.
 //
 // Deploy:  supabase functions deploy payment-webhook --no-verify-jwt
 // Secrets: supabase secrets set PAYMENT_WEBHOOK_SECRET=<provider signing secret>

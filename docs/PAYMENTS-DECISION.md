@@ -7,6 +7,12 @@ checkout, no escrow, no payout and no provider account. The decision below —
 who collects, in which currency, who carries the loss — is still the owner's,
 and nothing may be advertised as payment collection before it is made.
 
+Re-verified 2026-12-05: the ledger, RLS, server-side 2% fee, HMAC webhook and
+`(provider, event_id)` idempotency all pass `npm run check:sql`,
+`npm run test:payments` and `npm run test:content`; a signed-out probe gets
+`401` on every payment object. The ordered procedure to connect a provider is
+[PAYMENTS-GO-LIVE.md](PAYMENTS-GO-LIVE.md).
+
 Built on 2026-12-02: `payment_transactions`, `payment_events`,
 `platform_fee()`, `record_payment()` (owner only), `record_payment_event()`
 (service-role only) and `supabase/functions/payment-webhook` with HMAC
