@@ -524,7 +524,7 @@
     <script src="script.js?v=1"></script>
     <script src="theme.js?v=1"></script>
     <script src="supabase-config.js?v=8"></script>
-    <script src="marketplace-local.js?v=15"></script>
+    <script src="marketplace-local.js?v=16"></script>
     <script src="supabase-client.js?v=20"></script>
     <script src="auth.js?v=3"></script>
 
@@ -757,10 +757,16 @@
                 if (!pkg) return;
 
                 document.getElementById('jobTitle').value = pkg.title || '';
+                // A package can carry a category this form does not list.
+                // Keeping the first option would publish the brief under
+                // "Excel Automation" whatever the package was, and the feed
+                // filter and the saved-search alert both match on category.
+                let categoryMatched = true;
                 const categorySelect = document.getElementById('jobCategory');
                 if (categorySelect && pkg.category) {
                     const match = Array.from(categorySelect.options).find((o) => o.value === pkg.category);
                     if (match) categorySelect.value = pkg.category;
+                    else { categorySelect.value = ''; categoryMatched = false; }
                 }
                 const budget = document.getElementById('budgetMin');
                 if (budget) budget.value = Math.round(Number(pkg.price) || 0);
@@ -769,7 +775,10 @@
 
                 const banner = document.getElementById('catalogPrefillBanner');
                 if (banner) {
-                    banner.textContent = `Prefilled from the catalog package "${pkg.title}". Review the scope, then publish.`;
+                    banner.textContent = `Prefilled from the catalog package "${pkg.title}". `
+                        + (categoryMatched
+                            ? 'Review the scope, then publish.'
+                            : `The package category "${pkg.category}" is not a job category — choose one for the brief before publishing.`);
                     banner.style.display = 'block';
                 }
             } catch (err) {

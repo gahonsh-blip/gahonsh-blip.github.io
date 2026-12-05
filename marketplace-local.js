@@ -345,7 +345,7 @@
                 freelancer_id: 'talent-2',
                 title: 'Five-Page Business Website Build',
                 description: 'A responsive five-page marketing site with a contact form, basic SEO metadata and deployment to your host of choice.',
-                category: 'Web Development',
+                category: 'Web Engineering',
                 tier: 'premium',
                 price: 850,
                 delivery_days: 14,
