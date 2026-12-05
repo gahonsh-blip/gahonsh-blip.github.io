@@ -652,6 +652,7 @@
         let currentUser = null;
         let currentTab = 'primary'; // 'primary', 'contracts' or 'records'
         let escrowCheckoutEnabled = false;
+        let escrowPaymentMode = 'unknown';
         let myRecord = null;
 
         function escapeHtml(value) {
@@ -762,8 +763,11 @@
                 renderNextStep(role);
                 refreshNotificationBadge();
 
-                if (window.isMarketplaceReady() && window.GahonshDB?.Payments?.checkoutAvailable) {
-                    escrowCheckoutEnabled = await window.GahonshDB.Payments.checkoutAvailable().catch(() => false);
+                if (window.isMarketplaceReady() && window.GahonshDB?.Payments?.checkoutStatus) {
+                    const checkout = await window.GahonshDB.Payments.checkoutStatus()
+                        .catch(() => ({ enabled: false, mode: 'unknown' }));
+                    escrowCheckoutEnabled = !!checkout.enabled;
+                    escrowPaymentMode = checkout.mode === 'live' ? 'live' : checkout.mode === 'test' ? 'test' : 'unknown';
                 }
 
                 await withPortalTimeout(loadUserActivity(role));
@@ -1169,8 +1173,11 @@
                     : '';
                 const canFund = isClient && c.status === 'active'
                     && (c.escrow_state || 'none') === 'none' && escrowCheckoutEnabled;
+                const testBadge = escrowPaymentMode === 'test'
+                    ? `<span style="display:inline-block;margin-right:8px;padding:3px 8px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:.68rem;font-weight:700;letter-spacing:.04em;">TEST MODE</span>`
+                    : '';
                 const fundBtn = canFund
-                    ? `<button type="button" class="btn-outline" data-fund-escrow="${escapeHtml(c.id)}"><i class="fa-solid fa-lock"></i> Fund escrow</button>`
+                    ? `${testBadge}<button type="button" class="btn-outline" data-fund-escrow="${escapeHtml(c.id)}"><i class="fa-solid fa-lock"></i> Fund escrow</button>`
                     : '';
                 // Both parties can stop an engagement or put it under review;
                 // the RPCs enforce the same rule. Neither action moves money.
@@ -1971,7 +1978,26 @@
                 fundBtn.disabled = true;
                 try {
                     if (!window.isMarketplaceReady()) throw new Error('Marketplace service is unavailable.');
-                    await window.GahonshDB.Payments.startCheckout(fundBtn.dataset.fundEscrow);
+                    const result = await window.GahonshDB.Payments.startCheckout(fundBtn.dataset.fundEscrow);
+                    if (result?.paid) {
+                        window.GahonshAuthUI.showToast('Payment received. Confirming with the provider…');
+                        const funded = await window.GahonshDB.Payments
+                            .waitForEscrow(fundBtn.dataset.fundEscrow)
+                            .catch(() => false);
+                        if (funded) {
+                            window.GahonshAuthUI.showToast('Escrow funded. The project can start.');
+                            await loadContracts();
+                        } else {
+                            window.GahonshAuthUI.showToast('Payment received. Confirmation is still pending; refresh in a minute.');
+                            fundBtn.disabled = false;
+                        }
+                    } else if (result?.failed) {
+                        window.GahonshAuthUI.showToast('Payment failed: ' + (result.error || 'the provider did not complete it.'));
+                        fundBtn.disabled = false;
+                    } else {
+                        window.GahonshAuthUI.showToast('Checkout closed. No payment was taken.');
+                        fundBtn.disabled = false;
+                    }
                 } catch (err) {
                     window.GahonshAuthUI.showToast(err.message || 'The checkout could not be started.');
                     fundBtn.disabled = false;

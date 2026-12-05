@@ -3834,6 +3834,7 @@ BEGIN
 
     v_kind := CASE
         WHEN lower(btrim(COALESCE(p_event_type, ''))) IN ('payment.captured', 'order.paid') THEN 'fund'
+        WHEN lower(btrim(COALESCE(p_event_type, ''))) = 'payment.failed' THEN 'payment_failed'
         WHEN lower(btrim(COALESCE(p_event_type, ''))) LIKE 'refund.%' THEN
             CASE
                 WHEN lower(COALESCE(p_payload #>> '{payload,refund,entity,status}', '')) = 'failed' THEN 'other'
@@ -3855,6 +3856,25 @@ BEGIN
         RETURN TRUE;
     END IF;
 
+    v_order_id := NULLIF(btrim(COALESCE(
+        p_payload #>> '{payload,payment,entity,order_id}',
+        p_payload #>> '{payload,order,entity,id}'
+    )), '');
+
+    -- A failed checkout must free the one-open-order slot immediately. The
+    -- client can then retry without waiting for the 30-minute expiry. This
+    -- cancels the reservation only; it never touches the escrow or the ledger.
+    IF v_kind = 'payment_failed' THEN
+        IF v_order_id IS NOT NULL THEN
+            UPDATE public.payment_orders
+               SET status = 'cancelled',
+                   updated_at = TIMEZONE('utc', NOW())
+             WHERE provider_order_id = v_order_id
+               AND status = 'open';
+        END IF;
+        RETURN TRUE;
+    END IF;
+
     v_ref := NULLIF(btrim(COALESCE(
         p_payload #>> '{payload,payment,entity,notes,contract_id}',
         p_payload #>> '{payload,order,entity,notes,contract_id}',
@@ -3870,10 +3890,6 @@ BEGIN
         -- the order notes onto the payment entity. The reservation row is the
         -- server-side link between that order and the contract, so a real
         -- capture still funds the right escrow without trusting the browser.
-        v_order_id := NULLIF(btrim(COALESCE(
-            p_payload #>> '{payload,payment,entity,order_id}',
-            p_payload #>> '{payload,order,entity,id}'
-        )), '');
         IF v_order_id IS NOT NULL THEN
             SELECT o.contract_id INTO v_contract_id
               FROM public.payment_orders o

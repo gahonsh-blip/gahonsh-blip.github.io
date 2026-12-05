@@ -238,7 +238,7 @@ must be kept in sync manually. The shared behaviour lives in `theme.css`
   exits non-zero when one is missing. A table can answer `200` while a column is
   gone, so a table-only probe is not enough. Run it after any schema change and
   before blaming the frontend for an empty card.
-- **Automated checks:** `npm test` runs all ten suites.
+- **Automated checks:** `npm test` runs all eleven suites.
   - `npm run test:a11y` — static accessibility contract across all pages,
     including light-mode overrides for the accent palette.
   - `npm run test:security` — flags inline-handler interpolation, unescaped
@@ -293,6 +293,10 @@ must be kept in sync manually. The shared behaviour lives in `theme.css`
     header and empty secret fail, the handler reads its secret from the
     environment, refuses to run without one, verifies before parsing, and no
     provider key is committed.
+  - `npm run test:razorpay` — drives the test-mode handshake through the real
+    order and webhook helpers: test/live key guard, `payment_capture: 1`,
+    public order shape, a signed Razorpay-shaped capture, the failure/refund/
+    transfer mapping, and the page's test badge, dismiss and failure states.
   - `npm run test:social` — guards the daily Short pipeline: `social/daily.json`
     must be valid, dated, point at an https page on the site and carry a
     caption; `social/render.py` must preserve the `title` / `description` /
@@ -369,9 +373,11 @@ installs get the bucket and columns from `docs/marketplace-schema.sql`.
 The marketplace still does not move money by itself. `docs/PAYMENTS-DECISION.md`
 holds the provider comparison (Razorpay Route vs Stripe Connect vs record-only),
 the verified fee facts and the recommendation. `docs/PAYMENTS-GO-LIVE.md` is the
-ordered runbook. The ledger, RLS, 2% server-side fee, HMAC webhook, Razorpay
-mapping, escrow state machine and order function are built and tested; no
-provider is connected, so nothing is charged and no payout is sent.
+ordered runbook and `docs/RAZORPAY-TEST-MODE.md` is the test-mode runbook. The
+ledger, RLS, 2% server-side fee, HMAC webhook, Razorpay mapping, escrow state
+machine, order function and test-mode checkout are built and tested; live money
+still needs the owner's KYC and live keys, so no production payment is charged
+and no payout is sent.
 
 - **Only a verified event funds escrow.** `record_payment_event()` is
   `service_role` only; there is no `fund_escrow` RPC and no member or admin can
@@ -409,8 +415,24 @@ provider is connected, so nothing is charged and no payout is sent.
   reads `contracts.agreed_amount`, converts to paise once, requires the caller
   to be the contract's client, and returns only the public key id and order id.
   Without `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` it answers `503`, and the
-  portal hides **Fund escrow** unless the health check says `enabled: true`, so
-  an unconfigured deployment never offers a checkout that cannot succeed.
+  portal hides **Fund escrow** unless the health check says `enabled: true`. The
+  check also probes `payment_orders` and `contracts.escrow_state`, so an
+  un-migrated project stays disabled instead of opening a checkout that fails
+  after the payment window appears.
+- **Test mode is explicit.** `RAZORPAY_MODE` defaults to `test`; a `rzp_test_`
+  key is refused in live mode and a `rzp_live_` key is refused in test mode. The
+  order body sends `payment_capture: 1`, because an authorization is a hold and
+  must not fund escrow. A test-mode deployment labels the checkout `TEST MODE`.
+- **A failed checkout frees the slot.** `payment.failed` cancels the open
+  `payment_orders` row, so a retry does not wait 30 minutes. It never touches the
+  escrow.
+- **The page waits for the webhook.** A checkout success is not a funded
+  escrow. The portal polls its own contract for up to 45 seconds, says
+  "confirming", and re-enables the button on dismiss or failure.
+- **Test coverage.** `npm run test:payments` covers the signature, event and
+  order helpers; `npm run test:razorpay` covers the order -> checkout -> signed
+  webhook handshake and the page states; `npm run check:sql` covers the escrow
+  and reservation transitions.
 - **Native Razorpay shape is mapped in one place.**
   `supabase/functions/payment-webhook/razorpay.mjs` reads
   `X-Razorpay-Signature`, takes the event id from `X-Razorpay-Event-Id` and the

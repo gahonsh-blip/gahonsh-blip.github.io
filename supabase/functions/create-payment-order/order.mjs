@@ -7,6 +7,27 @@
 
 export const MIN_PAISE = 100;          // ₹1
 export const MAX_PAISE = 1000000000;   // ₹1,00,00,000, the ledger cap
+export const PAYMENT_MODES = ['test', 'live'];
+
+// A test key must never be used as if it were live, and a live key must never
+// be used for a test run. The key id carries the mode, so it is checked on the
+// server before an order is created. `test` is the safe default: a deployment
+// that forgets RAZORPAY_MODE cannot take a real payment by accident.
+export function resolvePaymentMode(keyId, mode = 'test') {
+    const wanted = String(mode || 'test').trim().toLowerCase();
+    if (!PAYMENT_MODES.includes(wanted)) {
+        return { ok: false, error: 'RAZORPAY_MODE must be test or live.' };
+    }
+    const key = String(keyId || '').trim();
+    const prefix = wanted === 'test' ? 'rzp_test_' : 'rzp_live_';
+    if (!key.startsWith(prefix)) {
+        return {
+            ok: false,
+            error: `RAZORPAY_KEY_ID must be a ${wanted} key (${prefix}...).`
+        };
+    }
+    return { ok: true, mode: wanted };
+}
 
 export function toPaise(amount) {
     const value = Number(amount);
@@ -30,17 +51,22 @@ export function buildOrderBody({ amount, contractId, currency = 'INR' } = {}) {
     return {
         amount: checked.paise,
         currency,
+        // Without this the provider can leave the payment authorized instead
+        // of captured. The webhook treats an authorization as a hold, so the
+        // escrow would never fund even though the client saw a success screen.
+        payment_capture: 1,
         receipt: `contract_${id.slice(0, 24)}`,
         notes: { contract_id: id }
     };
 }
 
 // What the browser may see. The key secret never leaves the function.
-export function publicOrder(order, keyId) {
+export function publicOrder(order, keyId, mode = 'test') {
     return {
         order_id: order?.id || null,
         amount: order?.amount ?? null,
         currency: order?.currency || 'INR',
-        key_id: keyId
+        key_id: keyId,
+        mode: PAYMENT_MODES.includes(mode) ? mode : 'test'
     };
 }

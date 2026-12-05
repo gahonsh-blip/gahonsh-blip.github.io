@@ -239,9 +239,9 @@ The remaining Advisor items are owner settings, listed under *Still open*.
 
 ## Verified, not assumed
 
-- `npm test` — a11y 23 pages, security 133 files, schema 127 references,
-  local engine 258 cases, content 23 pages, chat 66 cases, email 27 cases,
-  leads, payments, social: all pass.
+- `npm test` — a11y 23 pages, security 134 files, schema 131 references,
+  local engine 258 cases, content 23 pages, chat 73 cases, email 27 cases,
+  leads, payments, Razorpay test mode, social: all pass.
 - `npm run lint` 0 errors; `npm run build` verified.
 - Local preview: home, jobs, job-details, find-talent, catalog, portal (guest),
   post-job (guest), messages (guest), admin (guest) and the chat assistant.
@@ -254,6 +254,6 @@ The remaining Advisor items are owner settings, listed under *Still open*.
 | Item | Why it is open |
 | --- | --- |
 | Leaked-password protection | A project setting in Supabase Auth; needs the owner's dashboard, not a code change. |
-| Razorpay KYC and test-mode keys | Provider onboarding and secrets; the code refuses to create an order until the keys exist. |
+| Razorpay KYC and test-mode keys | The test-mode integration is built and covered by `npm run test:razorpay`; the owner still adds `rzp_test_` keys and runs one checkout. See [RAZORPAY-TEST-MODE.md](RAZORPAY-TEST-MODE.md). |
+| Live payment migration | `npm run check:live` reports 11 missing payment objects (9 contract columns and 2 RPCs). Apply `20261214000000_payment_payout_proof.sql` and `20261215000000_payment_failed_checkout.sql` (or the full schema) before a test checkout. |
 | Admin audit log, real-time chat, email delivery monitoring | New tables/RPCs and a migration; they belong in their own PR so the `.sql` change can be reviewed and applied deliberately. |
-| Live migrations | The owner still runs `docs/SETUP.md`; `check:live` reports 50 objects and 219 columns present, including `payment_orders` and `reserve_payment_order`. |

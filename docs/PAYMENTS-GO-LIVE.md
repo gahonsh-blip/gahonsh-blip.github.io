@@ -8,7 +8,9 @@ A release is not a payout. `escrow_state = 'released'` means the owner approved
 the release; `payout_state = 'paid'` means the provider reported a transfer or
 the owner recorded a bank reference. The portal reads both. See
 [PAYMENT-READINESS-AUDIT-2026-12-05.md](PAYMENT-READINESS-AUDIT-2026-12-05.md)
-for the full lifecycle audit and the test-mode runbook.
+for the full lifecycle audit, and
+[RAZORPAY-TEST-MODE.md](RAZORPAY-TEST-MODE.md) for the test-mode setup,
+test cards, webhook events and troubleshooting.
 
 This file is the ordered procedure to turn real money on. It exists because the
 last step needs the owner's merchant account and secret keys, which must never
@@ -35,10 +37,10 @@ Indian owner-operator.
 | `confirm_payout()` | Built, owner-only, released-only, reference + note; records a payout made outside the platform | `npm run check:sql` |
 | `admin_payment_issues()` | Built, owner-only reconciliation queue: pending/failed payouts, refunds after a payout, held escrow on completed work, stale checkouts | `npm run check:sql` |
 | `payout_accounts` + `set_payout_account()` | Built, owner-only write, freelancer reads own row | `npm run check:sql` |
-| `payment-webhook` Edge Function | Built, HMAC-SHA256, native Razorpay headers and body mapped | `npm run test:payments` |
-| `create-payment-order` Edge Function | Built, keys from the environment, amount from the contract, caller must be the client | `npm run test:payments` |
-| Portal **Fund escrow** button | Built, shown only when the order function answers `enabled: true` | browser |
-| Checkout / payout provider connected | **Not connected** — needs the owner's keys and KYC | this document |
+| `payment-webhook` Edge Function | Built, HMAC-SHA256, native Razorpay headers and body mapped; `payment.failed` frees the reservation | `npm run test:payments`, `npm run check:sql` |
+| `create-payment-order` Edge Function | Built, keys from the environment, amount from the contract, caller must be the client, test/live mode guard, automatic capture | `npm run test:payments`, `npm run test:razorpay` |
+| Portal **Fund escrow** button | Built, shown only when the order function answers `enabled: true`; test mode is labelled and the page waits for the webhook | browser, `npm run test:razorpay` |
+| Checkout / payout provider connected | **Test mode ready** — needs the owner's test keys; live money still needs KYC and a live key | [RAZORPAY-TEST-MODE.md](RAZORPAY-TEST-MODE.md) |
 
 No page claims escrow protection, payment protection or a funded milestone.
 The word "escrow" is allowed only because the schema implements it; a strong

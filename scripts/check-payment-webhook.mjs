@@ -18,7 +18,7 @@ import {
     RAZORPAY_SIGNATURE_HEADER, RAZORPAY_EVENT_ID_HEADER
 } from '../supabase/functions/payment-webhook/razorpay.mjs';
 import {
-    buildOrderBody, validateOrderAmount, publicOrder, toPaise
+    buildOrderBody, validateOrderAmount, publicOrder, toPaise, resolvePaymentMode
 } from '../supabase/functions/create-payment-order/order.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -106,7 +106,7 @@ check('payment.captured funds escrow',
     classifyPaymentEvent('payment.captured') === 'fund'
     && classifyPaymentEvent('order.paid') === 'fund');
 check('an authorization is not a capture',
-    classifyPaymentEvent('payment.authorized') === 'authorized');
+    classifyPaymentEvent('payment.authorized') === 'other');
 check('a processed refund moves escrow',
     classifyPaymentEvent('refund.processed') === 'refund'
     && classifyPaymentEvent('refund.created', { payload: { refund: { entity: { status: 'processed' } } } }) === 'refund');
@@ -116,14 +116,14 @@ check('a pending refund does not move escrow',
 check('a failed refund never moves escrow',
     classifyPaymentEvent('refund.failed', { payload: { refund: { entity: { status: 'failed' } } } }) === 'other');
 check('a processed transfer releases escrow',
-    classifyPaymentEvent('transfer.processed') === 'payout'
-    && classifyPaymentEvent('transfer.created', { payload: { transfer: { entity: { status: 'processed' } } } }) === 'payout');
+    classifyPaymentEvent('transfer.processed') === 'release'
+    && classifyPaymentEvent('transfer.created', { payload: { transfer: { entity: { status: 'processed' } } } }) === 'release');
 check('a failed or reversed transfer does not release',
-    classifyPaymentEvent('transfer.failed', { payload: { transfer: { entity: { status: 'failed' } } } }) === 'other'
-    && classifyPaymentEvent('transfer.reversed', { payload: { transfer: { entity: { status: 'reversed' } } } }) === 'other'
+    classifyPaymentEvent('transfer.failed', { payload: { transfer: { entity: { status: 'failed' } } } }) === 'payout_failed'
+    && classifyPaymentEvent('transfer.reversed', { payload: { transfer: { entity: { status: 'reversed' } } } }) === 'payout_failed'
     && classifyPaymentEvent('transfer.created') === 'other');
-check('an unrelated event is not a money event',
-    classifyPaymentEvent('payment.failed') === 'other');
+check('a failed checkout is not a money event but frees the order',
+    classifyPaymentEvent('payment.failed') === 'payment_failed');
 
 const ref = readContractRef(JSON.parse(razorpayBody));
 check('the contract id is read from the payment notes',
@@ -157,6 +157,8 @@ check('the order body carries the contract id in notes',
             && body.notes.contract_id === '7b562419-0000-0000-0000-000000000000'
             && body.receipt.startsWith('contract_');
     })());
+check('the order asks the provider to capture, not only authorize',
+    buildOrderBody({ amount: 1200, contractId: 'c-1' }).payment_capture === 1);
 check('an order without a contract id is refused',
     (() => { try { buildOrderBody({ amount: 1200 }); return false; } catch { return true; } })());
 check('the public order carries the key id, never the secret',
@@ -164,8 +166,23 @@ check('the public order carries the key id, never the secret',
         const pub = publicOrder({ id: 'order_1', amount: 120000, currency: 'INR' }, 'rzp_test_public');
         return pub.order_id === 'order_1' && pub.key_id === 'rzp_test_public' && !('secret' in pub);
     })());
+check('the public order says which mode the key belongs to',
+    publicOrder({ id: 'order_1' }, 'rzp_test_public', 'test').mode === 'test'
+    && publicOrder({ id: 'order_2' }, 'rzp_live_public', 'live').mode === 'live');
+check('a test key is accepted only in test mode',
+    resolvePaymentMode('rzp_test_abc123', 'test').ok === true
+    && resolvePaymentMode('rzp_test_abc123', 'live').ok === false);
+check('a live key is accepted only in live mode',
+    resolvePaymentMode('rzp_live_abc123', 'live').ok === true
+    && resolvePaymentMode('rzp_live_abc123', 'test').ok === false);
+check('an unknown mode is refused',
+    resolvePaymentMode('rzp_test_abc123', 'staging').ok === false);
+check('a missing key is refused',
+    resolvePaymentMode('', 'test').ok === false);
 check('the order function reads its keys from the environment',
     /Deno\.env\.get\('RAZORPAY_KEY_ID'\)/.test(ORDER) && /Deno\.env\.get\('RAZORPAY_KEY_SECRET'\)/.test(ORDER));
+check('the order function reads the mode and refuses a mismatch',
+    /RAZORPAY_MODE/.test(ORDER) && /resolvePaymentMode\(/.test(ORDER) && /modeCheck\.ok/.test(ORDER));
 check('the order function refuses to run without keys', /503/.test(ORDER) && /enabled: false/.test(ORDER));
 check('the order function verifies the caller', /auth\.getUser\(jwt\)/.test(ORDER));
 check('the order function reads the amount from the contract', /agreed_amount/.test(ORDER));
@@ -176,7 +193,7 @@ check('the order function refuses a second order while one is in flight',
 check('the order function records the order before returning it',
     /payment_orders/.test(ORDER) && /provider_order_id/.test(ORDER));
 check('the order function releases the slot when the provider fails',
-    /status: 'cancelled'/.test(ORDER));
+    /status: 'cancelled'/.test(ORDER) && /catch \{/.test(ORDER));
 check('the order function calls the Razorpay orders API',
     /api\.razorpay\.com\/v1\/orders/.test(ORDER));
 check('the order module holds no key', !/rzp_(live|test)_[A-Za-z0-9]{8,}/.test(ORDER_MODULE));

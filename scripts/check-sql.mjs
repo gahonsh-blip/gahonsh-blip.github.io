@@ -940,6 +940,29 @@ await db.exec('reset role');
 check('a captured payment closes the checkout reservation',
     (await one('select status from public.payment_orders where id = $1', [retryReservation])).status === 'paid');
 
+const failedCheckoutContract = await makeContract('fixed', 1000);
+await db.exec('set role service_role');
+const failedReservation = (await one(
+    'select public.reserve_payment_order($1, $2, $3) as id',
+    [failedCheckoutContract, 1000, 'INR'])).id;
+await db.query(
+    `update public.payment_orders set provider_order_id = 'order_failed_1' where id = $1`,
+    [failedReservation]);
+await one(
+    `select public.record_payment_event('razorpay', 'evt_failed_checkout', 'payment.failed', $1::jsonb)`,
+    [JSON.stringify({ payload: { payment: { entity: {
+        id: 'pay_failed_1', order_id: 'order_failed_1', amount: 100000, currency: 'INR'
+    } } } })]);
+const retryAfterFailure = (await one(
+    'select public.reserve_payment_order($1, $2, $3) as id',
+    [failedCheckoutContract, 1000, 'INR'])).id;
+await db.exec('reset role');
+check('a failed checkout frees the reservation for an immediate retry',
+    (await one('select status from public.payment_orders where id = $1', [failedReservation])).status === 'cancelled'
+    && !!retryAfterFailure && retryAfterFailure !== failedReservation);
+check('a failed checkout does not fund escrow',
+    (await one('select escrow_state from public.contracts where id = $1', [failedCheckoutContract])).escrow_state === 'none');
+
 // ------------------------------------------- 4g. payout accounts ------------
 check('a member cannot set a payout account',
     /Only the owner/i.test(await expectError(() => as(freelancer, () => db.query(

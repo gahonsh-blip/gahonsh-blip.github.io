@@ -180,12 +180,84 @@ secrets and must never be committed or pasted into a chat.
 It must not claim that a payout is automatic, instant or guaranteed. The
 current wording in the portal and the chat assistant follows this rule.
 
+## 4b. Razorpay test-mode integration (5 December 2026)
+
+The test-mode pass found eight defects that the earlier lifecycle audit could
+not see, because they sit between the order function, the checkout page and the
+webhook.
+
+### F11 — No test/live mode guard (critical, fixed)
+
+`create-payment-order` accepted any key. A test key on a live deployment (or a
+live key on a test run) would create an order in the wrong mode, and the only
+signal was the key prefix. `resolvePaymentMode()` now requires
+`RAZORPAY_MODE=test` with a `rzp_test_` key, or `RAZORPAY_MODE=live` with a
+`rzp_live_` key. The default is `test`, so a forgotten variable cannot take a
+real payment.
+
+### F12 — The order could authorize without capturing (critical, fixed)
+
+The order body did not send `payment_capture: 1`. A provider can leave the
+payment at `payment.authorized`; the webhook correctly treats that as a hold, so
+the client saw a success screen and the escrow stayed `none`. The order body now
+asks for automatic capture, and `npm run test:razorpay` pins it.
+
+### F13 — A failed checkout held the slot for 30 minutes (high, fixed)
+
+`payment.failed` was classified as `other`. The open `payment_orders` row stayed
+`open`, so the client could not retry until the 30-minute expiry. The webhook
+now cancels the open row for that order id. It does not touch the escrow. The
+retry case is in `npm run check:sql`.
+
+### F14 — Dismiss or failure left the Fund button disabled (medium, fixed)
+
+`startCheckout()` resolved after `checkout.open()`, so a dismissed or failed
+checkout never reached the page. The button stayed disabled until a reload.
+`startCheckout()` now resolves with `{ paid }`, `{ failed }` or `{ dismissed }`,
+and the portal re-enables the button with an honest message. A successful
+checkout is not called funded: the page polls `waitForEscrow()` for up to 45
+seconds and says "confirming" until the signed event lands.
+
+### F15 — The JS event classifier drifted from the database (low, fixed)
+
+`classifyPaymentEvent()` returned `payout` for a transfer where the database
+uses `release`, and `other` for a failed transfer where the database uses
+`payout_failed`. It is a pure helper, but its comment promises it mirrors the
+database. Both now use the database's names, and `payment.failed` maps to
+`payment_failed`.
+
+### F16 — A network throw leaked the reservation (high, fixed)
+
+The order function only cancelled the reservation when the provider answered a
+non-2xx response. A fetch throw (DNS, timeout, TLS) skipped that branch and left
+the 30-minute slot open. The provider call is now inside a `try/catch` that
+cancels the slot and answers `502`.
+
+### F17 — No test-mode runbook (medium, fixed)
+
+Added `docs/RAZORPAY-TEST-MODE.md`: test keys, the exact secrets, function
+deployment, webhook URL and event list, documented test cards/UPI ids,
+failure/refund/transfer checks, troubleshooting, what test mode cannot prove,
+and the live switch. Added `npm run test:razorpay` for the order → checkout →
+signed webhook handshake and the page states.
+
+### F18 — Keys alone enabled checkout on an un-migrated project (high, fixed)
+
+The order function's health check returned `enabled: true` as soon as the keys
+existed, even when `payment_orders` and `contracts.escrow_state` were missing.
+The portal showed **Fund escrow**, the client opened checkout, and the order
+failed after the payment window had already appeared. The GET now probes the
+payment table and the escrow column with the service role and answers
+`enabled: false` with a setup message, so the button stays hidden until the
+migration is applied.
+
 ## 5. Verification run in this pass
 
 | Command | Result |
 | --- | --- |
 | `npm run check:sql` | Passed, including the new payout-proof cases and the migration replay |
-| `npm test` | All suites passed: a11y 23 pages, security 133 files, schema 130 references / 78 objects, local engine 258 cases, content 23 pages, chat 73 cases, email 27 cases, leads, payments, social |
+| `npm run test:razorpay` | Razorpay test-mode handshake, badge, dismiss/failure handling |
+| `npm test` | All suites passed: a11y 23 pages, security 134 files, schema 131 references / 78 objects, local engine 258 cases, content 23 pages, chat 73 cases, email 27 cases, leads, payments, Razorpay test mode, social |
 | `npm run lint` | 0 errors (the two expected warnings on the Google verification file) |
 | `npm run build` | lint, pages, sitemap and SQL verified |
 | `npm run check:live` | **11 missing** on the live project: the two new RPCs and the nine payout/refund columns (expected until the owner applies the migration) |

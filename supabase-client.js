@@ -2641,16 +2641,37 @@
         if (_razorpayScript) return _razorpayScript;
         _razorpayScript = new Promise((resolve, reject) => {
             const script = document.createElement('script');
+            const timer = setTimeout(() => {
+                _razorpayScript = null;
+                reject(new Error('The payment window could not be loaded.'));
+            }, 15000);
             script.src = 'https://checkout.razorpay.com/v1/checkout.js';
             script.async = true;
-            script.onload = () => resolve();
+            script.onload = () => {
+                clearTimeout(timer);
+                resolve();
+            };
             script.onerror = () => {
+                clearTimeout(timer);
                 _razorpayScript = null;
                 reject(new Error('The payment window could not be loaded.'));
             };
             document.head.appendChild(script);
         });
         return _razorpayScript;
+    }
+
+    // A fetch to an Edge Function that is not deployed can hang until the
+    // browser gives up. The portal waits for this answer before it renders, so
+    // an unbounded request leaves the whole dashboard on "Loading".
+    async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+            return await fetch(url, { ...options, signal: controller.signal });
+        } finally {
+            clearTimeout(timer);
+        }
     }
 
     const Payments = {
@@ -2774,32 +2795,63 @@
             return data;
         },
 
-        // True only when the deployment has Razorpay keys. The portal shows the
-        // Fund escrow button from this answer, so an unconfigured deployment
-        // never offers a checkout that cannot succeed.
-        async checkoutAvailable() {
+        // True only when the deployment has Razorpay keys and the key matches
+        // RAZORPAY_MODE. The portal shows the Fund escrow button from this
+        // answer, so an unconfigured or mode-mismatched deployment never offers
+        // a checkout that cannot succeed.
+        async checkoutStatus() {
             const client = await getClient();
-            if (!client) return false;
+            if (!client) return { enabled: false, mode: 'unknown' };
             const base = String(window.GAHONSH_CONFIG?.SUPABASE_URL || '').replace(/\/+$/, '');
-            if (!base) return false;
+            if (!base) return { enabled: false, mode: 'unknown' };
             try {
                 const { data } = await client.auth.getSession();
-                const response = await fetch(`${base}/functions/v1/create-payment-order`, {
+                const response = await fetchWithTimeout(`${base}/functions/v1/create-payment-order`, {
                     method: 'GET',
                     headers: {
                         apikey: String(window.GAHONSH_CONFIG?.SUPABASE_ANON_KEY || ''),
                         Authorization: `Bearer ${data?.session?.access_token || window.GAHONSH_CONFIG?.SUPABASE_ANON_KEY || ''}`
                     }
-                });
-                return response.ok;
+                }, 5000);
+                const body = await response.json().catch(() => ({}));
+                return {
+                    enabled: response.ok && body.enabled === true,
+                    mode: body.mode === 'live' ? 'live' : body.mode === 'test' ? 'test' : 'unknown'
+                };
             } catch {
-                return false;
+                return { enabled: false, mode: 'unknown' };
             }
+        },
+
+        async checkoutAvailable() {
+            const status = await Payments.checkoutStatus();
+            return status.enabled;
+        },
+
+        // The webhook is the only thing that funds escrow, and it can arrive a
+        // few seconds after checkout closes. Poll the client's own contract so
+        // the page can say "confirming" instead of reloading on an empty state.
+        async waitForEscrow(contractId, { timeoutMs = 45000, intervalMs = 3000 } = {}) {
+            const client = await getClient();
+            if (!client) return false;
+            const deadline = Date.now() + Math.max(3000, Number(timeoutMs) || 45000);
+            const wait = Math.max(1000, Number(intervalMs) || 3000);
+            while (Date.now() < deadline) {
+                const { data, error } = await client
+                    .from('contracts')
+                    .select('escrow_state')
+                    .eq('id', contractId)
+                    .maybeSingle();
+                if (!error && data?.escrow_state && data.escrow_state !== 'none') return true;
+                await new Promise(resolve => setTimeout(resolve, wait));
+            }
+            return false;
         },
 
         // The browser sends only the contract id; the function reads the amount
         // from the contract and returns a public order. Escrow is funded by the
-        // signed webhook, not by this call.
+        // signed webhook, not by this call. Resolves with the checkout outcome
+        // so the page can re-enable the button on dismiss or failure.
         async startCheckout(contractId) {
             const client = await getClient();
             if (!client) throw new Error('Supabase not configured');
@@ -2807,7 +2859,7 @@
             const { data } = await client.auth.getSession();
             const token = data?.session?.access_token;
             if (!base || !token) throw new Error('Sign in to fund escrow.');
-            const response = await fetch(`${base}/functions/v1/create-payment-order`, {
+            const response = await fetchWithTimeout(`${base}/functions/v1/create-payment-order`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -2815,23 +2867,55 @@
                     Authorization: `Bearer ${token}`
                 },
                 body: JSON.stringify({ contract_id: contractId })
-            });
+            }, 20000);
             const order = await response.json().catch(() => ({}));
             if (!response.ok) throw new Error(order.error || 'The checkout could not be started.');
+            if (!order.order_id || !order.key_id) {
+                throw new Error('The payment provider returned an incomplete order.');
+            }
             await loadRazorpayCheckout();
             if (!window.Razorpay) throw new Error('The payment window could not be loaded.');
-            const checkout = new window.Razorpay({
-                key: order.key_id,
-                amount: order.amount,
-                currency: order.currency,
-                name: 'Gahonsh',
-                description: 'Escrow for your contract',
-                order_id: order.order_id,
-                theme: { color: '#0ea5e9' },
-                handler: () => { window.location.reload(); }
+
+            return new Promise((resolve, reject) => {
+                let settled = false;
+                const finish = (value) => {
+                    if (settled) return;
+                    settled = true;
+                    resolve(value);
+                };
+                let checkout;
+                try {
+                    checkout = new window.Razorpay({
+                        key: order.key_id,
+                        amount: order.amount,
+                        currency: order.currency,
+                        name: 'Gahonsh',
+                        description: order.mode === 'test'
+                            ? 'Test mode — escrow for your contract'
+                            : 'Escrow for your contract',
+                        order_id: order.order_id,
+                        theme: { color: '#0ea5e9' },
+                        handler: () => finish({ paid: true, order }),
+                        modal: { ondismiss: () => finish({ paid: false, dismissed: true, order }) }
+                    });
+                } catch (err) {
+                    reject(err);
+                    return;
+                }
+                if (typeof checkout.on === 'function') {
+                    checkout.on('payment.failed', (resp) => finish({
+                        paid: false,
+                        failed: true,
+                        order,
+                        error: resp?.error?.description || 'The provider refused the payment.'
+                    }));
+                }
+                try {
+                    checkout.open();
+                } catch (err) {
+                    reject(err);
+                }
             });
-            checkout.open();
-            return order;
         }
     };
 
