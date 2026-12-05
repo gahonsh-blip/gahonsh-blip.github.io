@@ -7,7 +7,7 @@
 // unconfigured deployment cannot present a checkout that always fails.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
-import { buildOrderBody, publicOrder } from './order.mjs';
+import { buildOrderBody, publicOrder, resolvePaymentMode } from './order.mjs';
 
 const CORS = {
     'Access-Control-Allow-Origin': '*',
@@ -36,8 +36,33 @@ Deno.serve(async (request: Request) => {
     if (!keyId || !keySecret || !url || !anonKey || !serviceKey) {
         return json({ enabled: false, error: 'Payments are not configured on this deployment.' }, 503);
     }
+    const modeCheck = resolvePaymentMode(keyId, Deno.env.get('RAZORPAY_MODE') || 'test');
+    if (!modeCheck.ok) {
+        return json({ enabled: false, error: modeCheck.error }, 503);
+    }
+
+    const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
+
+    // Keys are not enough: an un-migrated project has no payment_orders table
+    // and no contracts.escrow_state, so the order would fail after the client
+    // had already opened checkout. Answer disabled instead, and the portal
+    // hides the button with the setup message it already knows how to show.
     if (request.method === 'GET') {
-        return json({ enabled: true });
+        const { error: orderTableError } = await admin
+            .from('payment_orders')
+            .select('id', { head: true })
+            .limit(1);
+        const { error: escrowColumnError } = await admin
+            .from('contracts')
+            .select('escrow_state', { head: true })
+            .limit(1);
+        if (orderTableError || escrowColumnError) {
+            return json({
+                enabled: false,
+                error: 'Payment tables are not migrated on this deployment. Apply docs/marketplace-schema.sql.'
+            }, 503);
+        }
+        return json({ enabled: true, mode: modeCheck.mode });
     }
     if (request.method !== 'POST') {
         return json({ error: 'Method not allowed.' }, 405);
@@ -64,7 +89,6 @@ Deno.serve(async (request: Request) => {
         return json({ error: 'contract_id is required.' }, 400);
     }
 
-    const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
     const { data: contract, error: contractError } = await admin
         .from('contracts')
         .select('id, client_id, agreed_amount, status, escrow_state')
@@ -109,22 +133,32 @@ Deno.serve(async (request: Request) => {
         return json({ error: 'A payment for this contract is already in progress. Finish it or wait 30 minutes.' }, 409);
     }
 
-    const response = await fetch('https://api.razorpay.com/v1/orders', {
-        method: 'POST',
-        headers: {
-            Authorization: `Basic ${btoa(`${keyId}:${keySecret}`)}`,
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(orderBody)
-    });
-    const order = await response.json().catch(() => null);
-    if (!response.ok || !order?.id) {
+    let order: any = null;
+    try {
+        const response = await fetch('https://api.razorpay.com/v1/orders', {
+            method: 'POST',
+            headers: {
+                Authorization: `Basic ${btoa(`${keyId}:${keySecret}`)}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(orderBody)
+        });
+        order = await response.json().catch(() => null);
+        if (!response.ok || !order?.id) throw new Error('provider refused');
+    } catch {
         // Release the slot so the client can retry immediately; 502 tells the
-        // page the provider failed. The raw provider error stays out of the
-        // browser because it can name the key or the account.
-        await admin.from('payment_orders')
+        // page the provider failed. A network throw must not leave the 30-minute
+        // reservation behind. The raw provider error stays out of the browser
+        // because it can name the key or the account.
+        const { error: cancelError } = await admin.from('payment_orders')
             .update({ status: 'cancelled', updated_at: new Date().toISOString() })
             .eq('id', reservationId);
+        if (cancelError) {
+            console.error('Could not release the payment reservation', cancelError.message);
+            return json({
+                error: 'The payment provider failed and the reservation could not be released. Wait 30 minutes and try again.'
+            }, 503);
+        }
         return json({ error: 'The payment provider refused the order.' }, 502);
     }
 
@@ -138,5 +172,5 @@ Deno.serve(async (request: Request) => {
         console.error('Could not record the payment order', recordError.message);
     }
 
-    return json(publicOrder(order, keyId));
+    return json(publicOrder(order, keyId, modeCheck.mode));
 });

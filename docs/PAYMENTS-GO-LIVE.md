@@ -8,7 +8,9 @@ A release is not a payout. `escrow_state = 'released'` means the owner approved
 the release; `payout_state = 'paid'` means the provider reported a transfer or
 the owner recorded a bank reference. The portal reads both. See
 [PAYMENT-READINESS-AUDIT-2026-12-05.md](PAYMENT-READINESS-AUDIT-2026-12-05.md)
-for the full lifecycle audit and the test-mode runbook.
+for the full lifecycle audit, and
+[RAZORPAY-TEST-MODE.md](RAZORPAY-TEST-MODE.md) for the test-mode setup,
+test cards, webhook events and troubleshooting.
 
 This file is the ordered procedure to turn real money on. It exists because the
 last step needs the owner's merchant account and secret keys, which must never
@@ -35,10 +37,10 @@ Indian owner-operator.
 | `confirm_payout()` | Built, owner-only, released-only, reference + note; records a payout made outside the platform | `npm run check:sql` |
 | `admin_payment_issues()` | Built, owner-only reconciliation queue: pending/failed payouts, refunds after a payout, held escrow on completed work, stale checkouts | `npm run check:sql` |
 | `payout_accounts` + `set_payout_account()` | Built, owner-only write, freelancer reads own row | `npm run check:sql` |
-| `payment-webhook` Edge Function | Built, HMAC-SHA256, native Razorpay headers and body mapped | `npm run test:payments` |
-| `create-payment-order` Edge Function | Built, keys from the environment, amount from the contract, caller must be the client | `npm run test:payments` |
-| Portal **Fund escrow** button | Built, shown only when the order function answers `enabled: true` | browser |
-| Checkout / payout provider connected | **Not connected** — needs the owner's keys and KYC | this document |
+| `payment-webhook` Edge Function | Built, HMAC-SHA256, native Razorpay headers and body mapped; `payment.failed` frees the reservation | `npm run test:payments`, `npm run check:sql` |
+| `create-payment-order` Edge Function | Built, keys from the environment, amount from the contract, caller must be the client, test/live mode guard, automatic capture | `npm run test:payments`, `npm run test:razorpay` |
+| Portal **Fund escrow** button | Built, shown only when the order function answers `enabled: true`; test mode is labelled and the page waits for the webhook | browser, `npm run test:razorpay` |
+| Checkout / payout provider connected | **Test mode ready** — needs the owner's test keys; live money still needs KYC and a live key | [RAZORPAY-TEST-MODE.md](RAZORPAY-TEST-MODE.md) |
 
 No page claims escrow protection, payment protection or a funded milestone.
 The word "escrow" is allowed only because the schema implements it; a strong
@@ -169,6 +171,7 @@ psql "$SUPABASE_DB_URL" -f supabase/migrations/20261211000000_add_escrow_and_pay
 psql "$SUPABASE_DB_URL" -f supabase/migrations/20261212000000_harden_payment_event_statuses.sql
 psql "$SUPABASE_DB_URL" -f supabase/migrations/20261213000000_add_payment_order_reservations.sql
 psql "$SUPABASE_DB_URL" -f supabase/migrations/20261214000000_payment_payout_proof.sql
+psql "$SUPABASE_DB_URL" -f supabase/migrations/20261215000000_payment_failed_checkout.sql
 ```
 
 Or paste `docs/marketplace-schema.sql` into the Supabase SQL editor; it is
@@ -189,8 +192,8 @@ require the caller's JWT and does.
 
 Point the Razorpay dashboard webhook at
 `https://<project>.supabase.co/functions/v1/payment-webhook` and subscribe to
-`payment.captured`, `payment.authorized`, `refund.created` and
-`transfer.processed`. The signing secret is `PAYMENT_WEBHOOK_SECRET`.
+`payment.captured`, `payment.authorized`, `payment.failed`, `refund.created`
+and `transfer.processed`. The signing secret is `PAYMENT_WEBHOOK_SECRET`.
 
 ### Step 4 — test mode end to end (owner + agent)
 
@@ -212,7 +215,12 @@ Point the Razorpay dashboard webhook at
    **Payment health**.
 7. Re-run the four acceptance tests above.
 
-Only then switch to live keys.
+Only then switch to live keys. First stop new checkouts and wait for every
+open test order and webhook delivery to settle. Use a separate test project, or
+reconcile every test-funded contract before the switch: a test-funded contract
+must never be released or transferred against live money. Set
+`RAZORPAY_MODE=live`, rotate to `rzp_live_` keys and the live webhook secret,
+and disable the test webhook.
 
 ## Rollback
 

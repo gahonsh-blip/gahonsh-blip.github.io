@@ -69,7 +69,7 @@ export function normalizeEvent(body, headers, provider = 'provider') {
 export function classifyPaymentEvent(eventType, payload = null) {
     const type = String(eventType || '').trim().toLowerCase();
     if (type === 'payment.captured' || type === 'order.paid') return 'fund';
-    if (type === 'payment.authorized') return 'authorized';
+    if (type === 'payment.failed') return 'payment_failed';
 
     if (type.startsWith('refund.')) {
         const status = String(payload?.payload?.refund?.entity?.status || '').trim().toLowerCase();
@@ -80,8 +80,8 @@ export function classifyPaymentEvent(eventType, payload = null) {
 
     if (type.startsWith('transfer.')) {
         const status = String(payload?.payload?.transfer?.entity?.status || '').trim().toLowerCase();
-        if (status === 'failed' || status === 'cancelled' || status === 'reversed') return 'other';
-        if (type === 'transfer.processed' || status === 'processed') return 'payout';
+        if (status === 'failed' || status === 'cancelled' || status === 'reversed') return 'payout_failed';
+        if (type === 'transfer.processed' || status === 'processed') return 'release';
         return 'other';
     }
 
