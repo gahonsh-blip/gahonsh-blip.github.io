@@ -59,7 +59,10 @@ Fix: a separate `payout_state` (`none` / `pending` / `paid` / `failed`) plus
 `payout_amount`, `payout_fee`, `payout_reference`, `payout_note` and
 `payout_confirmed_at`. A release sets `pending`; `transfer.processed` or
 `confirm_payout()` sets `paid`. The portal now says **"Release approved — payout
-not yet confirmed"** until then, and **"Payout recorded (ref …)"** after.
+not yet confirmed"** until then, and **"Payout recorded (ref …)"** after. A
+contract that was already `released` before the migration has
+`payout_state = 'none'`; `confirm_payout()` accepts that value for a released
+contract, so the owner can still record its proof.
 
 ### F2 — A capture without notes could fund nothing (critical, fixed)
 
@@ -193,6 +196,7 @@ New database cases:
 - a failed transfer marks the payout failed without hiding the release
 - a member cannot confirm a payout
 - the owner records a manual payout with a reference
+- a contract released before the migration can record its payout
 - a capture without notes funds through the order reservation
 - a non-INR capture does not fund escrow
 - a member cannot read the payment issue queue
