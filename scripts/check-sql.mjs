@@ -733,6 +733,52 @@ await db.exec('reset role');
 check('a processed transfer releases escrow',
     (await one('select escrow_state from public.contracts where id = $1', [transferContract])).escrow_state === 'released');
 
+// ------------------------------- 4f-2. checkout reservations ----------------
+// The order function must be able to reserve exactly one open checkout per
+// contract. The partial unique index makes it atomic, so two concurrent calls
+// cannot both create an order and let the client pay twice.
+check('a browser role cannot reserve a payment order',
+    (await one(`select has_function_privilege('anon',
+        'public.reserve_payment_order(uuid, numeric, text)', 'execute') ok`)).ok === false
+    && (await one(`select has_function_privilege('authenticated',
+        'public.reserve_payment_order(uuid, numeric, text)', 'execute') ok`)).ok === false);
+check('a browser role cannot read payment orders',
+    (await one(`select has_table_privilege('anon', 'public.payment_orders', 'select') ok`)).ok === false
+    && (await one(`select has_table_privilege('authenticated', 'public.payment_orders', 'select') ok`)).ok === false);
+
+const orderContract = await makeContract('fixed', 1000);
+await db.exec('set role service_role');
+const firstReservation = (await one(
+    'select public.reserve_payment_order($1, $2, $3) as id',
+    [orderContract, 1000, 'INR'])).id;
+const secondReservation = (await one(
+    'select public.reserve_payment_order($1, $2, $3) as id',
+    [orderContract, 1000, 'INR'])).id;
+await db.exec('reset role');
+check('the first checkout reservation succeeds', !!firstReservation);
+check('a concurrent second reservation is refused atomically', secondReservation === null);
+
+await db.exec('set role service_role');
+await db.query(
+    `update public.payment_orders
+        set created_at = timezone('utc', now()) - interval '31 minutes'
+      where id = $1`, [firstReservation]);
+const retryReservation = (await one(
+    'select public.reserve_payment_order($1, $2, $3) as id',
+    [orderContract, 1000, 'INR'])).id;
+await db.exec('reset role');
+check('an abandoned reservation expires after 30 minutes',
+    !!retryReservation && retryReservation !== firstReservation
+    && (await one('select status from public.payment_orders where id = $1', [firstReservation])).status === 'expired');
+
+await db.exec('set role service_role');
+await one(
+    `select public.record_payment_event('razorpay', 'evt_order_paid', 'payment.captured', $1::jsonb)`,
+    [escrowPayload(orderContract, 100000)]);
+await db.exec('reset role');
+check('a captured payment closes the checkout reservation',
+    (await one('select status from public.payment_orders where id = $1', [retryReservation])).status === 'paid');
+
 // ------------------------------------------- 4g. payout accounts ------------
 check('a member cannot set a payout account',
     /Only the owner/i.test(await expectError(() => as(freelancer, () => db.query(

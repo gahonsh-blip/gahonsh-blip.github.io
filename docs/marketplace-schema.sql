@@ -3506,6 +3506,60 @@ CREATE TABLE IF NOT EXISTS public.payment_events (
     UNIQUE (provider, event_id)
 );
 
+-- One open checkout per contract. The partial unique index is the atomic guard:
+-- two concurrent order requests cannot both insert an `open` row, so a client
+-- cannot pay two orders while the first webhook is still in flight.
+CREATE TABLE IF NOT EXISTS public.payment_orders (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    contract_id UUID NOT NULL REFERENCES public.contracts(id) ON DELETE CASCADE,
+    provider TEXT NOT NULL DEFAULT 'razorpay'
+        CHECK (char_length(btrim(provider)) BETWEEN 1 AND 40),
+    provider_order_id TEXT UNIQUE,
+    amount NUMERIC(12, 2) NOT NULL CHECK (amount > 0),
+    currency TEXT NOT NULL DEFAULT 'INR'
+        CHECK (char_length(btrim(currency)) = 3),
+    status TEXT NOT NULL DEFAULT 'open'
+        CHECK (status IN ('open', 'paid', 'expired', 'cancelled')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT TIMEZONE('utc', NOW()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT TIMEZONE('utc', NOW())
+);
+
+CREATE INDEX IF NOT EXISTS payment_orders_contract_idx
+    ON public.payment_orders (contract_id);
+CREATE UNIQUE INDEX IF NOT EXISTS payment_orders_one_open_per_contract
+    ON public.payment_orders (contract_id)
+    WHERE status = 'open';
+
+-- Service-role only: reserve the single open checkout slot for a contract.
+-- Returns the reservation id, or NULL when a checkout is already open. The
+-- partial unique index makes the check atomic; a concurrent request loses the
+-- insert and gets NULL instead of creating a second order.
+CREATE OR REPLACE FUNCTION public.reserve_payment_order(
+    p_contract_id UUID,
+    p_amount NUMERIC,
+    p_currency TEXT DEFAULT 'INR'
+)
+RETURNS UUID AS $$
+DECLARE
+    v_id UUID;
+BEGIN
+    UPDATE public.payment_orders
+       SET status = 'expired',
+           updated_at = TIMEZONE('utc', NOW())
+     WHERE contract_id = p_contract_id
+       AND status = 'open'
+       AND created_at < TIMEZONE('utc', NOW()) - INTERVAL '30 minutes';
+
+    INSERT INTO public.payment_orders (contract_id, amount, currency)
+    VALUES (p_contract_id, p_amount, upper(btrim(COALESCE(p_currency, 'INR'))))
+    RETURNING id INTO v_id;
+    RETURN v_id;
+EXCEPTION
+    WHEN unique_violation THEN
+        RETURN NULL;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
+
 -- The published policy: 2% of the agreed amount, charged to the freelancer.
 -- One function so the browser cannot compute a smaller number.
 CREATE OR REPLACE FUNCTION public.platform_fee(p_amount NUMERIC)
@@ -3829,6 +3883,14 @@ BEGIN
                         'marketplace-dashboard.html#contracts'
                     );
                 END IF;
+                UPDATE public.payment_orders
+                   SET status = 'paid',
+                       provider_order_id = COALESCE(
+                           provider_order_id,
+                           NULLIF(p_payload #>> '{payload,payment,entity,order_id}', '')
+                       ),
+                       updated_at = TIMEZONE('utc', NOW())
+                 WHERE contract_id = v_contract_id AND status = 'open';
             END IF;
         END IF;
     ELSIF v_kind = 'refund' THEN
@@ -4040,6 +4102,7 @@ ALTER TABLE public.support_tickets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.support_messages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.payment_transactions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.payment_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.payment_orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.payout_accounts ENABLE ROW LEVEL SECURITY;
 
 -- A thread is readable by its member and by the owner. Writes go through the
@@ -4106,6 +4169,12 @@ GRANT EXECUTE ON FUNCTION public.record_payment(UUID, NUMERIC, TEXT, TEXT, TEXT)
 REVOKE ALL ON FUNCTION public.record_payment_event(TEXT, TEXT, TEXT, JSONB) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.record_payment_event(TEXT, TEXT, TEXT, JSONB) FROM anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.record_payment_event(TEXT, TEXT, TEXT, JSONB) TO service_role;
+
+REVOKE ALL ON public.payment_orders FROM PUBLIC;
+REVOKE ALL ON public.payment_orders FROM anon, authenticated;
+REVOKE ALL ON FUNCTION public.reserve_payment_order(UUID, NUMERIC, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.reserve_payment_order(UUID, NUMERIC, TEXT) FROM anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.reserve_payment_order(UUID, NUMERIC, TEXT) TO service_role;
 REVOKE ALL ON FUNCTION public.release_escrow(UUID, TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.release_escrow(UUID, TEXT) FROM anon;
 GRANT EXECUTE ON FUNCTION public.release_escrow(UUID, TEXT) TO authenticated;

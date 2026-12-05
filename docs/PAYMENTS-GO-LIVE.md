@@ -22,6 +22,7 @@ Indian owner-operator.
 | `platform_fee()` | Live, 2%, computed on the server | `npm run check:sql` |
 | `record_payment()` | Live, owner-only, parties derived from the contract | `npm run check:sql` |
 | `record_payment_event()` | Live, service-role only, idempotent; funds only a matching captured amount; refunds/releases only on processed events | `npm run check:sql` |
+| `payment_orders` + `reserve_payment_order()` | Built, service-role only, one open checkout per contract (atomic partial unique index) | `npm run check:sql` |
 | `contracts.escrow_state` + amount/time columns | Built, `DEFAULT 'none'`, only the webhook or the owner moves it | `npm run check:sql` |
 | `release_escrow()` / `refund_escrow()` | Built, owner-only, funded-only, written note, release needs an accepted milestone | `npm run check:sql` |
 | `payout_accounts` + `set_payout_account()` | Built, owner-only write, freelancer reads own row | `npm run check:sql` |
@@ -56,11 +57,14 @@ design answers it:
   `contracts.agreed_amount` by more than a paisa records the event, funds
   nothing, and notifies both parties. The order is created from that same
   column, so a mismatch means a different order or a tampered request.
-- **The order function refuses a second checkout.** An order created in the
-  last 30 minutes for the same contract is recorded in `payment_events`
-  (`provider = 'razorpay-order'`), and a second call answers `409`. Without it a
-  client could pay two orders while the first webhook was still in flight; the
-  second payment would be captured and never recorded.
+- **One open checkout per contract, enforced atomically.** `create-payment-order`
+  calls `reserve_payment_order()`, which inserts an `open` row in
+  `payment_orders`. A partial unique index on `(contract_id) WHERE status =
+  'open'` makes the insert itself the lock: a concurrent request gets `NULL` and
+  a `409`, so two orders cannot exist at once. The webhook marks the row `paid`
+  when escrow funds; a provider failure marks it `cancelled`; a row older than
+  30 minutes is expired before the next insert, so an abandoned checkout can be
+  retried.
 - **The owner's own release is gated.** `release_escrow()` requires an accepted
   milestone and a 10-character note; `refund_escrow()` requires the same note.
   Both refuse a contract that is not `funded`, so a second call cannot
@@ -140,6 +144,7 @@ Never put any of these in `supabase-config.js`, a page, a migration or a commit.
 psql "$SUPABASE_DB_URL" -f supabase/migrations/20261210000000_add_portfolio_link.sql
 psql "$SUPABASE_DB_URL" -f supabase/migrations/20261211000000_add_escrow_and_payouts.sql
 psql "$SUPABASE_DB_URL" -f supabase/migrations/20261212000000_harden_payment_event_statuses.sql
+psql "$SUPABASE_DB_URL" -f supabase/migrations/20261213000000_add_payment_order_reservations.sql
 ```
 
 Or paste `docs/marketplace-schema.sql` into the Supabase SQL editor; it is

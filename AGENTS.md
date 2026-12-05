@@ -388,6 +388,12 @@ provider is connected, so nothing is charged and no payout is sent.
   nothing. A partial refund records and notifies but leaves the contract
   `funded`. Every update is guarded on the current state, so a retry cannot
   double it.
+- **One open checkout per contract is a database rule.** `reserve_payment_order()`
+  inserts an `open` row in `payment_orders`; the partial unique index on
+  `(contract_id) WHERE status = 'open'` is the lock. A concurrent order gets
+  `NULL`, so a check-then-insert in the Edge Function is not enough. The webhook
+  marks the row `paid`, a provider failure marks it `cancelled`, and a row older
+  than 30 minutes is expired before the next insert.
 - **The owner's release is gated.** `release_escrow()` requires an accepted
   milestone and a 10-character note; `refund_escrow()` requires the same note.
   Both refuse a contract that is not `funded`. The admin page exposes them from

@@ -55,8 +55,9 @@ hit it within minutes.
 ## Order that actually unblocks a launch
 
 1. Fix signup (SMTP or confirmations off) and re-run the e2e test to 9/9.
-2. Apply `supabase/migrations/20261211000000_add_escrow_and_payouts.sql` and
-   `supabase/migrations/20261212000000_harden_payment_event_statuses.sql` and the
+2. Apply `supabase/migrations/20261211000000_add_escrow_and_payouts.sql`,
+   `supabase/migrations/20261212000000_harden_payment_event_statuses.sql` and
+   `supabase/migrations/20261213000000_add_payment_order_reservations.sql` and the
    earlier verification/timesheet migrations.
 3. Set the Razorpay test keys and deploy `create-payment-order` +
    `payment-webhook`; then run the test-mode escrow flow in

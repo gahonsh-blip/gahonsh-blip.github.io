@@ -172,9 +172,11 @@ check('the order function reads the amount from the contract', /agreed_amount/.t
 check('the order function requires the contract client', /client_id !== userData\.user\.id/.test(ORDER));
 check('the order function refuses an already-funded contract', /escrow_state !== 'none'/.test(ORDER));
 check('the order function refuses a second order while one is in flight',
-    /razorpay-order/.test(ORDER) && /already in progress/.test(ORDER));
+    /reserve_payment_order/.test(ORDER) && /already in progress/.test(ORDER));
 check('the order function records the order before returning it',
-    /order\.created/.test(ORDER) && /payment_events/.test(ORDER));
+    /payment_orders/.test(ORDER) && /provider_order_id/.test(ORDER));
+check('the order function releases the slot when the provider fails',
+    /status: 'cancelled'/.test(ORDER));
 check('the order function calls the Razorpay orders API',
     /api\.razorpay\.com\/v1\/orders/.test(ORDER));
 check('the order module holds no key', !/rzp_(live|test)_[A-Za-z0-9]{8,}/.test(ORDER_MODULE));

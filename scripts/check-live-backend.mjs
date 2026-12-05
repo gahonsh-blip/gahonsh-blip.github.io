@@ -43,7 +43,7 @@ function walk(dir, out = []) {
     if (SKIP_DIRS.has(entry)) continue;
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) walk(full, out);
-    else if (/\.(html|js|mjs)$/.test(entry) && !entry.startsWith('check-')) out.push(full);
+    else if (/\.(html|js|mjs|ts)$/.test(entry) && !entry.startsWith('check-')) out.push(full);
   }
   return out;
 }
