@@ -820,6 +820,28 @@ const manualPayout = await one(
 check('the owner records a manual payout with a reference',
     manualPayout.payout_state === 'paid' && manualPayout.payout_reference === 'NEFT-7788');
 
+const legacyPayoutContract = await makeContract('fixed', 1000);
+await db.exec('set role service_role');
+await one(
+    `select public.record_payment_event('razorpay', 'evt_lp_fund', 'payment.captured', $1::jsonb)`,
+    [escrowPayload(legacyPayoutContract, 100000)]);
+await db.exec('reset role');
+await acceptMilestone(legacyPayoutContract, 'Final delivery', 1000);
+await as(admin, () => db.query(
+    'select public.release_escrow($1, $2)',
+    [legacyPayoutContract, 'Client accepted delivery; release the held amount.']));
+await db.exec('set role service_role');
+await db.query(
+    `update public.contracts set payout_state = 'none' where id = $1`,
+    [legacyPayoutContract]);
+await db.exec('reset role');
+await as(admin, () => db.query(
+    'select public.confirm_payout($1, $2, $3)',
+    [legacyPayoutContract, 'NEFT-LEGACY', 'Payout for a contract released before the payout proof migration.']));
+check('a contract released before the migration can record its payout',
+    (await one('select payout_state, payout_reference from public.contracts where id = $1',
+        [legacyPayoutContract])).payout_state === 'paid');
+
 const fallbackContract = await makeContract('fixed', 1000);
 await db.exec('set role service_role');
 const fallbackReservation = (await one(

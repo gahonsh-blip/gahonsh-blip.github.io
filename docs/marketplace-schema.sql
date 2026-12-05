@@ -4268,8 +4268,10 @@ BEGIN
     IF v_contract.escrow_state IS DISTINCT FROM 'released' THEN
         RAISE EXCEPTION 'Only a released escrow can record a payout.';
     END IF;
-    IF v_contract.payout_state NOT IN ('pending', 'failed') THEN
-        RAISE EXCEPTION 'This payout is already recorded or has no release.';
+    -- `none` covers a contract released before this migration existed; it is
+    -- still a valid release that needs its payout proof recorded.
+    IF v_contract.payout_state NOT IN ('none', 'pending', 'failed') THEN
+        RAISE EXCEPTION 'This payout is already recorded.';
     END IF;
     IF char_length(v_ref) < 3 OR char_length(v_ref) > 120 THEN
         RAISE EXCEPTION 'Enter the provider or bank reference (3 to 120 characters).';
@@ -4289,7 +4291,7 @@ BEGIN
            payout_note = v_note,
            payout_confirmed_at = TIMEZONE('utc', NOW()),
            updated_at = TIMEZONE('utc', NOW())
-     WHERE id = p_contract_id AND payout_state IN ('pending', 'failed');
+     WHERE id = p_contract_id AND payout_state IN ('none', 'pending', 'failed');
     IF NOT FOUND THEN
         RAISE EXCEPTION 'The payout changed before it was recorded; reload and try again.';
     END IF;

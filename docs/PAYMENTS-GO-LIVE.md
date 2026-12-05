@@ -105,8 +105,16 @@ Run these before and after any payment change. All four pass today.
    move escrow`, `a processed provider refund moves a funded escrow to
    refunded`, `a partial refund leaves the escrow funded`, `a captured amount
    that differs from the agreed amount does not fund`, `a failed transfer does
-   not release escrow`, `a processed transfer releases escrow`, `a member cannot
-   set a payout account`, `a payout account belongs to a freelancer`, `the
+   not release escrow`, `a processed transfer releases escrow`, `a release
+   records a pending payout, not a paid one`, `a processed transfer records the
+   payout reference`, `a failed transfer marks the payout failed without hiding
+   the release`, `a member cannot confirm a payout`, `the owner records a manual
+   payout with a reference`, `a contract released before the migration can
+   record its payout`, `a capture without notes funds through the order
+   reservation`, `a non-INR capture does not fund escrow`, `a member cannot read
+   the payment issue queue`, `the payment issue queue reports a failed payout`,
+   `the payment issue queue reports a release without payout proof`, `a member
+   cannot set a payout account`, `a payout account belongs to a freelancer`, `the
    freelancer reads their own payout account`, `a stranger reads no payout
    account`, `a signed-out visitor cannot read payout accounts`, then `sql check
    passed.`
