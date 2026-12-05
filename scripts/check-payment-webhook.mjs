@@ -107,8 +107,21 @@ check('payment.captured funds escrow',
     && classifyPaymentEvent('order.paid') === 'fund');
 check('an authorization is not a capture',
     classifyPaymentEvent('payment.authorized') === 'authorized');
-check('refund events map to refund',
-    classifyPaymentEvent('refund.created') === 'refund');
+check('a processed refund moves escrow',
+    classifyPaymentEvent('refund.processed') === 'refund'
+    && classifyPaymentEvent('refund.created', { payload: { refund: { entity: { status: 'processed' } } } }) === 'refund');
+check('a pending refund does not move escrow',
+    classifyPaymentEvent('refund.created', { payload: { refund: { entity: { status: 'pending' } } } }) === 'other'
+    && classifyPaymentEvent('refund.created') === 'other');
+check('a failed refund never moves escrow',
+    classifyPaymentEvent('refund.failed', { payload: { refund: { entity: { status: 'failed' } } } }) === 'other');
+check('a processed transfer releases escrow',
+    classifyPaymentEvent('transfer.processed') === 'payout'
+    && classifyPaymentEvent('transfer.created', { payload: { transfer: { entity: { status: 'processed' } } } }) === 'payout');
+check('a failed or reversed transfer does not release',
+    classifyPaymentEvent('transfer.failed', { payload: { transfer: { entity: { status: 'failed' } } } }) === 'other'
+    && classifyPaymentEvent('transfer.reversed', { payload: { transfer: { entity: { status: 'reversed' } } } }) === 'other'
+    && classifyPaymentEvent('transfer.created') === 'other');
 check('an unrelated event is not a money event',
     classifyPaymentEvent('payment.failed') === 'other');
 
@@ -117,6 +130,8 @@ check('the contract id is read from the payment notes',
     ref.contractId === '7b562419-0000-0000-0000-000000000000');
 check('the amount is read in the smallest currency unit',
     ref.amountMinor === 150000);
+check('a refund amount is read from the refund entity',
+    readContractRef({ event: 'refund.processed', payload: { refund: { entity: { amount: 40000, notes: { contract_id: 'c-1' } } } } }).amountMinor === 40000);
 check('a body with no contract reference yields null',
     readContractRef({ event: 'payment.captured' }).contractId === null);
 
