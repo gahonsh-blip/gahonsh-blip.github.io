@@ -108,6 +108,13 @@ const routing = [
     ['प्रोजेक्ट में क्या कमी है', 'jobAudit'],
     ['resume upload karna hai', 'uploadResumeBot'],
     ['post a job', 'postJobBot'],
+    ['file kaise upload karun', 'fileUpload'],
+    ['फाइल कैसे भेजूं', 'fileUpload'],
+    ['escrow kab release hoga', 'marketplacePayment'],
+    ['payout kab milega', 'marketplacePayment'],
+    ['payment kaise hota hai', 'payment'],
+    ['how do i start as a client', 'nextSteps'],
+    ['नया हूँ कैसे शुरू करूँ', 'nextSteps'],
     // A service plus a price or timeline question answers the modifier first
     // and appends one line about the service, so either intent is correct.
     ['excel dashboard price', 'excel|pricing'],

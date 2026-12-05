@@ -545,8 +545,23 @@ Two record layers, neither of which moves money.
   platform. The owner enters it from `admin.html` → **Payments**; the parties
   come from the contract, never from the caller, and the 2% fee is computed by
   `platform_fee()` on the server, so a browser cannot record a smaller fee.
-  There is no checkout, no card data, no escrow and no payout. Do not relabel
-  the tab, or a page, as payment collection until a provider is connected.
+  It is separate from the escrow state machine below. Do not relabel the tab,
+  or a page, as payment collection until a provider is connected.
+- **Escrow and payout proof.** `contracts.escrow_state` moves only through the
+  verified webhook or the owner: `none → funded → released/refunded`.
+  `contracts.payout_state` is a **separate** record: `release_escrow()` sets
+  `pending`, a provider `transfer.processed` event or `confirm_payout()`
+  (owner-only, reference + note) sets `paid`, and a failed transfer sets
+  `failed`. A released contract is an approved payout, not proof that money
+  reached a bank account; the portal must never render "paid" from
+  `escrow_state` alone. `admin_payment_issues()` is the reconciliation queue,
+  and `admin.html` → **Payments** shows it as **Payment health**. See
+  `docs/PAYMENT-READINESS-AUDIT-2026-12-05.md` before changing any payment path.
+- **A capture can arrive without order notes.** `record_payment_event()`
+  resolves the contract from `payment_orders.provider_order_id` when the
+  provider payload omits `notes.contract_id`, and refuses a non-INR capture.
+  Keep both guards: without them a real payment can be recorded while the
+  contract stays `none`.
 - **Webhook** (`supabase/functions/payment-webhook`). Verifies HMAC-SHA256
   against `PAYMENT_WEBHOOK_SECRET`, then calls `record_payment_event()`, which
   is `service_role` only and idempotent on `(provider, event_id)`. Without the

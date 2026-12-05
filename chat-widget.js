@@ -191,11 +191,44 @@
         },
         {
             id: 'payment',
-            b_en: 'Payment is milestone based: a deposit to start, the balance on delivery.',
-            b_hi: 'भुगतान milestone पर: शुरू में deposit, delivery पर बाकी.',
-            kw: ['payment', 'pay', 'advance', 'deposit', 'upi', 'bank', 'invoice', 'escrow', 'milestone', 'पेमेंट', 'पैसे कैसे', 'भुगतान', 'card'],
-            en: 'Payment works on milestones: a deposit to start, the balance on delivery. Bank transfer, UPI and international transfer are all accepted, and every invoice is documented. Nothing is charged before the quote is confirmed in writing.',
-            hi: 'भुगतान milestone पर: शुरू में deposit, delivery पर बाकी. Bank transfer, UPI और international transfer सब चलता है, और हर invoice का record रहता है. Quote लिखित में पक्का होने से पहले कुछ नहीं लिया जाता.'
+            b_en: 'Payment on a service order is milestone based: a deposit to start, the balance on delivery.',
+            b_hi: 'Service order का भुगतान milestone पर: शुरू में deposit, delivery पर बाकी.',
+            kw: ['payment', 'pay', 'advance', 'deposit', 'upi', 'bank', 'invoice', 'पेमेंट', 'पैसे कैसे', 'भुगतान', 'card'],
+            en: 'Two different things use the word payment.<br><br>• <b>A service order</b> is milestone based: a deposit to start, the balance on delivery. Bank transfer, UPI and international transfer are accepted, and every invoice is documented. Nothing is charged before the quote is confirmed in writing.<br>• <b>A marketplace contract</b> uses escrow when the payment provider is connected: the client funds it on an active contract, and the owner can release it only after the client accepts a milestone. A release is an approval; the contract shows a payout only when the provider reports the transfer or the owner records the bank reference.',
+            hi: 'Payment शब्द दो जगह आता है.<br><br>• <b>Service order</b> milestone पर चलता है: शुरू में deposit, delivery पर बाकी. Bank transfer, UPI और international transfer चलता है, और हर invoice का record रहता है. Quote लिखित में पक्का होने से पहले कुछ नहीं लिया जाता.<br>• <b>Marketplace contract</b> में payment provider जुड़ा होने पर escrow चलता है: client active contract पर fund करता है, और owner सिर्फ client के milestone accept करने के बाद release कर सकता है. Release सिर्फ approval है; contract payout तब दिखाता है जब provider transfer बताए या owner bank reference record करे.'
+        },
+        {
+            id: 'marketplacePayment',
+            b_en: 'Escrow is funded by the client; a release is not a payout until the transfer is recorded.',
+            b_hi: 'Escrow client fund करता है; transfer record होने तक release payout नहीं है.',
+            kw: ['escrow', 'fund escrow', 'payout', 'payout kab', 'refund', 'release payment', 'payment release',
+                'payment released', 'paisa kab milega', 'paise kab', 'payment kab', 'escrow kaise', 'payout kaise',
+                'milestone payment', 'रिफंड', 'पैसा कब', 'भुगतान कब', 'एस्क्रो'],
+            chips: ['findWork', 'postJobBot', 'human'],
+            en: 'On a marketplace contract:<br><br>1. The client opens <b>Active Contracts</b> in the portal and chooses <b>Fund escrow</b> when the payment provider is configured. The browser never sends an amount; the server reads the agreed contract amount.<br>2. A signature-verified provider webhook moves the contract to <b>funded</b>. An authorization alone does not.<br>3. The freelancer delivers a milestone; the client accepts it.<br>4. The owner can then <b>release</b> the escrow. A release is an approval, not proof of payment.<br>5. The contract shows <b>Payout recorded</b> only when the provider reports the transfer or the owner records the bank/UPI reference. Until then it says <b>Release approved — payout not yet confirmed</b>.<br><br>A refund follows the same rule: the provider event or the owner record moves it, never a browser button. The 2% platform fee is shown on the record. No card data is stored on this site.',
+            hi: 'Marketplace contract पर:<br><br>1. Client portal के <b>Active Contracts</b> में <b>Fund escrow</b> चुनता है, जब payment provider जुड़ा हो. Browser amount नहीं भेजता; server contract की agreed amount पढ़ता है.<br>2. Signature-verified provider webhook contract को <b>funded</b> करता है. सिर्फ authorization से नहीं.<br>3. Freelancer milestone deliver करता है; client accept करता है.<br>4. फिर owner escrow <b>release</b> कर सकता है. Release सिर्फ approval है, payment का सबूत नहीं.<br>5. Contract <b>Payout recorded</b> तब दिखाता है जब provider transfer बताए या owner bank/UPI reference record करे. तब तक <b>Release approved — payout not yet confirmed</b> रहता है.<br><br>Refund भी इसी नियम से: provider event या owner record, browser button से नहीं. 2% platform fee record पर दिखती है. इस site पर card data नहीं रखा जाता.'
+        },
+        {
+            id: 'fileUpload',
+            b_en: 'Files go through the contract card; resumes go through the profile editor.',
+            b_hi: 'File contract card से; resume profile editor से.',
+            kw: ['upload file', 'file upload', 'send file', 'share file', 'file bhej', 'file bhejo', 'attachment',
+                'file kaise', 'upload kaise', 'upload karna', 'document bhej', 'deliver file',
+                'फाइल भेज', 'फाइल अपलोड', 'फ़ाइल भेज', 'फ़ाइल अपलोड', 'फाइल कैसे', 'फाइल कहाँ', 'फ़ाइल कैसे'],
+            chips: ['findWork', 'proposalBot', 'human'],
+            en: 'For project work, open <b>Portal → Active Contracts</b> and use the <b>Project files</b> panel on the contract. Both parties can upload and download there; the other party is notified.<br><br>• Up to <b>25 MB</b> per file, 10 files per selection.<br>• The bucket is private: only the two parties and the owner can read it.<br>• Accepted: PDF, DOC/DOCX, XLS/XLSX, PPT/PPTX, ODF, images, TXT, MD, CSV, TSV, JSON, XML, YAML and ZIP.<br>• The file is scanned in your browser before upload and again before download.<br><br>A <b>resume</b> is different: open your profile editor and upload a PDF up to 5 MB. Clients see it from Find Talent and from your proposal.',
+            hi: 'Project का काम के लिए <b>Portal → Active Contracts</b> खोलिए और contract के <b>Project files</b> panel का इस्तेमाल कीजिए. दोनों पक्ष upload और download कर सकते हैं; दूसरे पक्ष को notification जाता है.<br><br>• एक file <b>25 MB</b> तक, एक बार में 10 file.<br>• Bucket private है: सिर्फ दोनों पक्ष और owner पढ़ सकते हैं.<br>• PDF, DOC/DOCX, XLS/XLSX, PPT/PPTX, ODF, image, TXT, MD, CSV, TSV, JSON, XML, YAML और ZIP चलते हैं.<br>• Upload से पहले और download से पहले file आपके browser में scan होती है.<br><br><b>Resume</b> अलग है: profile editor में 5 MB तक PDF upload कीजिए. Client उसे Find Talent और आपके proposal से देख सकता है.'
+        },
+        {
+            id: 'nextSteps',
+            b_en: 'A five-step start for a client and for a freelancer.',
+            b_hi: 'Client और freelancer के लिए पाँच कदम.',
+            kw: ['what next', 'next step', 'how to start', 'how do i start', 'start kaise', 'shuru kaise',
+                'first step', 'getting started', 'start as a client', 'start as a freelancer',
+                'naya hoon', 'new here', 'कैसे शुरू', 'पहला कदम', 'नया हूँ', 'क्या करूँ'],
+            chips: ['postJobBot', 'findWork', 'fileUpload', 'marketplacePayment'],
+            en: '<b>If you are a client:</b><br>1. <b>Post a project</b> with the scope and a fixed budget.<br>2. Review proposals and shortlist.<br>3. Hire: accepting a bid creates the contract.<br>4. Fund escrow on the active contract when payments are configured.<br>5. Accept the delivered milestone, complete the contract and leave a review.<br><br><b>If you are a freelancer:</b><br>1. Complete your profile: skills, rate and a resume.<br>2. Apply to open projects on <b>Find Work</b>.<br>3. Deliver a milestone and mark it delivered.<br>4. Share files from the contract card.<br>5. The client accepts; the payout reference appears after the owner records the transfer.<br><br>Both roles use the same portal. Tell me your role and I will open the right task.',
+            hi: '<b>Client हैं:</b><br>1. scope और fixed budget के साथ <b>project post</b> कीजिए.<br>2. Proposal देखिए और shortlist कीजिए.<br>3. Hire कीजिए: bid accept करने से contract बनता है.<br>4. Payment configured हो तो active contract पर escrow fund कीजिए.<br>5. Delivered milestone accept कीजिए, contract complete कीजिए और review दीजिए.<br><br><b>Freelancer हैं:</b><br>1. Profile पूरी कीजिए: skills, rate और resume.<br>2. <b>Find Work</b> पर open project में apply कीजिए.<br>3. Milestone deliver करके delivered mark कीजिए.<br>4. Contract card से file भेजिए.<br>5. Client accept करेगा; owner transfer record करने के बाद payout reference दिखेगा.<br><br>दोनों roles एक ही portal इस्तेमाल करते हैं. अपना role बताइए, मैं सही task खोल दूँगा.'
         },
         {
             id: 'remote',
@@ -307,7 +340,7 @@
         },
         {
             id: 'uploadResumeBot', action: 'resume',
-            kw: ['upload resume', 'resume upload', 'upload cv', 'cv upload', 'resume add', 'add resume', 'रिज्यूमे अपलोड', 'सीवी अपलोड'],
+            kw: ['upload resume', 'resume upload', 'resume upload karna', 'resume upload kaise', 'upload cv', 'cv upload', 'cv upload karna', 'resume add', 'add resume', 'रिज्यूमे अपलोड', 'सीवी अपलोड'],
             chips: []
         },
         {
@@ -358,9 +391,9 @@
         {
             id: 'botHelp',
             kw: ['what can you do', 'what can i do', 'what do you do for me', 'help', 'kya kar sakta', 'kya kya kaam', 'kya kar sakte', 'commands', 'options', 'capabilities', 'तुम क्या कर सकते', 'क्या कर सकते हो', 'मदद'],
-            chips: ['profileAudit', 'jobAudit', 'postJobBot', 'buildProfileBot', 'uploadResume', 'proposalBot', 'findWork', 'human'],
-            en: 'I can do these tasks with you:<br><br>• <b>Check my profile</b> — I score your saved profile and tell you what is missing or weak, then I can fill the gaps.<br>• <b>Check my job post</b> — I score a job you posted and tell you what to improve so the offer is clear and attractive.<br>• <b>Post a job</b> — I ask title, category, scope, budget, duration and skills, then publish it (client account).<br>• <b>Build or update a profile</b> — name, title, location, skills, rate and bio (worker or client).<br>• <b>Upload a resume</b> — I open the profile editor for a PDF up to 5 MB (worker).<br>• <b>Submit a proposal</b> — paste a job link, then give your bid, days and cover letter (worker).<br>• <b>Find work / Find talent</b> — open the right directory.<br>• <b>Quote</b> — I take your name, email and project and send it to the team.<br><br>Sign-in is required for checks, posting, applying and saving a profile, and I only ever read the account that is signed in — never the profile, email, resume or files of another member. I cannot take payments, approve accounts or bypass the site rules.',
-            hi: 'मैं आपके साथ ये काम कर सकता हूँ:<br><br>• <b>Profile check</b> — आपकी सेव की हुई profile को score करके बताता हूँ कि क्या कमी है, फिर उसे भर भी सकता हूँ.<br>• <b>Job post check</b> — आपकी post की हुई job को score करके बताता हूँ कि offer को साफ और आकर्षक बनाने के लिए क्या सुधारें.<br>• <b>Job post</b> — title, category, scope, budget, duration और skills पूछकर publish करता हूँ (client account).<br>• <b>Profile बनाना/अपडेट</b> — नाम, title, location, skills, rate और bio (worker या client).<br>• <b>Resume upload</b> — 5 MB तक PDF के लिए profile editor खोलता हूँ (worker).<br>• <b>Proposal भेजना</b> — job link paste कीजिए, फिर bid, days और cover letter (worker).<br>• <b>Find work / Find talent</b> — सही directory खोलता हूँ.<br>• <b>Quote</b> — नाम, email और project लेकर team तक भेजता हूँ.<br><br>Check, post, apply और profile सेव करने के लिए sign-in ज़रूरी है, और मैं सिर्फ उसी account को पढ़ता हूँ जो signed in है — किसी दूसरे member की profile, email, resume या file कभी नहीं. Payment, account approval या site के नियम bypass करना मैं नहीं कर सकता.'
+            chips: ['profileAudit', 'jobAudit', 'postJobBot', 'buildProfileBot', 'uploadResume', 'proposalBot', 'findWork', 'nextSteps', 'fileUpload', 'marketplacePayment', 'human'],
+            en: 'I can do these tasks with you:<br><br>• <b>Check my profile</b> — I score your saved profile and tell you what is missing or weak, then I can fill the gaps.<br>• <b>Check my job post</b> — I score a job you posted and tell you what to improve so the offer is clear and attractive.<br>• <b>Post a job</b> — I ask title, category, scope, budget, duration and skills, then publish it (client account).<br>• <b>Build or update a profile</b> — name, title, location, skills, rate and bio (worker or client).<br>• <b>Upload a resume</b> — I open the profile editor for a PDF up to 5 MB (worker).<br>• <b>Submit a proposal</b> — paste a job link, then give your bid, days and cover letter (worker).<br>• <b>File upload</b> — where project files and resumes go, and the size limits.<br>• <b>Escrow and payouts</b> — how funding, release and the payout reference work.<br>• <b>First steps</b> — a five-step start for a client or a freelancer.<br>• <b>Find work / Find talent</b> — open the right directory.<br>• <b>Quote</b> — I take your name, email and project and send it to the team.<br><br>Sign-in is required for checks, posting, applying and saving a profile, and I only ever read the account that is signed in — never the profile, email, resume or files of another member. I cannot take payments, approve accounts or bypass the site rules.',
+            hi: 'मैं आपके साथ ये काम कर सकता हूँ:<br><br>• <b>Profile check</b> — आपकी सेव की हुई profile को score करके बताता हूँ कि क्या कमी है, फिर उसे भर भी सकता हूँ.<br>• <b>Job post check</b> — आपकी post की हुई job को score करके बताता हूँ कि offer को साफ और आकर्षक बनाने के लिए क्या सुधारें.<br>• <b>Job post</b> — title, category, scope, budget, duration और skills पूछकर publish करता हूँ (client account).<br>• <b>Profile बनाना/अपडेट</b> — नाम, title, location, skills, rate और bio (worker या client).<br>• <b>Resume upload</b> — 5 MB तक PDF के लिए profile editor खोलता हूँ (worker).<br>• <b>Proposal भेजना</b> — job link paste कीजिए, फिर bid, days और cover letter (worker).<br>• <b>File upload</b> — project file और resume कहाँ जाती है, और size limit.<br>• <b>Escrow और payout</b> — funding, release और payout reference कैसे काम करते हैं.<br>• <b>पहले कदम</b> — client या freelancer के लिए पाँच कदम.<br>• <b>Find work / Find talent</b> — सही directory खोलता हूँ.<br>• <b>Quote</b> — नाम, email और project लेकर team तक भेजता हूँ.<br><br>Check, post, apply और profile सेव करने के लिए sign-in ज़रूरी है, और मैं सिर्फ उसी account को पढ़ता हूँ जो signed in है — किसी दूसरे member की profile, email, resume या file कभी नहीं. Payment, account approval या site के नियम bypass करना मैं नहीं कर सकता.'
         }
     ];
 
@@ -390,6 +423,9 @@
         contactPage: { en: 'Contact form', hi: 'Contact form' },
         links: { en: 'All links', hi: 'सारे link' },
         findWork: { en: 'Find work', hi: 'काम खोजें' },
+        nextSteps: { en: 'First steps', hi: 'पहले कदम' },
+        fileUpload: { en: 'File upload', hi: 'File upload' },
+        marketplacePayment: { en: 'Escrow & payouts', hi: 'Escrow और payout' },
         hireTalent: { en: 'Find talent', hi: 'Talent खोजें' },
         botHelp: { en: 'What I can do', hi: 'मैं क्या कर सकता हूँ' },
         profileAudit: { en: 'Check my profile', hi: 'Profile check करें' },

@@ -128,12 +128,12 @@
 
 <script src="supabase-config.js?v=8"></script>
 <script src="marketplace-local.js?v=14"></script>
-<script src="supabase-client.js?v=17"></script>
+<script src="supabase-client.js?v=18"></script>
 <script>
 let client = null;
 let me = null;
 let tab = 'enquiries';
-let cache = { people: [], jobs: [], proposals: [], contracts: [], enquiries: [], verification: [], disputes: [], reports: [], support: [], payments: [] };
+let cache = { people: [], jobs: [], proposals: [], contracts: [], enquiries: [], verification: [], disputes: [], reports: [], support: [], payments: [], paymentIssues: [] };
 let adminThread = null;
 
 const esc = v => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -296,7 +296,20 @@ async function loadAll(){
         }
     })();
 
-    const [overview, people, jobs, proposals, contracts, enquiries, verification, disputes, reports, support, payments] = await Promise.all([
+    const paymentIssuesTask = (async () => {
+        try {
+            if (!window.GahonshDB?.Payments?.paymentIssues) return [];
+            return await window.GahonshDB.Payments.paymentIssues();
+        } catch (e) {
+            if (/PGRST202|could not find the function/i.test(String(e.message || e))) {
+                gaps.push('payment reconciliation (apply the payout proof migration)');
+            }
+            console.warn(e.message);
+            return [];
+        }
+    })();
+
+    const [overview, people, jobs, proposals, contracts, enquiries, verification, disputes, reports, support, payments, paymentIssues] = await Promise.all([
         overviewTask,
         q(async () => {
             const full = await client.rpc('admin_profiles');
@@ -313,10 +326,19 @@ async function loadAll(){
         q(() => client.from('proposals').select('id, job_id, freelancer_id, bid_amount, delivery_time_days, status, created_at').order('created_at', {ascending:false}).limit(300)),
         q(async () => {
             const base = 'id, job_id, client_id, freelancer_id, agreed_amount, status, created_at';
+            const withEscrow = base + ', escrow_state, escrow_amount, escrow_funded_at, escrow_released_at';
+            const withPayout = withEscrow + ', payout_state, payout_amount, payout_fee, payout_reference, payout_confirmed_at';
             const full = await client.from('contracts')
-                .select(base + ', escrow_state, escrow_amount, escrow_funded_at, escrow_released_at')
+                .select(withPayout)
                 .order('created_at', {ascending:false}).limit(300);
             if (!full.error) return full;
+            if (/payout_state|payout_amount|payout_fee|payout_reference|payout_confirmed_at/i.test(String(full.error.message || ''))) {
+                gaps.push('payout proof (apply the payout proof migration)');
+                const escrowOnly = await client.from('contracts')
+                    .select(withEscrow)
+                    .order('created_at', {ascending:false}).limit(300);
+                if (!escrowOnly.error) return escrowOnly;
+            }
             if (/escrow_state|escrow_amount/i.test(String(full.error.message || ''))) {
                 gaps.push('escrow (apply the escrow migration)');
                 return client.from('contracts').select(base).order('created_at', {ascending:false}).limit(300);
@@ -328,10 +350,11 @@ async function loadAll(){
         disputesTask,
         reportsTask,
         supportTask,
-        paymentsTask
+        paymentsTask,
+        paymentIssuesTask
     ]);
 
-    cache = { people, jobs, proposals, contracts, enquiries, verification, disputes, reports, support, payments };
+    cache = { people, jobs, proposals, contracts, enquiries, verification, disputes, reports, support, payments, paymentIssues };
     showDeployWarning(gaps);
     renderKpis(overview || {});
     renderTable();
@@ -567,6 +590,38 @@ function renderTable(){
             </div>
             <button class="btn btn-sm" type="submit" style="margin-top:12px">Record payment</button>
         </form>`;
+        const issues = cache.paymentIssues || [];
+        const issuesBlock = `<div style="background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:16px">
+            <p style="margin:0 0 4px;font-weight:600">Payment health</p>
+            <p class="muted" style="margin:0 0 12px;font-size:.8rem">Releases without a confirmed payout, failed transfers, refunds after a payout and stale checkouts. This list reads the database; it does not move money.</p>
+            ${issues.length ? `<table><thead><tr><th>Severity</th><th>Project</th><th>Issue</th><th>State</th><th>Reference</th></tr></thead><tbody>
+                ${issues.map(i => `<tr>
+                    <td><strong>${esc(i.severity)}</strong></td>
+                    <td>${esc(i.job_title || 'Contract')}<div class="muted" style="font-size:.78rem">${esc(i.client_name || '')} → ${esc(i.freelancer_name || '')}</div></td>
+                    <td>${esc(i.issue)}</td>
+                    <td>${esc(i.escrow_state || '')}${i.payout_state ? ' / ' + esc(i.payout_state) : ''}</td>
+                    <td>${esc(i.payout_reference || '—')}</td>
+                </tr>`).join('')}
+            </tbody></table>` : `<div class="empty">No payment issues found.</div>`}
+        </div>`;
+        const pendingPayouts = cache.contracts.filter(c => ['pending', 'failed'].includes(c.payout_state));
+        const payoutBlock = pendingPayouts.length ? `<div style="background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:16px">
+            <p style="margin:0 0 4px;font-weight:600">Release approved — payout not confirmed</p>
+            <p class="muted" style="margin:0 0 12px;font-size:.8rem">A release only approves the payout. Record the provider or bank reference after the money actually leaves; that is what marks the contract paid.</p>
+            <table><thead><tr><th>Project</th><th>Net payout</th><th>State</th><th></th></tr></thead><tbody>
+                ${pendingPayouts.map(c => {
+                    const job = cache.jobs.find(j => j.id === c.job_id) || {};
+                    return `<tr>
+                        <td><strong>${esc(job.title || 'Contract')}</strong></td>
+                        <td>${inr(c.payout_amount || 0)}</td>
+                        <td>${esc(c.payout_state)}</td>
+                        <td style="white-space:nowrap">
+                            <button class="btn btn-sm" data-action="confirm-payout" data-id="${esc(c.id)}">Record payout</button>
+                        </td>
+                    </tr>`;
+                }).join('')}
+            </tbody></table>
+        </div>` : '';
         const fundedContracts = cache.contracts.filter(c => c.escrow_state === 'funded');
         const escrowBlock = fundedContracts.length ? `<div style="background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:16px">
             <p style="margin:0 0 4px;font-weight:600">Escrow held for a contract</p>
@@ -586,7 +641,7 @@ function renderTable(){
                 }).join('')}
             </tbody></table>
         </div>` : '';
-        rows = form + escrowBlock + (list.length ? `<table><thead><tr><th>Project</th><th>Amount</th><th>Fee (2%)</th><th>Freelancer net</th><th>Method</th><th>Reference</th><th>Recorded</th></tr></thead><tbody>` +
+        rows = issuesBlock + payoutBlock + form + escrowBlock + (list.length ? `<table><thead><tr><th>Project</th><th>Amount</th><th>Fee (2%)</th><th>Freelancer net</th><th>Method</th><th>Reference</th><th>Recorded</th></tr></thead><tbody>` +
             list.map(p => {
                 const job = cache.jobs.find(j => j.id === ((cache.contracts.find(c => c.id === p.contract_id) || {}).job_id || '')) || {};
                 return `<tr>
@@ -633,6 +688,7 @@ document.getElementById('tableArea').addEventListener('click', (e) => {
     else if(btn.dataset.action === 'resolve-dispute') resolveDispute(id);
     else if(btn.dataset.action === 'release-escrow') releaseEscrow(id);
     else if(btn.dataset.action === 'refund-escrow') refundEscrow(id);
+    else if(btn.dataset.action === 'confirm-payout') confirmPayout(id);
     else if(btn.dataset.action === 'report-status') setReportStatus(id, btn.dataset.value);
     else if(btn.dataset.action === 'support-open') openSupportThread(id);
     else if(btn.dataset.action === 'support-back') { adminThread = null; renderTable(); }
@@ -750,6 +806,28 @@ async function refundEscrow(id){
         await window.GahonshDB.Payments.refundEscrow({ contractId: id, note });
     }catch(err){
         alert(err.message || 'The escrow could not be refunded.');
+        return;
+    }
+    await loadAll();
+}
+
+async function confirmPayout(id){
+    const reference = prompt('Provider or bank reference for the payout (3 to 120 characters).');
+    if(reference === null) return;
+    if(reference.trim().length < 3){
+        alert('Enter the provider or bank reference (at least 3 characters).');
+        return;
+    }
+    const note = prompt('Describe the payout (at least 10 characters). Both parties see this.');
+    if(note === null) return;
+    if(note.trim().length < 10){
+        alert('Write at least 10 characters describing the payout.');
+        return;
+    }
+    try{
+        await window.GahonshDB.Payments.confirmPayout({ contractId: id, reference: reference.trim(), note: note.trim() });
+    }catch(err){
+        alert(err.message || 'The payout could not be recorded.');
         return;
     }
     await loadAll();
