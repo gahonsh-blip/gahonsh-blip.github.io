@@ -144,6 +144,22 @@
         return `<div class="record-stat"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`;
     }
 
+    function passportLevel(summary) {
+        const completed = num(summary.completed_jobs);
+        const score = summary.success_score === null || summary.success_score === undefined
+            ? null
+            : num(summary.success_score);
+        if (completed >= 20 && score !== null && score >= 90) return { step: 5, name: 'Elite Professional' };
+        if (completed >= 10 && score !== null && score >= 75) return { step: 4, name: 'Expert' };
+        if (completed >= 3 && score !== null && score >= 60) return { step: 3, name: 'Skilled Professional' };
+        if (completed >= 1 || num(summary.review_count) > 0) return { step: 2, name: 'Rising Talent' };
+        return { step: 1, name: 'Starter' };
+    }
+
+    function safeLink(url) {
+        return /^https?:\/\/[^\s]+$/i.test(String(url || '')) ? String(url) : '';
+    }
+
     function workerBody(record) {
         const profile = record.profile || {};
         const summary = record.summary || {};
@@ -151,6 +167,25 @@
         const rating = num(summary.review_count) > 0
             ? `${num(summary.avg_rating).toFixed(1)} / 5 (${num(summary.review_count)})`
             : 'No reviews yet';
+        const level = passportLevel(summary);
+        const score = summary.success_score === null || summary.success_score === undefined
+            ? 'Not scored yet'
+            : `${num(summary.success_score)} / 100`;
+        const portfolio = Array.isArray(record.portfolio) ? record.portfolio : [];
+        const samples = portfolio.length
+            ? `<div class="record-portfolio">${portfolio.map((item) => {
+                const link = safeLink(item.project_url);
+                const skills = Array.isArray(item.skills) && item.skills.length
+                    ? `<div class="record-portfolio-skills">${item.skills.map((skill) => `<span>${escapeHtml(skill)}</span>`).join('')}</div>`
+                    : '';
+                return `<article class="record-portfolio-item">
+                    <strong>${escapeHtml(item.title || 'Project')}</strong>
+                    <p>${escapeHtml(item.description || '')}</p>
+                    ${skills}
+                    ${link ? `<a href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">Open project <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>` : ''}
+                </article>`;
+            }).join('')}</div>`
+            : '<p class="record-empty">No work samples yet. The freelancer can add named projects from the profile editor.</p>';
         const work = recent.length
             ? `<ul class="record-list">${recent.map((item) => `
                 <li>
@@ -166,6 +201,7 @@
                     <h3>${escapeHtml(profile.full_name || 'Freelancer')}${profile.is_verified ? ' <i class="fa-solid fa-circle-check" title="Verified"></i>' : ''}</h3>
                     <p>${escapeHtml(profile.title || 'Freelance Specialist')}</p>
                     <p class="record-muted">Member since ${escapeHtml(dateText(profile.member_since))}</p>
+                    <p class="record-level">Level ${level.step} · ${escapeHtml(level.name)}</p>
                 </div>
             </div>
             <div class="record-summary">
@@ -173,24 +209,34 @@
                 ${stat('Active jobs', num(summary.active_jobs))}
                 ${stat('Clients served', num(summary.clients_served))}
                 ${stat('Rating', rating)}
+                ${stat('Success score', score)}
             </div>
+            <h3 class="record-section-title">Work samples</h3>
+            ${samples}
             <h3 class="record-section-title">Recent completed work</h3>
             ${work}
-            <p class="record-privacy"><i class="fa-solid fa-lock" aria-hidden="true"></i> Public record. Earnings and client identities are private.</p>`;
+            <p class="record-privacy"><i class="fa-solid fa-lock" aria-hidden="true"></i> Public Work Passport. Earnings and client identities are private.</p>`;
     }
 
     function clientBody(record) {
         const profile = record.profile || {};
         const summary = record.summary || {};
+        const company = profile.company_name ? `<p class="record-company">${escapeHtml(profile.company_name)}</p>` : '';
+        const details = [profile.company_industry, profile.company_size]
+            .filter(Boolean).map((value) => escapeHtml(value)).join(' · ');
+        const website = safeLink(profile.company_website);
         return `
             <div class="record-hero">
                 <div class="record-avatar">${escapeHtml(initials(profile.full_name))}</div>
                 <div>
                     <h3>${escapeHtml(profile.full_name || 'Client')}</h3>
-                    <p>Client record</p>
+                    ${company}
+                    <p>${details ? details : 'Client record'}</p>
                     <p class="record-muted">Member since ${escapeHtml(dateText(profile.member_since))}</p>
                 </div>
             </div>
+            ${profile.company_description ? `<p class="record-company-about">${escapeHtml(profile.company_description)}</p>` : ''}
+            ${website ? `<p class="record-company-link"><a href="${escapeHtml(website)}" target="_blank" rel="noopener noreferrer">Visit company website <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a></p>` : ''}
             <div class="record-summary">
                 ${stat('Projects posted', num(summary.jobs_posted))}
                 ${stat('Hires', num(summary.hires))}
@@ -211,8 +257,15 @@
                 toast('This freelancer has no public record yet.');
                 return;
             }
+            if (!Array.isArray(record.portfolio) && window.GahonshDB?.Portfolio?.listPublic) {
+                try {
+                    record.portfolio = await window.GahonshDB.Portfolio.listPublic(workerId);
+                } catch (err) {
+                    record.portfolio = [];
+                }
+            }
             openModal(
-                `${record.profile?.full_name || fallbackName || 'Freelancer'} — Work record`,
+                `${record.profile?.full_name || fallbackName || 'Freelancer'} — Work Passport`,
                 workerBody(record),
                 'worker-record',
                 record,

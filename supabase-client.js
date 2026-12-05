@@ -270,7 +270,9 @@
     const PROFILE_EDITABLE_FIELDS = [
         'full_name', 'avatar_url', 'location', 'bio', 'title',
         'hourly_rate', 'skills', 'phone_number', 'availability', 'availability_note',
-        'portfolio_url', 'email_notifications'
+        'portfolio_url', 'email_notifications',
+        'company_name', 'company_industry', 'company_size',
+        'company_website', 'company_description'
     ];
 
     const AVAILABILITY_VALUES = ['available', 'busy', 'unavailable'];
@@ -337,7 +339,86 @@
             }
             safe.portfolio_url = url ? url.slice(0, 500) : null;
         }
+        if ('company_name' in safe) {
+            const name = String(safe.company_name || '').trim();
+            if (name && (name.length < 2 || name.length > 120)) {
+                throw new Error('Company name must be 2 to 120 characters.');
+            }
+            safe.company_name = name || null;
+        }
+        if ('company_industry' in safe) {
+            const industry = String(safe.company_industry || '').trim();
+            if (industry && (industry.length < 2 || industry.length > 80)) {
+                throw new Error('Industry must be 2 to 80 characters.');
+            }
+            safe.company_industry = industry || null;
+        }
+        if ('company_size' in safe) {
+            const size = String(safe.company_size || '').trim();
+            if (size && !['1-10', '11-50', '51-200', '201-500', '500+'].includes(size)) {
+                throw new Error('Choose a company size.');
+            }
+            safe.company_size = size || null;
+        }
+        if ('company_website' in safe) {
+            const url = String(safe.company_website || '').trim();
+            if (url && !/^https?:\/\/[^\s]+$/i.test(url)) {
+                throw new Error('Company website must start with http:// or https://.');
+            }
+            safe.company_website = url ? url.slice(0, 500) : null;
+        }
+        if ('company_description' in safe) {
+            const description = String(safe.company_description || '').trim();
+            if (description && (description.length < 20 || description.length > 1000)) {
+                throw new Error('Company description must be 20 to 1000 characters.');
+            }
+            safe.company_description = description || null;
+        }
         return safe;
+    }
+
+    const PORTFOLIO_MAX_ITEMS = 12;
+    const PORTFOLIO_SKILLS_MAX = 12;
+    const COMPANY_FIELDS = ['company_name', 'company_industry', 'company_size', 'company_website', 'company_description'];
+
+    function sanitizePortfolioItem(item) {
+        const source = item && typeof item === 'object' ? item : {};
+        const title = String(source.title || '').trim();
+        const description = String(source.description || '').trim();
+        const projectUrl = String(source.project_url || '').trim();
+        const imageUrl = String(source.image_url || '').trim();
+        const rawSkills = Array.isArray(source.skills)
+            ? source.skills.map((s) => String(s || '').trim()).filter(Boolean)
+            : [];
+        if (rawSkills.length > PORTFOLIO_SKILLS_MAX) {
+            throw new Error(`A work sample can list up to ${PORTFOLIO_SKILLS_MAX} skills.`);
+        }
+        if (rawSkills.some((s) => s.length > 40)) {
+            throw new Error('Each skill must be 40 characters or fewer.');
+        }
+        const skills = rawSkills;
+        if (title.length < 3 || title.length > 120) {
+            throw new Error('Portfolio title must be 3 to 120 characters.');
+        }
+        if (description.length < 20 || description.length > 1000) {
+            throw new Error('Portfolio description must be 20 to 1000 characters.');
+        }
+        if (projectUrl && !/^https?:\/\/[^\s]+$/i.test(projectUrl)) {
+            throw new Error('Project link must start with http:// or https://.');
+        }
+        if (imageUrl && !/^https?:\/\/[^\s]+$/i.test(imageUrl)) {
+            throw new Error('Image link must start with http:// or https://.');
+        }
+        if (projectUrl.length > 500 || imageUrl.length > 500) {
+            throw new Error('Project and image links must be 500 characters or fewer.');
+        }
+        return {
+            title,
+            description,
+            project_url: projectUrl || null,
+            image_url: imageUrl || null,
+            skills
+        };
     }
 
     const Profiles = {
@@ -352,11 +433,11 @@
             const baseSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, created_at, updated_at';
             const portfolioSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, portfolio_url, created_at, updated_at';
             const resumeSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, portfolio_url, created_at, updated_at';
-            const fullSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, portfolio_url, email_notifications, created_at, updated_at';
+            const companySelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, portfolio_url, email_notifications, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
 
             let { data, error } = await client
                 .from('profiles')
-                .select(fullSelect)
+                .select(companySelect)
                 .eq('id', user.id)
                 .single();
 
@@ -384,7 +465,7 @@
                 throw new Error('No editable profile fields were provided.');
             }
 
-            const fullSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, portfolio_url, email_notifications, created_at, updated_at';
+            const fullSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, portfolio_url, email_notifications, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
             const resumeSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, portfolio_url, created_at, updated_at';
             const portfolioSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, portfolio_url, created_at, updated_at';
             const baseSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, created_at, updated_at';
@@ -395,7 +476,9 @@
             // for that field alone, and pretending it saved would be a lie.
             const withoutFlag = { ...safeUpdates };
             delete withoutFlag.email_notifications;
-            const withoutFlagAndPortfolio = { ...withoutFlag };
+            const withoutCompany = { ...withoutFlag };
+            COMPANY_FIELDS.forEach((field) => delete withoutCompany[field]);
+            const withoutFlagAndPortfolio = { ...withoutCompany };
             delete withoutFlagAndPortfolio.portfolio_url;
 
             let { data, error } = await client
@@ -405,7 +488,11 @@
                 .select(fullSelect)
                 .single();
 
-            for (const [payload, select] of [[withoutFlag, resumeSelect], [withoutFlagAndPortfolio, portfolioSelect], [withoutFlagAndPortfolio, baseSelect]]) {
+            for (const [payload, select] of [
+                [withoutFlag, resumeSelect],
+                [withoutCompany, portfolioSelect],
+                [withoutFlagAndPortfolio, baseSelect]
+            ]) {
                 if (!error || !isResumeSchemaGap(error)) break;
                 if (!Object.keys(payload).length) break;
                 ({ data, error } = await client
@@ -424,6 +511,10 @@
             if (error && 'portfolio_url' in safeUpdates
                 && /portfolio_url/i.test(String(error.message || error.details || ''))) {
                 throw new Error('Portfolio links are not available on this project yet. Ask the owner to run supabase/migrations/20261210000000_add_portfolio_link.sql.');
+            }
+            if (error && COMPANY_FIELDS.some((field) => field in safeUpdates)
+                && /company_/i.test(String(error.message || error.details || ''))) {
+                throw new Error('Client business fields are not available on this project yet. Ask the owner to run the latest marketplace schema.');
             }
             if (error) throw error;
             return data;
@@ -580,6 +671,97 @@
 
             if (error) throw error;
             return data;
+        },
+
+        // Bulk aggregate for the talent directory's match score and the New
+        // Talent filter. `worker_ratings` is public read and trigger-maintained.
+        async getRatings(ids) {
+            const client = await getClient();
+            if (!client) return {};
+            const unique = [...new Set((ids || []).filter(Boolean))];
+            if (!unique.length) return {};
+            const selectRatings = (withScore) => client
+                .from('worker_ratings')
+                .select(withScore
+                    ? 'reviewee_id, avg_rating, review_count, completed_contracts, success_score'
+                    : 'reviewee_id, avg_rating, review_count, completed_contracts')
+                .in('reviewee_id', unique);
+
+            let { data, error } = await selectRatings(true);
+            if (error && isResumeSchemaGap(error)) {
+                ({ data, error } = await selectRatings(false));
+            }
+            if (error) throw error;
+            return Object.fromEntries((data || []).map((row) => [row.reviewee_id, row]));
+        }
+    };
+
+    // ========================================================================
+    // 2b. PORTFOLIO SERVICE (STRUCTURED WORK SAMPLES)
+    // ========================================================================
+    const Portfolio = {
+        async listPublic(freelancerId) {
+            const client = await getClient();
+            if (!client || !freelancerId) return [];
+            const { data, error } = await client
+                .from('portfolio_items')
+                .select('*')
+                .eq('freelancer_id', freelancerId)
+                .order('created_at', { ascending: false })
+                .limit(PORTFOLIO_MAX_ITEMS);
+            if (error) throw error;
+            return data || [];
+        },
+
+        async listMine() {
+            const client = await getClient();
+            if (!client) throw new Error('Supabase not configured');
+            const user = (await client.auth.getUser())?.data?.user;
+            if (!user) throw new Error('Please sign in to manage your portfolio.');
+            const { data, error } = await client
+                .from('portfolio_items')
+                .select('*')
+                .eq('freelancer_id', user.id)
+                .order('created_at', { ascending: false });
+            if (error) throw error;
+            return data || [];
+        },
+
+        async add(item) {
+            const client = await getClient();
+            if (!client) throw new Error('Supabase not configured');
+            const user = (await client.auth.getUser())?.data?.user;
+            if (!user) throw new Error('Please sign in to add portfolio work.');
+            const safe = sanitizePortfolioItem(item);
+            const { count, error: countError } = await client
+                .from('portfolio_items')
+                .select('id', { count: 'exact', head: true })
+                .eq('freelancer_id', user.id);
+            if (countError) throw countError;
+            if (Number(count) >= PORTFOLIO_MAX_ITEMS) {
+                throw new Error(`A portfolio can hold up to ${PORTFOLIO_MAX_ITEMS} work samples.`);
+            }
+            const { data, error } = await client
+                .from('portfolio_items')
+                .insert({ ...safe, freelancer_id: user.id })
+                .select('*')
+                .single();
+            if (error) throw error;
+            return data;
+        },
+
+        async remove(id) {
+            const client = await getClient();
+            if (!client) throw new Error('Supabase not configured');
+            const user = (await client.auth.getUser())?.data?.user;
+            if (!user) throw new Error('Please sign in to manage your portfolio.');
+            const { error } = await client
+                .from('portfolio_items')
+                .delete()
+                .eq('id', id)
+                .eq('freelancer_id', user.id);
+            if (error) throw error;
+            return true;
         }
     };
 
@@ -591,48 +773,53 @@
             const client = await getClient();
             if (!client) return [];
 
-            let query = client
-                .from('jobs')
-                .select(`
-                    *,
-                    client:profiles!jobs_client_id_fkey (
-                        id,
-                        full_name,
-                        avatar_url,
-                        location,
-                        is_verified
-                    )
-                `)
-                .eq('status', 'open');
+            const buildQuery = (withCompany) => {
+                let query = client
+                    .from('jobs')
+                    .select(`
+                        *,
+                        client:profiles!jobs_client_id_fkey (
+                            id,
+                            full_name,
+                            avatar_url,
+                            location,
+                            is_verified
+                            ${withCompany ? ', company_name, company_industry, company_size, company_website, company_description' : ''}
+                        )
+                    `)
+                    .eq('status', 'open');
 
-            if (filters.category && filters.category !== 'all') {
-                query = query.eq('category', filters.category);
-            }
+                if (filters.category && filters.category !== 'all') {
+                    query = query.eq('category', filters.category);
+                }
 
-            if (filters.job_type && filters.job_type !== 'all') {
-                query = query.eq('job_type', filters.job_type);
-            }
+                if (filters.job_type && filters.job_type !== 'all') {
+                    query = query.eq('job_type', filters.job_type);
+                }
 
-            if (filters.experience_level && filters.experience_level !== 'all') {
-                query = query.eq('experience_level', filters.experience_level);
-            }
+                if (filters.experience_level && filters.experience_level !== 'all') {
+                    query = query.eq('experience_level', filters.experience_level);
+                }
 
-            const search = sanitizeSearchTerm(filters.search);
-            if (search) {
-                query = query.or(`title.ilike.%${search}%,description.ilike.%${search}%`);
-            }
+                const search = sanitizeSearchTerm(filters.search);
+                if (search) {
+                    query = query.or(`title.ilike.%${search}%,description.ilike.%${search}%`);
+                }
 
-            if (filters.minBudget) {
-                query = query.gte('budget_min', parseFloat(filters.minBudget));
-            }
+                if (filters.minBudget) {
+                    query = query.gte('budget_min', parseFloat(filters.minBudget));
+                }
 
-            if (filters.maxBudget) {
-                query = query.lte('budget_min', parseFloat(filters.maxBudget));
-            }
+                if (filters.maxBudget) {
+                    query = query.lte('budget_min', parseFloat(filters.maxBudget));
+                }
 
-            if (filters.skill) {
-                query = query.contains('required_skills', [filters.skill]);
-            }
+                if (filters.skill) {
+                    query = query.contains('required_skills', [filters.skill]);
+                }
+
+                return query;
+            };
 
             const jobSort = {
                 newest: { column: 'created_at', ascending: false },
@@ -641,7 +828,10 @@
                 proposals_few: { column: 'proposals_count', ascending: true }
             }[filters.sort] || { column: 'created_at', ascending: false };
 
-            const { data, error } = await query.order(jobSort.column, { ascending: jobSort.ascending });
+            let { data, error } = await buildQuery(true).order(jobSort.column, { ascending: jobSort.ascending });
+            if (error && isResumeSchemaGap(error)) {
+                ({ data, error } = await buildQuery(false).order(jobSort.column, { ascending: jobSort.ascending }));
+            }
             if (error) throw error;
             return data || [];
         },
@@ -650,7 +840,7 @@
             const client = await getClient();
             if (!client) return null;
 
-            const { data, error } = await client
+            const selectJob = (withCompany) => client
                 .from('jobs')
                 .select(`
                     *,
@@ -661,10 +851,16 @@
                         location,
                         is_verified,
                         created_at
+                        ${withCompany ? ', company_name, company_industry, company_size, company_website, company_description' : ''}
                     )
                 `)
                 .eq('id', jobId)
                 .single();
+
+            let { data, error } = await selectJob(true);
+            if (error && isResumeSchemaGap(error)) {
+                ({ data, error } = await selectJob(false));
+            }
 
             if (error) throw error;
 
@@ -2942,6 +3138,7 @@
     const _local = localEngine();
     const AuthProxy = withFallback(Auth, _local && _local.Auth, 'Auth');
     const ProfilesProxy = withFallback(Profiles, _local && _local.Profiles, 'Profiles');
+    const PortfolioProxy = withFallback(Portfolio, _local && _local.Portfolio, 'Portfolio');
     const JobsProxy = withFallback(Jobs, _local && _local.Jobs, 'Jobs');
     const ProposalsProxy = withFallback(Proposals, _local && _local.Proposals, 'Proposals');
     const ContractsProxy = withFallback(Contracts, _local && _local.Contracts, 'Contracts');
@@ -2970,6 +3167,7 @@
         isBackendNotProvisioned,
         Auth: AuthProxy,
         Profiles: ProfilesProxy,
+        Portfolio: PortfolioProxy,
         Jobs: JobsProxy,
         Proposals: ProposalsProxy,
         Contracts: ContractsProxy,

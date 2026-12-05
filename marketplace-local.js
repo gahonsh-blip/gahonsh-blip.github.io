@@ -176,18 +176,27 @@
                 id: 'client-apex', _email: 'apex@client.demo', full_name: 'Apex Global Logistics', role: 'client',
                 location: 'United Kingdom', is_verified: true, avatar_url: null,
                 title: 'Enterprise Client', bio: 'Global logistics operator hiring automation specialists.',
+                company_name: 'Apex Global Logistics', company_industry: 'Logistics',
+                company_size: '201-500', company_website: 'https://example.com/apex',
+                company_description: 'A cross-border logistics operator modernising its regional reporting and finance workflows.',
                 hourly_rate: null, skills: [], created_at: nowIso(), updated_at: nowIso()
             },
             {
                 id: 'client-strata', _email: 'strata@client.demo', full_name: 'Strata Tech Ventures', role: 'client',
                 location: 'United States', is_verified: true, avatar_url: null,
                 title: 'Venture Studio', bio: 'Building customer-facing products with a distributed team.',
+                company_name: 'Strata Tech Ventures', company_industry: 'Software',
+                company_size: '11-50', company_website: 'https://example.com/strata',
+                company_description: 'A venture studio that builds and launches customer-facing software products.',
                 hourly_rate: null, skills: [], created_at: nowIso(), updated_at: nowIso()
             },
             {
                 id: 'client-nordic', _email: 'nordic@client.demo', full_name: 'Nordic Retail Group', role: 'client',
                 location: 'Germany', is_verified: true, avatar_url: null,
                 title: 'Retail Group', bio: 'Multi-market retail brand refreshing its catalogue assets.',
+                company_name: 'Nordic Retail Group', company_industry: 'Retail',
+                company_size: '500+', company_website: 'https://example.com/nordic',
+                company_description: 'A multi-market retail group refreshing its catalogue, brand and store reporting assets.',
                 hourly_rate: null, skills: [], created_at: nowIso(), updated_at: nowIso()
             },
             {
@@ -216,6 +225,41 @@
                 bio: 'Delivering pixel-perfect vector PDF documents, interactive fillable forms, corporate pitch decks, and brand identity manuals.',
                 skills: ['PDF Design', 'Interactive Forms', 'Typography', 'Brand Identity', 'InDesign'],
                 created_at: nowIso(), updated_at: nowIso()
+            }
+        ];
+    }
+
+    function seedPortfolioItems() {
+        return [
+            {
+                id: 'portfolio-1', freelancer_id: 'talent-1',
+                title: '12-branch monthly consolidation workbook',
+                description: 'A macro-driven Excel workbook that consolidates twelve regional sales exports into one P&L dashboard with a documented refresh step.',
+                project_url: 'https://example.com/aditya-sharma/consolidation',
+                image_url: null,
+                skills: ['Excel VBA', 'Power Query', 'Financial Modeling'],
+                created_at: new Date(Date.now() - 86400000 * 20).toISOString(),
+                updated_at: new Date(Date.now() - 86400000 * 20).toISOString()
+            },
+            {
+                id: 'portfolio-2', freelancer_id: 'talent-1',
+                title: 'Inventory reorder dashboard',
+                description: 'A stock reorder model that flags slow-moving lines and produces a weekly purchase list for a retail client.',
+                project_url: 'https://example.com/aditya-sharma/inventory',
+                image_url: null,
+                skills: ['Excel VBA', 'Dashboard Design'],
+                created_at: new Date(Date.now() - 86400000 * 45).toISOString(),
+                updated_at: new Date(Date.now() - 86400000 * 45).toISOString()
+            },
+            {
+                id: 'portfolio-3', freelancer_id: 'talent-2',
+                title: 'Customer portal with invoice downloads',
+                description: 'A responsive React portal with authenticated invoice history, PDF downloads and an admin upload screen.',
+                project_url: 'https://example.com/elena-rostova/portal',
+                image_url: null,
+                skills: ['React', 'Node.js', 'PostgreSQL'],
+                created_at: new Date(Date.now() - 86400000 * 12).toISOString(),
+                updated_at: new Date(Date.now() - 86400000 * 12).toISOString()
             }
         ];
     }
@@ -358,6 +402,7 @@
         if (readTable('job_alerts').length === 0) writeTable('job_alerts', []);
         if (readTable('invitations').length === 0) writeTable('invitations', []);
         if (readTable('notifications').length === 0) writeTable('notifications', []);
+        if (readTable('portfolio_items').length === 0) writeTable('portfolio_items', seedPortfolioItems());
         if (readTable('service_packages').length === 0) writeTable('service_packages', seedPackages());
         if (readTable('disputes').length === 0) writeTable('disputes', []);
         if (readTable('job_reports').length === 0) writeTable('job_reports', []);
@@ -393,7 +438,12 @@
             has_resume: !!profile.resume_name,
             availability: profile.availability || 'available',
             availability_note: profile.availability_note || null,
-            portfolio_url: profile.portfolio_url || null
+            portfolio_url: profile.portfolio_url || null,
+            company_name: profile.company_name || null,
+            company_industry: profile.company_industry || null,
+            company_size: profile.company_size || null,
+            company_website: profile.company_website || null,
+            company_description: profile.company_description || null
         };
     }
 
@@ -413,7 +463,9 @@
     const PROFILE_EDITABLE_FIELDS = [
         'full_name', 'avatar_url', 'location', 'bio', 'title',
         'hourly_rate', 'skills', 'phone_number', 'availability', 'availability_note',
-        'portfolio_url', 'email_notifications'
+        'portfolio_url', 'email_notifications',
+        'company_name', 'company_industry', 'company_size',
+        'company_website', 'company_description'
     ];
 
     const AVAILABILITY_VALUES = ['available', 'busy', 'unavailable'];
@@ -480,7 +532,85 @@
             }
             safe.portfolio_url = url ? url.slice(0, 500) : null;
         }
+        if ('company_name' in safe) {
+            const name = String(safe.company_name || '').trim();
+            if (name && (name.length < 2 || name.length > 120)) {
+                throw new Error('Company name must be 2 to 120 characters.');
+            }
+            safe.company_name = name || null;
+        }
+        if ('company_industry' in safe) {
+            const industry = String(safe.company_industry || '').trim();
+            if (industry && (industry.length < 2 || industry.length > 80)) {
+                throw new Error('Industry must be 2 to 80 characters.');
+            }
+            safe.company_industry = industry || null;
+        }
+        if ('company_size' in safe) {
+            const size = String(safe.company_size || '').trim();
+            if (size && !['1-10', '11-50', '51-200', '201-500', '500+'].includes(size)) {
+                throw new Error('Choose a company size.');
+            }
+            safe.company_size = size || null;
+        }
+        if ('company_website' in safe) {
+            const url = String(safe.company_website || '').trim();
+            if (url && !/^https?:\/\/[^\s]+$/i.test(url)) {
+                throw new Error('Company website must start with http:// or https://.');
+            }
+            safe.company_website = url ? url.slice(0, 500) : null;
+        }
+        if ('company_description' in safe) {
+            const description = String(safe.company_description || '').trim();
+            if (description && (description.length < 20 || description.length > 1000)) {
+                throw new Error('Company description must be 20 to 1000 characters.');
+            }
+            safe.company_description = description || null;
+        }
         return safe;
+    }
+
+    const PORTFOLIO_MAX_ITEMS = 12;
+    const PORTFOLIO_SKILLS_MAX = 12;
+
+    function sanitizePortfolioItem(item) {
+        const source = item && typeof item === 'object' ? item : {};
+        const title = String(source.title || '').trim();
+        const description = String(source.description || '').trim();
+        const projectUrl = String(source.project_url || '').trim();
+        const imageUrl = String(source.image_url || '').trim();
+        const rawSkills = Array.isArray(source.skills)
+            ? source.skills.map((s) => String(s || '').trim()).filter(Boolean)
+            : [];
+        if (rawSkills.length > PORTFOLIO_SKILLS_MAX) {
+            throw new Error(`A work sample can list up to ${PORTFOLIO_SKILLS_MAX} skills.`);
+        }
+        if (rawSkills.some((s) => s.length > 40)) {
+            throw new Error('Each skill must be 40 characters or fewer.');
+        }
+        const skills = rawSkills;
+        if (title.length < 3 || title.length > 120) {
+            throw new Error('Portfolio title must be 3 to 120 characters.');
+        }
+        if (description.length < 20 || description.length > 1000) {
+            throw new Error('Portfolio description must be 20 to 1000 characters.');
+        }
+        if (projectUrl && !/^https?:\/\/[^\s]+$/i.test(projectUrl)) {
+            throw new Error('Project link must start with http:// or https://.');
+        }
+        if (imageUrl && !/^https?:\/\/[^\s]+$/i.test(imageUrl)) {
+            throw new Error('Image link must start with http:// or https://.');
+        }
+        if (projectUrl.length > 500 || imageUrl.length > 500) {
+            throw new Error('Project and image links must be 500 characters or fewer.');
+        }
+        return {
+            title,
+            description,
+            project_url: projectUrl || null,
+            image_url: imageUrl || null,
+            skills
+        };
     }
 
     // ------------------------------------------------------------------
@@ -513,7 +643,12 @@
             full_name: profile?.full_name || 'Verified Client',
             avatar_url: profile?.avatar_url || null,
             location: profile?.location || 'Remote',
-            is_verified: profile?.is_verified !== false
+            is_verified: profile?.is_verified !== false,
+            company_name: profile?.company_name || null,
+            company_industry: profile?.company_industry || null,
+            company_size: profile?.company_size || null,
+            company_website: profile?.company_website || null,
+            company_description: profile?.company_description || null
         };
     }
 
@@ -779,11 +914,29 @@
                 newest: (a, b) => new Date(b.created_at) - new Date(a.created_at)
             }[filters.sort] || ((a, b) => new Date(b.created_at) - new Date(a.created_at));
 
-            return rows.sort(talentSort).map(publicProfile);
+            return rows.sort(talentSort).map((profile) => {
+                const row = publicProfile(profile);
+                row.portfolio_count = readTable('portfolio_items').filter((item) => item.freelancer_id === profile.id).length;
+                return row;
+            });
         },
 
         async getPublicProfile(userId) {
-            return publicProfile(findProfile(userId));
+            const row = publicProfile(findProfile(userId));
+            if (row) {
+                row.portfolio_count = readTable('portfolio_items').filter((item) => item.freelancer_id === userId).length;
+            }
+            return row;
+        },
+
+        async getRatings(ids) {
+            const unique = [...new Set((ids || []).filter(Boolean))];
+            const out = {};
+            for (const id of unique) {
+                const record = workerRecord(id);
+                if (record) out[id] = Object.assign({ reviewee_id: id }, record.summary);
+            }
+            return out;
         },
 
         // --- Resume (PDF) -------------------------------------------------
@@ -2543,7 +2696,12 @@
             title: safe.title,
             skills: safe.skills,
             is_verified: safe.is_verified,
-            member_since: safe.created_at
+            member_since: safe.created_at,
+            company_name: safe.company_name || null,
+            company_industry: safe.company_industry || null,
+            company_size: safe.company_size || null,
+            company_website: safe.company_website || null,
+            company_description: safe.company_description || null
         };
         if (includeRole) out.role = safe.role;
         return out;
@@ -2568,14 +2726,33 @@
         const ratings = reviews.map((r) => Number(r.rating)).filter((n) => Number.isFinite(n));
         const completedAt = (r) => r.contract.updated_at || r.job?.updated_at || r.contract.created_at;
         const sorted = completed.slice().sort((a, b) => new Date(completedAt(b)) - new Date(completedAt(a)));
+        const cancelled = rows.filter((r) => r.contract.status === 'cancelled').length;
+        const avgRating = ratings.length ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 100) / 100 : 0;
+        const completionRate = (completed.length + cancelled) > 0
+            ? Math.round(100 * completed.length / (completed.length + cancelled))
+            : null;
+        let successScore = null;
+        if (completed.length + cancelled + ratings.length > 0) {
+            if (!ratings.length) successScore = completionRate;
+            else if (completed.length + cancelled === 0) successScore = Math.round(avgRating * 20);
+            else successScore = Math.round(0.6 * completionRate + 0.4 * avgRating * 20);
+        }
+        const portfolio = readTable('portfolio_items')
+            .filter((item) => item.freelancer_id === workerId)
+            .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+            .slice(0, PORTFOLIO_MAX_ITEMS)
+            .map(clone);
         return {
             profile: recordProfile(profile),
             summary: {
                 completed_jobs: completed.length,
                 active_jobs: active.length,
                 clients_served: new Set(completed.map((r) => r.contract.client_id)).size,
-                avg_rating: ratings.length ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 100) / 100 : 0,
+                avg_rating: avgRating,
                 review_count: ratings.length,
+                success_score: successScore,
+                completion_rate: completionRate,
+                cancelled_jobs: cancelled,
                 first_completed_at: sorted.length ? completedAt(sorted[sorted.length - 1]) : null,
                 last_completed_at: sorted.length ? completedAt(sorted[0]) : null
             },
@@ -2584,7 +2761,8 @@
                 title: r.job?.title || 'Project',
                 category: r.job?.category || 'General',
                 completed_at: completedAt(r)
-            }))
+            })),
+            portfolio
         };
     }
 
@@ -2636,6 +2814,59 @@
             })
         };
     }
+
+    const Portfolio = {
+        async listPublic(freelancerId) {
+            if (!freelancerId) return [];
+            return readTable('portfolio_items')
+                .filter((item) => item.freelancer_id === freelancerId)
+                .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+                .slice(0, PORTFOLIO_MAX_ITEMS)
+                .map(clone);
+        },
+
+        async listMine() {
+            const profile = requireUser('Please sign in to manage your portfolio.');
+            return readTable('portfolio_items')
+                .filter((item) => item.freelancer_id === profile.id)
+                .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+                .map(clone);
+        },
+
+        async add(item) {
+            const profile = requireUser('Please sign in to add portfolio work.');
+            if (profile.role !== 'freelancer') {
+                throw new Error('Only freelancer profiles can publish portfolio work.');
+            }
+            const safe = sanitizePortfolioItem(item);
+            const rows = readTable('portfolio_items');
+            if (rows.filter((row) => row.freelancer_id === profile.id).length >= PORTFOLIO_MAX_ITEMS) {
+                throw new Error(`A portfolio can hold up to ${PORTFOLIO_MAX_ITEMS} work samples.`);
+            }
+            const row = Object.assign({}, safe, {
+                id: newId('portfolio'),
+                freelancer_id: profile.id,
+                created_at: nowIso(),
+                updated_at: nowIso()
+            });
+            rows.push(row);
+            writeTable('portfolio_items', rows);
+            return clone(row);
+        },
+
+        async remove(id) {
+            const profile = requireUser('Please sign in to manage your portfolio.');
+            const rows = readTable('portfolio_items');
+            const index = rows.findIndex((row) => row.id === id);
+            if (index === -1) throw new Error('This work sample could not be found.');
+            if (rows[index].freelancer_id !== profile.id) {
+                throw new Error('You can only remove your own portfolio work.');
+            }
+            rows.splice(index, 1);
+            writeTable('portfolio_items', rows);
+            return true;
+        }
+    };
 
     const Records = {
         async getWorkerRecord(workerId) {
@@ -3054,6 +3285,7 @@
     window.GahonshLocal = {
         Auth: readyAware(Auth),
         Profiles: readyAware(Profiles),
+        Portfolio: readyAware(Portfolio),
         Jobs: readyAware(Jobs),
         Proposals: readyAware(Proposals),
         Contracts: readyAware(Contracts),
@@ -3083,7 +3315,7 @@
                 'invitations', 'service_packages', 'notifications', 'messages',
                 'verification_requests', 'contract_timesheets', 'disputes',
                 'job_reports', 'support_tickets', 'support_messages',
-                'payment_transactions'].forEach((t) => {
+                'payment_transactions', 'portfolio_items'].forEach((t) => {
                 try { localStorage.removeItem(PREFIX + t); } catch (e) { /* ignore */ }
             });
             writeSession(null);

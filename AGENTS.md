@@ -121,6 +121,34 @@ Notifications are written by the engine/trigger only, never by the page: a
 member cannot post one into another member's list. Every producer passes a
 deep link (`#primary`, `#invitations`, …) so the bell leads somewhere useful.
 
+### Talent growth (matching, Work Passport, client business profile)
+
+`find-talent.html?job=<id>` scores each freelancer against the job's required
+skills, verification, availability, rating and completed contracts. The score
+is deterministic and printed with its reasons; there is no model or paid
+placement. The job-details sidebar links to it with **Find matching talent**.
+
+`portfolio_items` is the named work-sample table. Anyone may read; only the
+owning freelancer may write; `validate_portfolio_item()` refuses a client
+profile. `public_profiles.portfolio_count` exposes the count without listing
+rows. The profile editor shows the portfolio manager to a freelancer only.
+`supabase-client.js` and `marketplace-local.js` must keep the same title,
+description and URL rules; `npm run test:local` and `npm run check:sql` cover
+them.
+
+A client may set `company_name`, `company_industry`, `company_size`
+(`1-10`…`500+`), `company_website` (http/https) and `company_description`
+(20–1000 characters). They are public through `public_profiles`; email and
+phone stay private. The profile save is role-aware and never accepts `role`,
+`is_verified` or `id`.
+
+The record modal is a **Work Passport**: computed level, success score, work
+samples and recent completed work. The level is derived, never granted. Keep
+`get_worker_record()` and the offline `workerRecord()` in step. The migration
+for existing projects is
+`supabase/migrations/20261216000000_add_portfolio_and_client_business_profile.sql`.
+See `docs/TALENT-GROWTH.md` and `docs/COMPETITIVE-ANALYSIS-2026-12-05.md`.
+
 ### Invitations
 
 A client invites one freelancer to one **open** job; the freelancer accepts or

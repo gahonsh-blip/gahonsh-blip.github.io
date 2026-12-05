@@ -113,7 +113,7 @@ if (!profileGrant) {
     fail('docs/marketplace-schema.sql', 'profiles grants email/phone_number to anon/authenticated');
 }
 
-const publicView = schema.match(/CREATE OR REPLACE VIEW public\.public_profiles AS([\s\S]*?)FROM public\.profiles;/i);
+const publicView = schema.match(/CREATE OR REPLACE VIEW public\.public_profiles AS([\s\S]*?)FROM public\.profiles(?:\s+\w+)?;/i);
 if (!publicView) {
     fail('docs/marketplace-schema.sql', 'public_profiles view is missing');
 } else if (/\b(email|phone_number)\b/i.test(publicView[1])) {
