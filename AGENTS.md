@@ -376,6 +376,13 @@ it is built. Two rules until then:
 - **No "funded" milestone.** Milestones are a written checklist; the word
   "funded" is a promise that money arrived.
 
+`docs/PAYMENTS-GO-LIVE.md` is the ordered runbook to turn real money on. Steps
+that need the owner's merchant account or secret keys are marked there; the rest
+(ledger, RLS, 2% server-side fee, HMAC webhook, idempotency) is live and covered
+by `npm run check:sql` and `npm run test:payments`. Do not add escrow columns
+before a provider webhook is the only thing that can set them — a `funded` flag
+a browser can write is a false record.
+
 ## Verification and Hourly Timesheets
 
 Two records back the promises the marketplace makes: a verified badge and a
