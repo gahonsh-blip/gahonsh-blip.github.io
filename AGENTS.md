@@ -776,6 +776,17 @@ freelancer profiles. They are **generated**, never hand-edited:
 
 ## Security Notes
 
+- **A private table embedded in a public read fails the whole row.** PostgREST
+  answers `42501` for the embed, not an empty list, so every anonymous visitor
+  saw "Project unavailable" on a job the feed was listing as open.
+  `Jobs.getJobById()` joins `public_profiles` and fetches `job_attachments` in a
+  separate query; a refused attachment read becomes an empty list. Do not put a
+  private table back inside a public `.select()`, and keep the
+  `test:schema` guard that names this case.
+- **A page that cannot load a conversation must not show its composer.** In
+  `messages.html`, a link or an error means there is nothing to send to; only a
+  loaded, empty thread shows the form. `test:content` rule 15 guards it.
+
 - **File safety is a browser scan, not a server antivirus.** `file-transfer.js`
   scans content locally before upload and again before download. Do not
   reintroduce the retired external `scanFile` endpoint: it was credit-limited,

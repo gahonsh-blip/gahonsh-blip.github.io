@@ -654,21 +654,32 @@
                 .from('jobs')
                 .select(`
                     *,
-                    client:profiles!jobs_client_id_fkey (
+                    client:public_profiles!jobs_client_id_fkey (
                         id,
                         full_name,
                         avatar_url,
                         location,
                         is_verified,
                         created_at
-                    ),
-                    attachments:job_attachments (*)
+                    )
                 `)
                 .eq('id', jobId)
                 .single();
 
             if (error) throw error;
-            return data;
+
+            // Attachments are private to the project's parties. Embedding them
+            // in the job read made the whole row fail for a signed-out visitor
+            // (42501), so every public job page showed "Project unavailable".
+            // Read them separately and treat a refusal as "no attachments".
+            let attachments = [];
+            const { data: attachmentRows, error: attachmentError } = await client
+                .from('job_attachments')
+                .select('*')
+                .eq('job_id', jobId);
+            if (!attachmentError) attachments = attachmentRows || [];
+
+            return { ...data, attachments };
         },
 
         async createJob(jobData) {

@@ -24,6 +24,7 @@
 //      active link must say aria-current="page". The legal shell carries the
 //      compact set instead.
 //  14. A noindex page must not canonicalise to a different URL.
+//  15. The contract-message page must not offer a composer without a thread.
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -305,6 +306,15 @@ for (const page of pages) {
     if (slug !== page) {
         fail(page, `noindex page canonicalises to ${canonical}; point it at itself or drop the canonical`);
     }
+}
+
+// 15. A page that has no conversation must not show the composer. The old
+//     condition also displayed it whenever a "go to the portal" link was
+//     passed, so a signed-out visitor got an enabled Send button that could
+//     only fail.
+const messagesPage = read('messages.html');
+if (/form\.style\.display\s*=\s*link\s*\|\|/.test(messagesPage)) {
+    fail('messages.html', 'composer is shown without a conversation; show it only for a loaded, empty thread');
 }
 
 if (failures.length) {

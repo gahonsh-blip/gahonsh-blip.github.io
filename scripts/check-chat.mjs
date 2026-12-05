@@ -97,6 +97,7 @@ const routing = [
     ['Pahle ap mera profile dekhen or rwport batayen to', 'profileAudit'],
     ['Dekhiye to mera profile set huwa hai ya nahi to batayen?', 'profileAudit'],
     ['मेरा प्रोफाइल कितना सेटअप हुआ है', 'profileAudit'],
+    ['मेरा प्रोफाइल कैसा है', 'profileAudit'],
     ['mera profile report do', 'profileAudit'],
     ['check my profile', 'profileAudit'],
     ['mera profile banao', 'buildProfileBot'],

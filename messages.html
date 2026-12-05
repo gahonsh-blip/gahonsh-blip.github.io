@@ -54,7 +54,7 @@ body.light-mode textarea{background:#ffffff;color:#0f172a}
 </script>
 <script src="supabase-config.js?v=8"></script>
 <script src="marketplace-local.js?v=14"></script>
-<script src="supabase-client.js?v=16"></script>
+<script src="supabase-client.js?v=17"></script>
 <script>
 (function(){
   var params = new URLSearchParams(location.search);
@@ -87,7 +87,10 @@ body.light-mode textarea{background:#ffffff;color:#0f172a}
       wrap.appendChild(a);
     }
     thread.appendChild(wrap);
-    form.style.display = link || text.indexOf('No messages') === 0 ? '' : 'none';
+    // Only a loaded, empty conversation should offer the composer. A link
+    // means "go somewhere else" (no contract, signed out), and an error means
+    // there is nothing to send to — an enabled Send button there cannot work.
+    form.style.display = text.indexOf('No messages') === 0 ? '' : 'none';
   }
 
   function render(rows){
@@ -95,6 +98,7 @@ body.light-mode textarea{background:#ffffff;color:#0f172a}
       showMessage('No messages yet. Say hello and share your requirements.');
       return;
     }
+    form.style.display = '';
     thread.innerHTML = rows.map(function(m){
       var mine = m.sender_id === me;
       return '<div class="msg ' + (mine ? 'mine' : '') + '">' + esc(m.body) +

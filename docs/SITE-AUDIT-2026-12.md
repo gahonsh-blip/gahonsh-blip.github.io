@@ -182,3 +182,78 @@ hire through the offline engine. The production database was not touched.
 | --- | --- |
 | `complete_contract()` has no accepted-milestone precondition | The rule is now enforced in the portal only. The RPC and `marketplace-local.js` still accept a contract with zero milestones, so a direct API call can close one. Fixing it needs a migration plus updated local-engine cases, and today's merge gate forbids `.sql`; it belongs in its own PR. |
 | Live migrations | Unchanged: the project stays paused until the owner runs `docs/SETUP.md`. |
+
+# Daily pass — 2026-12-05
+
+Scope: the nine suites, `lint`, `build`, a local preview at 1440 px and the
+shared chat assistant, then a read-only audit of every `SECURITY DEFINER`
+function in `docs/marketplace-schema.sql` against the live project. The
+production database was **not** written to; the live probes are `GET`s with the
+publishable key.
+
+## What was broken
+
+| # | Finding | Why it mattered | Fix |
+| --- | --- | --- | --- |
+| 1 | `Jobs.getJobById()` embedded the private `job_attachments` table in the same PostgREST read as the public job row | RLS answers `42501` for the embed, not an empty list, so the whole response failed. Every signed-out visitor saw **Project unavailable** on a job that the Find Work feed was listing as open. | The read now joins `public_profiles` and fetches attachments in a separate query; a refused attachment read becomes an empty list. Verified in the browser: the live job `d8dc6753…` now renders its title, budget, client card and proposal sign-in prompt. |
+| 2 | `messages.html` showed the composer whenever `showMessage()` received a link | "No contract id" and "please sign in" both pass a link, so a guest got an enabled **Send** button that could only fail. | The composer is shown only for a loaded, empty thread. A link or an error now hides it. |
+| 3 | `chat-widget.js` did not recognise the Hindi question **मेरा प्रोफाइल कैसा है** | It fell through to the generic "I did not catch that" reply, although the same question in Roman script (`mera profile kaisa`) routes to the profile audit. | Added `प्रोफाइल कैसा` / `प्रोफ़ाइल कैसा` and a chat case. Verified in the browser: the reply is now the sign-in gate with **Sign in / Continue / Cancel**. |
+
+## New regression guards
+
+- `npm run test:schema` fails when `attachments:job_attachments` returns to the
+  public job read. A private embed poisons the row, and the failure only shows
+  up at runtime for an anonymous visitor.
+- `npm run test:content` rule 15 fails the old `link || text.indexOf(...)`
+  composer condition.
+- `npm run test:chat` now includes `मेरा प्रोफाइल कैसा है -> profileAudit`.
+
+## Security review — definer functions
+
+The Supabase Security Advisor reports 18 `SECURITY DEFINER` functions
+executable by `anon` and 36 by `authenticated`. All 54 definitions were read,
+not just counted:
+
+- **Public reads (5).** `get_worker_record`, `get_client_record`,
+  `can_access_job_files`, `can_upload_job_files` and `is_admin` are the only
+  functions granted to `anon`. The two record functions select only
+  `public_profiles` columns and aggregate counts; the file predicates return
+  `FALSE` when `auth.uid()` is null and otherwise compare the caller with the
+  job/contract party; `is_admin` answers only for the caller.
+- **Gated browser RPCs (the rest).** Every other function granted to
+  `authenticated` starts from `auth.uid()` and either compares it with a party
+  column or requires `public.is_admin()`. The contract, dispute, verification,
+  timesheet, support, escrow and payout RPCs all use
+  `IS DISTINCT FROM`-safe comparisons; `resolve_dispute`, `decide_verification`,
+  `record_payment`, `release_escrow`, `refund_escrow` and `set_payout_account`
+  are owner-only.
+- **Not callable from a browser.** Trigger functions (`handle_new_user`,
+  `sync_worker_rating`, `notify_*`, `validate_*`, `touch_service_package`) and
+  service-role helpers (`claim_email_batch`, `settle_email`,
+  `record_payment_event`, `reserve_payment_order`, `provision_admin_user`) have
+  no `anon`/`authenticated` grant.
+
+No over-granted function was found. The Advisor warnings are the expected
+"this definer function is executable by a role" signal, not 54 open endpoints.
+The remaining Advisor items are owner settings, listed under *Still open*.
+
+## Verified, not assumed
+
+- `npm test` — a11y 23 pages, security 133 files, schema 127 references,
+  local engine 258 cases, content 23 pages, chat 66 cases, email 27 cases,
+  leads, payments, social: all pass.
+- `npm run lint` 0 errors; `npm run build` verified.
+- Local preview: home, jobs, job-details, find-talent, catalog, portal (guest),
+  post-job (guest), messages (guest), admin (guest) and the chat assistant.
+  No blank page, no error card, no horizontal scroll at the tested widths.
+- Live job `d8dc6753-4ef0-49a2-865f-478bfd33070d` is `open` and now renders for
+  a signed-out visitor; before the fix the same URL said "Project unavailable".
+
+## Still open
+
+| Item | Why it is open |
+| --- | --- |
+| Leaked-password protection | A project setting in Supabase Auth; needs the owner's dashboard, not a code change. |
+| Razorpay KYC and test-mode keys | Provider onboarding and secrets; the code refuses to create an order until the keys exist. |
+| Admin audit log, real-time chat, email delivery monitoring | New tables/RPCs and a migration; they belong in their own PR so the `.sql` change can be reviewed and applied deliberately. |
+| Live migrations | The owner still runs `docs/SETUP.md`; `check:live` reports 50 objects and 219 columns present, including `payment_orders` and `reserve_payment_order`. |

@@ -152,6 +152,16 @@ for (const file of walk(ROOT)) {
   }
 }
 
+// A private table embedded in a public read poisons the whole response: anon
+// gets 42501, not an empty list, so every signed-out visitor saw "Project
+// unavailable" on a live job. Attachments are fetched separately in
+// getJobById; the embed must not come back.
+const clientSource = readFileSync(join(ROOT, 'supabase-client.js'), 'utf8');
+if (/attachments\s*:\s*job_attachments/.test(clientSource)) {
+  problems.push('supabase-client.js embeds private job_attachments in the public job read — ' +
+    'anon receives 42501 and the job page reports "Project unavailable"; fetch attachments separately');
+}
+
 if (problems.length) {
   console.error(`schema check FAILED: ${problems.length} unresolved reference(s)`);
   for (const p of problems) console.error(`  - ${p}`);
