@@ -321,7 +321,8 @@
                 'mera profile kitna', 'mera profile dekho', 'mera profile dekhen', 'mera profile dekh',
                 'mera profile report', 'profile report', 'profile status', 'profile complete hai',
                 'profile sahi hai', 'mera profile set', 'profile setup',
-                'प्रोफाइल चेक', 'प्रोफाइल में क्या कमी', 'प्रोफाइल कैसी', 'प्रोफाइल कितना',
+                'प्रोफाइल चेक', 'प्रोफाइल में क्या कमी', 'प्रोफाइल कैसी', 'प्रोफाइल कैसा',
+                'प्रोफ़ाइल कैसा', 'प्रोफाइल कितना',
                 'प्रोफाइल सेट', 'प्रोफाइल रिपोर्ट', 'प्रोफाइल देख', 'प्रोफाइल स्टेटस',
                 'प्रोफाइल स्थिति', 'प्रोफ़ाइल कितना', 'प्रोफ़ाइल देख', 'प्रोफ़ाइल स्थिति'],
             chips: []

@@ -151,7 +151,14 @@ async function loadJobDetails() {
     document.getElementById('jobDescription').innerText = currentJob.description;
 
     const skillsCloud = document.getElementById('skillsCloud');
-    skillsCloud.innerHTML = (currentJob.required_skills || []).map(s => `<span class="skill-tag">${escapeHtml(s)}</span>`).join('');
+    const skills = Array.isArray(currentJob.required_skills) ? currentJob.required_skills : [];
+    skillsCloud.innerHTML = skills.map(s => `<span class="skill-tag">${escapeHtml(s)}</span>`).join('');
+    // An empty cloud under a printed heading reads as a broken section.
+    const skillsHeading = skillsCloud.previousElementSibling;
+    if (skillsHeading && skillsHeading.classList.contains('section-header-title')) {
+        skillsHeading.style.display = skills.length ? '' : 'none';
+    }
+    skillsCloud.style.display = skills.length ? '' : 'none';
 
     const clientName = currentJob.client?.full_name || 'Verified Client';
     document.getElementById('clientName').innerText = clientName;
