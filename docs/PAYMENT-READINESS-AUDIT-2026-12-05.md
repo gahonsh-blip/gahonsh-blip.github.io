@@ -73,8 +73,10 @@ the payment entity. A real capture could therefore be stored in
 
 Fix: when the notes are absent, the function resolves the contract from
 `payment_orders.provider_order_id`, the row the order function wrote before the
-checkout. The test creates a reservation, sends a capture with only
-`order_id`, and asserts the escrow funds.
+checkout. A refund with only `payment_id` resolves through the earlier
+`payment.captured` event. The tests create a reservation, send a capture with
+only `order_id`, and send a refund with only `payment_id`; both reach the right
+contract.
 
 ### F3 — A non-INR capture could fund an INR contract (high, fixed)
 
@@ -198,6 +200,7 @@ New database cases:
 - the owner records a manual payout with a reference
 - a contract released before the migration can record its payout
 - a capture without notes funds through the order reservation
+- a refund without notes resolves the contract from the captured payment
 - a non-INR capture does not fund escrow
 - a member cannot read the payment issue queue
 - the payment issue queue reports a failed payout

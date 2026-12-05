@@ -111,7 +111,8 @@ Run these before and after any payment change. All four pass today.
    the release`, `a member cannot confirm a payout`, `the owner records a manual
    payout with a reference`, `a contract released before the migration can
    record its payout`, `a capture without notes funds through the order
-   reservation`, `a non-INR capture does not fund escrow`, `a member cannot read
+   reservation`, `a non-INR capture does not fund escrow`, `a refund without notes resolves the
+   contract from the captured payment`, `a member cannot read
    the payment issue queue`, `the payment issue queue reports a failed payout`,
    `the payment issue queue reports a release without payout proof`, `a member
    cannot set a payout account`, `a payout account belongs to a freelancer`, `the
