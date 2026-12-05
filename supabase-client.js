@@ -2713,6 +2713,38 @@
             if (error) throw error;
         },
 
+        // A release is an approval; this records the proof that money actually
+        // left the platform. Only the owner may call it, and the RPC enforces
+        // that rule. It moves no money by itself.
+        async confirmPayout({ contractId, reference, note } = {}) {
+            const client = await getClient();
+            if (!client) throw new Error('Supabase not configured');
+            const ref = String(reference || '').trim();
+            const text = String(note || '').trim();
+            if (ref.length < 3) throw new Error('Enter the provider or bank reference (3 to 120 characters).');
+            if (text.length < 10) throw new Error('Write at least 10 characters describing the payout.');
+            const { error } = await client.rpc('confirm_payout', {
+                p_contract_id: contractId,
+                p_reference: ref,
+                p_note: text
+            });
+            if (error) throw error;
+        },
+
+        // Owner-only reconciliation queue: releases without a confirmed payout,
+        // failed transfers, refunds after a payout, stale checkouts. An older
+        // project without the migration returns an empty list, not an error.
+        async paymentIssues() {
+            const client = await getClient();
+            if (!client) return [];
+            const { data, error } = await client.rpc('admin_payment_issues');
+            if (error) {
+                if (error.code === 'PGRST202' || /admin_payment_issues/i.test(String(error.message || ''))) return [];
+                throw error;
+            }
+            return data || [];
+        },
+
         // A freelancer's provider linked account. The table is RLS-scoped to the
         // caller, and a project without the escrow migration returns null.
         async myPayoutAccount() {

@@ -1,8 +1,14 @@
 # Payments: the go-live runbook
 
-Status on 5 December 2026: **the escrow state machine and the Razorpay order
-function are built and tested; no provider is connected, so no money moves and
-no page claims otherwise.**
+Status on 5 December 2026: **the escrow state machine, the Razorpay order
+function and a separate payout record are built and tested; no provider is
+connected, so no money moves and no page claims otherwise.**
+
+A release is not a payout. `escrow_state = 'released'` means the owner approved
+the release; `payout_state = 'paid'` means the provider reported a transfer or
+the owner recorded a bank reference. The portal reads both. See
+[PAYMENT-READINESS-AUDIT-2026-12-05.md](PAYMENT-READINESS-AUDIT-2026-12-05.md)
+for the full lifecycle audit and the test-mode runbook.
 
 This file is the ordered procedure to turn real money on. It exists because the
 last step needs the owner's merchant account and secret keys, which must never
@@ -24,7 +30,10 @@ Indian owner-operator.
 | `record_payment_event()` | Live, service-role only, idempotent; funds only a matching captured amount; refunds/releases only on processed events | `npm run check:sql` |
 | `payment_orders` + `reserve_payment_order()` | Built, service-role only, one open checkout per contract (atomic partial unique index) | `npm run check:sql` |
 | `contracts.escrow_state` + amount/time columns | Built, `DEFAULT 'none'`, only the webhook or the owner moves it | `npm run check:sql` |
-| `release_escrow()` / `refund_escrow()` | Built, owner-only, funded-only, written note, release needs an accepted milestone | `npm run check:sql` |
+| `release_escrow()` / `refund_escrow()` | Built, owner-only, funded-only, written note, release needs an accepted milestone; a release records `payout_state = 'pending'` and the 2% fee | `npm run check:sql` |
+| `payout_state` + payout proof columns | Built, `DEFAULT 'none'`; only a provider transfer event or `confirm_payout()` moves it to `paid` | `npm run check:sql` |
+| `confirm_payout()` | Built, owner-only, released-only, reference + note; records a payout made outside the platform | `npm run check:sql` |
+| `admin_payment_issues()` | Built, owner-only reconciliation queue: pending/failed payouts, refunds after a payout, held escrow on completed work, stale checkouts | `npm run check:sql` |
 | `payout_accounts` + `set_payout_account()` | Built, owner-only write, freelancer reads own row | `npm run check:sql` |
 | `payment-webhook` Edge Function | Built, HMAC-SHA256, native Razorpay headers and body mapped | `npm run test:payments` |
 | `create-payment-order` Edge Function | Built, keys from the environment, amount from the contract, caller must be the client | `npm run test:payments` |
@@ -69,6 +78,11 @@ design answers it:
   milestone and a 10-character note; `refund_escrow()` requires the same note.
   Both refuse a contract that is not `funded`, so a second call cannot
   double-release.
+- **A release is not a payout.** `release_escrow()` sets `payout_state =
+  'pending'` and records the net amount and the 2% fee. Only
+  `transfer.processed` or `confirm_payout()` sets `payout_state = 'paid'` with a
+  reference. A failed transfer sets `failed` and notifies both parties. The
+  portal must never render "paid" from `escrow_state` alone.
 - **The amount is not invented.** Only `escrow_state` has a `DEFAULT`. The
   amount, funded time and reference are written by the event; a migration leaves
   them `NULL`.
@@ -145,6 +159,7 @@ psql "$SUPABASE_DB_URL" -f supabase/migrations/20261210000000_add_portfolio_link
 psql "$SUPABASE_DB_URL" -f supabase/migrations/20261211000000_add_escrow_and_payouts.sql
 psql "$SUPABASE_DB_URL" -f supabase/migrations/20261212000000_harden_payment_event_statuses.sql
 psql "$SUPABASE_DB_URL" -f supabase/migrations/20261213000000_add_payment_order_reservations.sql
+psql "$SUPABASE_DB_URL" -f supabase/migrations/20261214000000_payment_payout_proof.sql
 ```
 
 Or paste `docs/marketplace-schema.sql` into the Supabase SQL editor; it is
@@ -176,10 +191,17 @@ Point the Razorpay dashboard webhook at
    after the verified webhook. A replayed event returns `false` and writes
    nothing.
 4. The client accepts a milestone; the owner releases escrow from **Admin ->
-   Payments**. The contract moves to `released`.
-5. Refund the next test payment from the Razorpay dashboard; the contract moves
-   to `refunded`.
-6. Re-run the four acceptance tests above.
+   Payments**. The contract moves to `released`, but `payout_state` is
+   `pending`, not `paid`. The portal must say **"Release approved — payout not
+   yet confirmed"**.
+5. Transfer the net amount in the Razorpay test dashboard with
+   `notes.contract_id`, or record a bank transfer with **Record payout** in
+   **Admin -> Payments**. Expected: `payout_state = 'paid'` with a reference.
+   A failed transfer must show `failed` and notify both parties.
+6. Refund the next test payment from the Razorpay dashboard; the contract moves
+   to `refunded`. A refund after a payout must appear as a critical issue in
+   **Payment health**.
+7. Re-run the four acceptance tests above.
 
 Only then switch to live keys.
 

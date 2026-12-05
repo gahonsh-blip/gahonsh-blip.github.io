@@ -523,6 +523,8 @@
             </div>
         </div>
 
+        <div id="portalNextStep" class="portal-card" hidden></div>
+
         <div class="portal-tabs" id="portalTabsNav">
             <button class="portal-tab-btn active" id="tabJobsOrProposals">My Projects / Proposals</button>
             <button class="portal-tab-btn" id="tabContracts">Active Contracts</button>
@@ -642,7 +644,7 @@
     <script src="theme.js?v=1"></script>
     <script src="supabase-config.js?v=8"></script>
     <script src="marketplace-local.js?v=14"></script>
-    <script src="supabase-client.js?v=17"></script>
+    <script src="supabase-client.js?v=18"></script>
     <script src="auth.js?v=2"></script>
     <script src="records.js?v=6"></script>
     <script src="assets/js/file-transfer.js?v=7"></script>
@@ -690,6 +692,43 @@
             ]);
         }
 
+        // A first-run checklist for both roles. The portal is a set of tabs; a
+        // new member needs to know the order of the steps, and where files and
+        // payouts live. It is static guidance, not a claim about their state.
+        function renderNextStep(role) {
+            const host = document.getElementById('portalNextStep');
+            if (!host) return;
+            const isClient = role === 'client';
+            const steps = isClient ? [
+                { title: 'Post a project', href: 'post-job.html', note: 'describe the work and a fixed budget.' },
+                { title: 'Review proposals', href: '#primary', note: 'compare bids, shortlist and decline.' },
+                { title: 'Hire', href: '#contracts', note: 'accepting a bid creates the contract.' },
+                { title: 'Fund escrow', href: '#contracts', note: 'the Fund escrow button appears when payments are configured.' },
+                { title: 'Accept a milestone', href: '#contracts', note: 'then complete the contract and leave a review.' }
+            ] : [
+                { title: 'Complete your profile', href: '#', profile: true, note: 'skills, rate and a resume help clients find you.' },
+                { title: 'Find work', href: 'jobs.html', note: 'apply to open projects with a specific proposal.' },
+                { title: 'Deliver a milestone', href: '#contracts', note: 'mark it delivered when the work is ready.' },
+                { title: 'Share files', href: '#contracts', note: 'use the project files panel on an active contract.' },
+                { title: 'Get paid', href: '#contracts', note: 'the payout reference appears after the owner records the transfer.' }
+            ];
+            host.hidden = false;
+            host.innerHTML = `<div style="display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
+                <p style="margin:0;font-weight:700;">${isClient ? 'Hiring on Gahonsh — five steps' : 'Working on Gahonsh — five steps'}</p>
+                <button type="button" class="btn-outline" data-next-dismiss style="padding:6px 10px;">Hide</button>
+            </div>
+            <ol style="margin:0;padding-left:20px;color:var(--text-slate);font-size:.9rem;line-height:1.7;">
+                ${steps.map((step) => `<li>${step.profile
+                    ? `<a href="#" data-next-profile style="color:var(--accent-cyan);font-weight:600;">${escapeHtml(step.title)}</a>`
+                    : `<a href="${escapeHtml(step.href)}" style="color:var(--accent-cyan);font-weight:600;">${escapeHtml(step.title)}</a>`} — ${escapeHtml(step.note)}</li>`).join('')}
+            </ol>`;
+            host.querySelector('[data-next-dismiss]')?.addEventListener('click', () => { host.hidden = true; });
+            host.querySelector('[data-next-profile]')?.addEventListener('click', (event) => {
+                event.preventDefault();
+                document.getElementById('btnEditProfileTrigger')?.click();
+            });
+        }
+
         async function initDashboard() {
             const listings = document.getElementById('tabListingsContainer');
             try {
@@ -720,6 +759,7 @@
                 document.getElementById('userRoleTag').innerText = role.toUpperCase();
 
                 mountAvailabilityControl(role);
+                renderNextStep(role);
                 refreshNotificationBadge();
 
                 if (window.isMarketplaceReady() && window.GahonshDB?.Payments?.checkoutAvailable) {
@@ -1109,12 +1149,20 @@
                 const workerNote = !isClient && c.status === 'active'
                     ? '<p style="font-size:0.8rem; color:var(--text-slate); margin-top:6px;">The client marks this contract complete. It then appears in both records.</p>'
                     : '';
+                // `released` is an approval, not proof of payment. Only
+                // `payout_state = 'paid'` means the provider or the owner
+                // recorded a transfer reference.
+                const payoutState = c.payout_state || 'none';
                 const escrowText = c.escrow_state === 'funded'
-                    ? `Escrow held: $${Number(c.escrow_amount || c.agreed_amount) || 0}`
+                    ? `Payment held: $${Number(c.escrow_amount || c.agreed_amount) || 0} — released after the client accepts a milestone`
                     : c.escrow_state === 'released'
-                        ? 'Escrow released to the freelancer'
+                        ? (payoutState === 'paid'
+                            ? `Payout recorded${c.payout_reference ? ` (ref ${c.payout_reference})` : ''}`
+                            : payoutState === 'failed'
+                                ? 'Payout failed — the owner must retry the transfer'
+                                : 'Release approved — payout not yet confirmed')
                         : c.escrow_state === 'refunded'
-                            ? 'Escrow refunded to the client'
+                            ? 'Refunded to the client'
                             : '';
                 const escrowLine = escrowText
                     ? `<p style="font-size:0.85rem; color:var(--text-slate); margin-top:4px;">${escapeHtml(escrowText)}</p>`
@@ -2085,7 +2133,7 @@
             setTimeout(initDashboard, 300);
         });
     </script>
-<script src="chat-widget.js?v=10" defer></script>
+<script src="chat-widget.js?v=11" defer></script>
 <script src="notification-bell.js?v=1" defer></script>
 <script src="marketplace-trust.js?v=1" defer></script>
 </body>

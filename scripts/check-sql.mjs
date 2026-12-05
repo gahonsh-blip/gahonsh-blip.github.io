@@ -733,6 +733,126 @@ await db.exec('reset role');
 check('a processed transfer releases escrow',
     (await one('select escrow_state from public.contracts where id = $1', [transferContract])).escrow_state === 'released');
 
+// A release is an approval, not a payout. The portal used to read `released`
+// as "paid"; these cases pin the separate payout proof and the reconciliation
+// queue that reports a release with no confirmed transfer.
+async function acceptMilestone(contractId, title, amount) {
+    const milestone = await as(freelancer, () => one(
+        `insert into public.contract_milestones (contract_id, title, amount, created_by)
+         values ($1, $2, $3, $4) returning id`, [contractId, title, amount, freelancer]));
+    await as(freelancer, () => db.query(
+        `update public.contract_milestones set status = 'delivered' where id = $1`, [milestone.id]));
+    await as(client, () => db.query(
+        `update public.contract_milestones set status = 'accepted' where id = $1`, [milestone.id]));
+}
+
+const payoutContract = await makeContract('fixed', 1000);
+await db.exec('set role service_role');
+await one(
+    `select public.record_payment_event('razorpay', 'evt_pp_fund', 'payment.captured', $1::jsonb)`,
+    [escrowPayload(payoutContract, 100000)]);
+await db.exec('reset role');
+await acceptMilestone(payoutContract, 'Final delivery', 1000);
+await as(admin, () => db.query(
+    'select public.release_escrow($1, $2)',
+    [payoutContract, 'Client accepted delivery; release the held amount.']));
+const releasedPayout = await one(
+    'select escrow_state, payout_state, payout_amount, payout_fee from public.contracts where id = $1',
+    [payoutContract]);
+check('a release records a pending payout, not a paid one',
+    releasedPayout.escrow_state === 'released'
+    && releasedPayout.payout_state === 'pending'
+    && Number(releasedPayout.payout_amount) === 980
+    && Number(releasedPayout.payout_fee) === 20);
+
+await db.exec('set role service_role');
+await one(
+    `select public.record_payment_event('razorpay', 'evt_pp_paid', 'transfer.processed', $1::jsonb)`,
+    [transferPayload(payoutContract, 98000, 'processed')]);
+await db.exec('reset role');
+const paidPayout = await one(
+    'select payout_state, payout_reference, payout_confirmed_at from public.contracts where id = $1',
+    [payoutContract]);
+check('a processed transfer records the payout reference',
+    paidPayout.payout_state === 'paid'
+    && !!paidPayout.payout_reference
+    && !!paidPayout.payout_confirmed_at);
+
+const failedPayoutContract = await makeContract('fixed', 1000);
+await db.exec('set role service_role');
+await one(
+    `select public.record_payment_event('razorpay', 'evt_pf_fund', 'payment.captured', $1::jsonb)`,
+    [escrowPayload(failedPayoutContract, 100000)]);
+await db.exec('reset role');
+await acceptMilestone(failedPayoutContract, 'Final delivery', 1000);
+await as(admin, () => db.query(
+    'select public.release_escrow($1, $2)',
+    [failedPayoutContract, 'Client accepted delivery; release the held amount.']));
+await db.exec('set role service_role');
+await one(
+    `select public.record_payment_event('razorpay', 'evt_pf_failed', 'transfer.failed', $1::jsonb)`,
+    [transferPayload(failedPayoutContract, 98000, 'failed')]);
+await db.exec('reset role');
+const failedPayout = await one(
+    'select escrow_state, payout_state from public.contracts where id = $1', [failedPayoutContract]);
+check('a failed transfer marks the payout failed without hiding the release',
+    failedPayout.escrow_state === 'released' && failedPayout.payout_state === 'failed');
+
+const manualPayoutContract = await makeContract('fixed', 1000);
+await db.exec('set role service_role');
+await one(
+    `select public.record_payment_event('razorpay', 'evt_mp_fund', 'payment.captured', $1::jsonb)`,
+    [escrowPayload(manualPayoutContract, 100000)]);
+await db.exec('reset role');
+await acceptMilestone(manualPayoutContract, 'Final delivery', 1000);
+await as(admin, () => db.query(
+    'select public.release_escrow($1, $2)',
+    [manualPayoutContract, 'Client accepted delivery; release the held amount.']));
+check('a member cannot confirm a payout',
+    /Only the owner/i.test(await expectError(() => as(freelancer, () => db.query(
+        'select public.confirm_payout($1, $2, $3)',
+        [manualPayoutContract, 'NEFT-1', 'I paid this to myself.']))) || ''));
+await as(admin, () => db.query(
+    'select public.confirm_payout($1, $2, $3)',
+    [manualPayoutContract, 'NEFT-7788', 'Paid by NEFT on 5 December 2026; bank reference NEFT-7788.']));
+const manualPayout = await one(
+    'select payout_state, payout_reference from public.contracts where id = $1', [manualPayoutContract]);
+check('the owner records a manual payout with a reference',
+    manualPayout.payout_state === 'paid' && manualPayout.payout_reference === 'NEFT-7788');
+
+const fallbackContract = await makeContract('fixed', 1000);
+await db.exec('set role service_role');
+const fallbackReservation = (await one(
+    'select public.reserve_payment_order($1, $2, $3) as id', [fallbackContract, 1000, 'INR'])).id;
+await db.query(
+    `update public.payment_orders set provider_order_id = 'order_fallback_1' where id = $1`,
+    [fallbackReservation]);
+await one(
+    `select public.record_payment_event('razorpay', 'evt_fallback', 'payment.captured', $1::jsonb)`,
+    [JSON.stringify({ payload: { payment: { entity: { amount: 100000, order_id: 'order_fallback_1', currency: 'INR' } } } })]);
+await db.exec('reset role');
+check('a capture without notes funds through the order reservation',
+    (await one('select escrow_state from public.contracts where id = $1', [fallbackContract])).escrow_state === 'funded');
+
+const currencyContract = await makeContract('fixed', 1000);
+await db.exec('set role service_role');
+await one(
+    `select public.record_payment_event('razorpay', 'evt_currency', 'payment.captured', $1::jsonb)`,
+    [JSON.stringify({ payload: { payment: { entity: { amount: 100000, currency: 'USD', notes: { contract_id: currencyContract } } } } })]);
+await db.exec('reset role');
+check('a non-INR capture does not fund escrow',
+    (await one('select escrow_state from public.contracts where id = $1', [currencyContract])).escrow_state === 'none');
+
+check('a member cannot read the payment issue queue',
+    /Only the owner/i.test(await expectError(() => as(freelancer, () => db.query(
+        'select * from public.admin_payment_issues()'))) || ''));
+const issues = await as(admin, () => db.query('select * from public.admin_payment_issues()'));
+check('the payment issue queue reports a failed payout',
+    issues.rows.some((r) => r.contract_id === failedPayoutContract && /failed payout/i.test(r.issue)));
+check('the payment issue queue reports a release without payout proof',
+    issues.rows.some((r) => r.contract_id === failedPayoutContract
+        && (r.payout_state === 'failed' || r.payout_state === 'pending')));
+
 // ------------------------------- 4f-2. checkout reservations ----------------
 // The order function must be able to reserve exactly one open checkout per
 // contract. The partial unique index makes it atomic, so two concurrent calls

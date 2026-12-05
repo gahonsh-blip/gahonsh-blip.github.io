@@ -200,6 +200,21 @@ if (!/PORTAL_LOAD_TIMEOUT_MS|PORTAL_LOAD_TIMEOUT/.test(portal) && !/withPortalTi
     fail('marketplace-dashboard.html', 'portal load has no timeout guard, so a stalled request hangs on the placeholder');
 }
 
+// 5b. A release is an approval, not proof of payment. The portal once said
+//     "Escrow released to the freelancer" for a row that only proved the owner
+//     clicked Release. Keep the separate payout state and the payout-proof
+//     action on the owner page.
+if (/Escrow released to the freelancer/i.test(portal)) {
+    fail('marketplace-dashboard.html', 'a release is rendered as a payout; read payout_state instead');
+}
+if (!/payout_state/.test(portal) || !/Release approved/.test(portal)) {
+    fail('marketplace-dashboard.html', 'portal must distinguish a release from a recorded payout');
+}
+const adminPage = read('admin.html');
+if (!/paymentIssues|admin_payment_issues/.test(adminPage) || !/confirm-payout/.test(adminPage)) {
+    fail('admin.html', 'the owner page needs the payment issue queue and a payout-proof action');
+}
+
 // 11. Enquiry delivery needs a second path. The live project was missing
 //     contact_messages, so every contact-form and chat enquiry was lost.
 const contact = read('contact.html');
