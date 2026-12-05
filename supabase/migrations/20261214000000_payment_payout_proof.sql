@@ -47,6 +47,7 @@ DECLARE
     v_kind TEXT;
     v_ref TEXT;
     v_order_id TEXT;
+    v_payment_id TEXT;
     v_currency TEXT;
     v_amount_text TEXT;
     v_contract_id UUID;
@@ -114,6 +115,34 @@ BEGIN
               FROM public.payment_orders o
              WHERE o.provider_order_id = v_order_id
              LIMIT 1;
+        END IF;
+    END IF;
+
+    -- A refund webhook may carry only `payment_id`, with neither order notes
+    -- nor an order id. Resolve it through the captured payment event, which
+    -- already names the contract or the order that funded it.
+    IF v_contract_id IS NULL THEN
+        v_payment_id := NULLIF(btrim(COALESCE(
+            p_payload #>> '{payload,refund,entity,payment_id}',
+            p_payload #>> '{payload,payment,entity,id}'
+        )), '');
+        IF v_payment_id IS NOT NULL THEN
+            SELECT COALESCE(
+                       NULLIF(e.payload #>> '{payload,payment,entity,notes,contract_id}', ''),
+                       o.contract_id::TEXT
+                   )
+              INTO v_ref
+              FROM public.payment_events e
+              LEFT JOIN public.payment_orders o
+                ON o.provider_order_id = e.payload #>> '{payload,payment,entity,order_id}'
+             WHERE e.provider = btrim(COALESCE(p_provider, ''))
+               AND e.payload #>> '{payload,payment,entity,id}' = v_payment_id
+               AND e.event_type IN ('payment.captured', 'order.paid')
+             ORDER BY e.received_at DESC
+             LIMIT 1;
+            IF v_ref IS NOT NULL AND v_ref ~ '^[0-9a-fA-F-]{36}$' THEN
+                v_contract_id := v_ref::UUID;
+            END IF;
         END IF;
     END IF;
 

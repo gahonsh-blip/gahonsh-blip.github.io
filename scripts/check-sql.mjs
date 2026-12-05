@@ -856,6 +856,25 @@ await db.exec('reset role');
 check('a capture without notes funds through the order reservation',
     (await one('select escrow_state from public.contracts where id = $1', [fallbackContract])).escrow_state === 'funded');
 
+const refundNoNotesContract = await makeContract('fixed', 1000);
+const refundPaymentId = 'pay_refund_no_notes_1';
+await db.exec('set role service_role');
+await one(
+    `select public.record_payment_event('razorpay', 'evt_rn_fund', 'payment.captured', $1::jsonb)`,
+    [JSON.stringify({ payload: { payment: { entity: {
+        id: refundPaymentId, amount: 100000, currency: 'INR',
+        notes: { contract_id: refundNoNotesContract }
+    } } } })]);
+await one(
+    `select public.record_payment_event('razorpay', 'evt_rn_refund', 'refund.processed', $1::jsonb)`,
+    [JSON.stringify({ payload: { refund: { entity: {
+        payment_id: refundPaymentId, amount: 100000, status: 'processed'
+    } } } })]);
+await db.exec('reset role');
+check('a refund without notes resolves the contract from the captured payment',
+    (await one('select escrow_state from public.contracts where id = $1',
+        [refundNoNotesContract])).escrow_state === 'refunded');
+
 const currencyContract = await makeContract('fixed', 1000);
 await db.exec('set role service_role');
 await one(
