@@ -238,7 +238,7 @@ must be kept in sync manually. The shared behaviour lives in `theme.css`
   exits non-zero when one is missing. A table can answer `200` while a column is
   gone, so a table-only probe is not enough. Run it after any schema change and
   before blaming the frontend for an empty card.
-- **Automated checks:** `npm test` runs all nine suites.
+- **Automated checks:** `npm test` runs all ten suites.
   - `npm run test:a11y` — static accessibility contract across all pages,
     including light-mode overrides for the accent palette.
   - `npm run test:security` — flags inline-handler interpolation, unescaped
@@ -293,6 +293,11 @@ must be kept in sync manually. The shared behaviour lives in `theme.css`
     header and empty secret fail, the handler reads its secret from the
     environment, refuses to run without one, verifies before parsing, and no
     provider key is committed.
+  - `npm run test:social` — guards the daily Short pipeline: `social/daily.json`
+    must be valid, dated, point at an https page on the site and carry a
+    caption; `social/render.py` must preserve the `title` / `description` /
+    `tags` the Apps Script owns; and `server.js` must honour the `PORT` that
+    `.env.example` documents. See "Daily Social Short" below.
   - `npm run test:content` — guards the trust and legal contract: a stat
     counter must print its real figure in the markup (a `0` there is what a
     crawler reads), `target="_blank"` links need `rel="noopener noreferrer"`
@@ -524,6 +529,28 @@ Two record layers, neither of which moves money.
   it, two matching saved searches produced two notifications for one job.
 - **A page that loads the chat loads the bell.** `npm run test:chat` fails if a
   page has one without the other, or loads the bell twice.
+
+## Daily Social Short (`social/`)
+
+`social/daily.json` is the manifest the Google Apps Script reads at 08:30 IST to
+publish the day's post. It carries the video (`video_url`), `date`,
+`duration_seconds`, `updated`, and the caption (`title`, `description`, `tags`).
+
+- **Two writers, one file.** The Apps Script (via the `gahonsh-social-api`
+  repository) writes the caption and points `video_url` at
+  `.../gahonsh-social-api/media/...`. `.github/workflows/daily-video.yml` runs
+  `social/render.py`, which renders `social/media/short-<date>.mp4` and rewrites
+  the manifest. A renderer must **preserve the caption fields it does not own**:
+  `render.py` merges `title` / `description` / `tags` from the manifest already
+  on disk. It used to replace the whole object, so a render-and-merge silently
+  left the next post with no caption.
+- **The post is not sent from this repository.** No Facebook, Instagram or
+  LinkedIn token lives here, and none should. Those credentials belong in the
+  Apps Script project (script.google.com) and Meta's dashboard. A "token
+  expired" failure is fixed there, not in the site; `npm run test:social` only
+  checks the manifest this repository ships.
+- **Check it.** `npm run test:social` asserts the manifest is valid, dated,
+  points at an https page on the site and carries a caption.
 
 ## Daily Maintenance Automation
 
