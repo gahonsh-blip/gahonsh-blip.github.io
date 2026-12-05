@@ -56,6 +56,11 @@ design answers it:
   `contracts.agreed_amount` by more than a paisa records the event, funds
   nothing, and notifies both parties. The order is created from that same
   column, so a mismatch means a different order or a tampered request.
+- **The order function refuses a second checkout.** An order created in the
+  last 30 minutes for the same contract is recorded in `payment_events`
+  (`provider = 'razorpay-order'`), and a second call answers `409`. Without it a
+  client could pay two orders while the first webhook was still in flight; the
+  second payment would be captured and never recorded.
 - **The owner's own release is gated.** `release_escrow()` requires an accepted
   milestone and a 10-character note; `refund_escrow()` requires the same note.
   Both refuse a contract that is not `funded`, so a second call cannot
