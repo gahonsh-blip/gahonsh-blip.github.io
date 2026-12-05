@@ -182,7 +182,7 @@ current wording in the portal and the chat assistant follows this rule.
 
 ## 4b. Razorpay test-mode integration (5 December 2026)
 
-The test-mode pass found eight defects that the earlier lifecycle audit could
+The test-mode pass and its review found fourteen defects that the earlier lifecycle audit could
 not see, because they sit between the order function, the checkout page and the
 webhook.
 
@@ -197,7 +197,7 @@ real payment.
 
 ### F12 — The order could authorize without capturing (critical, fixed)
 
-The order body did not send `payment_capture: 1`. A provider can leave the
+The order body did not request automatic capture. A provider can leave the
 payment at `payment.authorized`; the webhook correctly treats that as a hold, so
 the client saw a success screen and the escrow stayed `none`. The order body now
 asks for automatic capture, and `npm run test:razorpay` pins it.
@@ -250,6 +250,50 @@ failed after the payment window had already appeared. The GET now probes the
 payment table and the escrow column with the service role and answers
 `enabled: false` with a setup message, so the button stays hidden until the
 migration is applied.
+
+### F19 — A hanging function or CDN left the portal on "Loading" (medium, fixed)
+
+The portal awaited the checkout health check before it rendered, and neither the
+fetch nor the Razorpay script load had a deadline. A missing function or a
+blocked CDN left the dashboard on its placeholder. Checkout fetches are now
+bounded (5 s health, 20 s order), the script load is bounded (15 s), and the
+response body is parsed inside the same deadline.
+
+### F20 — A retry inside the same checkout was ignored (medium, fixed)
+
+`payment.failed` settled the checkout promise immediately. Razorpay allows a
+retry in the same modal, so a later successful `handler` was ignored and the
+page reported a failure. The failure is now recorded; the promise settles on
+success or on dismiss, and a dismiss after a failure reports the failure.
+
+### F21 — A refunded escrow was reported as funded (high, fixed)
+
+`waitForEscrow()` returned `true` for any state other than `none`, including
+`refunded`, and the page showed "Escrow funded". It now returns the observed
+state and the page handles `funded`, `released` and `refunded` separately.
+
+### F22 — A late capture marked the wrong reservation paid (high, fixed)
+
+Funding marked every open `payment_orders` row for the contract, so a capture of
+a cancelled order could mark the replacement retry paid while the captured row
+stayed cancelled. The update now matches the provider order id from the event;
+`npm run check:sql` pins the late-capture case.
+
+### F23 — Retries reused the receipt and the legacy capture field (medium, fixed)
+
+The order receipt was `contract_<id>` for every attempt, and the body used the
+legacy `payment_capture` field. A retry is a new order and needs a unique
+receipt. The body now sends the documented `payment.capture = 'automatic'`
+object with a 12-minute expiry and a per-attempt receipt.
+
+### F24 — Refund-after-payout and late transfer failure were invisible (medium, fixed)
+
+A refund only matched `escrow_state = 'funded'`, so a refund after a confirmed
+payout changed nothing even though the payout was still `paid`. A failed
+transfer could also downgrade a confirmed `paid` payout. The refund now matches
+`funded` or `released` and keeps `paid` visible for reconciliation; a failed
+transfer keeps `paid` when it was already confirmed. Both cases are in
+`npm run check:sql`.
 
 ## 5. Verification run in this pass
 

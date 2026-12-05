@@ -55,6 +55,9 @@ check('the order handler answers the mode on GET',
     /enabled: true, mode: modeCheck\.mode/.test(ORDER_HANDLER));
 check('the order handler refuses a mode mismatch with 503',
     /if \(!modeCheck\.ok\)/.test(ORDER_HANDLER) && /503/.test(ORDER_HANDLER));
+check('the order function reports a reservation it could not release',
+    /reservation could not be released/.test(ORDER_HANDLER)
+    && /cancelError/.test(ORDER_HANDLER));
 check('the health check refuses an un-migrated project',
     /payment_orders/.test(ORDER_HANDLER)
     && /escrow_state/.test(ORDER_HANDLER)
@@ -66,11 +69,15 @@ const orderBody = buildOrderBody({ amount: amountRupees, contractId: CONTRACT_ID
 check('rupees are sent as paise with one rounding',
     orderBody.amount === 125050 && toPaise(amountRupees) === 125050);
 check('the order requests automatic capture',
-    orderBody.payment_capture === 1);
+    orderBody.payment?.capture === 'automatic'
+    && orderBody.payment?.capture_options?.automatic_expiry_period >= 12
+    && orderBody.payment?.capture_options?.refund_speed === 'normal');
 check('the order carries the contract id in notes',
     orderBody.notes.contract_id === CONTRACT_ID);
 check('the order receipt is short enough for the provider',
     orderBody.receipt.length <= 40);
+check('a retry gets a different receipt',
+    buildOrderBody({ amount: amountRupees, contractId: CONTRACT_ID }).receipt !== orderBody.receipt);
 
 const providerOrder = {
     id: 'order_test_Integration1',
@@ -174,8 +181,19 @@ check('the page re-enables the button after a failed or closed checkout',
 check('a malformed health answer does not enable checkout',
     /body\.enabled === true/.test(CLIENT));
 check('the page bounds a hanging checkout request',
-    /AbortController/.test(CLIENT) && /fetchWithTimeout/.test(CLIENT)
-    && /}, 5000\)/.test(CLIENT) && /}, 20000\)/.test(CLIENT));
+    /AbortController/.test(CLIENT) && /fetchJsonWithTimeout/.test(CLIENT)
+    && /}, 5000\)/.test(CLIENT) && /}, 20000\)/.test(CLIENT)
+    && /const body = await response\.json\(\)/.test(CLIENT));
+check('a failed attempt does not settle a checkout that can still be retried',
+    /let lastFailure = null;/.test(CLIENT)
+    && /checkout\.on\('payment\.failed'/.test(CLIENT)
+    && /ondismiss: \(\) => finish\(lastFailure/.test(CLIENT));
+check('the page handles funded, released and refunded escrow separately',
+    /state === 'funded'/.test(PORTAL)
+    && /state === 'released'/.test(PORTAL)
+    && /state === 'refunded'/.test(PORTAL));
+check('the escrow poll is bounded by an abort signal',
+    /abortSignal/.test(CLIENT) && /controller\.abort\(\)/.test(CLIENT));
 
 // --- 6. No live credential is committed ------------------------------------
 check('no Razorpay key or secret is committed in these files',

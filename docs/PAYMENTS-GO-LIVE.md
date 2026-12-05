@@ -171,6 +171,7 @@ psql "$SUPABASE_DB_URL" -f supabase/migrations/20261211000000_add_escrow_and_pay
 psql "$SUPABASE_DB_URL" -f supabase/migrations/20261212000000_harden_payment_event_statuses.sql
 psql "$SUPABASE_DB_URL" -f supabase/migrations/20261213000000_add_payment_order_reservations.sql
 psql "$SUPABASE_DB_URL" -f supabase/migrations/20261214000000_payment_payout_proof.sql
+psql "$SUPABASE_DB_URL" -f supabase/migrations/20261215000000_payment_failed_checkout.sql
 ```
 
 Or paste `docs/marketplace-schema.sql` into the Supabase SQL editor; it is
@@ -191,8 +192,8 @@ require the caller's JWT and does.
 
 Point the Razorpay dashboard webhook at
 `https://<project>.supabase.co/functions/v1/payment-webhook` and subscribe to
-`payment.captured`, `payment.authorized`, `refund.created` and
-`transfer.processed`. The signing secret is `PAYMENT_WEBHOOK_SECRET`.
+`payment.captured`, `payment.authorized`, `payment.failed`, `refund.created`
+and `transfer.processed`. The signing secret is `PAYMENT_WEBHOOK_SECRET`.
 
 ### Step 4 — test mode end to end (owner + agent)
 
@@ -214,7 +215,10 @@ Point the Razorpay dashboard webhook at
    **Payment health**.
 7. Re-run the four acceptance tests above.
 
-Only then switch to live keys.
+Only then switch to live keys. Use a separate test project, or reconcile every
+test-funded contract before the switch: a test-funded contract must never be
+released or transferred against live money. Set `RAZORPAY_MODE=live`, rotate to
+`rzp_live_` keys and the live webhook secret, and disable the test webhook.
 
 ## Rollback
 

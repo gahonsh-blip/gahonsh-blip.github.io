@@ -2663,12 +2663,15 @@
 
     // A fetch to an Edge Function that is not deployed can hang until the
     // browser gives up. The portal waits for this answer before it renders, so
-    // an unbounded request leaves the whole dashboard on "Loading".
-    async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+    // an unbounded request leaves the whole dashboard on "Loading". The timer
+    // stays active through body parsing, not just until headers arrive.
+    async function fetchJsonWithTimeout(url, options = {}, timeoutMs = 15000) {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), timeoutMs);
         try {
-            return await fetch(url, { ...options, signal: controller.signal });
+            const response = await fetch(url, { ...options, signal: controller.signal });
+            const body = await response.json().catch(() => ({}));
+            return { response, body };
         } finally {
             clearTimeout(timer);
         }
@@ -2806,14 +2809,13 @@
             if (!base) return { enabled: false, mode: 'unknown' };
             try {
                 const { data } = await client.auth.getSession();
-                const response = await fetchWithTimeout(`${base}/functions/v1/create-payment-order`, {
+                const { response, body } = await fetchJsonWithTimeout(`${base}/functions/v1/create-payment-order`, {
                     method: 'GET',
                     headers: {
                         apikey: String(window.GAHONSH_CONFIG?.SUPABASE_ANON_KEY || ''),
                         Authorization: `Bearer ${data?.session?.access_token || window.GAHONSH_CONFIG?.SUPABASE_ANON_KEY || ''}`
                     }
                 }, 5000);
-                const body = await response.json().catch(() => ({}));
                 return {
                     enabled: response.ok && body.enabled === true,
                     mode: body.mode === 'live' ? 'live' : body.mode === 'test' ? 'test' : 'unknown'
@@ -2833,19 +2835,33 @@
         // the page can say "confirming" instead of reloading on an empty state.
         async waitForEscrow(contractId, { timeoutMs = 45000, intervalMs = 3000 } = {}) {
             const client = await getClient();
-            if (!client) return false;
+            if (!client) return null;
             const deadline = Date.now() + Math.max(3000, Number(timeoutMs) || 45000);
             const wait = Math.max(1000, Number(intervalMs) || 3000);
             while (Date.now() < deadline) {
-                const { data, error } = await client
-                    .from('contracts')
-                    .select('escrow_state')
-                    .eq('id', contractId)
-                    .maybeSingle();
-                if (!error && data?.escrow_state && data.escrow_state !== 'none') return true;
+                const controller = new AbortController();
+                const timer = setTimeout(
+                    () => controller.abort(),
+                    Math.max(1000, Math.min(wait, deadline - Date.now()))
+                );
+                let data = null;
+                let error = null;
+                try {
+                    let query = client
+                        .from('contracts')
+                        .select('escrow_state')
+                        .eq('id', contractId);
+                    if (typeof query.abortSignal === 'function') query = query.abortSignal(controller.signal);
+                    ({ data, error } = await query.maybeSingle());
+                } finally {
+                    clearTimeout(timer);
+                }
+                if (!error && data?.escrow_state && data.escrow_state !== 'none') {
+                    return data.escrow_state;
+                }
                 await new Promise(resolve => setTimeout(resolve, wait));
             }
-            return false;
+            return null;
         },
 
         // The browser sends only the contract id; the function reads the amount
@@ -2859,7 +2875,7 @@
             const { data } = await client.auth.getSession();
             const token = data?.session?.access_token;
             if (!base || !token) throw new Error('Sign in to fund escrow.');
-            const response = await fetchWithTimeout(`${base}/functions/v1/create-payment-order`, {
+            const { response, body: order } = await fetchJsonWithTimeout(`${base}/functions/v1/create-payment-order`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -2868,7 +2884,6 @@
                 },
                 body: JSON.stringify({ contract_id: contractId })
             }, 20000);
-            const order = await response.json().catch(() => ({}));
             if (!response.ok) throw new Error(order.error || 'The checkout could not be started.');
             if (!order.order_id || !order.key_id) {
                 throw new Error('The payment provider returned an incomplete order.');
@@ -2878,6 +2893,7 @@
 
             return new Promise((resolve, reject) => {
                 let settled = false;
+                let lastFailure = null;
                 const finish = (value) => {
                     if (settled) return;
                     settled = true;
@@ -2896,19 +2912,23 @@
                         order_id: order.order_id,
                         theme: { color: '#0ea5e9' },
                         handler: () => finish({ paid: true, order }),
-                        modal: { ondismiss: () => finish({ paid: false, dismissed: true, order }) }
+                        modal: {
+                            ondismiss: () => finish(lastFailure
+                                ? { paid: false, failed: true, order, error: lastFailure }
+                                : { paid: false, dismissed: true, order })
+                        }
                     });
                 } catch (err) {
                     reject(err);
                     return;
                 }
                 if (typeof checkout.on === 'function') {
-                    checkout.on('payment.failed', (resp) => finish({
-                        paid: false,
-                        failed: true,
-                        order,
-                        error: resp?.error?.description || 'The provider refused the payment.'
-                    }));
+                    // A failed attempt may be retried inside the same checkout.
+                    // Record it; settle only when the modal closes, so a later
+                    // successful retry still resolves as paid.
+                    checkout.on('payment.failed', (resp) => {
+                        lastFailure = resp?.error?.description || 'The provider refused the payment.';
+                    });
                 }
                 try {
                     checkout.open();

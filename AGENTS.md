@@ -294,7 +294,7 @@ must be kept in sync manually. The shared behaviour lives in `theme.css`
     environment, refuses to run without one, verifies before parsing, and no
     provider key is committed.
   - `npm run test:razorpay` — drives the test-mode handshake through the real
-    order and webhook helpers: test/live key guard, `payment_capture: 1`,
+    order and webhook helpers: test/live key guard, automatic capture,
     public order shape, a signed Razorpay-shaped capture, the failure/refund/
     transfer mapping, and the page's test badge, dismiss and failure states.
   - `npm run test:social` — guards the daily Short pipeline: `social/daily.json`
@@ -421,7 +421,7 @@ and no payout is sent.
   after the payment window appears.
 - **Test mode is explicit.** `RAZORPAY_MODE` defaults to `test`; a `rzp_test_`
   key is refused in live mode and a `rzp_live_` key is refused in test mode. The
-  order body sends `payment_capture: 1`, because an authorization is a hold and
+  order body sends `payment: { capture: 'automatic' }`, because an authorization is a hold and
   must not fund escrow. A test-mode deployment labels the checkout `TEST MODE`.
 - **A failed checkout frees the slot.** `payment.failed` cancels the open
   `payment_orders` row, so a retry does not wait 30 minutes. It never touches the

@@ -601,7 +601,7 @@ dump is complete.
 | **Project files are readable without signing in** | An old setup script left a public `job-attachments` bucket policy. Apply `supabase/migrations/20261126000000_harden_file_transfers.sql`; it makes the bucket private and drops the legacy public read/upload policies. Do not run `sql/combined-marketplace.sql`; it is deprecated. |
 | **A file is blocked by the safety scan** | The browser scanner found an executable signature, a dangerous double extension, EICAR, PDF active content, or an executable/macro inside a ZIP/Office file. The panel shows the reason. Ask the sender for a clean copy. |
 | **`Fund escrow` is hidden or the order function answers 503** | The Edge Function has no Razorpay key, or `RAZORPAY_MODE` does not match the key prefix. Follow [RAZORPAY-TEST-MODE.md](RAZORPAY-TEST-MODE.md): set the test secrets, deploy both functions and register the webhook. |
-| **Checkout succeeds but escrow stays `none`** | The webhook did not arrive, has the wrong secret, or the order was only authorized. Check the Razorpay webhook log and the function log; the order must send `payment_capture: 1`. See [RAZORPAY-TEST-MODE.md](RAZORPAY-TEST-MODE.md). |
+| **Checkout succeeds but escrow stays `none`** | The webhook did not arrive, has the wrong secret, or the order was only authorized. Check the Razorpay webhook log and the function log; the order must send `payment.capture: automatic`. See [RAZORPAY-TEST-MODE.md](RAZORPAY-TEST-MODE.md). |
 | **Theme resets on refresh** | Ensure your browser allows `localStorage` access for persisting user preferences. |
 
 For technical inquiries or business consultation, contact `gahonsh@gmail.com` or connect via WhatsApp at `+91 88251 83628`.

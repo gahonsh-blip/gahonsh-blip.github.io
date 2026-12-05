@@ -778,6 +778,18 @@ check('a processed transfer records the payout reference',
     && !!paidPayout.payout_reference
     && !!paidPayout.payout_confirmed_at);
 
+await db.exec('set role service_role');
+await one(
+    `select public.record_payment_event('razorpay', 'evt_pp_refund', 'refund.processed', $1::jsonb)`,
+    [refundPayload(payoutContract, 100000, 'processed')]);
+await db.exec('reset role');
+const refundedPayout = await one(
+    'select escrow_state, payout_state from public.contracts where id = $1',
+    [payoutContract]);
+check('a refund after a confirmed payout marks refunded and keeps paid visible',
+    refundedPayout.escrow_state === 'refunded'
+    && refundedPayout.payout_state === 'paid');
+
 const failedPayoutContract = await makeContract('fixed', 1000);
 await db.exec('set role service_role');
 await one(
@@ -962,6 +974,23 @@ check('a failed checkout frees the reservation for an immediate retry',
     && !!retryAfterFailure && retryAfterFailure !== failedReservation);
 check('a failed checkout does not fund escrow',
     (await one('select escrow_state from public.contracts where id = $1', [failedCheckoutContract])).escrow_state === 'none');
+
+// A late capture of the cancelled order must mark that order paid, not the
+// replacement reservation that is open by then.
+await db.exec('set role service_role');
+await db.query(
+    `update public.payment_orders set provider_order_id = 'order_retry_1' where id = $1`,
+    [retryAfterFailure]);
+await one(
+    `select public.record_payment_event('razorpay', 'evt_late_capture', 'payment.captured', $1::jsonb)`,
+    [JSON.stringify({ payload: { payment: { entity: {
+        id: 'pay_late_1', order_id: 'order_failed_1', amount: 100000, currency: 'INR'
+    } } } })]);
+await db.exec('reset role');
+check('a late capture marks the captured order, not the open retry',
+    (await one('select status from public.payment_orders where id = $1', [failedReservation])).status === 'paid'
+    && (await one('select status from public.payment_orders where id = $1', [retryAfterFailure])).status === 'open'
+    && (await one('select escrow_state from public.contracts where id = $1', [failedCheckoutContract])).escrow_state === 'funded');
 
 // ------------------------------------------- 4g. payout accounts ------------
 check('a member cannot set a payout account',

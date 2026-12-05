@@ -1,5 +1,5 @@
 -- Gahonsh marketplace: pending migrations, paste-ready
--- Generated 2026-12-05T09:53:33.883Z by scripts/build-apply-sql.mjs
+-- Generated 2026-12-05T10:13:41.995Z by scripts/build-apply-sql.mjs
 --
 -- Apply in the Supabase SQL editor, top to bottom, once. The editor runs the
 -- whole script as one transaction, so a failing statement rolls everything back.
@@ -3852,6 +3852,10 @@ GRANT EXECUTE ON FUNCTION public.admin_payment_issues() TO authenticated;
 -- open payment_orders row for that order id. It never touches the escrow: a
 -- failed payment must leave contracts.escrow_state exactly as it was.
 --
+-- A late capture of the cancelled order still marks that order paid, not the
+-- replacement reservation that may be open by then. A refund after a confirmed
+-- payout marks the escrow refunded but keeps payout_state paid for reconciliation.
+--
 -- This migration is idempotent; run it after 20261214000000_payment_payout_proof.
 
 CREATE OR REPLACE FUNCTION public.record_payment_event(
@@ -4049,14 +4053,23 @@ BEGIN
                         'marketplace-dashboard.html#contracts'
                     );
                 END IF;
-                UPDATE public.payment_orders
-                   SET status = 'paid',
-                       provider_order_id = COALESCE(
-                           provider_order_id,
-                           NULLIF(p_payload #>> '{payload,payment,entity,order_id}', '')
-                       ),
-                       updated_at = TIMEZONE('utc', NOW())
-                 WHERE contract_id = v_contract_id AND status = 'open';
+                -- Mark the reservation the capture names, even if a failed
+                -- checkout had cancelled it. Updating every open row would
+                -- mark a replacement order paid while the captured one stayed
+                -- cancelled.
+                IF v_order_id IS NOT NULL THEN
+                    UPDATE public.payment_orders
+                       SET status = 'paid',
+                           provider_order_id = COALESCE(provider_order_id, v_order_id),
+                           updated_at = TIMEZONE('utc', NOW())
+                     WHERE contract_id = v_contract_id
+                       AND provider_order_id = v_order_id;
+                ELSE
+                    UPDATE public.payment_orders
+                       SET status = 'paid',
+                           updated_at = TIMEZONE('utc', NOW())
+                     WHERE contract_id = v_contract_id AND status = 'open';
+                END IF;
             END IF;
         END IF;
     ELSIF v_kind = 'refund' THEN
@@ -4095,7 +4108,7 @@ BEGIN
                -- case; keep `paid` visible so the admin issue list reports it.
                payout_state = CASE WHEN payout_state = 'paid' THEN 'paid' ELSE 'none' END,
                updated_at = TIMEZONE('utc', NOW())
-         WHERE id = v_contract_id AND escrow_state = 'funded';
+         WHERE id = v_contract_id AND escrow_state IN ('funded', 'released');
         IF FOUND THEN
             PERFORM public.notify_user(
                 v_contract.freelancer_id, 'payment', 'Escrow refunded',
@@ -4141,7 +4154,7 @@ BEGIN
         END IF;
     ELSIF v_kind = 'payout_failed' THEN
         UPDATE public.contracts
-           SET payout_state = 'failed',
+           SET payout_state = CASE WHEN payout_state = 'paid' THEN 'paid' ELSE 'failed' END,
                updated_at = TIMEZONE('utc', NOW())
          WHERE id = v_contract_id AND escrow_state IN ('funded', 'released');
         IF FOUND THEN

@@ -50,11 +50,11 @@ Deno.serve(async (request: Request) => {
     if (request.method === 'GET') {
         const { error: orderTableError } = await admin
             .from('payment_orders')
-            .select('id', { head: true, count: 'exact' })
+            .select('id', { head: true })
             .limit(1);
         const { error: escrowColumnError } = await admin
             .from('contracts')
-            .select('escrow_state', { head: true, count: 'exact' })
+            .select('escrow_state', { head: true })
             .limit(1);
         if (orderTableError || escrowColumnError) {
             return json({
@@ -150,9 +150,15 @@ Deno.serve(async (request: Request) => {
         // page the provider failed. A network throw must not leave the 30-minute
         // reservation behind. The raw provider error stays out of the browser
         // because it can name the key or the account.
-        await admin.from('payment_orders')
+        const { error: cancelError } = await admin.from('payment_orders')
             .update({ status: 'cancelled', updated_at: new Date().toISOString() })
             .eq('id', reservationId);
+        if (cancelError) {
+            console.error('Could not release the payment reservation', cancelError.message);
+            return json({
+                error: 'The payment provider failed and the reservation could not be released. Wait 30 minutes and try again.'
+            }, 503);
+        }
         return json({ error: 'The payment provider refused the order.' }, 502);
     }
 

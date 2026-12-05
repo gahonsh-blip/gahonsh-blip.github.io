@@ -51,11 +51,19 @@ export function buildOrderBody({ amount, contractId, currency = 'INR' } = {}) {
     return {
         amount: checked.paise,
         currency,
-        // Without this the provider can leave the payment authorized instead
-        // of captured. The webhook treats an authorization as a hold, so the
-        // escrow would never fund even though the client saw a success screen.
-        payment_capture: 1,
-        receipt: `contract_${id.slice(0, 24)}`,
+        // The current Orders API capture object. Without automatic capture the
+        // provider can leave the payment authorized instead of captured, and
+        // the webhook would treat it as a hold, so escrow would never fund.
+        payment: {
+            capture: 'automatic',
+            capture_options: {
+                automatic_expiry_period: 12,
+                refund_speed: 'normal'
+            }
+        },
+        // A receipt must be unique per order. A retry after a failed checkout
+        // is a new order, so the contract id alone is not enough.
+        receipt: `contract_${id.slice(0, 8)}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
         notes: { contract_id: id }
     };
 }

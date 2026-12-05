@@ -158,7 +158,7 @@ check('the order body carries the contract id in notes',
             && body.receipt.startsWith('contract_');
     })());
 check('the order asks the provider to capture, not only authorize',
-    buildOrderBody({ amount: 1200, contractId: 'c-1' }).payment_capture === 1);
+    buildOrderBody({ amount: 1200, contractId: 'c-1' }).payment?.capture === 'automatic');
 check('an order without a contract id is refused',
     (() => { try { buildOrderBody({ amount: 1200 }); return false; } catch { return true; } })());
 check('the public order carries the key id, never the secret',

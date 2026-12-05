@@ -18,7 +18,7 @@ test-mode half of that procedure.
   default). A `rzp_test_` key is refused in live mode, a `rzp_live_` key is
   refused in test mode, and an unknown mode is refused. A deployment that
   forgets the variable cannot take a real payment by accident.
-- **Automatic capture.** The order body sends `payment_capture: 1`. Without it
+- **Automatic capture.** The order body sends `payment: { capture: 'automatic' }`. Without it
   a test payment can stop at `payment.authorized`; the webhook treats an
   authorization as a hold, so the escrow would never fund even though checkout
   showed a success screen.
@@ -37,8 +37,9 @@ needs a provider account.
 
 ## 1. Prerequisites
 
-1. The payout-proof migration is applied:
-   `supabase/migrations/20261214000000_payment_payout_proof.sql`
+1. The payout-proof migration is applied, then the failed-checkout migration:
+   `supabase/migrations/20261214000000_payment_payout_proof.sql`,
+   `supabase/migrations/20261215000000_payment_failed_checkout.sql`
    (or the full idempotent `docs/marketplace-schema.sql`).
 2. `npm run check:live` reports no missing payment objects.
 3. You can sign in to the [Razorpay Dashboard](https://dashboard.razorpay.com)
@@ -148,9 +149,13 @@ where contract_id = '<contract-id>';
 Expect `escrow_state = 'funded'`, the agreed amount, and the order
 `status = 'paid'`.
 
+Use a **fresh active contract for each scenario**. A funded contract cannot be
+funded again, a refunded contract cannot be released, and a paid payout cannot
+be replayed; reusing one contract makes the later checks look broken.
+
 ### Test the failure path
 
-Use `failure@razorpay`, or a card test that fails. Expect:
+Use `failure@razorpay`, or a card test that fails, on a fresh contract. Expect:
 
 - checkout shows a failure,
 - the page says **Payment failed** and re-enables the button,
@@ -174,10 +179,13 @@ A test-mode **transfer** needs a Route test linked account:
    owner tooling.
 3. Release the escrow from the portal/admin page (this sets
    `payout_state = 'pending'`).
-4. Make a test transfer from the Razorpay Dashboard.
+4. Make a test transfer from the Razorpay Dashboard. Put
+   `contract_id: <contract-id>` in the transfer notes, because the webhook
+   resolves the contract from that note.
 5. Expect `transfer.processed` to set `payout_state = 'paid'` and store the
    transfer reference. A failed/reversed transfer sets `failed` and notifies
-   both parties.
+   both parties; a failure after a confirmed payout keeps `paid` visible for
+   reconciliation.
 
 If the dashboard does not expose a test transfer for the account, use the
 owner-only **Record payout** action with the test reference. That records the
@@ -194,6 +202,11 @@ proof; it does not move money.
   live payment's webhook delivery in the Supabase function logs.
 - **Provider fees and settlement timing.** The 2% platform fee is ours; the
   provider's own fee and settlement schedule are separate.
+- **Cancelling the provider order after a failure.** A failed checkout frees
+  the local reservation so the client can retry, but the platform does not call
+  the provider to cancel the old order. A late capture can still arrive. The
+  webhook marks the captured order paid, not the retry; reconcile or refund a
+  duplicate manually. `npm run check:sql` pins the record-keeping half.
 
 ## 8. Troubleshooting
 
@@ -202,7 +215,7 @@ proof; it does not move money.
 | `503` from `create-payment-order` | Key missing, or key prefix does not match `RAZORPAY_MODE` | Set a `rzp_test_` key with `RAZORPAY_MODE=test`; redeploy |
 | `Fund escrow` hidden | The GET answers `enabled:false` or the function is unreachable | Check the function URL and secrets |
 | `503` "Payment tables are not migrated" | The project has keys but not the escrow/payout migration | Apply `20261214000000_payment_payout_proof.sql` and `20261215000000_payment_failed_checkout.sql` |
-| Checkout opens, escrow stays `none` | Webhook not registered, wrong secret, or the event is only `payment.authorized` | Check the webhook delivery log; confirm `payment_capture: 1` is in the order |
+| Checkout opens, escrow stays `none` | Webhook not registered, wrong secret, or the event is only `payment.authorized` | Check the webhook delivery log; confirm `payment.capture` is `automatic` in the order |
 | `401` in the webhook log | `PAYMENT_WEBHOOK_SECRET` differs from the dashboard secret | Set the same value, redeploy if needed |
 | `409` "payment already in progress" | An open reservation is younger than 30 minutes | Send `payment.failed` from a failed checkout, or wait for expiry |
 | Payment succeeded but page still says pending | The webhook has not arrived yet | Wait for the 45-second poll, then refresh; inspect the function log |

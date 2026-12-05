@@ -1981,11 +1981,17 @@
                     const result = await window.GahonshDB.Payments.startCheckout(fundBtn.dataset.fundEscrow);
                     if (result?.paid) {
                         window.GahonshAuthUI.showToast('Payment received. Confirming with the provider…');
-                        const funded = await window.GahonshDB.Payments
+                        const state = await window.GahonshDB.Payments
                             .waitForEscrow(fundBtn.dataset.fundEscrow)
-                            .catch(() => false);
-                        if (funded) {
+                            .catch(() => null);
+                        if (state === 'funded') {
                             window.GahonshAuthUI.showToast('Escrow funded. The project can start.');
+                            await loadContracts();
+                        } else if (state === 'released') {
+                            window.GahonshAuthUI.showToast('Payment received. The escrow is already released.');
+                            await loadContracts();
+                        } else if (state === 'refunded') {
+                            window.GahonshAuthUI.showToast('Payment received, but the escrow shows refunded. Check the contract.');
                             await loadContracts();
                         } else {
                             window.GahonshAuthUI.showToast('Payment received. Confirmation is still pending; refresh in a minute.');
