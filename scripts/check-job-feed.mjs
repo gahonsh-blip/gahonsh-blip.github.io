@@ -11,10 +11,24 @@ const getOpenJobs = client.slice(start, end);
 assert.doesNotMatch(getOpenJobs, /client:(?:public_)?profiles!jobs_client_id_fkey/);
 assert.match(getOpenJobs, /attachClientProfiles\(client, data \|\| \[\]\)/);
 assert.match(getOpenJobs, /\.eq\('status', 'open'\)/);
+assert.match(getOpenJobs, /live Supabase client could not be initialized/i);
+
+const fallbackStart = client.indexOf('function withFallback(');
+const fallbackEnd = client.indexOf('// Support tickets and the payment record', fallbackStart);
+assert.ok(fallbackStart >= 0 && fallbackEnd > fallbackStart, 'withFallback must exist');
+const fallback = client.slice(fallbackStart, fallbackEnd);
+assert.match(fallback, /label === 'Jobs' && name === 'getOpenJobs'/);
+assert.match(fallback, /liveJobsFeed \|\| await remoteReachable\(\)/);
+assert.match(fallback, /!isNetworkError\(err\) \|\| liveJobsFeed/);
 
 assert.match(jobsPage, /let jobsLoadSequence = 0/);
 assert.match(jobsPage, /const savedIdsPromise = marketplaceReady/);
 assert.match(jobsPage, /const requestId = \+\+jobsLoadSequence/);
 assert.match(jobsPage, /if \(requestId !== jobsLoadSequence\) return/);
+assert.match(jobsPage, /let feedError = null/);
+assert.match(jobsPage, /We couldn't load live projects/);
+assert.match(jobsPage, /This is a loading error, not proof that there are no jobs/);
+assert.match(jobsPage, /onclick="loadJobs\(\)"/);
+assert.match(jobsPage, /supabase-client\.js\?v=26/);
 
 console.log('Public job feed join and parallel loading checks passed.');
