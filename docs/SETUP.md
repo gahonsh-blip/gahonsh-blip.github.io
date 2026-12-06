@@ -150,6 +150,7 @@ the migrations in this order and stop when `check:live` is clean:
 | `20261204000000_harden_views_and_definer_guards.sql` | `worker_ratings` table, `admin_profiles()` function, re-grants. **Apply this last; it is the repair path for a project that already ran an earlier build** |
 | `20261205000000_dedupe_indexes_and_policies.sql` | drops the duplicate indexes and permissive policies the first capacity migration left behind (guarded: only when the current object exists) |
 | `20261206000000_add_job_alerts.sql` | `job_alerts` saved searches and the `notify_job_alerts()` trigger |
+| `20261206010000_grant_profile_email_preference.sql` | re-applies the `email_notifications` column grants when the outbox section was skipped; without it a profile select that includes the flag answers `42501` |
 | `20261207000000_add_support_and_payment_ledger.sql` | support threads and the payment record (`payment_transactions`, `payment_events`, `platform_fee()`, the support RPCs) |
 | `20261208000000_lock_worker_ratings.sql` | enables RLS on `worker_ratings` and revokes the default write grants, so only the trigger can change a rating |
 | `20261209000000_disputes_rpc_only.sql` | revokes `INSERT` on `disputes`, so a case can only be opened by `open_contract_dispute()` and the contract always moves with it |
