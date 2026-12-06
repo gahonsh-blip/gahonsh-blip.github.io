@@ -833,7 +833,7 @@
                                 <h2 style="font-size:1.15rem; margin-bottom:6px;"><a href="job-details.html?id=${encodeURIComponent(j.id)}" style="color:var(--text-main); text-decoration:none;">${escapeHtml(j.title)}</a></h2>
                                 <span class="status-badge status-${escapeHtml(j.status)}">${escapeHtml(j.status)}</span> • <span style="color:var(--text-slate); font-size:0.85rem;">${escapeHtml(j.category)}</span>
                             </div>
-                            <a href="job-details.html?id=${encodeURIComponent(j.id)}" class="btn-outline">Manage Proposals (${j.proposals_count || 0})</a>
+                            <a href="job-details.html?id=${encodeURIComponent(j.id)}" class="btn-outline">Manage Proposals (${Array.isArray(j.proposals) ? j.proposals.length : (Number(j.proposals_count) || 0)})</a>
                         </div>
                     </div>
                 `).join('');
