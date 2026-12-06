@@ -60,3 +60,29 @@ This is a free structural scanner, not a full antivirus engine. It does not deco
 - Full Marketplace CI run `47624060027`: success. Lint and build passed; accessibility 25 pages, security 145 files, file-safety 6/6, schema 141 references, authorization 285 cases, content 25 pages, chat 101, email 27, lead, payment webhook, Razorpay, social 13 and voice 189 checks passed.
 - Supabase live bucket query confirms `public = false`, 25 MB cap and both ZIP MIME labels in `allowed_mime_types`.
 - Authenticated two-account upload/download test remains the final live workflow verification; automated CI does not simulate your signed-in browser accounts.
+
+
+## Follow-up incident — 6 December 2026: ordinary source files rejected
+
+### User-visible behaviour
+The Project Files panel showed a generic summary such as "uploaded, 9 failed" while some files appeared in the list. The summary hid the actual filename-specific causes because each validation/upload error overwrote the previous status message.
+
+### Root cause confirmed in the current production client code
+- The file-transfer allow-list's `EXT_FAMILY` map recognized PDFs, images, Office documents, ZIPs and a small set of text formats, but omitted common project source files such as `.html`, `.css`, `.js`, `.ts`, `.sql`, `.py` and `.php`.
+- `contentTypeProblem()` immediately rejected every extension missing from that map, before any Storage request. This explains why the ZIP archive and README files could upload while individual source files were rejected.
+- `supabase-client.js` already had a MIME resolver, but did not map these source extensions. The private bucket already allows `text/plain`, so source files can safely use that existing MIME type without widening the Storage bucket policy.
+- The panel overwrote per-file errors and then rendered only a count, so the user could not identify which files failed or why.
+
+### Corrective changes in PR
+- Add common web, application and programming-language source/documentation extensions to the text-content allow-list.
+- Map those source files to `text/plain`; they remain downloadable text attachments and are never executed by the website.
+- Keep the existing 25 MB per-file cap, ten-file selection cap, private bucket, participant-only Storage RLS, server-side scan and executable/script-launcher deny-list.
+- Render a per-file failure list below the upload summary so future errors identify the exact file and reason.
+- Add regression coverage for standalone HTML, CSS, JavaScript and Python source files, while retaining ZIP malware/path-traversal tests.
+- Bump the job-details script query versions to prevent stale browser/CDN bundles.
+
+### Supabase production configuration checked
+The live `job-attachments` bucket is private, has a 25 MiB object cap, and already allows `text/plain` plus the Windows ZIP MIME alias. No Storage policy relaxation or database migration is needed for this fix. Existing RLS policies remain in place.
+
+### Verification boundary
+The production database currently contains three successful project-file records for this project (one ZIP and two README files), each marked `clean`. Failed attempts are not persisted because the client removes the temporary object/metadata on failure. The exact names of the nine failed files cannot be reconstructed from the database. After deployment, repeat the upload with the same selected files and use the new per-file diagnostics to confirm each result. A true authenticated browser test still needs the user's signed-in session.
