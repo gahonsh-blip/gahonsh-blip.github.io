@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 
 const client = readFileSync("supabase-client.js", "utf8");
+const transfer = readFileSync("assets/js/file-transfer.js", "utf8");
 const migration = readFileSync("supabase/migrations/20261219000000_allow_windows_zip_mime.sql", "utf8");
 const jobPage = readFileSync("job-details.html", "utf8");
 
