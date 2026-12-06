@@ -170,6 +170,19 @@ if (/client:\s*(?:public_)?profiles!jobs_client_id_fkey/.test(clientSource)) {
     'directory column grants returns 42501 and the whole jobs feed disappears; use attachClientProfiles()');
 }
 
+// The proposal counter is maintained by a SECURITY DEFINER trigger. The job
+// mutation guard must not overwrite that trigger's value, and browser roles
+// must not be able to write the derived column directly.
+const jobMutation = schema.match(/CREATE OR REPLACE FUNCTION public\.validate_job_mutation\(\)[\s\S]*?\$\$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;/i);
+if (!jobMutation) {
+  problems.push('validate_job_mutation() is missing from the marketplace schema');
+} else if (/NEW\.proposals_count\s*:=\s*OLD\.proposals_count/i.test(jobMutation[0])) {
+  problems.push('validate_job_mutation() overwrites the proposal counter trigger; do not reset proposals_count in the row guard');
+}
+if (!/REVOKE UPDATE\s*\(proposals_count\)\s*ON public\.jobs FROM PUBLIC, anon, authenticated;/i.test(schema)) {
+  problems.push('jobs.proposals_count is not protected from direct browser updates');
+}
+
 if (problems.length) {
   console.error(`schema check FAILED: ${problems.length} unresolved reference(s)`);
   for (const p of problems) console.error(`  - ${p}`);
