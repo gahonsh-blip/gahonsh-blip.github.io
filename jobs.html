@@ -543,122 +543,25 @@
             .btn-save-job,.btn-view-job { width:100%; justify-content:center; min-height:44px; }
         }
 
-        .job-card:hover {
-            border-color: var(--border-hover);
-            transform: translateY(-2px);
-            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        .btn-save-job {
+            display:inline-flex;
+            align-items:center;
+            justify-content:center;
+            gap:8px;
+            background:transparent;
+            border:1px solid var(--border-color);
+            color:var(--text-slate);
+            border-radius:8px;
+            padding:8px 12px;
+            font-size:.82rem;
+            font-family:inherit;
+            cursor:pointer;
+            min-height:42px;
         }
-
-        .job-card-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-            margin-bottom: 12px;
-            gap: 15px;
+        .btn-save-job:hover,.btn-save-job.is-saved {
+            border-color:var(--accent-cyan);
+            color:var(--accent-cyan);
         }
-
-        .job-card-title {
-            font-size: 1.25rem;
-            font-weight: 700;
-            color: var(--text-main);
-            text-decoration: none;
-            transition: color 0.2s;
-        }
-
-        .job-card-title:hover {
-            color: var(--accent-cyan);
-        }
-
-        .job-budget-badge {
-            background: rgba(0, 255, 204, 0.1);
-            color: var(--accent-cyan);
-            padding: 6px 14px;
-            border-radius: 20px;
-            font-size: 0.9rem;
-            font-weight: 700;
-            white-space: nowrap;
-        }
-
-        .light-mode .job-budget-badge {
-            background: rgba(0, 119, 255, 0.1);
-            color: var(--accent-blue);
-        }
-
-        .job-meta-row {
-            display: flex;
-            align-items: center;
-            gap: 16px;
-            font-size: 0.85rem;
-            color: var(--text-slate);
-            margin-bottom: 14px;
-            flex-wrap: wrap;
-        }
-
-        .job-meta-item {
-            display: flex;
-            align-items: center;
-            gap: 5px;
-        }
-
-        .job-description-preview {
-            color: var(--text-slate);
-            font-size: 0.95rem;
-            line-height: 1.6;
-            margin-bottom: 18px;
-            display: -webkit-box;
-            -webkit-line-clamp: 3;
-            -webkit-box-orient: vertical;
-            overflow: hidden;
-        }
-
-        .skills-tag-cloud {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            margin-bottom: 20px;
-        }
-
-        .skill-tag {
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid var(--border-color);
-            color: var(--text-slate);
-            padding: 4px 12px;
-            border-radius: 6px;
-            font-size: 0.8rem;
-            font-weight: 500;
-        }
-
-        .job-card-footer {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding-top: 16px;
-            border-top: 1px solid var(--border-color);
-        }
-
-        .client-info-snippet {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 0.85rem;
-            color: var(--text-slate);
-        }
-
-        .btn-view-job {
-            background: var(--accent-blue);
-            color: white;
-            padding: 8px 18px;
-            border-radius: 8px;
-            text-decoration: none;
-            font-size: 0.9rem;
-            font-weight: 600;
-            transition: opacity 0.2s;
-        }
-
-        .btn-view-job:hover {
-            opacity: 0.9;
-        }
-
         /* EMPTY & LOADING STATES */
         .empty-jobs-state {
             text-align: center;
