@@ -1,61 +1,66 @@
-## Sprint 8 status — 7 December 2026, 03:28 IST
-
-- PR #83 was squash-merged at `b24649dba376f549f359931a2531a18abf82ac76`. Its final head `472e2304e824260c1541ca80a3d1690c254e12fe` has Marketplace CI run #450 completed successfully. The two CodeRabbit findings are resolved/outdated.
-- PR #86 is merged at `9f59a1ce7ec3dd34681830f26e008b7fdefe7b99`. The `:focus-within` rule is present in default-branch `jobs.html`; this is source verification only, not a live keyboard/browser pass.
-- This run source-reviewed `jobs.html`, `job-details.html`, `post-job.html`, `find-talent.html`, and `marketplace-dashboard.html`. This is cumulative source coverage, not visual audit coverage.
-- Production inspection was attempted again for the homepage, `jobs.html`, `job-details.html`, `post-job.html`, `find-talent.html`, and `marketplace-dashboard.html`. The inspection client returned inaccessible responses. The first five are public-route attempts; the role-based dashboard requires authentication. This does not establish production downtime.
-- Competitor research refreshed from public official guidance on 7 December 2026: Upwork job search, jobs dashboard, proposal review, saved talent and mobile search; Freelancer.com browse/search, filters and bidding. Authenticated competitor flows were not accessed.
-- Current coverage: 82 HTML source files discovered and inventoried; 5 marketplace files source-reviewed cumulatively; 0 pages visually audited; 0 pages production-verified; 1 previously fixed page (Find Work) source-verified on main, live behavior pending. Four previously confirmed inaccessible public routes remain recorded historically; this run added the Find Talent attempt, making 5 public routes attempted but not rendered. The authenticated marketplace dashboard is separately inaccessible without a test session. The remaining 76 HTML files have no live visual attempt recorded.
-- Open PR #83 is closed/merged. No application code, Supabase schema, RLS, authentication, payments, uploads, contracts, secrets or production data changed in this run.
-- CI evidence: Marketplace CI run #450 passed for the final PR #83 head. Documentation merge commit has no push workflow run returned; no production application deployment is claimed from a documentation-only merge.
-- Next: obtain a free browser-capable inspection path; visually test Find Work at desktop/tablet/mobile widths and keyboard submenu behavior, then continue the public form/talent pages and authenticated portal only in an isolated test session.
-
 # GAHONSH Freelancing — UI/UX Master Audit & Progress Tracker
 
-**Audit date:** 6 December 2026  
+**Audit date:** 7 December 2026, 05:02 IST  
 **Repository:** `gahonsh-blip/gahonsh-blip.github.io`  
 **Production:** https://gahonsh-blip.github.io/  
-**Main baseline:** `56f67c91e070802270d251f44d1143a00b023529`  
-**Working branch:** `docs/sitewide-uiux-audit-tracker-2026-12-06`
+**Main baseline:** `b24649dba376f549f359931a2531a18abf82ac76`  
+**Working branch:** `docs/uiux-sprint8-status-2026-12-07`
 
 ## Executive status
 
-The repository inventory contains **82 HTML files** across the marketplace, finance and school sub-sites. Source inventory was refreshed. Live production pages on the custom GitHub Pages host were inaccessible to the web inspection client in this run; no authenticated browser session, viewport screenshots, or browser interaction evidence was available. Therefore, **0/82 pages are marked visually audited** and none are newly marked production-verified.
+The recursive Git tree contains **82 HTML files** across marketplace/company, finance and school surfaces. A free public content-fetch path has now successfully retrieved **15 public pages**, **two noindex contract-context pages**, and the **public shell of the role-based marketplace dashboard**. This supersedes earlier tool-specific inaccessible responses for those URLs. Content extraction and page metadata do not prove visual rendering at target viewport sizes.
 
-Prior code-level work is recorded for the Find Work page and other marketplace flows in the existing reports. Those changes are not counted as a new visual pass. The production re-check remains pending.
+**Visual screenshot audits: 0. Browser interaction audits: 0. Production visual acceptance: 0.** No authenticated client/freelancer/admin data was accessed. The Find Work keyboard CSS fix is merged in source but remains unverified in a real browser.
 
-## Single progress tracker
+## Single current progress tracker
 
 | Metric | Current value | Meaning |
 |---|---:|---|
-| Discovered HTML pages | 82 | Recursive Git tree, all repository HTML files |
-| Source paths inventoried | 82 | Every discovered HTML path listed in `UI-UX-PAGE-INVENTORY.md` |
-| Visually audited pages this run | 0 | No production browser inspection completed |
-| Fixed pages this run | 0 | No UI code change made in this run |
-| Previously improved pages needing production re-check | 1+ | Find Work plus shared marketplace flows |
-| Pending visual pages | 82 | Includes pages without a successful live visual pass |
-| Confirmed blocked public marketplace URLs | 4 | Root, jobs.html, job-details.html, post-job.html returned inaccessible-tool responses on 7 Dec; not proof of site downtime |
-| Untested HTML pages | 78 | No live visual result recorded; do not classify as blocked without an attempted URL/access result |
-| Open high findings | 1 | Missing live visual and authenticated acceptance evidence is a release/QA blocker |
-| Open medium findings | 3 | Responsive proof, cross-page design-system consistency, complete empty/error/loading-state coverage |
-| Open low findings | 1 | Micro-interaction/motion consistency review |
-| UI/UX PR from this run | [PR #83](https://github.com/gahonsh-blip/gahonsh-blip.github.io/pull/83) | Documentation-only PR open; awaiting required checks |
-| CI status for this run | Passed | PR #83 head 2c62833 — Marketplace CI and CodeRabbit success; Supabase Preview skipped |
-| Production verification | Not completed | No browser proof available |
+| Discovered HTML files | 82 | Complete recursive Git tree on main |
+| Source paths inventoried | 82 | Listed in page inventory |
+| Public pages content-fetched | 15 | Page content, metadata and links retrieved |
+| Noindex contract pages fetched | 2 | Messages and workspace public shells only |
+| Marketplace portal public shell fetched | 1 | Authenticated data not accessed |
+| Core marketplace source-reviewed | 5 | jobs, job-details, post-job, find-talent, marketplace-dashboard |
+| Visually audited pages | 0 | No screenshots or viewport comparison |
+| Browser-interaction audited pages | 0 | No keyboard/pointer walkthrough |
+| Source-fixed pages | 1 | jobs.html CSS :focus-within fix merged via PR #86 |
+| Visually pending pages | 82 | All files still lack a screenshot-based visual pass |
+| Route-blocked public pages | 0 currently confirmed | Earlier tool-specific failures were superseded by successful content fetches |
+| Other HTML files not content-fetched | 64 | 82 less 15 public + 2 noindex + 1 portal shell |
+| Authenticated role states not verified | 3 key surfaces | Marketplace dashboard, workspace, messages |
+| Guessed standalone auth URLs returning 404 | 3 | signin.html, signup.html, reset-password.html; not registered routes, auth is modal-based |
+| Open high findings | 1 | Missing screenshot/interaction acceptance evidence |
+| Open medium findings | 3 | Feed runtime state, job-detail loading/ID recovery, authenticated role/context states |
+| Open low findings | 1 | Cross-page motion/focus/typography consistency still needs visual review |
+| PR #83 | Merged | Master inventory/audit baseline |
+| PR #86 | Merged | Find Work keyboard CSS source fix |
+| PR #89 | Open | Documentation-only Run 9 update; latest CI pending |
+| Latest PR #89 CI | Pending at last check | Run #457 started for head dfce892; do not claim pass yet |
+| Production visual verification | Not completed | Content fetch is not screenshot/browser proof |
 
 ## Phase 1 — research and audit
 
-### What was actually inspected
+### What was actually inspected in Run 9
 
-1. Recursive GitHub tree on `main`: enumerated 82 HTML files and relevant CSS, JavaScript and documentation paths.
-2. Existing project reports reviewed:
-   - `docs/FULL-SITE-AUDIT-2026-12-06.md`
-   - `docs/UPWORK-INSPIRED-FIND-WORK-UI-UX-2026-12-06.md`
-   - `docs/COMPETITIVE-ANALYSIS-2026-12-05.md`
-   - `docs/COMPETITIVE-AUDIT.md`
-   - `docs/REMAINING-RELEASE-GATES-2026-12-06.md`
-3. Production URLs attempted: root, `jobs.html`, `job-details.html`, `post-job.html`, `find-talent.html`, `dashboard.html`, `marketplace-dashboard.html`, `messages.html`. The web inspection client reported these URLs inaccessible. This does **not** establish that the pages are down for ordinary users; it establishes that this run could not inspect them.
-4. Public competitor pages inspected: Fiverr homepage and Freelancer.com homepage. Upwork public help/product guidance researched for job search, proposals and client dashboards.
+1. Recursive GitHub tree on `main`: 82 HTML files, tree not truncated. This includes 26 marketplace/company-root and nested HTML files, 52 finance files, and four school files; not all are core marketplace routes.
+2. Public production content successfully fetched for 15 URLs: homepage, jobs, job details, post job, find talent, about, services, portfolio, pricing, fees, contact, catalog, privacy policy, terms and dispute policy.
+3. Two noindex contract pages fetched: messages and workspace. No private contract conversation or user data was accessed.
+4. Marketplace dashboard public shell fetched. Source confirms guest branch replaces initial loading placeholder with a sign-in prompt; authenticated client/freelancer data remains untested.
+5. Three guessed standalone auth URLs (signin.html, signup.html, reset-password.html) returned 404. They are not registered routes; do not classify them as broken auth features because current auth entry is modal-based.
+6. Source re-read from main for jobs.html, job-details.html, marketplace-dashboard.html and find-talent.html. Five core marketplace files remain cumulatively source-reviewed.
+7. No screenshot-capable browser, target viewport, keyboard or pointer walkthrough was run. TinyFish wallet balance is negative; no metered browser session or paid credits were used.
+
+### Current production content observations
+
+- Homepage: hero, trust metrics, service groups, benefits, featured deployments, process, testimonials/engagements, FAQ and extensive marketplace explanation; navigation exposes the primary marketplace and company/legal pages.
+- Find Work: initial count label is 0 in extracted markup. This does not establish live backend count. Source has separate empty-feed, saved-list-empty and load-error/retry states; test each after hydration.
+- Job Details: static markup contains “Loading...” placeholders and depends on a job record. Verify valid ID, missing/invalid ID, deleted record and network failure all end in a clear state rather than an indefinite placeholder.
+- Post Job: fixed/hourly pricing guidance, brief-writing advice and required form structure are present; no form was submitted.
+- Find Talent: category discovery, profile/verification explanations and resume-access guidance are present; dialog keyboard and mobile behavior remain untested.
+- Marketplace Dashboard: guest sign-in prompt and retry/error code paths exist; role-specific states were not accessed.
+- Messages and Workspace: public noindex shells direct users back to portal/sign-in or contract context; private conversation/contract content remains inaccessible without a valid session.
+- Marketing/legal pages expose title, description/canonical and viewport metadata in returned page metadata. Visual hierarchy, spacing, mobile comparison tables, calculators and form errors remain unverified.
 
 ### Competitor principles worth applying (not copying)
 
