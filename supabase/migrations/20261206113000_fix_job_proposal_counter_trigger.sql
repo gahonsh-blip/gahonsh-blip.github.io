@@ -2,7 +2,14 @@
 -- validate_job_mutation() previously overwrote that derived value with OLD.proposals_count,
 -- so the counter never changed. Protect the column with SQL privileges instead.
 
-REVOKE UPDATE (proposals_count) ON public.jobs FROM PUBLIC, anon, authenticated;
+REVOKE UPDATE ON public.jobs FROM PUBLIC, anon, authenticated;
+REVOKE UPDATE (id, client_id, proposals_count, created_at, updated_at)
+    ON public.jobs FROM PUBLIC, anon, authenticated;
+GRANT UPDATE (
+    title, description, category, required_skills, job_type,
+    budget_min, budget_max, hourly_rate_min, hourly_rate_max,
+    experience_level, estimated_duration, status
+) ON public.jobs TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.validate_job_mutation()
 RETURNS TRIGGER AS $$
