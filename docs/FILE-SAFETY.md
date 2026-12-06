@@ -8,7 +8,7 @@ Windows Chrome/Edge commonly report `.zip` uploads as `application/x-zip-compres
 
 ## Accepted source-code ZIPs
 
-A ZIP containing normal website source files such as `.html`, `.htm`, `.css`, `.js`, `.mjs`, `.json`, images and documentation is not rejected merely because those files are present. This is required for website development hand-offs.
+A ZIP containing normal website source files such as `.html`, `.htm`, `.css`, `.js`, `.mjs`, `.php`, `.py`, `.rb`, `.json`, images, `.gitignore` and documentation is not rejected merely because those files are present. PHP/Python/Ruby source is inert inside a ZIP download; actual executable/launcher types and compiled Java `.class` files remain blocked. `.gitignore` is accepted as a known safe dotfile, while `.git/` repository metadata is blocked to avoid accidentally sharing repository internals. This is required for website development hand-offs.
 
 ## Browser pre-check
 
@@ -53,7 +53,9 @@ A 0/63 VirusTotal result is a useful signal but is not a guarantee. Do not label
 
 | Fixture | Expected |
 | --- | --- |
-| Website ZIP with contact.html, routine.html, safety.html, CSS and JS | Clean |
+| Website ZIP with HTML, CSS, JS, PHP source and `.gitignore` | Clean |
+| Standalone `.gitignore` | Clean |
+| ZIP containing `.git/config` | Suspicious |
 | ZIP containing payload.exe | Suspicious |
 | ZIP with a ../ path | Suspicious |
 | ZIP with encrypted entry flag | Suspicious |

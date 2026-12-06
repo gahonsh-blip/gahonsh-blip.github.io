@@ -16,7 +16,7 @@
 
     const MAX_BYTES = 25 * 1024 * 1024; // 25 MB per file
     const MAX_FILES = 10;               // per single selection
-    const TEXT_SOURCE_EXT = new Set(['html','htm','css','js','mjs','cjs','ts','tsx','jsx','vue','svelte','sql','py','php','rb','go','rs','java','c','h','cpp','cs','toml','ini','conf','properties','lock']);
+    const TEXT_SOURCE_EXT = new Set(['gitignore','html','htm','css','js','mjs','cjs','ts','tsx','jsx','vue','svelte','sql','py','php','rb','go','rs','java','c','h','cpp','cs','toml','ini','conf','properties','lock']);
 
     // Files that the OS or browser would run directly are blocked: they are
     // never a deliverable and are the main way a shared file becomes a payload.
@@ -157,7 +157,7 @@
         gif: 'gif', webp: 'webp',
         zip: 'zip', docx: 'zip', xlsx: 'zip', pptx: 'zip', odt: 'zip', ods: 'zip', odp: 'zip',
         doc: 'ole', xls: 'ole', ppt: 'ole',
-        txt: 'text', md: 'text', csv: 'text', tsv: 'text', json: 'text', xml: 'text', log: 'text', yml: 'text', yaml: 'text',
+        txt: 'text', md: 'text', csv: 'text', tsv: 'text', json: 'text', xml: 'text', log: 'text', yml: 'text', yaml: 'text', gitignore: 'text',
         html: 'text', htm: 'text', css: 'text', js: 'text', mjs: 'text', cjs: 'text', ts: 'text', tsx: 'text', jsx: 'text',
         vue: 'text', svelte: 'text', sql: 'text', py: 'text', php: 'text', rb: 'text', go: 'text', rs: 'text', java: 'text',
         c: 'text', h: 'text', cpp: 'text', cs: 'text', toml: 'text', ini: 'text', conf: 'text', properties: 'text', lock: 'text'
@@ -205,9 +205,10 @@
         ...BLOCKED_EXT, 'ps1', 'psm1', 'sh', 'bash', 'zsh', 'jar', 'apk',
         'dmg', 'deb', 'rpm', 'iso', 'img', 'tar', 'gz'
     ]);
-    const ZIP_DANGEROUS_EXT = new Set([
-        ...DANGEROUS_EXT, 'class', 'php', 'py', 'rb', 'pl', 'cgi', 'jsp', 'aspx'
-    ]);
+    // PHP/Python/Ruby/Perl/CGI/JSP/ASPX are source-code deliverables, not
+    // operating-system launchers. They remain inert inside a ZIP attachment;
+    // only actual executable/launcher types and compiled Java classes are blocked.
+    const ZIP_DANGEROUS_EXT = new Set([...DANGEROUS_EXT, 'class']);
     const PDF_ACTIVE_PATTERNS = [
         /\/JavaScript\b/i, /\/Launch\b/i, /\/EmbeddedFile\b/i,
         /\/OpenAction\b/i, /\/AA\b/i
@@ -302,6 +303,9 @@
             if (isSymlink) return { error: 'Symbolic links are not accepted inside project archives.' };
             if (/^(?:[a-zA-Z]:|\/\/)/.test(name) || name.split(/[\\/]/).some((part) => part === '..')) {
                 return { error: 'Archive contains an unsafe path (path traversal).' };
+            }
+            if (name.split(/[\\/]/).some((part) => part.toLowerCase() === '.git')) {
+                return { error: 'Archive contains private Git repository metadata (.git).' };
             }
             entries.push({ name, uncompressed, compressed });
             cursor = next;

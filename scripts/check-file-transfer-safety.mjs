@@ -64,7 +64,11 @@ const website = await scan("website-source.zip", zip([
   { name: "routine.html", data: "<!doctype html><html><body>Routine</body></html>" },
   { name: "safety.html", data: "<!doctype html><html><body>Safety</body></html>" },
   { name: "assets/site.css", data: "body { font-family: sans-serif; }" },
-  { name: "assets/site.js", data: "document.addEventListener('DOMContentLoaded', () => {});" }
+  { name: "assets/site.js", data: "document.addEventListener('DOMContentLoaded', () => {});" },
+  { name: "functions.php", data: "<?php echo 'source';" },
+  { name: "header.php", data: "<?php // header source" },
+  { name: "footer.php", data: "<?php // footer source" },
+  { name: ".gitignore", data: "node_modules/" }
 ]));
 assert.equal(website.status, "clean", "normal website source ZIP should pass");
 
@@ -83,6 +87,12 @@ assert.equal(bomb.status, "suspicious", "excessive compression ratio should be b
 const malformed = await scan("bad.zip", Buffer.from("PK\\x03\\x04not-a-zip"));
 assert.equal(malformed.status, "suspicious", "malformed ZIP should be blocked");
 
+const gitignoreFile = await scan(".gitignore", Buffer.from("node_modules/"));
+assert.equal(gitignoreFile.status, "clean", "standalone .gitignore dotfile should pass");
+
+const gitMetadata = await scan("repo.zip", zip([{ name: ".git/config", data: "[remote]" }]));
+assert.equal(gitMetadata.status, "suspicious", "private .git metadata should be blocked");
+
 const htmlFile = await scan("index.html", Buffer.from("<!doctype html><html><body>Project brief</body></html>"));
 assert.equal(htmlFile.status, "clean", "standalone HTML source should pass the content scanner");
 const cssFile = await scan("styles.css", Buffer.from("body { color: #123; }"));
@@ -91,4 +101,4 @@ const jsFile = await scan("app.js", Buffer.from("console.log('project');"));
 assert.equal(jsFile.status, "clean", "standalone JavaScript source should pass the content scanner");
 const pythonFile = await scan("main.py", Buffer.from("print('project')"));
 assert.equal(pythonFile.status, "clean", "standalone Python source should pass the content scanner");
-console.log("file safety tests passed: 10/10 (website ZIP and standalone source accepted; executable, traversal, encryption, zip-bomb and malformed archive blocked)");
+console.log("file safety tests passed: 12/12 (website ZIP with PHP source and .gitignore accepted; private .git metadata, executable, traversal, encryption, zip-bomb and malformed archive blocked)");
