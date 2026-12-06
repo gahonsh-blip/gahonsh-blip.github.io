@@ -48,3 +48,34 @@ The browser auth listener in supabase-client.js awaited Auth.getCurrentUser() fr
 
 ## Status
 The code fix is on an audit branch and must pass CI before merge. No claim is made that the live authenticated two-account E2E tests have passed. The audit is intentionally recording additional live DB findings rather than applying broad permission changes without validating each feature's intended public behavior.
+
+
+## Follow-up — sign-out fix merged and live grants hardened (2026-12-06)
+
+### Authenticated UI / file-transfer fix
+- PR #70 merged to `main` as commit `84a35ed036b04416549cd3ad2195ea46a85b9f12`.
+- Marketplace CI passed after correcting all shared asset cache versions and the ZIP MIME regression-test expectations.
+- GitHub Pages publish workflow reported success for the merge commit.
+- The auth-state callback no longer awaits a second Supabase Auth request while the auth lock is held. SIGNED_OUT now publishes a null user immediately; profile hydration runs after the callback returns.
+- Mounted file-transfer hosts are cleared/hidden on sign-out, and mount/upload paths re-check the current authenticated user.
+- Navigation profile names are HTML-escaped.
+- Regression test `test:auth-state` is part of `npm test`.
+
+### Additional live Supabase finding — excessive table grants
+The live ACL inspection found that `anon` had broad table privileges (including DELETE/INSERT/UPDATE/TRUNCATE/REFERENCES/TRIGGER) on private marketplace tables, and `authenticated` had TRUNCATE/REFERENCES/TRIGGER on multiple application tables. RLS does not protect TRUNCATE, so this was a high-severity privilege issue.
+
+Remediation migration: `20261220000000_least_privilege_table_grants`.
+- Applied successfully to live project `evdpmombgymthzqegqwr`.
+- Anonymous table privileges are now limited to SELECT on `jobs`, `public_profiles`, `portfolio_items`, `service_packages`, `reviews`, `worker_ratings`, plus INSERT on `contact_messages` and `job_reports`.
+- All anonymous table privileges on other public-schema tables were revoked.
+- Authenticated roles no longer have TRUNCATE, REFERENCES, or TRIGGER on public-schema tables.
+- Default privileges were hardened so future tables do not inherit those anonymous/non-row-scoped grants.
+- `platform_fee(numeric)` now has a pinned search_path; redundant duplicate worker-rating public-read policy removed.
+- Live verification query returned zero remaining TRUNCATE/REFERENCES/TRIGGER grants to anon/authenticated/PUBLIC on public tables/views.
+
+### Remaining items — not represented as passed
+- Authenticated browser E2E with two independent client/freelancer accounts is still required to verify sign-out, re-login, upload/download/delete, and cross-account denial. No production account was used for this run.
+- Supabase Advisor still reports intentional SECURITY DEFINER RPC/trigger warnings, 3 RLS-enabled service tables with no direct policies, duplicate indexes, multiple permissive policies, unindexed foreign keys, and unused indexes. These require per-object review; broad blanket revokes/drops were not applied.
+- Edge Functions `payment-webhook` and `send-email` have platform JWT verification disabled; their request-level signature/secret checks still require source-level review and negative tests.
+- Razorpay Test Mode checkout, real webhook delivery, and payout provider transfer remain separate owner-credential/integration tests.
+
