@@ -1,0 +1,87 @@
+{
+  "name": "GAHONSH — CEO Control Plane (Foundation)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "gahonsh-ceo-intake",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "b4e6a60b-87f7-4f2b-bdf3-61b7251bb011",
+      "name": "Authenticated Intake",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "gahonsh-ceo-intake"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json.body ?? $input.first().json;\nconst allowedDepartments = new Set(['lead','talent','project','payment','support','ceo']);\nconst allowedActions = new Set(['read','draft','send','publish','verify','refund','payout','delete','deploy']);\nconst requestId = String(input.request_id ?? '').trim();\nconst department = String(input.department ?? '').toLowerCase().trim();\nconst task = String(input.task ?? '').trim();\nconst action = String(input.action ?? 'read').toLowerCase().trim();\nif (!requestId || requestId.length > 120) throw new Error('A valid request_id is required (max 120 chars).');\nif (!allowedDepartments.has(department)) throw new Error('Unsupported department.');\nif (!task || task.length > 4000) throw new Error('Task is required (max 4000 chars).');\nif (!allowedActions.has(action)) throw new Error('Unsupported action.');\nconst gated = new Set(['send','publish','verify','refund','payout','delete','deploy']);\nconst highRiskDepartments = new Set(['payment']);\nconst approvalRequired = gated.has(action) || (highRiskDepartments.has(department) && action !== 'read');\nconst agent = ({lead:'Lead Agent',talent:'Talent Agent',project:'Project Agent',payment:'Payment Agent',support:'Support Agent',ceo:'CEO'} )[department];\nreturn [{json:{\n  accepted:true,\n  request_id:requestId,\n  department,\n  assigned_agent:agent,\n  task,\n  action,\n  approval_required:approvalRequired,\n  execution_mode:approvalRequired?'RECOMMENDATION_ONLY_AWAIT_OWNER_APPROVAL':'DRY_RUN_ONLY',\n  source:String(input.source ?? 'unspecified').slice(0,100),\n  payload:input.payload && typeof input.payload === 'object' ? input.payload : {},\n  safety_note:'Foundation workflow only: no external business action is executed. Connect and test scoped integrations and human approval before enabling execution.',\n  received_at:new Date().toISOString()\n}}];"
+      },
+      "id": "d8ed69c9-6f4a-4e53-9c72-f2a4e786d5df",
+      "name": "Validate & Route Safely",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "7c16cbb3-1a38-49c1-bfeb-3d8eb49c9c1c",
+      "name": "Return Accepted Task",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        780,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Authenticated Intake": {
+      "main": [
+        [
+          {
+            "node": "Validate & Route Safely",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate & Route Safely": {
+      "main": [
+        [
+          {
+            "node": "Return Accepted Task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true
+  },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "versionId": "e4e1c2f9-fd8c-4a83-9b31-b1aee3a87a4d",
+  "active": false
+}
