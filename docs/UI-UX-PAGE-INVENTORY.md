@@ -1,3 +1,14 @@
+## Sprint 8 status — 7 December 2026, 03:28 IST
+
+- Repository HTML inventory: 82 files. This is not a count of verified public routes.
+- Cumulative marketplace source review: `jobs.html`, `job-details.html`, `post-job.html`, `find-talent.html`, `marketplace-dashboard.html` (5 files).
+- Visual audit: 0 pages. Production visual verification: 0 pages.
+- Find Work keyboard dropdown fix is merged in PR #86; `:focus-within` is present in default-branch source. Browser/keyboard acceptance remains pending.
+- PR #83 (documentation inventory and master audit) is merged as `b24649dba376f549f359931a2531a18abf82ac76`; final head Marketplace CI run #450 passed.
+- Public inspection attempts on 7 Dec: homepage, `jobs.html`, `job-details.html`, `post-job.html`, `find-talent.html` could not be rendered by the inspection client. This is not evidence of site downtime. `marketplace-dashboard.html` was also attempted but needs authentication.
+- Five public routes have confirmed inspection-client failures in this run/history; one authenticated dashboard route is separately inaccessible. 77 other HTML files have no live visual attempt recorded.
+- No UI application code or backend/business logic changed in this run.
+
 # GAHONSH UI/UX Page & Route Inventory
 
 **Snapshot:** 6 December 2026  
