@@ -21,7 +21,7 @@ The recursive Git tree contains **82 HTML files** across marketplace/company, fi
 | Public pages content-fetched | 16 | Page content, metadata and links retrieved |
 | Noindex contract pages fetched | 2 | Messages and workspace public shells only |
 | Marketplace portal public shell fetched | 1 | Authenticated data not accessed |
-| Core marketplace source-reviewed | 5 | jobs, job-details, post-job, find-talent, marketplace-dashboard |
+| Core marketplace source-reviewed | 7 | jobs, job-details, post-job, find-talent, marketplace-dashboard |
 | Visually audited pages | 0 | No screenshots or viewport comparison |
 | Browser-interaction audited pages | 0 | No keyboard/pointer walkthrough |
 | Source-fixed pages | 1 | jobs.html CSS :focus-within fix merged via PR #86 |
@@ -48,7 +48,7 @@ The recursive Git tree contains **82 HTML files** across marketplace/company, fi
 3. Two noindex contract pages fetched: messages and workspace. No private contract conversation or user data was accessed.
 4. Marketplace dashboard public shell fetched. Source confirms guest branch replaces initial loading placeholder with a sign-in prompt; authenticated client/freelancer data remains untested.
 5. Three guessed standalone auth URLs (signin.html, signup.html, reset-password.html) returned 404. They are not registered routes; do not classify them as broken auth features because current auth entry is modal-based.
-6. Source re-read from main for jobs.html, job-details.html, marketplace-dashboard.html and find-talent.html. Five core marketplace files remain cumulatively source-reviewed.
+6. Source re-read from main for jobs.html, job-details.html, marketplace-dashboard.html, find-talent.html, messages.html and workspace.html. Seven core marketplace files are now cumulatively source-reviewed; admin.html is separately source-reviewed as an owner-only tool.
 7. No screenshot-capable browser, target viewport, keyboard or pointer walkthrough was run. TinyFish wallet balance is negative; no metered browser session or paid credits were used.
 
 ### Current production content observations
@@ -521,3 +521,13 @@ No application CSS/HTML/JavaScript was changed. Public content fetches improve r
 - `lead-automation/`: public adjacent lead-to-sales pipeline page, with Discover → Audit → Score → Draft stages. It explicitly renders `sent: false` and `requiresApproval: true`; the page says no send path exists. Treat as an adjacent operations tool, not the core freelancer marketplace.
 
 Run 9 coverage: **16 public/indexable pages + 9 noindex/role/alias surfaces = 25 fetched URLs**, leaving **57 of 82 HTML files not content-fetched**. Screenshot and interaction coverage remains zero.
+
+
+### Additional source verification — messages, workspace and owner admin
+
+- `messages.html`: composer is hidden for missing contract context, signed-out users, startup errors and conversation-load failures. The source reveals the composer only for an authorized loaded conversation (including a loaded empty thread); the thread uses `aria-live` and `aria-busy`. Send disables during the request and catches failures. This is source evidence, not a live authenticated test.
+- `workspace.html`: initialization checks marketplace readiness and current user before loading contracts, milestones, timesheets or identity-verification UI; guests receive a sign-in notice. Milestone actions disable while updating and restore on error; time-entry and KYC states still require authenticated role testing.
+- `admin.html`: owner-only dashboard is `noindex,nofollow`; boot checks Supabase session and an admin-gated profile RPC before loading private owner data. Sign-in errors are rendered in the gate. No owner session was used.
+- These source checks do not expose any credentials or private records and do not change auth/RLS behavior.
+
+No source-level defect was sufficiently verified to justify a speculative application patch in this run. Continue with screenshots and test-role walkthrough before changing these surfaces.
