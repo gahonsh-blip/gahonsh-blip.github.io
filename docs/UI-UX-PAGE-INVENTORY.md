@@ -1,39 +1,39 @@
-## Sprint 8 status — 7 December 2026, 03:28 IST
-
-- Repository HTML inventory: 82 files. This is not a count of verified public routes.
-- Cumulative marketplace source review: `jobs.html`, `job-details.html`, `post-job.html`, `find-talent.html`, `marketplace-dashboard.html` (5 files).
-- Visual audit: 0 pages. Production visual verification: 0 pages.
-- Find Work keyboard dropdown fix is merged in PR #86; `:focus-within` is present in default-branch source. Browser/keyboard acceptance remains pending.
-- PR #83 (documentation inventory and master audit) is merged as `b24649dba376f549f359931a2531a18abf82ac76`; final head Marketplace CI run #450 passed.
-- Public inspection attempts on 7 Dec: homepage, `jobs.html`, `job-details.html`, `post-job.html`, `find-talent.html` could not be rendered by the inspection client. This is not evidence of site downtime. `marketplace-dashboard.html` was also attempted but needs authentication.
-- Five public routes have confirmed inspection-client failures in this run/history; one authenticated dashboard route is separately inaccessible. 76 other HTML files have no live visual attempt recorded.
-- No UI application code or backend/business logic changed in this run.
-
 # GAHONSH UI/UX Page & Route Inventory
 
-**Snapshot:** 6 December 2026  
+**Snapshot:** 7 December 2026, 05:02 IST  
 **Repository:** `gahonsh-blip/gahonsh-blip.github.io`  
-**Branch:** `docs/sitewide-uiux-audit-tracker-2026-12-06`  
-**Source:** recursive Git tree on `main` at `56f67c91e070802270d251f44d1143a00b023529`
+**Branch:** `docs/uiux-sprint8-status-2026-12-07`  
+**Source:** recursive Git tree on `main`, not truncated
 
 ## Coverage rules
 
-- This is a **repository HTML-file inventory**, not a claim that every URL is a working public route. Query-string routes, redirects, SPA states and JavaScript-generated panels need runtime discovery.
-- `Source inventoried` means the file path was enumerated. `Visual audit pending` means no authenticated browser or viewport screenshot was available in this run.
-- Finance and school sub-sites are included because they are discoverable HTML pages in this repository; they are not assumed to be part of the core freelancing marketplace.
-- A page is not marked fixed merely because a shared style or related feature was changed.
+- This is a repository HTML-file inventory, not a claim that every URL is a working public route.
+- Public content fetch means page text, metadata and links were retrieved; it is not a screenshot, visual viewport audit or keyboard/pointer interaction test.
+- Finance and school sub-sites are included in the 82-file repository count but are not assumed to be part of the core freelancing marketplace.
+- Authenticated dashboards, contract conversations and workspace data are not audited without isolated test sessions.
+- Earlier inspection-client failures for the public URLs listed below are superseded by successful content fetches in Run 9; do not keep those URLs marked as currently blocked.
+- Guessed root URLs signin.html, signup.html and reset-password.html returned 404 and are not registered standalone routes; authentication currently uses a modal entry.
 
-## Snapshot totals
+## Current snapshot totals
 
 | Measure | Count |
 |---|---:|
 | HTML files discovered | 82 |
 | Source paths inventoried | 82 |
-| Public live pages visually audited in this run | 0 |
-| Authenticated/private routes visually audited in this run | 0 |
-| Pages with prior documented UI/UX work to re-check | 1 (Find Work) |
-| Pages visually fixed/verified in this run | 0 |
-| Visual audit pending or blocked | 82 |
+| Public pages content-fetched | 15 |
+| Noindex contract pages fetched | 2 |
+| Marketplace dashboard public shell fetched | 1 |
+| Core marketplace files source-reviewed | 5 |
+| Screenshot/visual audits | 0 |
+| Keyboard/pointer interaction audits | 0 |
+| Source-fixed pages | 1 (jobs.html, PR #86) |
+| Visually pending pages | 82 |
+| Current confirmed route-blocked public pages | 0 |
+| Other HTML files not content-fetched | 64 |
+| Authenticated states pending | Dashboard, workspace, messages |
+| PR #83 | Merged |
+| PR #86 | Merged |
+| PR #89 | Open; latest CI pending at last check |
 
 ## Core marketplace and company pages
 
