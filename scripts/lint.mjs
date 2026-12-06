@@ -5,7 +5,7 @@
  * internal link. Exit code 1 means the build must not ship.
  */
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
-import { join, extname } from 'node:path';
+import { join, dirname, extname } from 'node:path';
 import vm from 'node:vm';
 
 const SKIP = new Set(['node_modules', '.git', 'dist', 'social', 'images', 'finance', '.github']);
@@ -57,7 +57,8 @@ function checkHtml(p) {
   }
   const local = [...src.matchAll(/href="([^"#:]+\.html)(?:\?[^"]*)?"/g)].map((m) => m[1]);
   for (const link of new Set(local)) {
-    if (!existsSync(link)) errors.push(`${p}: missing link target ${link}`);
+    // A nested page resolves its links against its own folder, not the repo root.
+    if (!existsSync(join(dirname(p), link))) errors.push(`${p}: missing link target ${link}`);
   }
   if (!/<title>[^<]{5,}<\/title>/.test(src)) warnings.push(`${p}: short or missing <title>`);
   if (!/name="viewport"/.test(src)) warnings.push(`${p}: no viewport meta (mobile layout)`);

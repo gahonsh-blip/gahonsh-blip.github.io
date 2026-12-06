@@ -63,6 +63,14 @@ function extractFunction(name) {
     return src.slice(at, end + '\n    }'.length);
 }
 
+function extractAsyncFunction(name) {
+    const at = src.indexOf('async function ' + name + '(');
+    if (at < 0) throw new Error('async function not found: ' + name);
+    const end = src.indexOf('\n    }', at);
+    if (end < 0) throw new Error('function end not found: ' + name);
+    return src.slice(at, end + '\n    }'.length);
+}
+
 // ---------------------------------------------------------------- keyword table
 const kbAt = src.indexOf('var KB = [');
 if (kbAt < 0) throw new Error('KB table not found');
@@ -133,6 +141,177 @@ const buildIntent = KB.find((i) => i.id === 'buildProfileBot');
 const buildKw = (buildIntent.kw || []).map((k) => k.toLowerCase().trim());
 check('buildProfileBot no longer owns "mera profile"', !buildKw.includes('mera profile'));
 check('buildProfileBot no longer owns "my profile"', !buildKw.includes('my profile'));
+
+// ------------------------------------------------------- smart job brief parser
+// A pasted job brief used to be answered with the website price card because
+// "Full-Stack Web Development" matched the web intent. These checks run the
+// real parser and prove it extracts only what the text says, then asks for the
+// rest instead of inventing a budget.
+function extractArray(name) {
+    const at = src.indexOf('var ' + name + ' = [');
+    if (at < 0) throw new Error('array not found: ' + name);
+    const start = src.indexOf('[', at);
+    return src.slice(at, start + sliceBalanced(src, start).length);
+}
+const briefFns = [
+    'briefClean', 'briefNormalize', 'briefField', 'briefCategory', 'briefJobType',
+    'briefBudget', 'briefDuration', 'briefExperience', 'briefSkills', 'briefTitle',
+    'parseJobBrief', 'looksLikeJobBrief', 'hasTaskValue', 'taskValueIsValid',
+    'missingJobFields', 'smartBriefLines', 'choiceList', 'parseChoice', 'parseNumber',
+    'parseSkillList', 'displayTaskValue', 'jobSteps'
+];
+const briefCode = [
+    extractArray('JOB_CATEGORIES'), extractArray('JOB_DURATIONS'),
+    extractArray('JOB_LEVELS'), extractArray('JOB_TYPES'), extractArray('KNOWN_SKILLS')
+].join('\n') + '\n' + briefFns.map(extractFunction).join('\n');
+const briefCtx = {
+    console,
+    lang: 'en',
+    task: null,
+    t: (en) => en,
+    escapeHtml: (value) => String(value)
+};
+const briefApi = vm.runInNewContext(
+    briefCode + '\n({ parseJobBrief, looksLikeJobBrief, missingJobFields, smartBriefLines })',
+    briefCtx
+);
+
+const pastedBrief = `# 1. Project Title Complete, Audit, Fix & Launch GAHONSH Freelancing Marketplace - Full-Stack Development Project
+# 2. Category Full-Stack Web Development
+# 3. Pricing Model Fixed Price
+# 4. Total Budget Enter the actual amount you are prepared to pay for the complete work. Important: The current GAHONSH job-posting form requires a minimum fixed budget of USD $20. Do not enter a false budget.
+# 5. Estimated Duration 1 to 3 months
+# 6. Detailed Scope & Requirements
+We are looking for an experienced Full-Stack Developer to complete, audit and launch our marketplace.
+PROJECT REQUIREMENTS:
+1. Complete Website Development
+2. Client Features
+3. Freelancer Features
+Preferred technologies: HTML, CSS and JavaScript, React / TypeScript, Supabase PostgreSQL, GitHub, Cloudflare Pages.
+`;
+check('a pasted job brief is detected as a job post', briefApi.looksLikeJobBrief(pastedBrief) === true);
+check('a short service question is not a job brief',
+    briefApi.looksLikeJobBrief('excel dashboard price') === false);
+check('a profile question is not a job brief',
+    briefApi.looksLikeJobBrief('mera profile kitna set hai') === false);
+
+const draft = briefApi.parseJobBrief(pastedBrief);
+check('the brief title is extracted', /GAHONSH Freelancing Marketplace/.test(draft.title), draft.title);
+check('the brief category is mapped to a real job category',
+    draft.category === 'Web Engineering', draft.category);
+check('the brief pricing model is fixed', draft.job_type === 'fixed', draft.job_type);
+check('the brief duration is mapped', draft.estimated_duration === '1 to 3 months', draft.estimated_duration);
+check('the brief experience level is inferred', draft.experience_level === 'expert', draft.experience_level);
+check('the brief skills are extracted',
+    draft.required_skills.includes('HTML') && draft.required_skills.includes('Supabase'),
+    JSON.stringify(draft.required_skills));
+check('the brief scope keeps its sub-headings',
+    draft.description.includes('Complete Website Development'), draft.description.slice(0, 80));
+check('a platform minimum is not turned into the client budget',
+    draft.budget_min === undefined, String(draft.budget_min));
+const missing = briefApi.missingJobFields(draft).map((step) => step.key);
+check('only the missing field is asked', missing.length === 1 && missing[0] === 'budget',
+    JSON.stringify(missing));
+
+const simpleDraft = briefApi.parseJobBrief(
+    'Need an Excel dashboard. Budget: $500. Duration: 2 weeks. Skills: Excel, VBA.'
+);
+check('an explicit budget is read', simpleDraft.budget_min === 500, String(simpleDraft.budget_min));
+check('a two-week duration maps to the short band',
+    simpleDraft.estimated_duration === 'Less than 1 month', simpleDraft.estimated_duration);
+check('the simple brief category is Excel', simpleDraft.category === 'Excel Automation', simpleDraft.category);
+check('the simple brief keeps its skills',
+    simpleDraft.required_skills.includes('Excel') && simpleDraft.required_skills.includes('VBA'),
+    JSON.stringify(simpleDraft.required_skills));
+
+check('the smart brief path runs before keyword routing',
+    src.indexOf('if (looksLikeJobBrief(clean))') > -1 &&
+    src.indexOf('if (looksLikeJobBrief(clean))') < src.indexOf('var ranked = KB.map('));
+check('a seeded task skips fields the brief already answered',
+    /task\.skipFilled/.test(src) && /function taskValueIsValid\(/.test(src));
+check('the file picker is part of the chat',
+    /id="gc-file"/.test(src) && /id="gc-file-btn"/.test(src));
+check('the selected file is attached through the Files service',
+    /Files\.upload\(\{ jobId: jobId, scope: 'job', file: file \}\)/.test(src));
+check('a chat attachment runs the shared safety scan before it is held',
+    /async function scanBriefFile\(/.test(src) &&
+    src.indexOf('var scan = await scanBriefFile(file);') < src.indexOf('pendingJobFile = file;', src.indexOf('var scan = await scanBriefFile(file);')));
+const transferSrc = fs.readFileSync(path.join(root, 'assets/js/file-transfer.js'), 'utf8');
+check('the shared scanner is exported at IIFE scope, not inside mount()',
+    /async function scanFile\(/.test(transferSrc) &&
+    transferSrc.indexOf('async function scanFile(') < transferSrc.indexOf('function mount(options)') &&
+    /window\.GahonshFileTransfer\s*=\s*\{[^}]*scanFile/.test(transferSrc));
+check('cancelling a job clears the pending file',
+    /function cancelTask\(\)[\s\S]{0,260}?pendingJobFile = null/.test(src));
+
+// The file picker is the other half of "paste a brief". Run the real handler
+// with fake File objects: a TXT brief starts the smart flow, a binary file is
+// held for upload, and a script/oversized file is refused before any write.
+const fileFns = ['briefFileExt', 'briefFileIsText', 'readBriefFile', 'looksLikeJobBrief'];
+const blockedAt = src.indexOf('var BLOCKED_BRIEF_EXT = ');
+const blockedEnd = src.indexOf('\n', blockedAt);
+const blockedLine = src.slice(blockedAt, blockedEnd);
+const fileState = { smart: null, task: null, messages: [], scan: { status: 'clean', detail: '' } };
+const fileCtx = {
+    pendingJobFile: null,
+    startSmartJobBrief: (raw, file) => { fileState.smart = { raw, file }; fileCtx.pendingJobFile = file; },
+    startTask: (type, opts) => { fileState.task = { type, opts }; },
+    addMsg: (kind, message) => { fileState.messages.push(message); },
+    scanBriefFile: async () => fileState.scan,
+    t: (en) => en,
+    escapeHtml: (value) => String(value),
+    console
+};
+const fileApi = vm.runInNewContext(
+    blockedLine + '\n' + fileFns.map(extractFunction).join('\n') + '\n' +
+    extractAsyncFunction('handleBriefFile') + '\n({ handleBriefFile })',
+    fileCtx
+);
+const textFile = {
+    name: 'brief.txt', size: 1200, type: 'text/plain',
+    text: async () => pastedBrief
+};
+await fileApi.handleBriefFile(textFile);
+check('a TXT brief file starts the smart job flow',
+    !!fileState.smart && fileState.smart.file === textFile && fileCtx.pendingJobFile === textFile);
+
+fileState.smart = null;
+fileState.task = null;
+fileCtx.pendingJobFile = null;
+fileState.messages = [];
+fileState.scan = { status: 'suspicious', detail: 'PDF contains active content.' };
+await fileApi.handleBriefFile(textFile);
+check('a file blocked by the safety scan never starts a task',
+    !fileState.smart && !fileState.task && fileCtx.pendingJobFile === null &&
+    /blocked by the safety scan/i.test(fileState.messages.join(' ')));
+
+fileState.smart = null;
+fileState.task = null;
+fileCtx.pendingJobFile = null;
+fileState.messages = [];
+fileState.scan = { status: 'clean', detail: '' };
+const pdfFile = { name: 'brief.pdf', size: 1200, type: 'application/pdf' };
+await fileApi.handleBriefFile(pdfFile);
+check('a binary brief file is held for upload after posting',
+    !fileState.smart && !!fileState.task && fileState.task.type === 'job' &&
+    fileState.task.opts.file === pdfFile && fileCtx.pendingJobFile === pdfFile);
+
+fileState.smart = null;
+fileState.task = null;
+fileCtx.pendingJobFile = null;
+fileState.messages = [];
+const scriptFile = { name: 'brief.js', size: 1200, type: 'text/javascript', text: async () => pastedBrief };
+await fileApi.handleBriefFile(scriptFile);
+check('a script file is refused before any write',
+    !fileState.smart && !fileState.task && fileCtx.pendingJobFile === null &&
+    /do not accept executable or script files/i.test(fileState.messages.join(' ')));
+
+fileState.task = null;
+fileCtx.pendingJobFile = null;
+const hugeFile = { name: 'brief.txt', size: 26 * 1024 * 1024, type: 'text/plain', text: async () => pastedBrief };
+await fileApi.handleBriefFile(hugeFile);
+check('a file over 25 MB is refused before any read or write',
+    !fileState.task && fileCtx.pendingJobFile === null);
 
 // --------------------------------------------------------------- privacy guard
 const otherAt = src.indexOf('var OTHER_PERSON =');

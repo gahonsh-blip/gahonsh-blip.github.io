@@ -566,6 +566,19 @@ no API key; keep it that way.
   `profileAudit` / `jobAudit`, edit phrasings to `buildProfileBot` /
   `postJobBot`, and a two-word phrase scores 5, so a longer phrase wins. Add a
   case to `npm run test:chat` for any new phrasing.
+- **A pasted brief is parsed, not answered as a price question.**
+  `looksLikeJobBrief()` runs after the privacy guard and before keyword routing,
+  because "Full-Stack Web Development" used to match the website price card.
+  `parseJobBrief()` extracts title, category, scope, pricing model, budget,
+  duration, experience and skills locally (no LLM, no key). A platform minimum
+  such as "USD $20" is never copied into the budget. `startTask('job', { seed,
+  smart: true })` skips only values that pass the normal step parser, then
+  asks the gaps and still requires **Confirm** before `Jobs.createJob()`. The
+  paperclip reads TXT/MD/CSV/JSON locally; other files are held and uploaded
+  through `Files.upload({ jobId, scope: 'job' })` after the job exists. Every
+  attachment goes through the shared `GahonshFileTransfer.scanFile()` browser
+  safety scan first; scripts/executables and a failed scan are refused. Keep
+  the parser and `npm run test:chat` in step when a job field changes.
 - **Self-only reads.** The audits use `Profiles.getMyProfile()` and
   `Jobs.getMyJobs()`; no message text may become a user id or a lookup.
   `asksAboutSomeoneElse()` refuses a question about another member before
