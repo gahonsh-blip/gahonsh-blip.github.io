@@ -491,6 +491,10 @@
             font-size:.72rem;
             font-weight:700;
         }
+        body.light-mode .client-verified-badge {
+            color:#047857;
+            background:rgba(4,120,87,.09);
+        }
         .job-card-actions { flex:0 0 auto; }
         .btn-view-job {
             display:inline-flex;
@@ -533,6 +537,7 @@
             .filters-sidebar { grid-template-columns:minmax(0,1fr); padding:16px; }
             .job-card { padding:17px; border-radius:13px; }
             .job-card-heading { flex-direction:column; align-items:stretch; gap:9px; }
+            .job-card-header { display:flex; flex-wrap:wrap; }
             .job-card-title { font-size:1.08rem; }
             .job-budget-badge { align-self:flex-start; text-align:left; }
             .job-meta-row { gap:7px 12px; font-size:.79rem; }
@@ -1199,7 +1204,7 @@
                             <span class="job-posted-label"><i class="fa-regular fa-clock"></i> ${escapeHtml(postedAge)}</span>
                             <span>${escapeHtml(job.category || 'General')}</span>
                         </div>
-                        <div class="job-card-heading">
+                        <div class="job-card-heading job-card-header">
                             <a href="job-details.html?id=${jobId}" class="job-card-title">${escapeHtml(job.title)}</a>
                             <div class="job-budget-badge">${escapeHtml(budgetText)}</div>
                         </div>
