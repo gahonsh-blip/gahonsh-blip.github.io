@@ -2,7 +2,17 @@
 
 **Date:** 6 December 2026  
 **Scope:** Client ↔ freelancer Project Files upload/download  
-**Evidence:** User's production screenshot, current frontend validator/scanner, Supabase Edge Function and live Storage bucket configuration.
+**Evidence:** User's production screenshot, frontend validator/scanner, Supabase Edge Function, live Storage bucket configuration, GitHub Actions CI and GitHub Pages deployment.
+
+## Release status — 6 December 2026
+
+- PR #85 merged into main; merge commit: 817cfea8daddfb16e4b3e14d3783049e2e00fdcc.
+- GitHub Pages deployment workflow: completed successfully.
+- Marketplace CI: lint, build and complete test suite passed.
+- File safety regression suite: 12/12 passed; ZIP MIME/source compatibility suite: 10/10 passed.
+- Supabase scan-file-transfer Edge Function deployed as version 4 with verify_jwt enabled.
+- Live Supabase project remains ACTIVE_HEALTHY. No database migration was required; private bucket and RLS configuration were left unchanged.
+- Remaining acceptance item: user must repeat the real .gitignore and gahonsh-play-school-theme.zip uploads in the signed-in browser, then verify client/freelancer visibility and nonparticipant denial. No authenticated two-account browser E2E was performed by this run.
 
 ## Executive finding
 
