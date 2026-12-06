@@ -30,5 +30,13 @@ assert.match(jobsPage, /We couldn't load live projects/);
 assert.match(jobsPage, /This is a loading error, not proof that there are no jobs/);
 assert.match(jobsPage, /onclick="loadJobs\(\)"/);
 assert.match(jobsPage, /supabase-client\.js\?v=26/);
+assert.match(jobsPage, /formatPostedAge\(job\.created_at\)/);
+assert.match(jobsPage, /job-card-topline/);
+assert.match(jobsPage, /Latest opportunities/);
+assert.match(jobsPage, /client-verified-badge/);
+assert.match(jobsPage, /job\.client\?\.is_verified/);
+assert.match(jobsPage, /slice\(0, 6\)/);
+assert.match(jobsPage, /@media \(max-width: 600px\)/);
+assert.doesNotMatch(jobsPage, /fa-shield-check.*clientName/);
 
 console.log('Public job feed join and parallel loading checks passed.');
