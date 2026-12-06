@@ -2999,7 +2999,7 @@
         if (voiceModulePromise) return voiceModulePromise;
         voiceModulePromise = new Promise(function (resolve, reject) {
             var script = document.createElement('script');
-            script.src = 'assets/js/voice-input.js?v=1';
+            script.src = 'assets/js/voice-input.js?v=2';
             script.async = true;
             script.onload = function () {
                 if (window.GahonshVoice) resolve(window.GahonshVoice);
@@ -3167,13 +3167,14 @@
             voiceSession = V.createSession({
                 lang: voiceLang,
                 onStart: function (info) {
-                    voiceStatus.textContent = t('Listening in ' + V.languageLabel(info.locale) + '…', V.languageLabel(info.locale) + ' में सुन रहा हूँ…');
+                    var maxSec = info.maxSeconds || 15;
+                    voiceStatus.textContent = t('Recording in ' + V.languageLabel(info.locale) + ' — up to ' + maxSec + 's…', V.languageLabel(info.locale) + ' में recording — अधिकतम ' + maxSec + ' सेकंड…');
                 },
                 onLevel: function (level) {
                     if (!voiceSession || !voiceSession.isActive()) return;
                     if (Date.now() - voiceLevelAt < 400) return;
                     voiceLevelAt = Date.now();
-                    voiceStatus.textContent = t('Listening… ', 'सुन रहा हूँ… ') + level.elapsed + 's · ' +
+                    voiceStatus.textContent = t('Recording… ', 'recording… ') + (level.remaining != null ? level.remaining + 's left · ' : '') +
                         (level.rms < 0.012 ? t('too quiet', 'बहुत धीमी') : level.rms > 0.98 ? t('too loud', 'बहुत तेज़') : t('good level', 'आवाज़ ठीक'));
                 },
                 onInterim: function (info) {

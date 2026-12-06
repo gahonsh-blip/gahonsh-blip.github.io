@@ -286,6 +286,69 @@
         return /column .*resume.* does not exist|could not find the .*resume.* column|permission denied for column resume/i.test(message);
     }
 
+    // Public job cards need the client's display name. Reading it through an
+    // embedded `profiles` relation fails with 42501 on a project that revoked
+    // the table-level SELECT and has not re-granted the directory columns;
+    // PostgREST then returns an error for the whole feed, so every client job
+    // looked missing. Read the safe directory view, then fall back to the
+    // SECURITY DEFINER client-record RPC. The feed still renders when the
+    // profile is unavailable, with a neutral "Client" label.
+    function isProfileReadDenied(err) {
+        if (!err) return false;
+        const code = String(err.code || '');
+        const message = String(err.message || err);
+        return code === '42501' || /permission denied for (table|view) profiles/i.test(message);
+    }
+
+    function normalizeClientProfile(profile) {
+        const p = profile || {};
+        return {
+            id: p.id,
+            full_name: p.full_name || null,
+            avatar_url: p.avatar_url || null,
+            location: p.location || null,
+            is_verified: p.is_verified === true,
+            created_at: p.created_at || p.member_since || null,
+            company_name: p.company_name || null,
+            company_industry: p.company_industry || null,
+            company_size: p.company_size || null,
+            company_website: p.company_website || null,
+            company_description: p.company_description || null
+        };
+    }
+
+    async function readClientProfiles(client, ids) {
+        const unique = [...new Set((ids || []).filter(Boolean))];
+        const byId = new Map();
+        if (!unique.length) return byId;
+
+        const { data, error } = await client
+            .from('public_profiles')
+            .select('id, full_name, avatar_url, location, is_verified, created_at, company_name, company_industry, company_size, company_website, company_description')
+            .in('id', unique);
+
+        if (!error) {
+            (data || []).forEach((profile) => byId.set(profile.id, normalizeClientProfile(profile)));
+            return byId;
+        }
+        if (!isProfileReadDenied(error) && !isResumeSchemaGap(error)) throw error;
+
+        await Promise.all(unique.map(async (id) => {
+            const { data: record, error: rpcError } = await client.rpc('get_client_record', { p_client_id: id });
+            if (rpcError || !record || !record.profile) return;
+            byId.set(id, normalizeClientProfile(record.profile));
+        }));
+        return byId;
+    }
+
+    async function attachClientProfiles(client, jobs) {
+        const rows = jobs || [];
+        const byId = await readClientProfiles(client, rows.map((job) => job.client_id));
+        return rows.map((job) => job.client
+            ? job
+            : Object.assign({}, job, { client: byId.get(job.client_id) || null }));
+    }
+
     // Allow-list of fields the profile editor may change. Identity and
     // privilege columns (id, email, role, is_verified) are deliberately absent,
     // so a crafted payload cannot edit another row or escalate the caller.
@@ -801,20 +864,10 @@
             const client = await getClient();
             if (!client) return [];
 
-            const buildQuery = (withCompany) => {
+            const buildQuery = () => {
                 let query = client
                     .from('jobs')
-                    .select(`
-                        *,
-                        client:public_profiles!jobs_client_id_fkey (
-                            id,
-                            full_name,
-                            avatar_url,
-                            location,
-                            is_verified
-                            ${withCompany ? ', company_name, company_industry, company_size, company_website, company_description' : ''}
-                        )
-                    `)
+                    .select('*')
                     .eq('status', 'open');
 
                 if (filters.category && filters.category !== 'all') {
@@ -856,39 +909,20 @@
                 proposals_few: { column: 'proposals_count', ascending: true }
             }[filters.sort] || { column: 'created_at', ascending: false };
 
-            let { data, error } = await buildQuery(true).order(jobSort.column, { ascending: jobSort.ascending });
-            if (error && isResumeSchemaGap(error)) {
-                ({ data, error } = await buildQuery(false).order(jobSort.column, { ascending: jobSort.ascending }));
-            }
+            const { data, error } = await buildQuery().order(jobSort.column, { ascending: jobSort.ascending });
             if (error) throw error;
-            return data || [];
+            return attachClientProfiles(client, data || []);
         },
 
         async getJobById(jobId) {
             const client = await getClient();
             if (!client) return null;
 
-            const selectJob = (withCompany) => client
+            const { data, error } = await client
                 .from('jobs')
-                .select(`
-                    *,
-                    client:public_profiles!jobs_client_id_fkey (
-                        id,
-                        full_name,
-                        avatar_url,
-                        location,
-                        is_verified,
-                        created_at
-                        ${withCompany ? ', company_name, company_industry, company_size, company_website, company_description' : ''}
-                    )
-                `)
+                .select('*')
                 .eq('id', jobId)
                 .single();
-
-            let { data, error } = await selectJob(true);
-            if (error && isResumeSchemaGap(error)) {
-                ({ data, error } = await selectJob(false));
-            }
 
             if (error) throw error;
 
@@ -903,7 +937,8 @@
                 .eq('job_id', jobId);
             if (!attachmentError) attachments = attachmentRows || [];
 
-            return { ...data, attachments };
+            const [job] = await attachClientProfiles(client, [data]);
+            return { ...job, attachments };
         },
 
         async createJob(jobData) {
@@ -1716,14 +1751,15 @@
                         id, title, description, category, job_type, required_skills,
                         budget_min, budget_max, hourly_rate_min, hourly_rate_max,
                         experience_level, estimated_duration, status, proposals_count,
-                        created_at,
-                        client:profiles!jobs_client_id_fkey ( id, full_name, avatar_url, location, is_verified )
+                        created_at, client_id
                     )
                 `)
                 .eq('freelancer_id', userId)
                 .order('created_at', { ascending: false });
             if (error) throw error;
-            return (data || []).filter((row) => row.job).map((row) => Object.assign({}, row.job, { saved_at: row.created_at }));
+            const jobs = (data || []).filter((row) => row.job)
+                .map((row) => Object.assign({}, row.job, { saved_at: row.created_at }));
+            return attachClientProfiles(client, jobs);
         },
 
         async save(jobId) {

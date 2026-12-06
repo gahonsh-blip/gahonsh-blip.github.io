@@ -123,6 +123,9 @@ Deno.serve(async (req: Request) => {
     const { data: record, error: rowError } = await admin.from("file_transfers").select("*").eq("id", fileTransferId).maybeSingle();
     if (rowError || !record) return json(404, { status: "error", detail: "File record not found." });
     if (record.uploaded_by !== authData.user.id) return json(403, { status: "error", detail: "Only the uploader can request the initial safety scan." });
+    if (String(record.storage_path || "").split("/")[0] !== String(record.job_id)) {
+      return json(400, { status: "error", detail: "File path does not belong to this project." });
+    }
 
     const { data: blob, error: downloadError } = await admin.storage.from("job-attachments").download(record.storage_path);
     if (downloadError || !blob) throw new Error("Stored file could not be read for scanning.");

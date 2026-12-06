@@ -109,6 +109,11 @@ work, both keep shortlists, and every contract has a private thread.
   `Excel Automation` — the field the feed filter and saved-search alerts match
   on. `npm run test:content` rule 17 holds the three option lists together.
 - **`jobs.html`** — save/unsave jobs (`SavedJobs`) and filter to saved only.
+  Public job reads must not embed `profiles`/`public_profiles`: a project that
+  missed the directory column grants answers the whole query with `42501`, so
+  the feed renders zero client posts. `getOpenJobs()`/`getJobById()` read the
+  job row and resolve the client through `attachClientProfiles()`, which falls
+  back to `get_client_record()`; `test:schema` guards the embed.
   The hero also carries a **saved search** row: `Save this search` stores the
   current filters in `job_alerts` and `JobAlerts` lists, applies, pauses and
   deletes them. A trigger on `jobs` writes the alert, so it arrives with the tab
@@ -270,7 +275,7 @@ must be kept in sync manually. The shared behaviour lives in `theme.css`
   exits non-zero when one is missing. A table can answer `200` while a column is
   gone, so a table-only probe is not enough. Run it after any schema change and
   before blaming the frontend for an empty card.
-- **Automated checks:** `npm test` runs all thirteen suites.
+- **Automated checks:** `npm test` runs all sixteen suites.
   - `npm run test:a11y` — static accessibility contract across all pages,
     including light-mode overrides for the accent palette.
   - `npm run test:security` — flags inline-handler interpolation, unescaped
@@ -280,6 +285,9 @@ must be kept in sync manually. The shared behaviour lives in `theme.css`
     checks a website ZIP is accepted while an executable, path traversal,
     encrypted archive, zip bomb and malformed archive are blocked. Run it after
     touching the shared scanner.
+  - `npm run test:jobs` — drives the real `getOpenJobs()` / `getJobById()`
+    against a fake SDK that returns `42501` for `public_profiles`; the job must
+    still render and the client name must come from `get_client_record()`.
   - `npm run test:schema` — verifies every table/view/function the client
     reaches through PostgREST exists in `docs/marketplace-schema.sql`. Run it
     after adding a `.from(...)`, `.rpc(...)` or `/rest/v1/...` call, or after
@@ -325,7 +333,7 @@ must be kept in sync manually. The shared behaviour lives in `theme.css`
     transfer flow). Run it after editing the offline engine or the matching
     policies/RPCs in the schema.
   - `npm run test:voice` — loads the real `assets/js/voice-input.js` detector in
-    a sandbox and drives 189 audio/transcript cases: quiet, clipped, choppy,
+    a sandbox and drives 190 audio/transcript cases: quiet, clipped, choppy,
     short, empty, low-confidence, multilingual and good recordings, plus the
     transcript and language helpers. Run it after changing the detector or the
     chat voice flow.
@@ -589,13 +597,15 @@ no API key; keep it that way.
   safety scan first; scripts/executables and a failed scan are refused. Keep
   the parser and `npm run test:chat` in step when a job field changes.
 - **Voice input is browser-only and reviewed.** The mic button lazily loads
-  `assets/js/voice-input.js?v=1`, records through `getUserMedia`, measures the
+  `assets/js/voice-input.js?v=2`, records through `getUserMedia`, measures the
   stream with `AnalyserNode`, and asks the browser's own `SpeechRecognition`
   service for text. No audio is uploaded to GAHONSH or stored, and there is no
   speech API key. The detector flags quiet, clipped, choppy, short, empty and
   low-confidence takes. A good/fair take is placed in the message box; a poor
   take is shown with **Use text** but never fills or sends the box. Nothing is
-  auto-sent: the member reviews the text and presses **Send**. Keep every
+  auto-sent: the member reviews the text and presses **Send**. A take stops at
+  **15 seconds** (`MAX_RECORD_MS`), and four seconds of silence after speech
+  ends it early; keep the countdown and `npm run test:voice` in step. Keep every
   rendered value behind `escapeHtml()`/`textContent`, keep the language select
   (`gc_voice_lang`), and add a `npm run test:voice` case for every new detector
   rule. Firefox without `SpeechRecognition` must fall back to typing.
@@ -888,10 +898,11 @@ freelancer profiles. They are **generated**, never hand-edited:
 - **A private table embedded in a public read fails the whole row.** PostgREST
   answers `42501` for the embed, not an empty list, so every anonymous visitor
   saw "Project unavailable" on a job the feed was listing as open.
-  `Jobs.getJobById()` joins `public_profiles` and fetches `job_attachments` in a
-  separate query; a refused attachment read becomes an empty list. Do not put a
-  private table back inside a public `.select()`, and keep the
-  `test:schema` guard that names this case.
+  `Jobs.getJobById()` reads the job row, resolves the client through
+  `attachClientProfiles()`, and fetches `job_attachments` in a separate query; a
+  refused attachment read becomes an empty list. Do not put a private table
+  back inside a public `.select()`, and keep the `test:schema` guard that names
+  this case.
 - **A page that cannot load a conversation must not show its composer.** In
   `messages.html`, a link or an error means there is nothing to send to; only a
   loaded, empty thread shows the form. `test:content` rule 15 guards it.
@@ -917,6 +928,10 @@ freelancer profiles. They are **generated**, never hand-edited:
   allow-list in `docs/marketplace-schema.sql` and
   `supabase/migrations/20261126000000_harden_file_transfers.sql`. Keep the
   browser extension list and the bucket allow-list in step.
+- `file_transfers` verdict columns are server-only: `authenticated` has no
+  `UPDATE`, a new row must be `pending`, and its `storage_path` must start with
+  its own `job_id`. Storage reads require a clean verdict *and* a path inside
+  the row's project folder, so a row cannot authorize another project's object.
 - User- and DB-supplied values must never reach `innerHTML` unescaped. Escape
   with `escapeHtml()`/`escHtml()`, or set the value with `textContent`.
 - Never place interpolated values inside inline `onclick`/`onchange`

@@ -8,8 +8,8 @@ const start = client.indexOf('async getOpenJobs(filters = {})');
 const end = client.indexOf('async getJobById(jobId)', start);
 assert.ok(start >= 0 && end > start, 'Jobs.getOpenJobs must exist');
 const getOpenJobs = client.slice(start, end);
-assert.match(getOpenJobs, /client:public_profiles!jobs_client_id_fkey/);
-assert.doesNotMatch(getOpenJobs, /client:profiles!jobs_client_id_fkey/);
+assert.doesNotMatch(getOpenJobs, /client:(?:public_)?profiles!jobs_client_id_fkey/);
+assert.match(getOpenJobs, /attachClientProfiles\(client, data \|\| \[\]\)/);
 assert.match(getOpenJobs, /\.eq\('status', 'open'\)/);
 
 assert.match(jobsPage, /let jobsLoadSequence = 0/);

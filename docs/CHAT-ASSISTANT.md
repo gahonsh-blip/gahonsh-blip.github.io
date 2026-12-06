@@ -87,7 +87,7 @@ The recognised text goes into the message box; it is **never sent
 automatically**. The member reviews it and presses **Send**, so a misheard
 sentence cannot become a job post or a proposal by itself.
 
-The voice code lives in `assets/js/voice-input.js?v=1` and is loaded only when
+The voice code lives in `assets/js/voice-input.js?v=2` and is loaded only when
 the mic is first used. If it cannot load, the text box, file attachment and
 every other chat action still work.
 
@@ -108,6 +108,10 @@ every other chat action still work.
   default follows the chat language (`gc_lang`) or `navigator.language`; the
   choice is stored as `gc_voice_lang`. The speech engine needs the language
   before recording starts, so changing it while recording cancels that take.
+- **Recording length.** A take stops at **15 seconds**, so a continuous answer
+  has room to finish. Four seconds of silence after speech also ends the take;
+  the status line shows the seconds left. The limit is `MAX_RECORD_MS` in
+  `assets/js/voice-input.js`, and `npm run test:voice` pins it.
 - **Detector.** `analyzeFrames()` measures duration, speech duration, average
   speech RMS, peak RMS, silence, clipping, internal cuts and the largest gap.
   `assessVoice()` combines those audio metrics with the transcript confidence,
@@ -131,7 +135,7 @@ every other chat action still work.
   meant a different budget. That is why the text stays editable and the normal
   job review/Confirm gate remains.
 
-`npm run test:voice` loads the real detector in a sandbox and verifies 189
+`npm run test:voice` loads the real detector in a sandbox and verifies 190
 cases: quiet, clipped, choppy, short, empty, low-confidence, multilingual and
 good recordings, plus the normalisation and language helpers.
 
@@ -255,7 +259,7 @@ The guided flows and audits also need a browser:
    missing colours must stay readable and the chips must keep a 48 px target.
 
 `npm run test:voice` runs the real `assets/js/voice-input.js` detector against
-189 audio/transcript cases. `npm run test:chat` also asserts the asset wiring (every page with the chat
+190 audio/transcript cases. `npm run test:chat` also asserts the asset wiring (every page with the chat
 loads the bell exactly once), that the resume step keeps its force flag and its
 watcher, that the summary scores the draft, that both proposal paths raise the
 alert, and that a pasted brief extracts only what it says. The brief tests use

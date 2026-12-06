@@ -71,6 +71,12 @@ The marketplace features client-side Supabase integration with Row Level Securit
 > `supabase/migrations/20261127000000_add_milestones_and_review_rules.sql` for
 > contract milestones and post-completion reviews.
 >
+> If the talent directory or a job card is empty after the business-profile
+> migration, apply
+> `supabase/migrations/20261219000000_repair_public_directory_grants.sql`.
+> It re-grants the safe `profiles` columns used by `public_profiles`; without
+> them PostgREST returns `42501 permission denied for table profiles`.
+>
 > Then apply
 > `supabase/migrations/20261202000000_add_verification_and_timesheets.sql`. It
 > adds the verification request queue behind the verified badge, hourly
@@ -147,15 +153,20 @@ the migrations in this order and stop when `check:live` is clean:
 | `20261202000000_add_verification_and_timesheets.sql` | `verification_requests`, `contract_timesheets`, `decide_verification`, the success score on `worker_ratings` |
 | `20261203000000_add_disputes_and_job_reports.sql` | `disputes`, `job_reports`, `open_contract_dispute`, `resolve_dispute` |
 | `20261203010000_p0_security_hardening.sql` | auth guards on the contract RPCs, definer grants by name, `security_invoker` on `public_profiles` |
-| `20261204000000_harden_views_and_definer_guards.sql` | `worker_ratings` table, `admin_profiles()` function, re-grants. **Apply this last; it is the repair path for a project that already ran an earlier build** |
+| `20261204000000_harden_views_and_definer_guards.sql` | `worker_ratings` table, `admin_profiles()` function, re-grants. **The repair path for a project that already ran an earlier build** |
 | `20261205000000_dedupe_indexes_and_policies.sql` | drops the duplicate indexes and permissive policies the first capacity migration left behind (guarded: only when the current object exists) |
 | `20261206000000_add_job_alerts.sql` | `job_alerts` saved searches and the `notify_job_alerts()` trigger |
 | `20261206010000_grant_profile_email_preference.sql` | re-applies the `email_notifications` column grants when the outbox section was skipped; without it a profile select that includes the flag answers `42501` |
+| `20261206082627_marketplace_advisor_performance_hardening.sql` | wraps policy `auth.uid()` calls, adds missing foreign-key indexes and splits the service-package policies |
+| `20261206082655_restrict_security_definer_trigger_and_storage_helpers.sql` | removes API `EXECUTE` from trigger helpers and keeps the storage helpers for `authenticated` only |
+| `20261206083251_require_job_participation_for_file_transfer_metadata.sql` | requires a real project participant before a `file_transfers` row can be created |
 | `20261207000000_add_support_and_payment_ledger.sql` | support threads and the payment record (`payment_transactions`, `payment_events`, `platform_fee()`, the support RPCs) |
 | `20261208000000_lock_worker_ratings.sql` | enables RLS on `worker_ratings` and revokes the default write grants, so only the trigger can change a rating |
 | `20261209000000_disputes_rpc_only.sql` | revokes `INSERT` on `disputes`, so a case can only be opened by `open_contract_dispute()` and the contract always moves with it |
 | `20261216000000_add_portfolio_and_client_business_profile.sql` | `portfolio_items`, the five client company columns and constraints, `portfolio_count`, and the updated record RPCs |
 | `20261217000000_add_media_library.sql` | `media_library`, the admin-only image/caption list behind the Super Agent console; the URL is a reference, not an upload |
+| `20261218000000_gate_file_downloads_on_server_scan.sql` | `file_transfers` scan columns, a server-scan-only verdict, and a Storage read policy that requires a clean verdict and a path inside the project folder |
+| `20261219000000_repair_public_directory_grants.sql` | re-grants the safe `profiles` columns used by `public_profiles`; fixes the `42501` that emptied the talent directory and job client embeds |
 
 **Before you run it.** Take a backup first: Dashboard → Database → Backups →
 *Create backup* (or `pg_dump` with the connection string). The schema only adds
@@ -412,6 +423,13 @@ A confirmation link points at the Site URL. If that still says
 npm run check:auth-email      # ok  the mailer accepted a signup
 npm run e2e:live              # the whole flow, two real accounts
 ```
+
+The e2e run leaves two disposable `e2e.client.*@example.com` /
+`e2e.freelancer.*@example.com` accounts behind. Remove them by hand in the
+Supabase dashboard after checking that they hold no contract with a real
+member. Do not bulk-delete accounts with a service-role script: a test account
+can share a contract, job or payment with a real member, and cascading deletes
+would remove that member's record too.
 
 Then sign up once with a Gmail address and an Outlook address, open the link,
 and check it lands on the marketplace signed in. Resend's dashboard shows the

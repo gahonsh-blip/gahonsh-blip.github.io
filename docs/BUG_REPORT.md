@@ -2214,7 +2214,7 @@ merge run caught it.
 The chat composer now has a microphone button beside the paperclip. A client or
 worker can speak instead of typing; the recognised text is placed in the
 message box for review and is never sent automatically. The voice module is
-`assets/js/voice-input.js?v=1`, loaded only when the mic is first used. It uses
+`assets/js/voice-input.js?v=2`, loaded only when the mic is first used. It uses
 `getUserMedia`, an `AnalyserNode` and the browser's own `SpeechRecognition`
 service. No audio is uploaded to GAHONSH and no speech API key is stored.
 
@@ -2253,7 +2253,7 @@ URLs and email addresses remain below it.
 
 ### Regression guards
 
-- `npm run test:voice` loads the real detector and runs **189 cases**:
+- `npm run test:voice` loads the real detector and runs **190 cases**:
   - 20 good English/Hindi/Hinglish recordings;
   - quiet, clipped and choppy recordings with expected reason codes;
   - empty, one-frame, short, silent and low-confidence recordings;
@@ -2278,3 +2278,71 @@ URLs and email addresses remain below it.
 The detector judges recording quality and transcript confidence, not whether
 the sentence is factually right. A clear but wrong budget is still possible;
 the text stays editable, and the normal job review/Confirm gate is unchanged.
+
+## Find Work feed — 2026-12-06
+
+A client posted a real project (`Professional Website Development for GAHANS
+COACHING CENTER…`, created `2026-12-06T06:53:00Z`) and the freelancer feed
+showed **Open Projects (0)**. The row was in the database; the read path threw
+it away.
+
+### The feed query embedded a table the visitor could not read
+
+`GET /rest/v1/jobs?select=*&status=eq.open` returned the four open projects
+with HTTP 200. The client's actual query added
+`client:profiles!jobs_client_id_fkey(...)`. The live project has the
+`public_profiles` view, but its `profiles` column grants stopped at the
+pre-business-profile set: selecting `company_*`/`availability` returned
+`42501 permission denied for table profiles`. PostgREST rejects the whole
+embedded query, not only the missing columns, so `getOpenJobs()` threw and
+`jobs.html` caught the error and rendered its empty state. The same failure
+hit `getJobById()` and `SavedJobs.list()`.
+
+### The fix
+
+- Public job reads no longer embed `profiles` or `public_profiles`. They read
+  the `jobs` row, then `attachClientProfiles()` resolves the display fields.
+- The helper first tries `public_profiles`; on `42501` it falls back to the
+  existing `get_client_record()` RPC, which is granted to `anon` and returns
+  only safe fields. A job still renders with a neutral "Client" label
+  if the profile is unavailable, so one profile cannot empty the feed.
+- `scripts/check-schema.mjs` now fails if a public job read embeds `profiles`
+  again.
+- `npm run test:jobs` drives the real `getOpenJobs()` / `getJobById()` with a
+  fake SDK that returns `42501` for `public_profiles`, and asserts the job and
+  the client name still arrive through `get_client_record()`.
+- `supabase/migrations/20261219000000_repair_public_directory_grants.sql`
+  re-grants the safe directory columns for projects that missed
+  `20261216000000_add_portfolio_and_client_business_profile.sql`. It also
+  repairs `public_profiles` for the talent directory, which had the same
+  `42501` symptom.
+
+### Live evidence
+
+```
+GET /rest/v1/jobs?select=*&status=eq.open                 200, 4 rows
+GET /rest/v1/jobs?select=*,client:profiles!...            401, 42501
+GET /rest/v1/public_profiles?select=id,full_name           401, 42501
+POST /rest/v1/rpc/get_client_record                        200, profile
+```
+
+The migration is the complete repair; the client fallback keeps Find Work and
+job details usable before the owner applies it. `npm run check:live` still
+reports the live project's missing `media_library` object until the pending
+migrations are applied.
+
+### File-transfer verdict hardening
+
+The same review found a gap in the server-scan path: `authenticated` kept the
+default `UPDATE` grant on `file_transfers`, and the insert policy did not bind
+`storage_path` to `job_id`. An uploader could therefore insert a row already
+marked `clean`, or point a clean row at another project's object. The fix
+revokes `UPDATE`, forces every new row to `pending` with empty verdict fields,
+requires the path to start with its own `job_id`, and adds the same folder check
+to the Storage SELECT policy. `npm run check:sql` now proves a member cannot
+insert a clean row, rewrite a verdict, or read another project's clean object.
+
+The earlier service-role cleanup helper was removed before merge: a test
+account can share a contract or job with a real member, and cascading deletes
+would remove that member's record. `docs/SETUP.md` now says to remove e2e
+accounts by hand after checking for shared records.

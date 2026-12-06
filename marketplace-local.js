@@ -640,7 +640,7 @@
     function clientSnippet(profile) {
         return {
             id: profile?.id || null,
-            full_name: profile?.full_name || 'Verified Client',
+            full_name: profile?.full_name || 'Client',
             avatar_url: profile?.avatar_url || null,
             location: profile?.location || 'Remote',
             is_verified: profile?.is_verified !== false,

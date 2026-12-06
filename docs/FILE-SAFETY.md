@@ -26,11 +26,12 @@ The browser checks file signatures, EICAR test signature, common executable sign
 After a file is uploaded to the private `job-attachments` bucket and its `file_transfers` row is created with `scan_status = pending`, the client invokes the authenticated `scan-file-transfer` Edge Function. The function:
 
 1. verifies the caller's JWT and confirms the caller uploaded the referenced file;
-2. downloads the object using the server-only Supabase service key;
-3. repeats file-size and ZIP central-directory checks on the stored bytes;
-4. writes `clean` or `suspicious`, engine name, detail and timestamp to the metadata row.
+2. rejects a metadata row whose `storage_path` is outside its own `job_id` folder;
+3. downloads the object using the server-only Supabase service key;
+4. repeats file-size and ZIP central-directory checks on the stored bytes;
+5. writes `clean` or `suspicious`, engine name, detail and timestamp to the metadata row.
 
-The Storage SELECT policy permits download only when a matching `file_transfers.scan_status = 'clean'` row exists and the requester is an authorized project participant/uploader/admin. A missing scanner response or a suspicious result leaves the object quarantined; the client removes failed uploads on a normal upload flow.
+Only the service-role scanner may write those verdict columns; `authenticated` has no `UPDATE` on `file_transfers`, and a new row must be `pending` with a path inside its own project folder. The Storage SELECT policy permits download only when a matching `file_transfers.scan_status = 'clean'` row exists, the path's first segment equals its `job_id`, and the requester is an authorized project participant/uploader/admin. A missing scanner response or a suspicious result leaves the object quarantined; the client removes failed uploads on a normal upload flow.
 
 ## Security boundary — important
 
