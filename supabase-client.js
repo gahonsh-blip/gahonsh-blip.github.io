@@ -2528,7 +2528,22 @@
                 try { await client.storage.from(Files.bucket()).remove([path]); } catch (e) { /* best effort */ }
                 throw error;
             }
-            return data;
+
+            // The server-side scanner owns the final verdict. Storage read
+            // policies keep this object quarantined until the function marks it clean.
+            const { data: verdict, error: scanError } = await client.functions.invoke(
+                'scan-file-transfer',
+                { body: { fileTransferId: data.id } }
+            );
+            if (scanError || !verdict || verdict.status !== 'clean') {
+                // Remove the metadata and object if scanning cannot complete or
+                // the archive is unsafe; never leave an unscanned file exposed.
+                try { await client.from('file_transfers').delete().eq('id', data.id); } catch (e) { /* best effort */ }
+                try { await client.storage.from(Files.bucket()).remove([path]); } catch (e) { /* best effort */ }
+                throw new Error((verdict && verdict.detail) || (scanError && scanError.message) ||
+                    'The server safety scan could not verify this file. Please try again.');
+            }
+            return { ...data, scan_status: verdict.status, scan_engine: verdict.engine, scan_detail: verdict.detail || null };
         },
 
         async listForJob(jobId) {
@@ -2598,6 +2613,9 @@
                 .eq('id', id)
                 .single();
             if (error) throw error;
+            if (record.scan_status !== 'clean') {
+                throw new Error('This file is quarantined until the server safety scan passes.');
+            }
 
             const { data: blob, error: dlError } = await client.storage
                 .from(Files.bucket())

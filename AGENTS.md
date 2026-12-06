@@ -270,12 +270,16 @@ must be kept in sync manually. The shared behaviour lives in `theme.css`
   exits non-zero when one is missing. A table can answer `200` while a column is
   gone, so a table-only probe is not enough. Run it after any schema change and
   before blaming the frontend for an empty card.
-- **Automated checks:** `npm test` runs all twelve suites.
+- **Automated checks:** `npm test` runs all thirteen suites.
   - `npm run test:a11y` — static accessibility contract across all pages,
     including light-mode overrides for the accent palette.
   - `npm run test:security` — flags inline-handler interpolation, unescaped
     `innerHTML` sinks, and hardcoded studio passcodes. Run it after touching any
     rendering code.
+  - `npm run test:file-safety` — loads the real `file-transfer.js` scanner and
+    checks a website ZIP is accepted while an executable, path traversal,
+    encrypted archive, zip bomb and malformed archive are blocked. Run it after
+    touching the shared scanner.
   - `npm run test:schema` — verifies every table/view/function the client
     reaches through PostgREST exists in `docs/marketplace-schema.sql`. Run it
     after adding a `.from(...)`, `.rpc(...)` or `/rest/v1/...` call, or after
