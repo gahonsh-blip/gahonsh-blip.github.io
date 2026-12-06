@@ -64,7 +64,7 @@ The code fix is on an audit branch and must pass CI before merge. No claim is ma
 ### Additional live Supabase finding — excessive table grants
 The live ACL inspection found that `anon` had broad table privileges (including DELETE/INSERT/UPDATE/TRUNCATE/REFERENCES/TRIGGER) on private marketplace tables, and `authenticated` had TRUNCATE/REFERENCES/TRIGGER on multiple application tables. RLS does not protect TRUNCATE, so this was a high-severity privilege issue.
 
-Remediation migration: `20261220000000_least_privilege_table_grants`.
+Remediation migration: `20261206080613_least_privilege_table_grants`.
 - Applied successfully to live project `evdpmombgymthzqegqwr`.
 - Anonymous table privileges are now limited to SELECT on `jobs`, `public_profiles`, `portfolio_items`, `service_packages`, `reviews`, `worker_ratings`, plus INSERT on `contact_messages` and `job_reports`.
 - All anonymous table privileges on other public-schema tables were revoked.
