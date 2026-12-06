@@ -83,4 +83,12 @@ assert.equal(bomb.status, "suspicious", "excessive compression ratio should be b
 const malformed = await scan("bad.zip", Buffer.from("PK\\x03\\x04not-a-zip"));
 assert.equal(malformed.status, "suspicious", "malformed ZIP should be blocked");
 
-console.log("file safety tests passed: 6/6 (website ZIP accepted; executable, traversal, encryption, zip-bomb and malformed archive blocked)");
+const htmlFile = await scan("index.html", Buffer.from("<!doctype html><html><body>Project brief</body></html>"));
+assert.equal(htmlFile.status, "clean", "standalone HTML source should pass the content scanner");
+const cssFile = await scan("styles.css", Buffer.from("body { color: #123; }"));
+assert.equal(cssFile.status, "clean", "standalone CSS source should pass the content scanner");
+const jsFile = await scan("app.js", Buffer.from("console.log('project');"));
+assert.equal(jsFile.status, "clean", "standalone JavaScript source should pass the content scanner");
+const pythonFile = await scan("main.py", Buffer.from("print('project')"));
+assert.equal(pythonFile.status, "clean", "standalone Python source should pass the content scanner");
+console.log("file safety tests passed: 10/10 (website ZIP and standalone source accepted; executable, traversal, encryption, zip-bomb and malformed archive blocked)");
