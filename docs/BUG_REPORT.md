@@ -1947,3 +1947,59 @@ and it is `SECURITY DEFINER`, so nothing needed the grant.
 The first attempt inserted on a contract that already had an open case, so the
 `disputes_one_open_idx` unique index refused it — a pass for the wrong reason.
 The committed test now builds its own contract.
+
+---
+
+## Cycle 8 (2026-12-05) — the live profile editor could not read or save
+
+### A missing column grant looked like a missing table
+
+The deployed project had the portfolio migration and the client business
+columns, but it had never run the email-outbox grant from the schema:
+
+```sql
+GRANT SELECT (email_notifications) ON public.profiles TO authenticated;
+```
+
+`getMyProfile()` and `updateMyProfile()` start with the richest select, which
+includes `email_notifications`. PostgREST answered `42501` with the generic
+message **permission denied for table profiles**, not `42703` and not a
+column-specific message. `isResumeSchemaGap()` only recognised the resume
+wording, so neither method retried.
+
+The visible result on the deployed site:
+
+- the profile editor opened with blank company fields, because the read fell
+  back nowhere and the page used the auth metadata instead;
+- **Save Profile Changes** answered `Error: permission denied for table
+  profiles` for a client, and would have done the same for a freelancer.
+
+The portfolio table itself was fine. A work sample added through the deployed
+editor was written (`201`) and appeared on the public Work Passport.
+
+### The fix
+
+`supabase-client.js` now has a **company-without-email** tier between the full
+select and the resume select. It keeps the business profile readable when the
+company columns exist but the outbox grant does not, and the 42501 table-level
+wording is treated as a schema gap so the retry actually runs.
+
+`supabase/migrations/20261206010000_grant_profile_email_preference.sql`
+re-applies the two idempotent grants. It does not widen access to email or
+phone. The code fallback is still needed: a project can be half-migrated, and a
+profile save must not depend on the owner running one more grant first.
+
+`npm run test:security` now fails if the 42501 table-level wording or either
+company-without-email tier disappears.
+
+### Live evidence
+
+- `python3 scripts/e2e-marketplace.py` — **9 / 9**, real client, real worker,
+  real file, 22 bytes downloaded byte-for-byte.
+- Deployed client and worker sign-in, portfolio sample added through the real
+  editor, Work Passport showed two named samples.
+- Matching: `find-talent.html?job=<id>` put the matching worker first with
+  **Good match · 60 / 100**, "3 of 3 required skills", "Available now".
+- Before the grant is applied, the local build (patched client) opened the same
+  live profile with company fields populated and saved it successfully through
+  the company-without-email fallback.

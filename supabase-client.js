@@ -260,7 +260,7 @@
         const code = String(err.code || '');
         const message = String(err.message || err);
         if (code === '42703' || code === 'PGRST204') return true;
-        if (code === '42501' && /resume|permission denied for column/i.test(message)) return true;
+        if (code === '42501' && /resume|permission denied for column|permission denied for table profiles/i.test(message)) return true;
         return /column .*resume.* does not exist|could not find the .*resume.* column|permission denied for column resume/i.test(message);
     }
 
@@ -428,12 +428,16 @@
             const user = (await client.auth.getUser())?.data?.user;
             if (!user) return null;
 
-            // Four tiers, richest first. A project that has not run the email
+            // Five tiers, richest first. A project that has not run the email
             // or portfolio migration still reads its profile, minus that column.
             const baseSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, created_at, updated_at';
             const portfolioSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, portfolio_url, created_at, updated_at';
             const resumeSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, portfolio_url, created_at, updated_at';
             const companySelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, portfolio_url, email_notifications, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
+            // A project can have the company columns without the email-outbox
+            // grant. Keep the business profile readable in that state instead
+            // of falling all the way back to the column list without company.
+            const companyNoFlagSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, portfolio_url, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
 
             let { data, error } = await client
                 .from('profiles')
@@ -441,7 +445,7 @@
                 .eq('id', user.id)
                 .single();
 
-            for (const select of [resumeSelect, portfolioSelect, baseSelect]) {
+            for (const select of [companyNoFlagSelect, resumeSelect, portfolioSelect, baseSelect]) {
                 if (!error || !isResumeSchemaGap(error)) break;
                 ({ data, error } = await client
                     .from('profiles')
@@ -466,6 +470,7 @@
             }
 
             const fullSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, portfolio_url, email_notifications, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
+            const companyNoFlagSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, portfolio_url, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
             const resumeSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, portfolio_url, created_at, updated_at';
             const portfolioSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, portfolio_url, created_at, updated_at';
             const baseSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, created_at, updated_at';
@@ -489,8 +494,9 @@
                 .single();
 
             for (const [payload, select] of [
-                [withoutFlag, resumeSelect],
-                [withoutCompany, portfolioSelect],
+                [withoutFlag, companyNoFlagSelect],
+                [withoutCompany, resumeSelect],
+                [withoutFlagAndPortfolio, portfolioSelect],
                 [withoutFlagAndPortfolio, baseSelect]
             ]) {
                 if (!error || !isResumeSchemaGap(error)) break;

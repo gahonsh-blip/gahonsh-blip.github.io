@@ -143,6 +143,21 @@ for (const file of ['supabase-client.js', 'marketplace-local.js']) {
     }
 }
 
+// PostgREST reports a missing column grant as 42501 "permission denied for
+// table profiles", not 42703. Without that fallback a project that never ran
+// the email-outbox grant loses the whole profile editor. The company tier must
+// also survive when company columns exist but the email flag is not granted.
+const clientSource = readFileSync(join(root, 'supabase-client.js'), 'utf8');
+if (!/permission denied for table profiles/i.test(clientSource)) {
+    fail('supabase-client.js', 'profile fallback does not recognise the 42501 table-level wording');
+}
+if (!/for \(const select of \[companyNoFlagSelect, resumeSelect, portfolioSelect, baseSelect\]\)/.test(clientSource)) {
+    fail('supabase-client.js', 'getMyProfile has no company-without-email fallback tier');
+}
+if (!/\[withoutFlag, companyNoFlagSelect\]/.test(clientSource)) {
+    fail('supabase-client.js', 'updateMyProfile has no company-without-email fallback tier');
+}
+
 // The Supabase project URL and publishable key live in supabase-config.js
 // only. A second copy drifts — chat-widget.js shipped a stale key that the
 // project answered with 401, so lead capture failed silently.

@@ -823,6 +823,13 @@ pg_cron (1 min) -> supabase/functions/send-email -> Resend -> sent
 - **Setup is documented, not assumed.** `docs/SETUP.md` "Step 4" lists the
   deploy, the secrets and the Vault entries. Without them rows stay `queued`
   and nothing pretends to have been sent.
+- **A half-migrated project loses the whole profile editor.** If the company
+  columns exist but `GRANT SELECT (email_notifications)` does not, PostgREST
+  answers `42501 permission denied for table profiles`, not `42703`, and the
+  generic wording used to bypass the fallback. `getMyProfile()` and
+  `updateMyProfile()` keep a company-without-email tier, and
+  `isResumeSchemaGap()` recognises that wording. Do not remove either; a
+  profile save must work before the owner applies the grant migration.
 
 ## Lead Files (`docs/leads/`)
 
