@@ -1075,6 +1075,7 @@
             if (savedCount) savedCount.innerText = savedIds.length;
 
             let talentList = [];
+            let directoryError = null;
             if (window.isMarketplaceReady()) {
                 try {
                     talentList = await window.GahonshDB.Profiles.getPublicFreelancers({
@@ -1084,6 +1085,7 @@
                         verifiedOnly
                     });
                 } catch (e) {
+                    directoryError = e;
                     console.warn(e);
                 }
             }
@@ -1128,6 +1130,26 @@
             }
 
             if (!talentList || talentList.length === 0) {
+                // A failed read is not an empty bench: saying "our bench is
+                // opening up" here told every visitor there was no talent when
+                // the directory query had actually been refused.
+                if (directoryError) {
+                    grid.innerHTML = `
+                    <div style="grid-column:1/-1; padding:44px 24px; text-align:center; background:rgba(255,255,255,0.02); border:1px dashed var(--border-color); border-radius:16px;">
+                        <i class="fa-solid fa-triangle-exclamation" style="font-size:2rem; color:var(--accent-cyan); margin-bottom:14px;"></i>
+                        <h2 style="margin-bottom:8px; font-size:1.15rem;">The talent directory could not be loaded</h2>
+                        <p style="color:var(--text-slate); font-size:0.92rem; max-width:560px; margin:0 auto 18px;">
+                            This is a connection or setup problem, not an empty directory. Try again in a moment.
+                            If it keeps happening, the site owner can check <code>docs/SETUP.md</code> and the directory grant migration.
+                        </p>
+                        <button type="button" id="talentRetry" class="btn-hire-talent" style="display:inline-flex; padding:11px 22px;">
+                            <i class="fa-solid fa-rotate-right"></i> Try again
+                        </button>
+                    </div>`;
+                    const retry = document.getElementById('talentRetry');
+                    if (retry) retry.addEventListener('click', () => { loadTalent(); });
+                    return;
+                }
                 grid.innerHTML = `
                     <div style="grid-column:1/-1; padding:44px 24px; text-align:center; background:rgba(255,255,255,0.02); border:1px dashed var(--border-color); border-radius:16px;">
                         <i class="fa-solid fa-user-group" style="font-size:2rem; color:var(--accent-cyan); margin-bottom:14px;"></i>
