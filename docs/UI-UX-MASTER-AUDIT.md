@@ -156,3 +156,45 @@ PR #83 remains open and mergeable. GitHub Actions Marketplace CI for head commit
 ### Next action
 
 Get a genuinely free browser-capable route to inspect production at 360/768/1024/1440px, then verify `jobs.html` first and capture screenshots plus keyboard/interaction evidence. Only then select a shared UI implementation task. Authenticated client/freelancer/admin routes remain blocked until isolated test sessions are available.
+
+
+## Run 3 update — 6 December 2026, 19:56 IST
+
+### Phase 1 — research and audit
+
+- Re-read the 82-file inventory and the complete prior audit tracker on the documentation branch.
+- Re-fetched `jobs.html` from `main` and inspected its navigation CSS and markup. The Services submenu had a hover-only visibility rule (`.dropdown:hover .dropdown-content`); the parent and submenu links are native anchors, but keyboard focus had no equivalent visibility rule. This is a source-confirmed accessibility defect, not a production visual observation.
+- Re-attempted the production root and `/jobs.html`; the public inspection client again reported both inaccessible. No production outage is inferred.
+- Refreshed public competitor evidence: Upwork documents keyword search, filters and saved searches; its client dashboard groups jobs/contracts and action-needed states; Freelancer documents search tabs, filter rail, sorting and saved searches. Public references: https://support.upwork.com/hc/en-us/articles/211063078-How-to-search-for-jobs-on-Upwork ; https://support.upwork.com/hc/en-us/articles/360010153833-What-is-my-jobs-dashboard-on-Upwork ; https://support.upwork.com/hc/en-us/articles/18010402882195--Review-job-proposals ; https://www.freelancer.com/support/freelancer/general/browse-freelancers-projects-and-contests-pages ; https://www.freelancer.com/support/project/how-to-bid-1633 . Accessed 6 December 2026.
+
+### Phase 2 — scoped development
+
+- Created feature branch `fix/jobs-nav-keyboard-access-2026-12-06` from `main`.
+- Changed only `jobs.html`: Services dropdown is now revealed on both pointer hover and keyboard `:focus-within`. Existing links and all marketplace logic are unchanged.
+- Commit: `ecd8acec65177083ae121a00e713b18f171a179b`.
+- Opened [PR #86](https://github.com/gahonsh-blip/gahonsh-blip.github.io/pull/86). PR is open; mergeability currently reports false and required CI has not been confirmed. Do not merge until GitHub reports mergeable and required checks pass.
+- No browser/keyboard interaction test, screenshot, or production verification was available. No lint/build/test result is claimed for this new code commit.
+
+### Updated tracker
+
+| Metric | Value |
+|---|---:|
+| Discovered HTML files | 82 |
+| Source paths inventoried | 82 |
+| Production pages visually audited this run | 0 |
+| Pages changed in code this run | 1 (Find Work source only; production not verified) |
+| Visually audited / production verified | 0 / 0 |
+| Visual pages pending / blocked | 82 / 82 |
+| Open high / medium / low findings | 1 / 3 / 1 (site-wide tracker; one scoped source defect now has a PR) |
+| Documentation PR | [#83](https://github.com/gahonsh-blip/gahonsh-blip.github.io/pull/83), open |
+| Code PR | [#86](https://github.com/gahonsh-blip/gahonsh-blip.github.io/pull/86), open; checks/mergeability pending |
+| Production verification | Not completed |
+
+### Next priority
+
+1. Check PR #86 CI and mergeability; keep it unmerged until required checks pass and review is safe.
+2. Obtain a genuinely free browser path to verify keyboard tab sequence, submenu visibility, Escape/blur behavior and 360/768/1024/1440px layouts.
+3. Continue source and route discovery beyond the 82 HTML paths, including SPA/hash/query states and link destinations; distinguish core marketplace from finance/school microsites.
+4. Audit job details, post-job, find-talent, client/freelancer dashboards and messaging in that order. Authenticated pages remain blocked without isolated test accounts.
+
+**Deadline assessment:** a complete, evidenced 82-page visual and authenticated audit by 7 December evening remains unlikely with production inspection and browser tooling blocked. No pages are marked visually audited or production-verified.
