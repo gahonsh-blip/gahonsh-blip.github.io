@@ -20,7 +20,7 @@
 |---|---:|
 | HTML files discovered | 82 |
 | Source paths inventoried | 82 |
-| Public pages content-fetched | 15 |
+| Public pages content-fetched | 16 |
 | Noindex contract pages fetched | 2 |
 | Marketplace dashboard public shell fetched | 1 |
 | Core marketplace files source-reviewed | 5 |
@@ -29,7 +29,7 @@
 | Source-fixed pages | 1 (jobs.html, PR #86) |
 | Visually pending pages | 82 |
 | Current confirmed route-blocked public pages | 0 |
-| Other HTML files not content-fetched | 64 |
+| Other HTML files not content-fetched | 57 |
 | Authenticated states pending | Dashboard, workspace, messages |
 | PR #83 | Merged |
 | PR #86 | Merged |
@@ -184,7 +184,7 @@ The following five core marketplace pages were source-inspected from `main` duri
 
 ## Run 9 live content audit — 7 December 2026, 05:02 IST
 
-A free public content-fetch route successfully retrieved 15 public pages and two noindex contract-context pages. This replaces earlier failed inspection-client attempts for the same URLs; those failures are not current production-blocked evidence. This is content/metadata/link inspection only, not visual or browser-interaction verification.
+A free public content-fetch route successfully retrieved 16 public pages and nine noindex/role-specific pages. This replaces earlier failed inspection-client attempts for the same URLs; those failures are not current production-blocked evidence. This is content/metadata/link inspection only, not visual or browser-interaction verification.
 
 ### Public pages fetched (15)
 `/`, `jobs.html`, `job-details.html`, `post-job.html`, `find-talent.html`, `about.html`, `services.html`, `portfolio.html`, `pricing.html`, `fees.html`, `contact.html`, `catalog.html`, `privacy-policy.html`, `terms.html`, `dispute-policy.html`.
@@ -226,3 +226,16 @@ Guessed standalone root routes `signin.html`, `signup.html`, and `reset-password
 | PR #89 | Open; documentation-only; CI required for latest commit |
 
 **Important:** the earlier five public URL inspection failures are superseded by the successful content fetches in this run. Do not continue to count those routes as currently blocked. Keep visual audit count at zero because content extraction is not a screenshot or rendered viewport review.
+
+
+### Additional Run 9 pages and aliases
+
+- `admin.html` — noindex owner dashboard; sign-in gate and owner-management navigation visible; no owner data accessed.
+- `dashboard.html` — noindex GAHONSH Studio visual editor; controls for choosing/uploading assets and editing pages; no write action taken.
+- `dasbord.html` — noindex redirect alias to `dashboard.html`, not a separate marketplace dashboard.
+- `super-agent.html` — noindex command console; read-only commands execute, destructive/write commands require typed confirmation; no command executed.
+- `thank-you.html` — noindex enquiry success/confirmation page.
+- `home.html` — noindex redirect alias to `index.html`.
+- `lead-automation/` — public adjacent lead-to-sales pipeline with Discover, Audit, Score and Draft stages; displayed sample state says `sent: false` and `requiresApproval: true`; not counted as a core marketplace workflow.
+
+Run 9 total content-fetch coverage: 16 public/indexable pages plus nine noindex/role/alias surfaces = 25 fetched URLs. The remaining 57 HTML files have not been content-fetched. No screenshot, viewport or interaction audit has been completed.
