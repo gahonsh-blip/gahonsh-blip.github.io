@@ -1,0 +1,130 @@
+# GAHONSH UI/UX Page & Route Inventory
+
+**Snapshot:** 6 December 2026  
+**Repository:** `gahonsh-blip/gahonsh-blip.github.io`  
+**Branch:** `docs/sitewide-uiux-audit-tracker-2026-12-06`  
+**Source:** recursive Git tree on `main` at `56f67c91e070802270d251f44d1143a00b023529`
+
+## Coverage rules
+
+- This is a **repository HTML-file inventory**, not a claim that every URL is a working public route. Query-string routes, redirects, SPA states and JavaScript-generated panels need runtime discovery.
+- `Source inventoried` means the file path was enumerated. `Visual audit pending` means no authenticated browser or viewport screenshot was available in this run.
+- Finance and school sub-sites are included because they are discoverable HTML pages in this repository; they are not assumed to be part of the core freelancing marketplace.
+- A page is not marked fixed merely because a shared style or related feature was changed.
+
+## Snapshot totals
+
+| Measure | Count |
+|---|---:|
+| HTML files discovered | 82 |
+| Source paths inventoried | 82 |
+| Public live pages visually audited in this run | 0 |
+| Authenticated/private routes visually audited in this run | 0 |
+| Pages with prior documented UI/UX work to re-check | 1 (Find Work) |
+| Pages visually fixed/verified in this run | 0 |
+| Visual audit pending or blocked | 82 |
+
+## Core marketplace and company pages
+
+| File / route | Main experience | Current audit status |
+|---|---|---|
+| `index.html` | Main landing / entry | Source inventoried; visual pending |
+| `home.html` | Home / marketing | Source inventoried; visual pending |
+| `about.html` | Company information | Source inventoried; visual pending |
+| `services.html` | Services discovery | Source inventoried; visual pending |
+| `catalog.html` | Service catalogue | Source inventoried; visual pending |
+| `pricing.html` | Pricing | Source inventoried; visual pending |
+| `fees.html` | Marketplace fee explanation | Source inventoried; visual pending |
+| `contact.html` | Contact form | Source inventoried; visual pending |
+| `privacy-policy.html` | Privacy policy | Source inventoried; visual pending |
+| `terms.html` | Terms | Source inventoried; visual pending |
+| `dispute-policy.html` | Dispute policy | Source inventoried; visual pending |
+| `thank-you.html` | Submission confirmation | Source inventoried; visual pending |
+| `googleb9deb43124fcee02.html` | Search verification endpoint | Technical endpoint; not a UX page |
+
+## Marketplace discovery, hiring and work flows
+
+| File / route | Main experience | Current audit status |
+|---|---|---|
+| `jobs.html` | Freelancer job feed, search and filters | Prior code/UI work documented; production visual re-check pending |
+| `job-details.html` | Job detail and proposal entry | Source inventoried; visual pending |
+| `post-job.html` | Client job-post form | Source inventoried; visual pending |
+| `find-talent.html` | Client talent search / matching | Source inventoried; visual pending |
+| `portfolio.html` | Freelancer portfolio | Source inventoried; visual pending |
+| `dashboard.html` | Role dashboard | Source inventoried; visual pending |
+| `marketplace-dashboard.html` | Marketplace dashboard | Source inventoried; visual pending |
+| `messages.html` | Messaging | Source inventoried; visual pending |
+| `workspace.html` | Contract / milestone workspace | Source inventoried; visual pending |
+| `admin.html` | Marketplace administration | Source inventoried; authenticated visual pending |
+| `dasbord.html` | Legacy/misspelled dashboard path | Source inventoried; route purpose/redirect status pending |
+| `super-agent.html` | Super-agent surface | Source inventoried; access and visual status pending |
+| `lead-automation/index.html` | Lead automation app | Source inventoried; access and visual status pending |
+
+## Finance sub-site — public information pages
+
+All are inventoried from the repository; production accessibility and visual rendering were not verified in this run.
+
+- `finance/site/index.html`
+- `finance/site/404.html`
+- `finance/site/about.html`
+- `finance/site/accessibility.html`
+- `finance/site/aml-policy.html`
+- `finance/site/careers.html`
+- `finance/site/client.html`
+- `finance/site/contact.html`
+- `finance/site/cookie-policy.html`
+- `finance/site/eligibility-documents.html`
+- `finance/site/emi-calculator.html`
+- `finance/site/fair-practices.html`
+- `finance/site/faq.html`
+- `finance/site/glossary.html`
+- `finance/site/grievance.html`
+- `finance/site/how-it-works.html`
+- `finance/site/insights.html`
+- `finance/site/international-borrowers.html`
+- `finance/site/loan-products.html`
+- `finance/site/locations.html`
+- `finance/site/partners.html`
+- `finance/site/press.html`
+- `finance/site/privacy.html`
+- `finance/site/rates-fees.html`
+- `finance/site/recovery.html`
+- `finance/site/reset-password.html`
+- `finance/site/responsible-lending.html`
+- `finance/site/security.html`
+- `finance/site/signin.html`
+- `finance/site/signup.html`
+- `finance/site/sitemap.html`
+- `finance/site/terms.html`
+- `finance/site/ways-to-repay.html`
+
+## Finance sub-site — authenticated / operational pages
+
+- Admin: `finance/admin/index.html`, `applications.html`, `audit.html`, `client-completion.html`, `customers.html`, `documents.html`, `imports.html`, `loan-products.html`, `loans.html`, `messaging.html`, `reports.html`, `reset-password.html`, `rules.html`, `settings.html` (14 files; admin subpaths are under `finance/admin/`).
+- Agent: `finance/agent/index.html`.
+- Customer: `finance/customer/index.html`.
+- Mobile: `finance/mobile/applications.html`, `finance/mobile/loans.html`.
+- Finance root: `finance/index.html`.
+
+## Upper Wala Alam Play School sub-site
+
+- `upper-wala-alam-play-school/index.html`
+- `upper-wala-alam-play-school/admission-form.html`
+- `upper-wala-alam-play-school/programme.html`
+- `upper-wala-alam-play-school/rules.html`
+
+## Shared layouts and runtime surfaces to map in the next browser pass
+
+- Shared header, primary navigation, footer and mobile navigation.
+- Authentication modal/page, sign-up, sign-in, password reset and role selection.
+- Client dashboard tabs, received proposals, job management, talent shortlist and contract actions.
+- Freelancer dashboard tabs, profile completion, saved jobs, submitted proposals and job feed.
+- Job-card, job-detail, proposal, portfolio and public-profile overlays.
+- Messaging conversation list, thread, attachments and empty/loading/error states.
+- Workspace contract, milestones, time entries, delivery and file-transfer states.
+- Admin moderation and user-management screens.
+- Query-string routes and hash routes discovered from internal links and scripts.
+
+## Next inventory update
+
+For each path, record the exact live URL, HTTP result, page title, role/access requirement, sections, key interactions, tested viewport widths, keyboard/screen-reader notes, screenshot/evidence link, and issue IDs. Keep inaccessible/authenticated pages marked **blocked**, not audited.
