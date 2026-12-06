@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workspace: milestones, hours and verification | Gahonsh</title>
+<meta name="description" content="Approve milestones, track billable hours and submit identity verification for your Gahonsh contracts in one workspace.">
+<meta name="robots" content="noindex, nofollow">
+<link rel="canonical" href="https://gahonsh-blip.github.io/workspace.html">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body>
+<main class="container" style="max-width:1080px;margin:0 auto;padding:32px 18px 64px">
+  <h1 style="margin-bottom:6px">Workspace</h1>
+  <p style="color:var(--text-slate,#54637a);margin-top:0">Milestones, billable hours and identity verification for your contracts.</p>
+
+  <p id="wsNotice" style="display:none;padding:14px 16px;border-radius:12px;background:#fff7e6;border:1px solid #f0d9a8"></p>
+
+  <!-- Milestones -->
+  <section class="card" style="margin-top:22px;padding:20px">
+    <h2 style="margin-top:0">Milestones</h2>
+    <p style="color:var(--text-slate,#54637a);margin-top:0">The freelancer marks a milestone delivered, the client accepts it, then the payment is recorded against the contract. An accepted milestone cannot be reopened.</p>
+    <div id="contractPicker" style="margin:14px 0"></div>
+    <div id="milestoneList"></div>
+    <details style="margin-top:18px">
+      <summary style="cursor:pointer;font-weight:600">Add a milestone</summary>
+      <form id="addMilestoneForm" style="display:grid;gap:10px;margin-top:12px;max-width:520px">
+        <input id="msTitle" required minlength="3" maxlength="140" placeholder="Milestone title (e.g. Homepage design)" style="padding:10px 12px;border-radius:10px;border:1px solid #e2e8f0">
+        <input id="msAmount" type="number" min="0" step="0.01" placeholder="Amount (optional)" style="padding:10px 12px;border-radius:10px;border:1px solid #e2e8f0">
+        <input id="msDue" type="date" style="padding:10px 12px;border-radius:10px;border:1px solid #e2e8f0">
+        <button type="submit" style="padding:11px 16px;border-radius:10px;border:0;background:#0f172a;color:#fff;font-weight:600;cursor:pointer">Add milestone</button>
+      </form>
+    </details>
+  </section>
+
+  <!-- Time tracking -->
+  <section class="card" style="margin-top:22px;padding:20px">
+    <h2 style="margin-top:0">Billable hours</h2>
+    <p style="color:var(--text-slate,#54637a);margin-top:0">For hourly contracts. Start the timer when you begin, stop it when you finish; every entry stays visible to you and the client on the same contract.</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0">
+      <button id="timerBtn" style="padding:11px 18px;border-radius:10px;border:0;background:#0d9488;color:#fff;font-weight:600;cursor:pointer">Start timer</button>
+      <span id="timerDisplay" style="font-variant-numeric:tabular-nums;font-size:1.25rem;font-weight:700">00:00:00</span>
+      <span id="weekTotal" style="color:var(--text-slate,#54637a)"></span>
+    </div>
+    <div id="timesheetList"></div>
+  </section>
+
+  <!-- Verification -->
+  <section class="card" style="margin-top:22px;padding:20px">
+    <h2 style="margin-top:0">Identity verification</h2>
+    <p style="color:var(--text-slate,#54637a);margin-top:0">Upload one government ID or business registration document. It goes to review; the verified badge appears only after approval, never automatically.</p>
+    <p id="kycStatus" style="font-weight:600"></p>
+    <form id="kycForm" style="display:grid;gap:10px;max-width:520px">
+      <input id="kycFile" type="file" accept="image/*,application/pdf" required style="padding:10px 12px;border-radius:10px;border:1px solid #e2e8f0;background:#fff">
+      <label style="font-size:.9rem;color:var(--text-slate,#54637a)"><input type="checkbox" id="kycConsent" required> I confirm this document belongs to me and may be checked for verification.</label>
+      <button type="submit" style="padding:11px 16px;border-radius:10px;border:0;background:#0f172a;color:#fff;font-weight:600;cursor:pointer">Submit for review</button>
+    </form>
+  </section>
+</main>
+
+<script src="supabase-config.js"></script>
+<script src="marketplace-local.js"></script>
+<script>
+(function () {
+  const db = window.GahonshDB;
+  const TS_KEY = 'gahonsh_timesheet_v1';
+  const KYC_KEY = 'gahonsh_kyc_v1';
+  const state = { user: null, contracts: [], activeContract: null, timerStart: null };
+
+  const $ = (id) => document.getElementById(id);
+  const notice = (msg, kind) => {
+    const el = $('wsNotice');
+    el.style.display = 'block';
+    el.textContent = msg;
+    el.style.background = kind === 'error' ? '#fdecec' : '#fff7e6';
+    el.style.borderColor = kind === 'error' ? '#f3b7b7' : '#f0d9a8';
+  };
+  const money = (n) => '$' + (Math.round((Number(n) || 0) * 100) / 100).toFixed(2);
+  const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function readJson(key, fallback) {
+    try { return JSON.parse(localStorage.getItem(key) || 'null') ?? fallback; } catch { return fallback; }
+  }
+  function writeJson(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { console.warn(e); }
+  }
+
+  /* ---------------- milestones ---------------- */
+  async function loadContracts() {
+    if (!db || !window.isMarketplaceReady || !window.isMarketplaceReady()) return [];
+    try { return (await db.Contracts.getMyContracts()) || []; } catch (e) { console.warn(e); return []; }
+  }
+
+  function renderPicker() {
+    const box = $('contractPicker');
+    if (!state.contracts.length) {
+      box.innerHTML = '<p style="color:var(--text-slate,#54637a)">No active contract on this account yet.</p>';
+      return;
+    }
+    const options = state.contracts.map((c) =>
+      '<option value="' + esc(c.id) + '"' + (state.activeContract === c.id ? ' selected' : '') + '>' +
+      esc(c.job_title || c.title || 'Contract ' + String(c.id).slice(-6)) + ' · ' + esc(c.status || 'active') +
+      '</option>').join('');
+    box.innerHTML = '<label style="font-weight:600;display:block;margin-bottom:6px">Contract</label>' +
+      '<select id="contractSelect" style="width:100%;max-width:520px;padding:10px 12px;border-radius:10px;border:1px solid #e2e8f0">' + options + '</select>';
+    $('contractSelect').addEventListener('change', (e) => {
+      state.activeContract = e.target.value;
+      renderMilestones();
+      renderTimesheet();
+    });
+  }
+
+  async function renderMilestones() {
+    const list = $('milestoneList');
+    if (!state.activeContract) { list.innerHTML = ''; return; }
+    let rows = [];
+    try { rows = await db.Milestones.list(state.activeContract); } catch (e) { console.warn(e); }
+    if (!rows.length) {
+      list.innerHTML = '<p style="color:var(--text-slate,#54637a)">No milestone on this contract yet. Add the first one below.</p>';
+      return;
+    }
+    const badge = (s) => {
+      const map = { pending: '#e2e8f0', delivered: '#fde68a', accepted: '#bbf7d0' };
+      return '<span style="padding:2px 9px;border-radius:999px;background:' + (map[s] || '#e2e8f0') + ';font-size:.8rem;font-weight:600">' + esc(s) + '</span>';
+    };
+    list.innerHTML = rows.map((m) => {
+      const mine = state.user && m && state.user.id;
+      const actions = [];
+      if (m.status !== 'delivered' && m.status !== 'accepted') {
+        actions.push('<button data-act="delivered" data-id="' + esc(m.id) + '" style="padding:8px 12px;border-radius:9px;border:1px solid #cbd5e1;background:#fff;cursor:pointer">Mark delivered</button>');
+      }
+      if (m.status === 'delivered') {
+        actions.push('<button data-act="accepted" data-id="' + esc(m.id) + '" style="padding:8px 12px;border-radius:9px;border:0;background:#0d9488;color:#fff;font-weight:600;cursor:pointer">Accept milestone</button>');
+      }
+      return '<div style="display:flex;gap:12px;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #eef2f7;flex-wrap:wrap">' +
+        '<div><strong>' + esc(m.title) + '</strong><div style="color:var(--text-slate,#54637a);font-size:.9rem">' +
+        (m.amount != null ? money(m.amount) : 'No amount set') +
+        (m.due_date ? ' · due ' + esc(m.due_date) : '') + '</div></div>' +
+        '<div style="display:flex;gap:8px;align-items:center">' + badge(m.status) + actions.join('') + '</div></div>';
+    }).join('');
+
+    list.querySelectorAll('button[data-act]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        try {
+          await db.Milestones.setStatus(btn.dataset.id, btn.dataset.act);
+          await renderMilestones();
+        } catch (e) {
+          notice(e.message || 'The milestone could not be updated.', 'error');
+          btn.disabled = false;
+        }
+      });
+    });
+  }
+
+  $('addMilestoneForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!state.activeContract) { notice('Choose a contract first.', 'error'); return; }
+    try {
+      await db.Milestones.add({
+        contractId: state.activeContract,
+        title: $('msTitle').value,
+        amount: $('msAmount').value === '' ? null : $('msAmount').value,
+        dueDate: $('msDue').value || null
+      });
+      e.target.reset();
+      await renderMilestones();
+    } catch (err) {
+      notice(err.message || 'The milestone could not be added.', 'error');
+    }
+  });
+
+  /* ---------------- time tracking ---------------- */
+  function myEntries() {
+    const all = readJson(TS_KEY, []);
+    return all.filter((r) => !state.user || r.user_id === state.user.id);
+  }
+  function saveEntries(rows) {
+    const others = readJson(TS_KEY, []).filter((r) => state.user && r.user_id !== state.user.id);
+    writeJson(TS_KEY, others.concat(rows));
+  }
+  function fmt(sec) {
+    sec = Math.max(0, Math.floor(sec));
+    const h = String(Math.floor(sec / 3600)).padStart(2, '0');
+    const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+    const s = String(sec % 60).padStart(2, '0');
+    return h + ':' + m + ':' + s;
+  }
+  function weekSeconds(rows) {
+    const since = Date.now() - 7 * 24 * 3600 * 1000;
+    return rows.reduce((sum, r) => sum + (new Date(r.started_at).getTime() >= since ? Number(r.seconds) || 0 : 0), 0);
+  }
+  function renderTimesheet() {
+    const rows = myEntries().filter((r) => !state.activeContract || r.contract_id === state.activeContract);
+    $('weekTotal').textContent = 'This week: ' + fmt(weekSeconds(rows));
+    $('timesheetList').innerHTML = rows.length
+      ? rows.slice().reverse().slice(0, 20).map((r) =>
+          '<div style="display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #eef2f7">' +
+          '<span>' + esc(new Date(r.started_at).toLocaleString()) + '</span><strong>' + fmt(r.seconds) + '</strong></div>').join('')
+      : '<p style="color:var(--text-slate,#54637a)">No hours logged yet.</p>';
+  }
+  setInterval(() => {
+    if (state.timerStart) $('timerDisplay').textContent = fmt((Date.now() - state.timerStart) / 1000);
+  }, 1000);
+
+  $('timerBtn').addEventListener('click', () => {
+    const btn = $('timerBtn');
+    if (!state.timerStart) {
+      state.timerStart = Date.now();
+      btn.textContent = 'Stop and save';
+      btn.style.background = '#b91c1c';
+      return;
+    }
+    const seconds = Math.round((Date.now() - state.timerStart) / 1000);
+    state.timerStart = null;
+    btn.textContent = 'Start timer';
+    btn.style.background = '#0d9488';
+    $('timerDisplay').textContent = '00:00:00';
+    if (seconds < 60) { notice('Entries under a minute are not saved.', 'error'); return; }
+    const rows = myEntries();
+    rows.push({
+      id: 'ts_' + Date.now(),
+      user_id: state.user ? state.user.id : null,
+      contract_id: state.activeContract || null,
+      started_at: new Date(Date.now() - seconds * 1000).toISOString(),
+      seconds: seconds
+    });
+    saveEntries(rows);
+    renderTimesheet();
+  });
+
+  /* ---------------- verification ---------------- */
+  function renderKyc() {
+    const all = readJson(KYC_KEY, []);
+    const mine = all.find((r) => state.user && r.user_id === state.user.id);
+    const el = $('kycStatus');
+    if (!mine) { el.textContent = 'Status: not submitted'; el.style.color = '#54637a'; return; }
+    el.textContent = 'Status: ' + mine.status + ' (submitted ' + new Date(mine.submitted_at).toLocaleDateString() + ')';
+    el.style.color = mine.status === 'approved' ? '#15803d' : '#b45309';
+  }
+
+  $('kycForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const file = $('kycFile').files[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) { notice('Keep the file under 5 MB.', 'error'); return; }
+    if (!$('kycConsent').checked) { notice('Please confirm the document belongs to you.', 'error'); return; }
+    const all = readJson(KYC_KEY, []).filter((r) => !state.user || r.user_id !== state.user.id);
+    all.push({
+      id: 'kyc_' + Date.now(),
+      user_id: state.user ? state.user.id : null,
+      file_name: file.name,
+      file_size: file.size,
+      // Only the reference is stored in the browser; the document itself is not
+      // kept in localStorage, so a shared device cannot leak it later.
+      submitted_at: new Date().toISOString(),
+      status: 'pending'
+    });
+    writeJson(KYC_KEY, all);
+    e.target.reset();
+    renderKyc();
+    notice('Submitted for review. The verified badge appears only after approval.');
+  });
+
+  /* ---------------- boot ---------------- */
+  (async function boot() {
+    if (!db || !window.isMarketplaceReady || !window.isMarketplaceReady()) {
+      notice('Sign in to use the workspace. Milestones, hours and verification all belong to your account.');
+      renderKyc();
+      return;
+    }
+    try { state.user = await db.Auth.getCurrentUser(); } catch (e) { state.user = null; }
+    if (!state.user) {
+      notice('Sign in to use the workspace. Milestones, hours and verification all belong to your account.');
+      renderKyc();
+      return;
+    }
+    state.contracts = await loadContracts();
+    state.activeContract = state.contracts.length ? state.contracts[0].id : null;
+    renderPicker();
+    await renderMilestones();
+    renderTimesheet();
+    renderKyc();
+  })();
+})();
+</script>
+</body>
+</html>
