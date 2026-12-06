@@ -8,7 +8,7 @@
 
 ## Executive status
 
-The recursive Git tree contains **82 HTML files** across marketplace/company, finance and school surfaces. A free public content-fetch path has now successfully retrieved **15 public pages**, **two noindex contract-context pages**, and the **public shell of the role-based marketplace dashboard**. This supersedes earlier tool-specific inaccessible responses for those URLs. Content extraction and page metadata do not prove visual rendering at target viewport sizes.
+The recursive Git tree contains **82 HTML files** across marketplace/company, finance and school surfaces. A free public content-fetch path has now successfully retrieved **16 public pages**, **nine noindex/role-specific pages**, and the **public shell of the role-based marketplace dashboard**. This supersedes earlier tool-specific inaccessible responses for those URLs. Content extraction and page metadata do not prove visual rendering at target viewport sizes.
 
 **Visual screenshot audits: 0. Browser interaction audits: 0. Production visual acceptance: 0.** No authenticated client/freelancer/admin data was accessed. The Find Work keyboard CSS fix is merged in source but remains unverified in a real browser.
 
@@ -18,7 +18,7 @@ The recursive Git tree contains **82 HTML files** across marketplace/company, fi
 |---|---:|---|
 | Discovered HTML files | 82 | Complete recursive Git tree on main |
 | Source paths inventoried | 82 | Listed in page inventory |
-| Public pages content-fetched | 15 | Page content, metadata and links retrieved |
+| Public pages content-fetched | 16 | Page content, metadata and links retrieved |
 | Noindex contract pages fetched | 2 | Messages and workspace public shells only |
 | Marketplace portal public shell fetched | 1 | Authenticated data not accessed |
 | Core marketplace source-reviewed | 5 | jobs, job-details, post-job, find-talent, marketplace-dashboard |
@@ -27,7 +27,7 @@ The recursive Git tree contains **82 HTML files** across marketplace/company, fi
 | Source-fixed pages | 1 | jobs.html CSS :focus-within fix merged via PR #86 |
 | Visually pending pages | 82 | All files still lack a screenshot-based visual pass |
 | Route-blocked public pages | 0 currently confirmed | Earlier tool-specific failures were superseded by successful content fetches |
-| Other HTML files not content-fetched | 64 | 82 less 15 public + 2 noindex + 1 portal shell |
+| Other HTML files not content-fetched | 57 | 82 less 16 public + 9 noindex/role-specific |
 | Authenticated role states not verified | 3 key surfaces | Marketplace dashboard, workspace, messages |
 | Guessed standalone auth URLs returning 404 | 3 | signin.html, signup.html, reset-password.html; not registered routes, auth is modal-based |
 | Open high findings | 1 | Missing screenshot/interaction acceptance evidence |
@@ -500,7 +500,7 @@ No application CSS/HTML/JavaScript was changed. Public content fetches improve r
 | Source-reviewed core marketplace files | 5 | jobs, job-details, post-job, find-talent, marketplace-dashboard |
 | Source-fixed pages | 1 | jobs.html keyboard submenu rule merged via PR #86 |
 | Public URL 404s among guessed auth paths | 3 | Not registered routes; auth appears modal-based |
-| Other inventoried HTML files not content-fetched | 64 | 82 total less 15 public + 2 noindex + 1 portal shell |
+| Other inventoried HTML files not content-fetched | 64 | 82 total less 16 public + 9 noindex/role-specific |
 | Open high / medium / low | 1 / 3 / 1 | Carried forward; not exhaustive re-rating |
 | PR #83 | Merged | Main audit/inventory baseline |
 | PR #86 | Merged | Keyboard CSS source fix |
@@ -508,3 +508,16 @@ No application CSS/HTML/JavaScript was changed. Public content fetches improve r
 | Production deployment | Existing Pages workflow previously passed | Not equivalent to visual/browser verification |
 
 **Next priority:** use a free screenshot-capable path if available without metered browser credits; first verify jobs empty/error/non-empty states, job-details valid/invalid ID states, and guest/client/freelancer dashboard states. Keep visual audit coverage at zero until screenshot and interaction evidence exists.
+
+
+### Additional Run 9 surfaces fetched after the first snapshot
+
+- `admin.html`: noindex owner dashboard; public shell clearly presents an owner sign-in gate and tabs for enquiries, people, projects, proposals, contracts, verification, disputes, reports, support and payments. No owner session or data was accessed.
+- `dashboard.html`: noindex GAHONSH Studio visual editor shell, with image/file selection and page editing controls. No write action was attempted; editor write APIs depend on the private server runtime.
+- `dasbord.html`: noindex redirect alias to `dashboard.html`; not a separate dashboard experience.
+- `super-agent.html`: noindex command console; page copy says read commands execute immediately and data-changing/deleting actions require typed confirmation. No commands were run.
+- `thank-you.html`: noindex submission-confirmation page with return links to the homepage/contact and legal pages.
+- `home.html`: noindex redirect to `index.html`; not a duplicate homepage route.
+- `lead-automation/`: public adjacent lead-to-sales pipeline page, with Discover → Audit → Score → Draft stages. It explicitly renders `sent: false` and `requiresApproval: true`; the page says no send path exists. Treat as an adjacent operations tool, not the core freelancer marketplace.
+
+Run 9 coverage: **16 public/indexable pages + 9 noindex/role/alias surfaces = 25 fetched URLs**, leaving **57 of 82 HTML files not content-fetched**. Screenshot and interaction coverage remains zero.
