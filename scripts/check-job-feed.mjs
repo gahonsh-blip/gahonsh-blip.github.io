@@ -37,6 +37,13 @@ assert.match(jobsPage, /client-verified-badge/);
 assert.match(jobsPage, /job\.client\?\.is_verified/);
 assert.match(jobsPage, /slice\(0, 6\)/);
 assert.match(jobsPage, /@media \(max-width: 600px\)/);
+const filterSidebarStart = jobsPage.indexOf('<aside class="filters-sidebar">');
+const filterSidebarEnd = jobsPage.indexOf('</aside>', filterSidebarStart);
+const budgetFilterIndex = jobsPage.indexOf('id="jobBudgetFilter"');
+const feedSectionIndex = jobsPage.indexOf('<section class="jobs-feed">');
+assert.ok(filterSidebarStart >= 0 && filterSidebarEnd > filterSidebarStart, 'filter sidebar must exist');
+assert.ok(budgetFilterIndex > filterSidebarStart && budgetFilterIndex < filterSidebarEnd, 'budget filter must live inside the filter sidebar');
+assert.ok(feedSectionIndex > filterSidebarEnd, 'job feed must follow the complete filter sidebar');
 assert.doesNotMatch(jobsPage, /fa-shield-check.*clientName/);
 
 console.log('Public job feed join and parallel loading checks passed.');

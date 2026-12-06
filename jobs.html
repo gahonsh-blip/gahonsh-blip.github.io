@@ -841,6 +841,17 @@
             </div>
 
             <div class="filter-section">
+                <p class="filter-label">Budget</p>
+                <select id="jobBudgetFilter" class="filter-select" onchange="loadJobs()" aria-label="Filter by budget">
+                    <option value="all">Any budget</option>
+                    <option value="under-500">Under $500</option>
+                    <option value="500-2000">$500 - $2,000</option>
+                    <option value="2000-5000">$2,000 - $5,000</option>
+                    <option value="over-5000">$5,000 and above</option>
+                </select>
+            </div>
+
+            <div class="filter-section">
                 <p class="filter-label">Sort By</p>
                 <select id="jobSortSelect" class="filter-select" aria-label="Sort projects">
                     <option value="newest">Newest first</option>
@@ -858,16 +869,7 @@
         </aside>
 
         <!-- JOBS FEED -->
-        <div class="filter-section">
-        <label class="filter-title" for="jobBudgetFilter"><i class="fa-solid fa-sack-dollar"></i> Budget</label>
-        <select id="jobBudgetFilter" onchange="loadJobs()" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--border-color,#e2e8f0);background:inherit;color:inherit;">
-          <option value="all">Any budget</option>
-          <option value="under-500">Under $500</option>
-          <option value="500-2000">$500 - $2,000</option>
-          <option value="2000-5000">$2,000 - $5,000</option>
-          <option value="over-5000">$5,000 and above</option>
-        </select>
-      </div>
+
 
     <section class="jobs-feed">
             <div class="jobs-feed-header">

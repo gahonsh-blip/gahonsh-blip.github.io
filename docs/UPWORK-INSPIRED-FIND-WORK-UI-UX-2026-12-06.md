@@ -26,7 +26,7 @@ Upwork notes that Find Work may vary because it tests different experiences. The
 - Mobile cards relied on wrap behaviour rather than a deliberate stacked hierarchy.
 
 ## Applied design decisions
-- Desktop: retain a left filter rail and a single readable results column; widen the content canvas to 1,440px and use a 260px filter rail.
+- Desktop: retain a left filter rail and a single readable results column; widen the content canvas to 1,440px and use a 260px filter rail. Moved the Budget control into that rail so the results column is not pushed into an unintended extra grid row.
 - Mobile: collapse filters into a single-column panel; stack title and budget; make Save and View job full-width touch targets.
 - Typography: 1.22rem job title on desktop, 1.08rem on small screens; 0.84rem metadata; 0.94rem description with 1.65 line-height; 0.76rem skill chips.
 - Card scan order: posted age/category → title/budget → job type/experience/duration/proposals → description → up to six skill tags → client/location/verified state → Save/View job.
