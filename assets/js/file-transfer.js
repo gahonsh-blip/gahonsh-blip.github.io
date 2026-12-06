@@ -415,6 +415,15 @@
         const host = document.getElementById(options.containerId);
         if (!host) return null;
 
+        // Never render private project files for a guest, even if a stale page
+        // script or cached DOM attempts to mount the component after sign-out.
+        if (!window.GahonshAuthUI?.getCurrentUser?.()) {
+            host.textContent = '';
+            host.hidden = true;
+            return null;
+        }
+        host.hidden = false;
+
         injectStyles();
 
         const scope = options.scope === 'proposal' ? 'proposal' : 'job';
@@ -565,6 +574,10 @@
     }
 
         async function handleFiles(fileList) {
+            if (!window.GahonshAuthUI?.getCurrentUser?.()) {
+                host.hidden = true;
+                return;
+            }
             if (busy) return;
             const all = Array.prototype.slice.call(fileList);
             if (!all.length) return;
@@ -596,6 +609,11 @@
                     continue;
                 }
 
+                if (!window.GahonshAuthUI?.getCurrentUser?.()) {
+                    host.hidden = true;
+                    failed += 1;
+                    break;
+                }
                 setStatus('Uploading ' + (i + 1) + ' of ' + files.length + ': ' + file.name + '…', 'busy');
                 try {
                     const row = await window.GahonshDB.Files.upload({
@@ -770,6 +788,15 @@
 
         return { refresh, setStatus };
     }
+
+    window.addEventListener('gahonsh:auth-state-changed', (event) => {
+        if (event.detail?.event === 'SIGNED_OUT' || !event.detail?.user) {
+            document.querySelectorAll('.gft-host').forEach((host) => {
+                host.textContent = '';
+                host.hidden = true;
+            });
+        }
+    });
 
     window.GahonshFileTransfer = { mount, formatBytes, MAX_BYTES, scanFile };
 })();
