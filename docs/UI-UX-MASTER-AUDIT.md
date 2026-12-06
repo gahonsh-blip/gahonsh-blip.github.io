@@ -205,3 +205,54 @@ Get a genuinely free browser-capable route to inspect production at 360/768/1024
 Fiverr's public Explore Marketplace page groups services into recognizable categories (for example Programming & Tech, Graphic & Design, Digital Marketing, Writing & Translation and Consulting), then links to specific sub-services. Its public guidance describes searching talent or posting a brief, reviewing filters/reviews/past work, and selecting a package or requesting a custom offer. Reusable principle for GAHONSH: keep service taxonomy understandable, make category-to-skill drill-down predictable, and show enough work/review/package context before the user commits. This is a pattern reference only; do not copy Fiverr's visual identity or assume GAHONSH supports package purchasing unless its own flow already does.
 
 Source: https://www.fiverr.com/cp/explore-marketplace (public page; search result accessed 6 December 2026).
+
+
+## Run 4 update — 6 December 2026, 21:32 IST
+
+### Phase 1 — research & audit (before development)
+
+- Re-read the complete 82-file inventory and this master report from the documentation branch. The inventory count remains 82 repository HTML files; this is not a count of confirmed production routes.
+- Re-fetched `jobs.html` from the **main** branch. The current production-source branch still contains only `.dropdown:hover .dropdown-content { display: block; }`; it does **not** contain the keyboard-focus rule proposed by PR #86. Therefore the accessibility fix is not yet in the default branch and cannot be described as deployed or production-fixed.
+- Re-attempted public inspection of `https://gahonsh-blip.github.io/` and `/jobs.html`; both returned inaccessible responses from the available web inspection path. This does not prove downtime. No screenshot, responsive visual pass, or live keyboard test is claimed.
+- Rechecked PR inventory: #83 (audit documentation) and #86 (Find Work keyboard accessibility) are both open. PR #86's latest recorded branch commit is `ecd8acec65177083ae121a00e713b18f171a179b`.
+- Fresh public research (6 December 2026): Upwork's official job-search help describes keyword search, filters, saved jobs and saved searches; its proposal-review help documents shortlist/messaged/archived states and contextual actions. Freelancer.com's official browse guide describes search tabs, a left filter panel, result sorting and saved searches. These are public documentation/product references, not authenticated workflow teardowns:
+  - https://support.upwork.com/hc/en-us/articles/211063078-How-to-search-for-jobs-on-Upwork
+  - https://support.upwork.com/hc/en-us/articles/18010402882195--Review-job-proposals
+  - https://support.upwork.com/hc/en-us/articles/211063528-How-to-search-for-freelancers-on-Upwork
+  - https://www.freelancer.com/support/freelancer/general/browse-freelancers-projects-and-contests-pages
+  - https://www.freelancer.com/support/project/saving-my-project-searches
+
+### Phase 2 — development & verification
+
+- No additional application-code edit was made. The existing PR #86 is the smallest safe implementation for the source-confirmed hover-only submenu defect; duplicating it in a second branch would create avoidable conflict.
+- Verified GitHub Actions for PR #86 head commit `ecd8acec65177083ae121a00e713b18f171a179b`: Marketplace CI run #440 (`47660884441`) completed with conclusion **success**. Job `Lint, build and test` passed Install dependencies, Lint, Build and Test suite steps.
+- CI success proves the branch's automated checks only. It does not prove browser keyboard interaction, viewport rendering, deployment, or production behavior.
+- PR #86 remains open and unmerged. Mergeability was previously reported false; it must be rechecked in GitHub before any merge. Do not merge while mergeability/conflicts or review requirements are unresolved.
+- PR #83 remains open. Its documentation files exist on the PR branch; they are not present on default `main` at the checked paths, so the inventory/report is not yet part of the default branch.
+
+### Updated single tracker
+
+| Metric | Value | Evidence / caveat |
+|---|---:|---|
+| Discovered HTML files | 82 | Existing recursive Git-tree snapshot; source paths only |
+| Source paths inventoried | 82 | Inventory file on PR #83 branch |
+| Pages visually audited | 0 | No production browser screenshots or visual review |
+| Pages production-verified | 0 | Production inspection path inaccessible |
+| Source-reviewed page this run | 1 (`jobs.html`) | Default-branch source inspected; not visual audit |
+| New application pages fixed in this run | 0 | PR #86 remains pending, not merged |
+| Pending visual pages | 82 | Includes pages without a successful visual pass |
+| Blocked live visual pages | 82 | Current inspection path cannot render the site |
+| Open high / medium / low findings | 1 / 3 / 1 | High includes lack of live acceptance evidence |
+| Documentation PR | [#83](https://github.com/gahonsh-blip/gahonsh-blip.github.io/pull/83), open | Docs not yet on main |
+| Accessibility code PR | [#86](https://github.com/gahonsh-blip/gahonsh-blip.github.io/pull/86), open | CI success; mergeability/review and browser QA pending |
+| CI for PR #86 | Success | Marketplace CI run #440; lint/build/test passed |
+| Production verification | Not completed | No live rendering or keyboard test |
+
+### Highest-priority next actions
+
+1. Recheck PR #86 mergeability and required review/status checks. Merge only if GitHub confirms clean mergeability, all required checks pass, and review policy is satisfied.
+2. After any approved merge, wait for the Pages deployment and verify the exact deployed commit; then test Tab focus into/out of the Services submenu at desktop and mobile widths. Until then keep the fix marked pending.
+3. Merge PR #83 only after its current branch CI and documentation review pass; ensure its report clearly distinguishes source inventory from live route/visual coverage.
+4. Continue source route/link discovery and prioritize `job-details.html`, `post-job.html`, `find-talent.html`, client/freelancer dashboards and messaging. Authenticated flows remain blocked without isolated test sessions.
+
+**Deadline assessment:** complete 82-page visual and authenticated acceptance by 7 December evening remains unsubstantiated and unlikely while the public inspection path and browser sessions are unavailable. No blocked page is counted as audited.
