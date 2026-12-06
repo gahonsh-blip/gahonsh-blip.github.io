@@ -806,7 +806,7 @@
                     .from('jobs')
                     .select(`
                         *,
-                        client:profiles!jobs_client_id_fkey (
+                        client:public_profiles!jobs_client_id_fkey (
                             id,
                             full_name,
                             avatar_url,

@@ -911,7 +911,7 @@
     <script src="theme.js?v=1"></script>
     <script src="supabase-config.js?v=8"></script>
     <script src="marketplace-local.js?v=17"></script>
-    <script src="supabase-client.js?v=24"></script>
+    <script src="supabase-client.js?v=25"></script>
     <script src="auth.js?v=4"></script>
 
     <script>
@@ -968,22 +968,12 @@
             }[m]));
         }
 
+        let jobsLoadSequence = 0;
+
         async function loadJobs() {
+            const requestId = ++jobsLoadSequence;
             const container = document.getElementById('jobsListContainer');
             const countDisplay = document.getElementById('jobsCountDisplay');
-
-            // The shortlist is private to the signed-in member. A signed-out
-            // visitor simply sees no saved state, never an error.
-            let savedIds = [];
-            if (window.isMarketplaceReady()) {
-                try {
-                    savedIds = await window.GahonshDB.SavedJobs.ids();
-                } catch (err) {
-                    console.warn('[Jobs Feed] saved jobs unavailable:', err);
-                }
-            }
-            const savedCountDisplay = document.getElementById('savedCountDisplay');
-            if (savedCountDisplay) savedCountDisplay.innerText = savedIds.length;
 
             const searchVal = document.getElementById('jobSearchInput').value.trim();
             const categoryVal = document.querySelector('input[name="filterCategory"]:checked')?.value || 'all';
@@ -993,10 +983,20 @@
             const savedOnly = !!document.getElementById('savedOnlyToggle')?.checked;
             const budgetVal = document.getElementById('jobBudgetFilter')?.value || 'all';
 
-            let jobs = [];
+            // Start the private shortlist lookup and public job feed together.
+            // Previously the saved-jobs request blocked the public jobs query,
+            // adding a full network round trip before the page could render.
+            const marketplaceReady = window.isMarketplaceReady();
+            const savedIdsPromise = marketplaceReady
+                ? window.GahonshDB.SavedJobs.ids().catch((err) => {
+                    console.warn('[Jobs Feed] saved jobs unavailable:', err);
+                    return [];
+                })
+                : Promise.resolve([]);
 
+            let jobs = [];
             try {
-                if (window.isMarketplaceReady()) {
+                if (marketplaceReady) {
                     jobs = await window.GahonshDB.Jobs.getOpenJobs({
                         search: searchVal,
                         category: categoryVal,
@@ -1008,6 +1008,14 @@
             } catch (err) {
                 console.warn('[Jobs Feed] Supabase fetch error or not initialized:', err);
             }
+
+            const savedIds = await savedIdsPromise;
+            // Rapid filter changes can finish out of order. Only the newest
+            // request is allowed to paint the feed.
+            if (requestId !== jobsLoadSequence) return;
+
+            const savedCountDisplay = document.getElementById('savedCountDisplay');
+            if (savedCountDisplay) savedCountDisplay.innerText = savedIds.length;
 
             // Last-resort demo feed only when no marketplace backend is available.
             // The engine (Supabase or the local fallback) is the normal source of truth.

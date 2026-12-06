@@ -79,3 +79,25 @@ Remediation migration: `20261206080613_least_privilege_table_grants`.
 - Edge Functions `payment-webhook` and `send-email` have platform JWT verification disabled; their request-level signature/secret checks still require source-level review and negative tests.
 - Razorpay Test Mode checkout, real webhook delivery, and payout provider transfer remain separate owner-credential/integration tests.
 
+
+
+## Follow-up — job-feed diagnosis, responsiveness and advisor remediation (2026-12-06)
+
+See [REMAINING-RELEASE-GATES-2026-12-06.md](REMAINING-RELEASE-GATES-2026-12-06.md) for the full evidence and owner actions.
+
+### Freelancer job visibility — root cause confirmed
+Live grants confirmed that `anon` can SELECT `jobs` and `public_profiles`, but cannot SELECT the restricted `profiles` table. `Jobs.getOpenJobs()` embedded client details through `profiles`, which could make the whole PostgREST response fail for freelancers/public visitors. The query now joins through `public_profiles`, consistent with the existing public job-detail query. Live database currently has 4 open jobs.
+
+### Responsiveness
+The jobs page now starts the saved-jobs lookup and public jobs query in parallel, and discards stale responses from older filter requests. The shared Supabase client cache version is v25. Actual deployed field performance still needs post-deploy Lighthouse/mobile measurements.
+
+### Advisor remediation
+Live migrations `20261206082627_marketplace_advisor_performance_hardening` and `20261206082655_restrict_security_definer_trigger_and_storage_helpers` were applied. Verification shows zero critical findings and zero performance warnings for RLS init plans, duplicate indexes, multiple permissive policies and unindexed foreign keys. Forty-three unused-index notices remain for traffic-based review. Security Advisor still reports 3 public and 25 authenticated SECURITY DEFINER function warnings; the remaining functions were reviewed as public-summary/admin/guarded RPC or authenticated file helpers, but they still require continued per-function review and E2E validation. Leaked-password protection remains disabled because the Supabase organization is on the Free plan; Supabase documentation says the feature requires Pro or above.
+
+### Still open release gates
+- Two-account authenticated browser E2E (client/freelancer, sign-out, file access and cross-account denial) has not yet run.
+- Razorpay Test Mode checkout, signed webhook delivery, refund and payout Route transfer have not run; live payment tables currently have no orders/events/transactions.
+- Live Edge Function negative POST tests still need to be run.
+- Upgrade to Supabase Pro (owner approval required) before leaked-password protection can be enabled.
+
+PR #73: https://github.com/gahonsh-blip/gahonsh-blip.github.io/pull/73
