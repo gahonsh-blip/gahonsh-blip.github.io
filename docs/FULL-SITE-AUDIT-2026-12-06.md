@@ -101,3 +101,8 @@ Live migrations `20261206082627_marketplace_advisor_performance_hardening` and `
 - Upgrade to Supabase Pro (owner approval required) before leaked-password protection can be enabled.
 
 PR #73: https://github.com/gahonsh-blip/gahonsh-blip.github.io/pull/73
+
+### Merge and deployment confirmation
+PR #73 was squash-merged to `main` as `3060055bf1e49fd9fb6c64e356f1091a1fc3d45c`. Marketplace CI passed, the Publish GitHub Pages workflow passed, and the official Pages build/report/deploy jobs all succeeded. The additional live file-transfer metadata policy migration `20261206083251_require_job_participation_for_file_transfer_metadata` also requires the uploader to be the job client, an eligible proposal freelancer, an active contract party, or an admin. The detailed follow-up report records remaining acceptance gates.
+
+A live visual browser run was attempted but did not start because the TinyFish wallet balance was -$1.09. No browser timing or screenshot-based verification is claimed.
