@@ -70,16 +70,16 @@ The Project Files panel showed a generic summary such as "uploaded, 9 failed" wh
 ### Root cause confirmed in the current production client code
 - The file-transfer allow-list's `EXT_FAMILY` map recognized PDFs, images, Office documents, ZIPs and a small set of text formats, but omitted common project source files such as `.html`, `.css`, `.js`, `.ts`, `.sql`, `.py` and `.php`.
 - `contentTypeProblem()` immediately rejected every extension missing from that map, before any Storage request. This explains why the ZIP archive and README files could upload while individual source files were rejected.
-- `supabase-client.js` already had a MIME resolver, but did not map these source extensions. The private bucket already allows `text/plain`, so source files can safely use that existing MIME type without widening the Storage bucket policy.
+- The shared MIME resolver accepts the browser-reported MIME type. The upload component now wraps recognized source files as `text/plain`; the private bucket already allows that MIME type, so no bucket allow-list expansion is needed.
 - The panel overwrote per-file errors and then rendered only a count, so the user could not identify which files failed or why.
 
 ### Corrective changes in PR
 - Add common web, application and programming-language source/documentation extensions to the text-content allow-list.
-- Map those source files to `text/plain`; they remain downloadable text attachments and are never executed by the website.
+- Wrap those source files as `text/plain`; they remain downloadable text attachments and are never executed by the website.
 - Keep the existing 25 MB per-file cap, ten-file selection cap, private bucket, participant-only Storage RLS, server-side scan and executable/script-launcher deny-list.
 - Render a per-file failure list below the upload summary so future errors identify the exact file and reason.
 - Add regression coverage for standalone HTML, CSS, JavaScript and Python source files, while retaining ZIP malware/path-traversal tests.
-- Bump the job-details script query versions to prevent stale browser/CDN bundles.
+- Bump the shared file-transfer script query version on both job-details and marketplace dashboard pages to prevent stale browser/CDN bundles.
 
 ### Supabase production configuration checked
 The live `job-attachments` bucket is private, has a 25 MiB object cap, and already allows `text/plain` plus the Windows ZIP MIME alias. No Storage policy relaxation or database migration is needed for this fix. Existing RLS policies remain in place.
