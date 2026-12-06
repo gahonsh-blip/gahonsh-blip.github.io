@@ -26,8 +26,8 @@ Prior code-level work is recorded for the Find Work page and other marketplace f
 | Open high findings | 1 | Missing live visual and authenticated acceptance evidence is a release/QA blocker |
 | Open medium findings | 3 | Responsive proof, cross-page design-system consistency, complete empty/error/loading-state coverage |
 | Open low findings | 1 | Micro-interaction/motion consistency review |
-| UI/UX PR from this run | None | Documentation branch only; no implementation PR opened |
-| CI status for this run | Not run yet | Documentation changes need CI after PR creation |
+| UI/UX PR from this run | [PR #83](https://github.com/gahonsh-blip/gahonsh-blip.github.io/pull/83) | Documentation-only PR open; awaiting required checks |
+| CI status for this run | In progress at last check | Lint/build/test check started; do not merge until conclusion is successful |
 | Production verification | Not completed | No browser proof available |
 
 ## Phase 1 — research and audit
