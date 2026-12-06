@@ -73,7 +73,7 @@ function inspectZip(bytes: Uint8Array): string | null {
     if ((mode & 0xf000) === 0xa000) return "Symbolic links are not accepted inside project archives.";
     if (/^(?:[a-zA-Z]:|\\\\)/.test(name) || name.split(/[\\/]/).some((part) => part === "..")) return "Archive contains an unsafe path (path traversal).";
     const leaf = name.split(/[\\/]/).pop() || name;
-    if (BLOCKED_ENTRY_EXT.has(ext(leaf)) || /^vbaProject\\.bin$/i.test(leaf)) {
+    if (BLOCKED_ENTRY_EXT.has(ext(leaf)) || /^vbaProject\.bin$/i.test(leaf)) {
       return "Archive contains a prohibited executable, script launcher or VBA macro: " + leaf;
     }
     if (["zip", "rar", "7z", "gz", "tar"].includes(ext(leaf))) return "Nested archives must be reviewed separately before sharing.";
@@ -89,7 +89,7 @@ function inspectBytes(bytes: Uint8Array, fileName: string): string | null {
   if (bytes[0] === 0xcf && bytes[1] === 0xfa && bytes[2] === 0xed && bytes[3] === 0xfe) return "Mach-O executable signature detected.";
   if (bytes[0] === 0xca && bytes[1] === 0xfe && bytes[2] === 0xba && bytes[3] === 0xbe) return "Universal executable signature detected.";
   const text = new TextDecoder().decode(bytes.subarray(0, Math.min(bytes.length, 2 * 1024 * 1024)));
-  if (text.includes("X5O!P%@AP[4\\\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*")) return "EICAR antivirus test signature found.";
+  if (text.includes("X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*")) return "EICAR antivirus test signature found.";
   if (bytes[0] === 0x4d && bytes[1] === 0x5a) return "Executable file signature detected.";
   if (bytes[0] === 0x7f && bytes[1] === 0x45 && bytes[2] === 0x4c && bytes[3] === 0x46) return "ELF executable signature detected.";
   if (fileName.toLowerCase().endsWith(".zip") ||
@@ -107,7 +107,7 @@ Deno.serve(async (req: Request) => {
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const authHeader = req.headers.get("Authorization") || "";
-  const token = authHeader.replace(/^Bearer\\s+/i, "");
+  const token = authHeader.replace(/^Bearer\s+/i, "");
   if (!url || !anonKey || !serviceKey || !token) return json(401, { status: "error", detail: "Authentication or server configuration missing." });
 
   try {
