@@ -53,6 +53,7 @@ union all select 'job_alerts', to_regclass('public.job_alerts') is not null
 union all select 'verification_requests', to_regclass('public.verification_requests') is not null
 union all select 'contract_timesheets', to_regclass('public.contract_timesheets') is not null
 union all select 'portfolio_items', to_regclass('public.portfolio_items') is not null
+union all select 'media_library', to_regclass('public.media_library') is not null
 union all select 'admin_profiles()', to_regprocedure('public.admin_profiles()') is not null
 union all select 'record_payment_event()', to_regprocedure('public.record_payment_event(text,text,text,jsonb)') is not null;
 `;

@@ -39,6 +39,13 @@ const pages = readdirSync(root).filter((f) => f.endsWith('.html')).sort();
 for (const page of pages) {
     const html = read(page);
 
+    // A page that calls GahonshDB without loading the client is a dead page:
+    // the global is undefined and every action falls through to a silent empty
+    // state. workspace.html shipped exactly that way.
+    if (/\bGahonshDB\b/.test(html) && !/supabase-client\.js/.test(html)) {
+        fail(page, 'uses GahonshDB but does not load supabase-client.js');
+    }
+
     // 1. Static figure must match data-target.
     for (const m of html.matchAll(
         /<(\w+)[^>]*class="[^"]*\bcounter-num\b[^"]*"[^>]*data-target="(\d+)"[^>]*>([^<]*)<\/\1>/g
@@ -116,7 +123,7 @@ for (const page of pages) {
 //    and the owner studio hold another member's or the owner's data.
 const PRIVATE_PAGES = [
     'admin.html', 'dasbord.html', 'dashboard.html', 'home.html',
-    'messages.html', 'thank-you.html',
+    'messages.html', 'thank-you.html', 'super-agent.html', 'workspace.html',
 ];
 for (const page of PRIVATE_PAGES) {
     const html = read(page);
@@ -221,6 +228,26 @@ const contact = read('contact.html');
 if (!/contact_messages/.test(contact) || !/formspree\.io\/f\//.test(contact)) {
     fail('contact.html', 'contact form needs the dashboard write plus a Formspree fallback');
 }
+const superAgent = read('assets/js/super-agent.js');
+if (/Support\.create\b/.test(superAgent)) {
+    fail('assets/js/super-agent.js', 'escalation calls Support.create, but the service method is Support.open');
+}
+if (!/Support\.open\b/.test(superAgent)) {
+    fail('assets/js/super-agent.js', 'escalation no longer opens a support ticket');
+}
+if (/Auth\.getMyProfile\b/.test(superAgent) || /Auth\.getMyProfile\b/.test(read('super-agent.html'))) {
+    fail('super-agent', 'the owner gate reads Auth.getMyProfile, but the profile lives on Profiles.getMyProfile');
+}
+if (!/Profiles\.getMyProfile\b/.test(superAgent)) {
+    fail('assets/js/super-agent.js', 'the owner gate no longer reads the current profile');
+}
+if (!/href="super-agent\.html"/.test(adminPage)) {
+    fail('admin.html', 'the owner page no longer links to the Super Agent console');
+}
+if (!/role: signed out/.test(read('super-agent.html'))) {
+    fail('super-agent.html', 'the console gate no longer names a signed-out state');
+}
+
 const chat = read('chat-widget.js');
 if (!/saveLeadToSupabase/.test(chat) || !/saveLeadToFormspree/.test(chat)) {
     fail('chat-widget.js', 'chat lead capture needs the dashboard write plus a Formspree fallback');

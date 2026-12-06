@@ -1,5 +1,5 @@
 -- Gahonsh marketplace: pending migrations, paste-ready
--- Generated 2026-12-05T13:10:16.947Z by scripts/build-apply-sql.mjs
+-- Generated 2026-12-06T01:52:38.588Z by scripts/build-apply-sql.mjs
 --
 -- Apply in the Supabase SQL editor, top to bottom, once. The editor runs the
 -- whole script as one transaction, so a failing statement rolls everything back.
@@ -13,6 +13,7 @@
 --   20261204000000_harden_views_and_definer_guards.sql
 --   20261205000000_dedupe_indexes_and_policies.sql
 --   20261206000000_add_job_alerts.sql
+--   20261206010000_grant_profile_email_preference.sql
 --   20261207000000_add_support_and_payment_ledger.sql
 --   20261208000000_lock_worker_ratings.sql
 --   20261209000000_disputes_rpc_only.sql
@@ -23,6 +24,7 @@
 --   20261214000000_payment_payout_proof.sql
 --   20261215000000_payment_failed_checkout.sql
 --   20261216000000_add_portfolio_and_client_business_profile.sql
+--   20261217000000_add_media_library.sql
 
 -- ==========================================================================
 -- 20261202000000_add_verification_and_timesheets.sql
@@ -1960,6 +1962,18 @@ REVOKE ALL ON public.job_alerts FROM anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.job_alerts TO authenticated;
 
 COMMIT;
+
+
+-- ==========================================================================
+-- 20261206010000_grant_profile_email_preference.sql
+-- ==========================================================================
+-- A project can have the profile columns and the portfolio table while the
+-- email-outbox section was never applied. PostgREST then answers 42501 for a
+-- profile select that includes `email_notifications`, even though the rest of
+-- the row is readable. Re-apply the two column grants from the outbox section;
+-- they are idempotent and do not widen access to email or phone.
+GRANT SELECT (email_notifications) ON public.profiles TO authenticated;
+GRANT UPDATE (email_notifications) ON public.profiles TO authenticated;
 
 
 -- ==========================================================================
@@ -4536,6 +4550,48 @@ NOTIFY pgrst, 'reload schema';
 
 
 -- ==========================================================================
+-- 20261217000000_add_media_library.sql
+-- ==========================================================================
+-- The owner console's media library was browser-local: rows disappeared on a
+-- different device and the public site could not use them. This table keeps
+-- the same small record (URL + caption) on the server. It is admin-only for
+-- both reads and writes; the URL is a reference, so no Storage bucket or file
+-- bytes are involved.
+CREATE TABLE IF NOT EXISTS public.media_library (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    url TEXT NOT NULL CHECK (url ~* '^https?://[^[:space:]"<>]+$' AND char_length(url) <= 2048),
+    caption TEXT CHECK (caption IS NULL OR char_length(btrim(caption)) BETWEEN 1 AND 300),
+    created_by UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT TIMEZONE('utc', NOW())
+);
+
+CREATE INDEX IF NOT EXISTS media_library_created_by_idx
+    ON public.media_library (created_by);
+CREATE INDEX IF NOT EXISTS media_library_created_idx
+    ON public.media_library (created_at DESC);
+
+REVOKE ALL ON public.media_library FROM anon, authenticated;
+GRANT SELECT, INSERT, DELETE ON public.media_library TO authenticated;
+
+ALTER TABLE public.media_library ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS media_library_admin_read ON public.media_library;
+CREATE POLICY media_library_admin_read ON public.media_library FOR SELECT
+TO authenticated
+USING ((select public.is_admin()));
+
+DROP POLICY IF EXISTS media_library_admin_insert ON public.media_library;
+CREATE POLICY media_library_admin_insert ON public.media_library FOR INSERT
+TO authenticated
+WITH CHECK ((select public.is_admin()) AND created_by = (select auth.uid()));
+
+DROP POLICY IF EXISTS media_library_admin_delete ON public.media_library;
+CREATE POLICY media_library_admin_delete ON public.media_library FOR DELETE
+TO authenticated
+USING ((select public.is_admin()));
+
+
+-- ==========================================================================
 -- Verification: run after the script, before reloading the site.
 -- ==========================================================================
 select 'support_tickets' as object, to_regclass('public.support_tickets') is not null as ok
@@ -4545,5 +4601,6 @@ union all select 'job_alerts', to_regclass('public.job_alerts') is not null
 union all select 'verification_requests', to_regclass('public.verification_requests') is not null
 union all select 'contract_timesheets', to_regclass('public.contract_timesheets') is not null
 union all select 'portfolio_items', to_regclass('public.portfolio_items') is not null
+union all select 'media_library', to_regclass('public.media_library') is not null
 union all select 'admin_profiles()', to_regprocedure('public.admin_profiles()') is not null
 union all select 'record_payment_event()', to_regprocedure('public.record_payment_event(text,text,text,jsonb)') is not null;

@@ -2003,3 +2003,108 @@ company-without-email tier disappears.
 - Before the grant is applied, the local build (patched client) opened the same
   live profile with company fields populated and saved it successfully through
   the company-without-email fallback.
+
+---
+
+## Cycle 9 (2026-12-06) — the Super Agent console could not reach its own data
+
+### The console loaded the brain but not the data layer
+
+`super-agent.html` loaded `assets/js/super-agent.js` and nothing else. The
+module reads `window.GahonshDB`, so `db()` was always `null` and the owner
+console stopped at **"Marketplace data layer load nahi hua."** before any
+command ran. `workspace.html` had the mirror bug: it loaded
+`marketplace-local.js`, which defines `window.GahonshLocal`, but read
+`window.GahonshDB`, so every contract lookup returned an empty list and the
+milestone, hours and verification panels stayed empty even for a signed-in
+member.
+
+Fixed by loading `supabase-config.js`, `marketplace-local.js` and
+`supabase-client.js` in the right order on both pages. `npm run test:content`
+now fails any page that mentions `GahonshDB` without loading
+`supabase-client.js`, because the failure is silent: the page renders, the
+buttons look live, and every action returns nothing.
+
+### Escalation called a method that does not exist
+
+`super-agent.js` escalated an unanswered question through
+`api.Support.create(...)`. The service method is `Support.open(...)`, so the
+call was skipped and every escalation went to the browser-local fallback. The
+visitor was told a ticket was sent; no ticket reached the owner. It now calls
+`Support.open()` with a subject, category and the question as the body, and
+`npm run test:content` fails if `Support.create` returns.
+
+### The media library was browser-local
+
+The console's `media` commands read and wrote
+`localStorage.gahonsh_media_library`. A row added on one device disappeared on
+another, and the owner dashboard could not use the list. `public.media_library`
+now stores the same small record (`url`, optional `caption`, `created_by`,
+`created_at`) on the server.
+
+The table is **admin-only for both reads and writes**: a member gets an empty
+list, cannot insert, and cannot delete. The URL must be http/https and the
+caption at most 300 characters, enforced by the table as well as the client.
+This is a reference list, not an upload — no Storage bucket and no bytes.
+
+`GahonshDB.Media` (`list`, `add`, `remove`) exists in both engines. The console
+asks for the same typed `ADD` / `REMOVE <n>` confirmations, keeps the last
+removed row for `undo`, and shows the service error instead of claiming a write
+succeeded. The offline engine keeps the rows under the existing
+`gahonsh_mkt_v1_media_library` key, so an unreachable Supabase project does not
+empty the screen.
+
+### Baseline accessibility failures
+
+The same pass found `npm test` failing at the first suite on `main`:
+
+- `super-agent.html` had an unlabelled command input and three bright log
+  accents with no light-mode override;
+- `workspace.html` had an unlabelled contract picker, milestone title, amount,
+  due date and identity-document input.
+
+All now carry labels/`aria-label`, and the console has a light-mode log palette.
+`npm run test:a11y` passes 25 pages.
+
+### The owner gate read a method that does not exist
+
+The console checked the signed-in role with `api.Auth.getMyProfile()`. Neither
+engine puts `getMyProfile` on `Auth`; it lives on `Profiles`. The call was
+wrapped, so it returned `null`, the role fell back to `freelancer`, and the
+owner was told the console was not for them. `super-agent.html` and
+`super-agent.js` now call `api.Profiles.getMyProfile()`, and
+`npm run test:content` fails if `Auth.getMyProfile` returns.
+
+A second gate defect hid the console even after a successful check: the
+`#gateCard` element was never hidden, so it sat above the command box for an
+admin. The success path now hides it before showing `#console`.
+
+### The console had no way in, and its header never settled
+
+`super-agent.html` was not linked from any page, so the owner could only reach
+it by typing the URL. `admin.html` now carries a **Super Agent** link beside
+**Website**. When no member is signed in, the header pill stayed on
+`checking sign-in…` forever; it now reads `role: signed out` with
+`Not signed in`, and a missing data layer reads `role: unavailable` instead of
+looking like a slow network.
+
+`workspace.html` also gained a `Sign in or open your portal` link, so its
+signed-out message is no longer a dead end.
+
+### Regression guards
+
+- `npm run test:local` covers the media rules: a member sees no rows, cannot add
+  or remove, a `javascript:` URL and a 301-character caption are refused, and
+  the owner can add, list and remove.
+- `npm run check:sql` drives the same rules against PostgreSQL, including an
+  anonymous insert and a member delete that must leave the row in place.
+- `npm run test:content` covers the missing data-layer script, the wrong
+  escalation method, the `Auth.getMyProfile` call, the admin-to-console link and
+  the signed-out gate text.
+
+### Deployment
+
+Existing projects need
+`supabase/migrations/20261217000000_add_media_library.sql`. Until it runs, the
+console reports the media load error and the rest of the console still works;
+the local engine keeps the list available offline.

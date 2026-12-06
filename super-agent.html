@@ -21,6 +21,12 @@
     #log .ok { color:#86efac; }
     #log .warn { color:#fbbf24; }
     #log .err { color:#fca5a5; }
+    body.light-mode #log { background:#f1f5f9; color:#0f172a; }
+    body.light-mode #log .me { color:#0369a1; }
+    body.light-mode #log .sys { color:#475569; }
+    body.light-mode #log .ok { color:#047857; }
+    body.light-mode #log .warn { color:#92400e; }
+    body.light-mode #log .err { color:#b91c1c; }
     .row { display:flex; gap:8px; margin-top:12px; }
     input[type=text] { flex:1; padding:11px 13px; border:1px solid var(--line); border-radius:10px; font-size:14px; }
     button { padding:11px 16px; border:0; border-radius:10px; background:var(--teal); color:#fff; font-weight:600; font-size:14px; cursor:pointer; }
@@ -57,7 +63,7 @@
             <h2>Command</h2>
             <div id="log"></div>
             <div class="row">
-                <input type="text" id="cmd" placeholder="Type a command, e.g. verifications / disputes / media / kpis" autocomplete="off">
+                <input type="text" id="cmd" aria-label="Super Agent command" placeholder="Type a command, e.g. verifications / disputes / media / kpis" autocomplete="off">
                 <button id="run">Run</button>
             </div>
             <div class="chips" id="chips"></div>
@@ -71,7 +77,10 @@
     </div>
 </main>
 
-<script src="assets/js/super-agent.js"></script>
+<script src="supabase-config.js?v=8"></script>
+<script src="marketplace-local.js?v=17"></script>
+<script src="supabase-client.js?v=22"></script>
+<script src="assets/js/super-agent.js?v=2"></script>
 <script>
 (function () {
     'use strict';
@@ -80,7 +89,7 @@
     var log = $('log');
     var pending = null;            // { action, target, consequence, phrase }
     var auditKey = 'gahonsh_superagent_audit';
-    var mediaKey = 'gahonsh_media_library';
+    var undoKey = 'gahonsh_media_undo';
 
     function line(text, cls) {
         var d = document.createElement('div');
@@ -110,16 +119,20 @@
     async function boot() {
         var api = db();
         if (!api || !api.Auth) {
+            $('rolePill').textContent = 'role: unavailable';
+            $('whoami').textContent = 'Data layer unavailable';
             $('gateCard').style.display = 'block';
             $('gateMsg').textContent = 'Marketplace data layer load nahi hua. admin.html se sign in karke wapas aaiye.';
             return;
         }
         var user = await safe(function () { return api.Auth.getCurrentUser(); }, null);
         if (!user) {
+            $('rolePill').textContent = 'role: signed out';
+            $('whoami').textContent = 'Not signed in';
             $('gateCard').style.display = 'block';
             return;
         }
-        var profile = await safe(function () { return api.Auth.getMyProfile(); }, null);
+        var profile = await safe(function () { return api.Profiles.getMyProfile(); }, null);
         var role = (profile && profile.role) || 'freelancer';
         $('whoami').textContent = (profile && profile.email) || (user.email || 'signed in');
         $('rolePill').textContent = 'role: ' + role;
@@ -128,6 +141,7 @@
             $('gateMsg').textContent = 'Ye console sirf owner account ke liye hai. Aapka role: ' + role + '.';
             return;
         }
+        $('gateCard').style.display = 'none';
         $('console').style.display = 'block';
         line('Super Agent ready. "help" likhiye commands ke liye.', 'sys');
     }
@@ -177,12 +191,10 @@
         $('confirmBox').textContent = 'Koi pending confirmation nahi hai.';
     }
 
-    function media() {
-        try { return JSON.parse(localStorage.getItem(mediaKey) || '[]'); } catch (e) { return []; }
-    }
-
-    function saveMedia(rows) {
-        localStorage.setItem(mediaKey, JSON.stringify(rows));
+    async function listMedia() {
+        var api = db();
+        if (!api || !api.Media) throw new Error('Media service load nahi hua.');
+        return (await api.Media.list()) || [];
     }
 
     async function run() {
@@ -206,7 +218,7 @@
         }
 
         if (lower === 'help') { line(HELP, 'sys'); return; }
-        if (lower === 'undo') { undoMedia(); return; }
+        if (lower === 'undo') { await undoMedia(); return; }
 
         if (lower === 'verifications') {
             var api = db();
@@ -215,7 +227,8 @@
             if (!rows.length) { line('Koi pending verification nahi hai.', 'ok'); return; }
             line(rows.length + ' pending:', 'ok');
             rows.slice(0, 20).forEach(function (r) {
-                line('  ' + String(r.id).slice(0, 8) + ' | ' + (r.user_name || r.user_id || 'user') + ' | ' + (r.document_type || 'document') + ' | ' + (r.created_at || ''));
+                var who = (r.member && r.member.full_name) || r.user_name || r.user_id || 'user';
+                line('  ' + String(r.id).slice(0, 8) + ' | ' + who + ' | ' + (r.method || r.document_type || 'document') + ' | ' + (r.created_at || ''));
             });
             return;
         }
@@ -253,7 +266,7 @@
             if (!t) { line('Support inbox load nahi hui.', 'err'); return; }
             if (!t.length) { line('Support inbox khaali hai.', 'ok'); return; }
             t.slice(0, 20).forEach(function (r) {
-                line('  ' + String(r.id).slice(0, 8) + ' | ' + (r.role || 'user') + ' | ' + String(r.message || '').slice(0, 70));
+                line('  ' + String(r.id).slice(0, 8) + ' | ' + (r.status || 'open') + ' | ' + String(r.subject || r.category || '').slice(0, 70));
             });
             return;
         }
@@ -268,9 +281,13 @@
         }
 
         if (lower === 'media') {
-            var rows2 = media();
-            if (!rows2.length) { line('Media library khaali hai.', 'sys'); return; }
-            rows2.forEach(function (r, i) { line('  ' + (i + 1) + '. ' + r.url + ' | ' + (r.caption || ''), 'sys'); });
+            try {
+                var rows2 = await listMedia();
+                if (!rows2.length) { line('Media library khaali hai.', 'sys'); return; }
+                rows2.forEach(function (r, i) { line('  ' + (i + 1) + '. ' + r.url + ' | ' + (r.caption || ''), 'sys'); });
+            } catch (e) {
+                line('Media library load nahi hui: ' + (e.message || e), 'err');
+            }
             return;
         }
 
@@ -285,11 +302,15 @@
         var mRemove = lower.match(/^media\s+remove\s+(\d+)$/);
         if (mRemove) {
             var idx = parseInt(mRemove[1], 10) - 1;
-            var cur = media();
-            if (!cur[idx]) { line('Us number par koi image nahi hai.', 'err'); return; }
-            askConfirm('media-remove', idx,
-                'Image hat jayegi: ' + cur[idx].url + '. Undo se wapas aa sakti hai.',
-                'REMOVE ' + mRemove[1]);
+            try {
+                var cur = await listMedia();
+                if (!cur[idx]) { line('Us number par koi image nahi hai.', 'err'); return; }
+                askConfirm('media-remove', cur[idx],
+                    'Image hat jayegi: ' + cur[idx].url + '. Undo se wapas aa sakti hai.',
+                    'REMOVE ' + mRemove[1]);
+            } catch (e) {
+                line('Media library load nahi hui: ' + (e.message || e), 'err');
+            }
             return;
         }
 
@@ -328,36 +349,40 @@
             return;
         }
         if (action.action === 'media-add') {
-            var rows = media();
-            rows.push({ url: action.target.url, caption: action.target.caption, at: new Date().toISOString() });
-            saveMedia(rows);
-            line('Image add ho gayi.', 'ok');
-            audit({ action: 'media-add', url: action.target.url });
+            try {
+                var added = await api.Media.add(action.target);
+                line('Image add ho gayi: ' + added.url, 'ok');
+                audit({ action: 'media-add', url: added.url });
+            } catch (e) {
+                line('Image add nahi hui: ' + (e.message || e), 'err');
+            }
             return;
         }
         if (action.action === 'media-remove') {
-            var cur = media();
-            var removed = cur.splice(action.target, 1)[0];
-            saveMedia(cur);
-            try { localStorage.setItem('gahonsh_media_undo', JSON.stringify(removed)); } catch (e) {}
-            line('Image hat gayi. "undo" se wapas aa jayegi.', 'ok');
-            audit({ action: 'media-remove', url: removed && removed.url });
+            try {
+                await api.Media.remove(action.target.id);
+                try { localStorage.setItem(undoKey, JSON.stringify(action.target)); } catch (e) {}
+                line('Image hat gayi. "undo" se wapas aa jayegi.', 'ok');
+                audit({ action: 'media-remove', url: action.target.url });
+            } catch (e) {
+                line('Image nahi hati: ' + (e.message || e), 'err');
+            }
             return;
         }
     }
 
-    function undoMedia() {
+    async function undoMedia() {
         try {
-            var last = JSON.parse(localStorage.getItem('gahonsh_media_undo') || 'null');
+            var last = JSON.parse(localStorage.getItem(undoKey) || 'null');
             if (!last) { line('Undo ke liye kuch nahi hai.', 'sys'); return; }
-            var rows = media();
-            rows.push(last);
-            saveMedia(rows);
-            localStorage.removeItem('gahonsh_media_undo');
+            var api = db();
+            if (!api || !api.Media) throw new Error('Media service load nahi hua.');
+            await api.Media.add({ url: last.url, caption: last.caption });
+            localStorage.removeItem(undoKey);
             line('Wapas add ho gayi: ' + last.url, 'ok');
             audit({ action: 'media-undo', url: last.url });
         } catch (e) {
-            line('Undo fail hua.', 'err');
+            line('Undo fail hua: ' + (e.message || e), 'err');
         }
     }
 

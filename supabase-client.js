@@ -2832,6 +2832,64 @@
         }
     };
 
+    const MEDIA_URL_RE = /^https?:\/\/[^\s"'<>]+$/i;
+
+    function cleanMediaInput({ url, caption } = {}) {
+        const cleanUrl = String(url == null ? '' : url).trim();
+        const cleanCaption = String(caption == null ? '' : caption).trim();
+        if (!MEDIA_URL_RE.test(cleanUrl) || cleanUrl.length > 2048) {
+            throw new Error('A media URL must start with http:// or https://.');
+        }
+        if (cleanCaption.length > 300) {
+            throw new Error('A caption can be at most 300 characters.');
+        }
+        return { url: cleanUrl, caption: cleanCaption || null };
+    }
+
+    const Media = {
+        async list() {
+            const client = await getClient();
+            if (!client) return [];
+            const { data, error } = await client
+                .from('media_library')
+                .select('*')
+                .order('created_at', { ascending: false });
+            if (error) throw error;
+            return data || [];
+        },
+
+        async add({ url, caption } = {}) {
+            const client = await getClient();
+            if (!client) throw new Error('Supabase not configured');
+            const userId = await currentUserId(client);
+            if (!userId) throw new Error('Please sign in as the owner.');
+            const clean = cleanMediaInput({ url, caption });
+            const { data, error } = await client
+                .from('media_library')
+                .insert({ url: clean.url, caption: clean.caption, created_by: userId })
+                .select()
+                .single();
+            if (error) throw error;
+            return data;
+        },
+
+        async remove(id) {
+            const client = await getClient();
+            if (!client) throw new Error('Supabase not configured');
+            if (!id) throw new Error('Choose a media item to remove.');
+            const { data, error } = await client
+                .from('media_library')
+                .delete()
+                .eq('id', id)
+                .select('id');
+            if (error) throw error;
+            if (!data || !data.length) {
+                throw new Error('That media item was not found, or you do not have permission to remove it.');
+            }
+            return true;
+        }
+    };
+
     const PAYMENT_METHODS = ['upi', 'bank_transfer', 'card', 'other'];
 
     // Razorpay's checkout script is loaded only when a payment is actually
@@ -3164,6 +3222,7 @@
     const VerificationProxy = withFallback(Verification, _local && _local.Verification, 'Verification');
     const TimesheetsProxy = withFallback(Timesheets, _local && _local.Timesheets, 'Timesheets');
     const SupportProxy = withFallback(Support, _local && _local.Support, 'Support');
+    const MediaProxy = withFallback(Media, _local && _local.Media, 'Media');
     const PaymentsProxy = withFallback(Payments, _local && _local.Payments, 'Payments');
 
     // Export services onto global GahonshDB namespace
@@ -3193,6 +3252,7 @@
         Verification: VerificationProxy,
         Timesheets: TimesheetsProxy,
         Support: SupportProxy,
+        Media: MediaProxy,
         Payments: PaymentsProxy
     };
 })();
