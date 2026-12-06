@@ -789,14 +789,16 @@
         return { refresh, setStatus };
     }
 
-    window.addEventListener('gahonsh:auth-state-changed', (event) => {
-        if (event.detail?.event === 'SIGNED_OUT' || !event.detail?.user) {
-            document.querySelectorAll('.gft-host').forEach((host) => {
-                host.textContent = '';
-                host.hidden = true;
-            });
-        }
-    });
+    if (typeof window.addEventListener === 'function') {
+        window.addEventListener('gahonsh:auth-state-changed', (event) => {
+            if (event.detail?.event === 'SIGNED_OUT' || !event.detail?.user) {
+                document.querySelectorAll('.gft-host').forEach((host) => {
+                    host.textContent = '';
+                    host.hidden = true;
+                });
+            }
+        });
+    }
 
     window.GahonshFileTransfer = { mount, formatBytes, MAX_BYTES, scanFile };
 })();
