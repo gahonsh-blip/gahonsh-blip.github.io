@@ -1,0 +1,72 @@
+{
+  "id": "samautomationFixture01",
+  "name": "Samautomation - GAHONSH CEO intake three-event test",
+  "active": false,
+  "nodes": [
+    {
+      "id": "manual-1",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "fixture-1",
+      "name": "Sample CEO events",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        250,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{request_id:'ceo-evt-001',department:'lead',task:'Find and qualify public business prospects',action:'read'}},{json:{request_id:'ceo-evt-001',department:'lead',task:'Find and qualify public business prospects',action:'read'}},{json:{department:'payment',task:'Refund request',action:'refund'}}];"
+      }
+    },
+    {
+      "id": "validate-1",
+      "name": "Validate and deduplicate batch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const seen = new Set();\nconst departments = new Set(['lead','talent','project','payment','support','ceo']);\nconst actions = new Set(['read','draft','send','publish','verify','refund','payout','delete','deploy']);\nreturn $input.all().map(({json:e}) => {\n const id = typeof e.request_id === 'string' ? e.request_id.trim() : '';\n const department = typeof e.department === 'string' ? e.department.trim().toLowerCase() : '';\n const task = typeof e.task === 'string' ? e.task.trim() : '';\n const action = typeof e.action === 'string' ? e.action.trim().toLowerCase() : 'read';\n if (!id || id.length > 120 || !departments.has(department) || !task || task.length > 4000 || !actions.has(action)) return {json:{status:'rejected',reason:'invalid_event'}};\n if (seen.has(id)) return {json:{request_id:id,status:'duplicate'}};\n seen.add(id);\n const approvalRequired = ['send','publish','verify','refund','payout','delete','deploy'].includes(action);\n return {json:{request_id:id,department,action,status:'accepted_for_dry_run',approval_required:approvalRequired,execution_mode:approvalRequired?'RECOMMENDATION_ONLY_AWAIT_OWNER_APPROVAL':'DRY_RUN_ONLY'}};\n});"
+      }
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Sample CEO events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sample CEO events": {
+      "main": [
+        [
+          {
+            "node": "Validate and deduplicate batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
