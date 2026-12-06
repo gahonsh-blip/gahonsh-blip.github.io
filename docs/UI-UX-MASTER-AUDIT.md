@@ -256,3 +256,55 @@ Source: https://www.fiverr.com/cp/explore-marketplace (public page; search resul
 4. Continue source route/link discovery and prioritize `job-details.html`, `post-job.html`, `find-talent.html`, client/freelancer dashboards and messaging. Authenticated flows remain blocked without isolated test sessions.
 
 **Deadline assessment:** complete 82-page visual and authenticated acceptance by 7 December evening remains unsubstantiated and unlikely while the public inspection path and browser sessions are unavailable. No blocked page is counted as audited.
+
+
+## Run 5 update — 7 December 2026, 04:35 IST
+
+### Phase 1 — research & audit
+
+- Re-read the existing master report and the 82-file page inventory from the documentation PR branch. The 82 count remains a recursive HTML source-file count, not a verified route count; SPA/query/hash routes and link destinations still require discovery.
+- Re-fetched `jobs.html` from the repository default branch. Its desktop Services dropdown rule is still hover-only: `.dropdown:hover .dropdown-content { display: block; }`. The `:focus-within` proposal exists only in PR #86; it is not on default branch and is not production-fixed.
+- Re-attempted public inspection of the production homepage and `/jobs.html`. The inspection service returned inaccessible responses for both. This is a tooling/access limitation, not proof of site downtime. No visual, responsive, keyboard, or live interaction pass is claimed.
+- Queried open PRs: #83 and #86 remain open. PR #86 has CI run #440 completed successfully (lint, build and test suite), but the successful run is branch automation only. No browser interaction evidence or production verification is available. No merge performed.
+- Fresh public research (7 December 2026): Upwork documents job search filters, saved jobs/searches and client job dashboard states; Fiverr public Explore groups services into categories and subcategories; Freelancer public Browse documents search tabs, filters, sorting and saved searches. These sources support reusable discovery and workflow principles, not a claim of full competitor flow inspection.
+
+Sources:
+- https://support.upwork.com/hc/en-us/articles/211063078-How-to-search-for-jobs-on-Upwork
+- https://support.upwork.com/hc/en-us/articles/18010402882195--Review-job-proposals
+- https://support.upwork.com/hc/en-us/articles/360010153833-What-is-my-jobs-dashboard-on-Upwork
+- https://www.fiverr.com/cp/explore-marketplace
+- https://www.freelancer.com/support/freelancer/general/browse-freelancers-projects-and-contests-pages
+- https://www.freelancer.com/support/freelancer/project/saving-my-project-searches
+
+### Phase 2 — development & verification
+
+- No duplicate application-code change was made. PR #86 already contains the narrow keyboard-focus CSS proposal; duplicating it would create conflicting fixes. Its status remains pending until review/merge and browser acceptance.
+- Updated this persistent audit with the latest default-branch source evidence, public inspection limitation, PR and CI state, competitor research, and coverage caveats.
+- No authentication, Supabase, RLS, payments, proposals, contracts, uploads, schema, secrets, or production data changed.
+
+### Single progress tracker — current evidence
+
+| Metric | Value | Evidence / caveat |
+|---|---:|---|
+| Discovered HTML source files | 82 | Existing recursive Git-tree snapshot; not equivalent to all routes |
+| Source paths inventoried | 82 | Inventory on PR #83 branch |
+| Visually audited pages | 0 | No successful production browser rendering/screenshots |
+| Production-verified pages | 0 | Public inspection path returned inaccessible responses |
+| Source-reviewed page | 1 (`jobs.html`) | Default-branch source read; source review is not visual audit |
+| New application pages fixed in this run | 0 | No duplicate change; PR #86 pending |
+| Pending visual pages | 82 | All lack a completed visual pass |
+| Blocked live visual pages | 82 | Current inspection path cannot render the production site |
+| Open high / medium / low findings | 1 / 3 / 1 | Carry-forward counts; not a fresh exhaustive severity re-triage |
+| Documentation PR | [#83](https://github.com/gahonsh-blip/gahonsh-blip.github.io/pull/83), open | Documentation remains outside default branch |
+| Accessibility PR | [#86](https://github.com/gahonsh-blip/gahonsh-blip.github.io/pull/86), open | CI run #440 success; browser acceptance and merge pending |
+| CI | PR #86 run #440 success | Does not prove visual behavior or production deployment; PR #83 current run not verified in this pass |
+| Production verification | Not completed | No live render, screenshot, keyboard test, or deployed-commit verification |
+
+### Next priorities
+
+1. Obtain a functioning free browser/screenshot path for the public production pages; do not infer visual outcomes from source alone.
+2. Recheck PR #86 mergeability, required review and current status checks; only merge if all are satisfied, then verify the deployed commit and test keyboard focus at desktop and mobile widths.
+3. Verify PR #83's current branch checks and merge only after documentation review; its tracker must remain clear that 82 is HTML inventory, not audited route coverage.
+4. Continue source discovery beyond HTML files (SPA routes, navigation links, query/hash states), then inspect job details, post-job, talent search, dashboards, messaging and workspace. Authenticated states remain blocked without authorized test accounts.
+
+**Deadline assessment:** a complete, evidenced 82-page visual and authenticated audit by 7 December evening remains unsubstantiated and unlikely while production rendering and authenticated browser access are unavailable. No blocked page is counted as audited.
