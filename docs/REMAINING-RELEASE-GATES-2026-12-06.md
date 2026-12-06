@@ -92,3 +92,13 @@ Do not mark the marketplace fully acceptance-tested yet. The public job feed roo
 ## Additional file-transfer metadata hardening
 
 A follow-up review found that the `file_transfers_insert` metadata-row policy checked only `uploaded_by = auth.uid()`. Storage object upload was already restricted by `can_upload_job_files()`, but a caller could still create a metadata-only row pointing at an unrelated job. Applied migration `20261206083251_require_job_participation_for_file_transfer_metadata` to require the uploader to be the job's client, a freelancer with a submitted/shortlisted proposal for that exact job, an active contract party, or an admin. The policy also requires a non-null job ID. Live policy inspection confirms the participant predicates are installed. The two-account positive/negative upload/download/delete tests remain a release gate.
+
+## Merge and deployment verification
+
+- PR #73 merged into `main` with squash merge commit `3060055bf1e49fd9fb6c64e356f1091a1fc3d45c`.
+- Marketplace CI passed for the merge commit.
+- Publish GitHub Pages workflow passed for the merge commit.
+- Official Pages build, report-build-status and deploy jobs all completed successfully.
+- The TinyFish visual browser verification did not start: the connected TinyFish wallet was at **-$1.09**, so the run was rejected before opening a browser. No live browser timing or visual assertion is claimed from that failed attempt. Re-run after wallet top-up.
+
+The front-end fix is therefore merged and published, but a logged-in two-account acceptance run and a visual browser pass remain outstanding.
