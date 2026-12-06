@@ -415,6 +415,14 @@ CREATE INDEX IF NOT EXISTS file_transfers_job_idx
 CREATE INDEX IF NOT EXISTS file_transfers_proposal_idx
     ON public.file_transfers (proposal_id);
 
+-- A member may create and remove their own file record, but never rewrite it:
+-- the scan verdict columns are written by the service-role scanner only.
+-- Without this revoke, the default table grant would let an uploader insert a
+-- row already marked `clean`, and the Storage read policy would trust it.
+REVOKE ALL ON public.file_transfers FROM anon;
+REVOKE UPDATE ON public.file_transfers FROM authenticated;
+GRANT SELECT, INSERT, DELETE ON public.file_transfers TO authenticated;
+
 -- ----------------------------------------------------------------------------
 -- 7. CONTRACTS TABLE
 -- ----------------------------------------------------------------------------
@@ -2581,7 +2589,16 @@ DROP POLICY IF EXISTS "Participants can upload project files" ON public.file_tra
 CREATE POLICY "Participants can upload project files"
 ON public.file_transfers FOR INSERT
 TO authenticated
-WITH CHECK (uploaded_by = (select auth.uid()) AND public.can_upload_job_files(job_id::TEXT));
+WITH CHECK (
+    uploaded_by = (select auth.uid())
+    AND public.can_upload_job_files(job_id::TEXT)
+    AND scan_status = 'pending'
+    AND scan_engine IS NULL
+    AND scan_detail IS NULL
+    AND scan_report_url IS NULL
+    AND scanned_at IS NULL
+    AND storage_path LIKE job_id::TEXT || '/%'
+);
 
 DROP POLICY IF EXISTS "Uploaders can remove their files" ON public.file_transfers;
 CREATE POLICY "Uploaders can remove their files"
@@ -2993,16 +3010,28 @@ ON CONFLICT (id) DO UPDATE SET
 DROP POLICY IF EXISTS "Public read job attachments" ON storage.objects;
 DROP POLICY IF EXISTS "Authenticated upload job attachments" ON storage.objects;
 
--- Reads: any authenticated user who is a participant on the folder's project,
--- or the uploader themselves (mirrors the `uploaded_by = auth.uid()` clause on
--- the metadata policy, so a bidder can always fetch back what they uploaded).
+-- Reads: only a clean server-scan verdict authorizes the object, and the
+-- metadata row must point at an object inside its own project folder. The
+-- folder check stops a row from authorizing an object in another project.
 DROP POLICY IF EXISTS "Project participants can read files" ON storage.objects;
-CREATE POLICY "Project participants can read files"
+DROP POLICY IF EXISTS "Project participants can read scanned files" ON storage.objects;
+CREATE POLICY "Project participants can read scanned files"
 ON storage.objects FOR SELECT
 TO authenticated
 USING (
     bucket_id = 'job-attachments'
-    AND (public.can_access_job_files((storage.foldername(name))[1]) OR owner = (select auth.uid()))
+    AND EXISTS (
+        SELECT 1
+        FROM public.file_transfers ft
+        WHERE ft.storage_path = storage.objects.name
+          AND ft.scan_status = 'clean'
+          AND split_part(ft.storage_path, '/', 1) = ft.job_id::TEXT
+          AND (
+              ft.uploaded_by = (select auth.uid())
+              OR public.can_access_job_files(ft.job_id::TEXT)
+              OR (select public.is_admin())
+          )
+    )
 );
 
 -- Uploads: a participant may add files to their own project's folder.

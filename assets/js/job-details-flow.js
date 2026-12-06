@@ -160,7 +160,7 @@ async function loadJobDetails() {
     }
     skillsCloud.style.display = skills.length ? '' : 'none';
 
-    const clientName = currentJob.client?.full_name || 'Verified Client';
+    const clientName = currentJob.client?.full_name || 'Client';
     document.getElementById('clientName').innerText = clientName;
     document.getElementById('clientAvatarLetter').innerText = clientName.charAt(0).toUpperCase();
     document.getElementById('clientLocation').innerText = currentJob.client?.location || 'Remote / Worldwide';

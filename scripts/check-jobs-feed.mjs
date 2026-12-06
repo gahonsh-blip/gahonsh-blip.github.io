@@ -42,9 +42,10 @@ const state = { viewError: true, rpcError: false };
 
 function chain(result) {
     const query = {};
-    for (const method of ['select', 'eq', 'or', 'gte', 'lte', 'contains', 'order', 'limit', 'in', 'maybeSingle', 'single']) {
+    for (const method of ['eq', 'or', 'gte', 'lte', 'contains', 'order', 'limit', 'in', 'maybeSingle', 'single']) {
         query[method] = () => query;
     }
+    query.select = () => query;
     query.then = (resolve, reject) => Promise.resolve(result).then(resolve, reject);
     return query;
 }
@@ -54,6 +55,9 @@ const fake = {
     from(table) {
         if (table === 'jobs') {
             const q = chain({ data: jobs, error: null });
+            q.select = (columns) => (state.viewError && /profiles!/.test(String(columns)))
+                ? chain({ data: null, error: { code: '42501', message: 'permission denied for table profiles' } })
+                : q;
             q.single = () => chain({ data: jobs[0], error: null });
             return q;
         }

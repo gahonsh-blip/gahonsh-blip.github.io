@@ -52,6 +52,9 @@ await db.exec(`
   create table if not exists storage.objects (
     id uuid primary key default gen_random_uuid(), bucket_id text, name text,
     owner uuid, created_at timestamptz default now());
+  alter table storage.objects enable row level security;
+  grant usage on schema storage to anon, authenticated;
+  grant select on storage.objects to anon, authenticated;
 `);
 
 // Supabase grants table privileges by default and lets RLS filter the rows. The
@@ -155,6 +158,44 @@ const makeContract = async (type, amount) => {
 
 const hourlyContract = await makeContract('hourly', 800);
 const fixedContract = await makeContract('fixed', 5000);
+
+// ------------------------------------------------- file-transfer verdicts ----
+const transferJob = await one(
+    `insert into public.jobs (client_id, title, description, category, budget_min, status)
+     values ($1, 'File delivery project', 'A project used to test the file transfer rules.', 'Web Development', 100, 'open')
+     returning id`, [client]);
+const otherJob = await one(
+    `insert into public.jobs (client_id, title, description, category, budget_min, status)
+     values ($1, 'Another file project', 'A second project used to test path binding.', 'Web Development', 100, 'open')
+     returning id`, [other]);
+const goodPath = `${transferJob.id}/deliverable.pdf`;
+check('a file row cannot be inserted already clean', /row-level security|violates/i.test(await expectError(() => as(client, () => db.query(
+    `insert into public.file_transfers (job_id, uploaded_by, file_name, storage_path, scan_status)
+     values ($1, $2, 'deliverable.pdf', $3, 'clean')`, [transferJob.id, client, goodPath])))));
+check('a file row cannot point outside its job folder', /row-level security|violates/i.test(await expectError(() => as(client, () => db.query(
+    `insert into public.file_transfers (job_id, uploaded_by, file_name, storage_path)
+     values ($1, $2, 'deliverable.pdf', $3)`, [transferJob.id, client, `${otherJob.id}/deliverable.pdf`])))));
+const transfer = await as(client, () => one(
+    `insert into public.file_transfers (job_id, uploaded_by, file_name, storage_path)
+     values ($1, $2, 'deliverable.pdf', $3) returning *`, [transferJob.id, client, goodPath]));
+check('a file row starts pending', transfer?.scan_status === 'pending');
+check('a member cannot rewrite a scan verdict', /permission denied|row-level security/i.test(await expectError(() => as(client, () => db.query(
+    `update public.file_transfers set scan_status = 'clean' where id = $1`, [transfer.id])))));
+
+await db.query(`insert into storage.objects (bucket_id, name, owner) values ('job-attachments', $1, $2)`, [goodPath, client]);
+await db.query(`insert into storage.objects (bucket_id, name, owner) values ('job-attachments', $1, $2)`, [`${otherJob.id}/deliverable.pdf`, other]);
+await db.query(`update public.file_transfers set scan_status = 'clean' where id = $1`, [transfer.id]);
+const outsiderRead = await as(freelancer, () => db.query(`select id from storage.objects where name = $1`, [goodPath]));
+check('an outsider cannot read a clean project file', outsiderRead.rows.length === 0);
+const ownerRead = await as(client, () => db.query(`select id from storage.objects where name = $1`, [goodPath]));
+check('the project owner can read a clean file', ownerRead.rows.length === 1);
+const crossPath = await db.query(
+    `insert into public.file_transfers (job_id, uploaded_by, file_name, storage_path, scan_status)
+     values ($1, $2, 'other.pdf', $3, 'clean') returning id`,
+    [transferJob.id, client, `${otherJob.id}/deliverable.pdf`]);
+const crossRead = await as(client, () => db.query(`select id from storage.objects where name = $1`, [`${otherJob.id}/deliverable.pdf`]));
+check('a clean row cannot authorize another project file', crossRead.rows.length === 0);
+await db.query(`delete from public.file_transfers where id = $1`, [crossPath.id]);
 
 // ---------------------------------------------------- portfolio + company ----
 const sample = await as(freelancer, () => one(

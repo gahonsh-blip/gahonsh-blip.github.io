@@ -28,7 +28,6 @@
     "test:payments": "node scripts/check-payment-webhook.mjs",
     "test:social": "node scripts/check-social.mjs",
     "e2e:live": "node scripts/e2e-live.mjs",
-    "cleanup:test-accounts": "node scripts/cleanup-test-accounts.mjs",
     "check:auth-email": "node scripts/check-auth-email.mjs",
     "test:razorpay": "node scripts/check-razorpay-test-mode.mjs",
     "test:file-safety": "node scripts/check-file-transfer-safety.mjs",

@@ -2304,7 +2304,7 @@ hit `getJobById()` and `SavedJobs.list()`.
   the `jobs` row, then `attachClientProfiles()` resolves the display fields.
 - The helper first tries `public_profiles`; on `42501` it falls back to the
   existing `get_client_record()` RPC, which is granted to `anon` and returns
-  only safe fields. A job still renders with a neutral "Verified Client" label
+  only safe fields. A job still renders with a neutral "Client" label
   if the profile is unavailable, so one profile cannot empty the feed.
 - `scripts/check-schema.mjs` now fails if a public job read embeds `profiles`
   again.
@@ -2330,3 +2330,19 @@ The migration is the complete repair; the client fallback keeps Find Work and
 job details usable before the owner applies it. `npm run check:live` still
 reports the live project's missing `media_library` object until the pending
 migrations are applied.
+
+### File-transfer verdict hardening
+
+The same review found a gap in the server-scan path: `authenticated` kept the
+default `UPDATE` grant on `file_transfers`, and the insert policy did not bind
+`storage_path` to `job_id`. An uploader could therefore insert a row already
+marked `clean`, or point a clean row at another project's object. The fix
+revokes `UPDATE`, forces every new row to `pending` with empty verdict fields,
+requires the path to start with its own `job_id`, and adds the same folder check
+to the Storage SELECT policy. `npm run check:sql` now proves a member cannot
+insert a clean row, rewrite a verdict, or read another project's clean object.
+
+The earlier service-role cleanup helper was removed before merge: a test
+account can share a contract or job with a real member, and cascading deletes
+would remove that member's record. `docs/SETUP.md` now says to remove e2e
+accounts by hand after checking for shared records.

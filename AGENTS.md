@@ -927,6 +927,10 @@ freelancer profiles. They are **generated**, never hand-edited:
   allow-list in `docs/marketplace-schema.sql` and
   `supabase/migrations/20261126000000_harden_file_transfers.sql`. Keep the
   browser extension list and the bucket allow-list in step.
+- `file_transfers` verdict columns are server-only: `authenticated` has no
+  `UPDATE`, a new row must be `pending`, and its `storage_path` must start with
+  its own `job_id`. Storage reads require a clean verdict *and* a path inside
+  the row's project folder, so a row cannot authorize another project's object.
 - User- and DB-supplied values must never reach `innerHTML` unescaped. Escape
   with `escapeHtml()`/`escHtml()`, or set the value with `textContent`.
 - Never place interpolated values inside inline `onclick`/`onchange`

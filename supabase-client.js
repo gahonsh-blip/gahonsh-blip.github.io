@@ -292,7 +292,7 @@
     // PostgREST then returns an error for the whole feed, so every client job
     // looked missing. Read the safe directory view, then fall back to the
     // SECURITY DEFINER client-record RPC. The feed still renders when the
-    // profile is unavailable, with a neutral "Verified Client" label.
+    // profile is unavailable, with a neutral "Client" label.
     function isProfileReadDenied(err) {
         if (!err) return false;
         const code = String(err.code || '');

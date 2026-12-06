@@ -910,7 +910,7 @@
     <script src="script.js?v=1"></script>
     <script src="theme.js?v=1"></script>
     <script src="supabase-config.js?v=8"></script>
-    <script src="marketplace-local.js?v=17"></script>
+    <script src="marketplace-local.js?v=18"></script>
     <script src="supabase-client.js?v=25"></script>
     <script src="auth.js?v=4"></script>
 
@@ -1087,7 +1087,7 @@
                     ? (bMax > bMin ? `Fixed: $${bMin} - $${bMax}` : `Fixed: $${bMin}`)
                     : `Hourly: $${Number(job.hourly_rate_min) || 20} - $${Number(job.hourly_rate_max) || 50}/hr`;
 
-                const clientName = escapeHtml(job.client?.full_name || 'Verified Client');
+                const clientName = escapeHtml(job.client?.full_name || 'Client');
                 const clientLocation = escapeHtml(job.client?.location || 'Remote');
                 const clientIndustry = job.client?.company_industry
                     ? ' · ' + escapeHtml(job.client.company_industry)

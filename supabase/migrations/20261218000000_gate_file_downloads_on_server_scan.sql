@@ -11,6 +11,30 @@ ALTER TABLE public.file_transfers
     ADD COLUMN IF NOT EXISTS scan_report_url TEXT,
     ADD COLUMN IF NOT EXISTS scanned_at TIMESTAMPTZ;
 
+-- A member may create and remove their own file row, but only the service-role
+-- scanner may write a verdict. Without the revoke, the default table grant
+-- lets an uploader insert `scan_status = 'clean'` and skip the scan.
+REVOKE ALL ON public.file_transfers FROM anon;
+REVOKE UPDATE ON public.file_transfers FROM authenticated;
+GRANT SELECT, INSERT, DELETE ON public.file_transfers TO authenticated;
+
+-- Bind the metadata row to its own project folder and force every upload to
+-- start pending, so a clean verdict can only come from the scanner.
+DROP POLICY IF EXISTS "Participants can upload project files" ON public.file_transfers;
+CREATE POLICY "Participants can upload project files"
+ON public.file_transfers FOR INSERT
+TO authenticated
+WITH CHECK (
+    uploaded_by = (SELECT auth.uid())
+    AND public.can_upload_job_files(job_id::TEXT)
+    AND scan_status = 'pending'
+    AND scan_engine IS NULL
+    AND scan_detail IS NULL
+    AND scan_report_url IS NULL
+    AND scanned_at IS NULL
+    AND storage_path LIKE job_id::TEXT || '/%'
+);
+
 DROP POLICY IF EXISTS "Project participants can read files" ON storage.objects;
 
 CREATE POLICY "Project participants can read scanned files"
@@ -24,6 +48,7 @@ USING (
     FROM public.file_transfers ft
     WHERE ft.storage_path = storage.objects.name
       AND ft.scan_status = 'clean'
+      AND split_part(ft.storage_path, '/', 1) = ft.job_id::TEXT
       AND (
         ft.uploaded_by = (SELECT auth.uid())
         OR public.can_access_job_files(ft.job_id::text)
