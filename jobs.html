@@ -911,7 +911,7 @@
     <script src="theme.js?v=1"></script>
     <script src="supabase-config.js?v=8"></script>
     <script src="marketplace-local.js?v=18"></script>
-    <script src="supabase-client.js?v=25"></script>
+    <script src="supabase-client.js?v=26"></script>
     <script src="auth.js?v=4"></script>
 
     <script>
@@ -995,6 +995,7 @@
                 : Promise.resolve([]);
 
             let jobs = [];
+            let feedError = null;
             try {
                 if (marketplaceReady) {
                     jobs = await window.GahonshDB.Jobs.getOpenJobs({
@@ -1006,7 +1007,8 @@
                     });
                 }
             } catch (err) {
-                console.warn('[Jobs Feed] Supabase fetch error or not initialized:', err);
+                feedError = err;
+                console.error('[Jobs Feed] Live job feed failed:', err);
             }
 
             const savedIds = await savedIdsPromise;
@@ -1052,6 +1054,22 @@
                     if (budgetVal === 'over-5000') return value > 5000;
                     return true;
                 });
+            }
+
+            if (feedError) {
+                countDisplay.innerText = '—';
+                const errorCode = feedError.code ? ' (' + escapeHtml(feedError.code) + ')' : '';
+                const errorMessage = escapeHtml(feedError.message || 'The live job service could not be reached.');
+                container.innerHTML = `
+                    <div class="empty-jobs-state" role="alert" aria-live="assertive">
+                        <i class="fa-solid fa-triangle-exclamation" style="color:#f59e0b;"></i>
+                        <h3>We couldn't load live projects</h3>
+                        <p style="color:var(--text-slate); margin-top:8px;">Your job feed did not return a result. This is a loading error, not proof that there are no jobs.</p>
+                        <p style="color:var(--text-slate); margin-top:8px; font-size:.82rem;">${errorMessage}${errorCode}</p>
+                        <button type="button" class="post-job-cta-btn" style="margin-top:16px;" onclick="loadJobs()">Retry loading jobs</button>
+                    </div>
+                `;
+                return;
             }
 
             countDisplay.innerText = jobs.length;
