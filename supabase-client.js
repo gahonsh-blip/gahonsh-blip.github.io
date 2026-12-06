@@ -2533,7 +2533,12 @@
         doc: 'application/msword', xls: 'application/vnd.ms-excel', ppt: 'application/vnd.ms-powerpoint',
         txt: 'text/plain', md: 'text/markdown', csv: 'text/csv', tsv: 'text/tab-separated-values',
         json: 'application/json', xml: 'application/xml', log: 'text/plain',
-        yml: 'text/yaml', yaml: 'text/yaml'
+        yml: 'text/plain', yaml: 'text/plain',
+        html: 'text/plain', htm: 'text/plain', css: 'text/plain', js: 'text/plain', mjs: 'text/plain', cjs: 'text/plain',
+        ts: 'text/plain', tsx: 'text/plain', jsx: 'text/plain', vue: 'text/plain', svelte: 'text/plain', sql: 'text/plain',
+        py: 'text/plain', php: 'text/plain', rb: 'text/plain', go: 'text/plain', rs: 'text/plain', java: 'text/plain',
+        c: 'text/plain', h: 'text/plain', cpp: 'text/plain', cs: 'text/plain', toml: 'text/plain', ini: 'text/plain',
+        conf: 'text/plain', properties: 'text/plain', lock: 'text/plain'
     };
 
     const Files = {
