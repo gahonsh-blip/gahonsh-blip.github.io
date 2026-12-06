@@ -2091,6 +2091,16 @@ looking like a slow network.
 `workspace.html` also gained a `Sign in or open your portal` link, so its
 signed-out message is no longer a dead end.
 
+### 5. Lint resolved a nested page's links from the repo root
+
+`scripts/lint.mjs` checked every `href="page.html"` with `existsSync(link)`
+relative to the repository root. The newly merged
+`upper-wala-alam-play-school/index.html` links to `admission-form.html` in its
+own folder, so the PR merge run reported four missing targets even though all
+five files existed. Resolve the link against `dirname(page)` instead. The
+branch-only run passed because it did not yet contain the nested folder; the
+merge run caught it.
+
 ### Regression guards
 
 - `npm run test:local` covers the media rules: a member sees no rows, cannot add
@@ -2113,7 +2123,8 @@ the local engine keeps the list available offline.
 
 The owner asked the assistant to behave like a smart job board: paste a whole
 brief, or attach the file, and let the bot do the rest. A browser run with the
-local engine (`apex@client.demo` / `demo1234`) found four defects.
+local engine (`apex@client.demo` / `demo1234`) found four chat defects; the
+PR merge gate exposed one more in the lint script.
 
 ### 1. A pasted brief was answered as a price question
 
@@ -2166,6 +2177,16 @@ the chat reported "The file safety scanner is unavailable." The scan helpers
 (`EXT_FAMILY`, `sniff`, `looksBinary`, the scan block and `scanFile`) now live
 at the IIFE scope, beside `mount()`, so the panel and the chat share one
 implementation. `file-transfer.js?v=8` is the new token.
+
+### 5. Lint resolved a nested page's links from the repo root
+
+`scripts/lint.mjs` checked every `href="page.html"` with `existsSync(link)`
+relative to the repository root. The newly merged
+`upper-wala-alam-play-school/index.html` links to `admission-form.html` in its
+own folder, so the PR merge run reported four missing targets even though all
+five files existed. Resolve the link against `dirname(page)` instead. The
+branch-only run passed because it did not yet contain the nested folder; the
+merge run caught it.
 
 ### Regression guards
 
