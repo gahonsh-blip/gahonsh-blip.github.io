@@ -6,6 +6,9 @@ All notable changes to the **Gahonsh Freelancing & Marketplace** repository. For
 
 ## [Unreleased]
 
+### Fixed
+- **Client proposal counts stayed at zero.** The live `trg_sync_job_proposals_count` trigger updated `jobs.proposals_count`, but `validate_job_mutation()` reset the value to its previous value on every UPDATE. The validation function now leaves the derived counter alone, browser roles lose direct UPDATE permission on that column, and the migration backfills existing counts from `proposals`. A regression check protects this invariant.
+
 ### Added
 - **`npm run check:live`** (`scripts/check-live-backend.mjs`) probes the *deployed* Supabase project for every table, view and function the client reaches through PostgREST, using the URL and publishable key from `supabase-config.js` (or `SUPABASE_URL` / `SUPABASE_ANON_KEY`). It prints one line per object, lists the missing ones with their PostgREST code, and exits non-zero. `test:schema` only compares the client with the committed SQL, which is why a project missing `contact_messages` and `admin_overview` passed every test while the live site failed.
 - **Contract milestones, proposal shortlisting and post-completion reviews.** The engagement flow now has the three steps a client and a freelancer were missing between "hired" and "done":

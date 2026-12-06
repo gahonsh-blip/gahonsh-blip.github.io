@@ -170,6 +170,28 @@ if (/client:\s*(?:public_)?profiles!jobs_client_id_fkey/.test(clientSource)) {
     'directory column grants returns 42501 and the whole jobs feed disappears; use attachClientProfiles()');
 }
 
+// The proposal counter is maintained by a SECURITY DEFINER trigger. The job
+// mutation guard must not overwrite that trigger's value, and browser roles
+// must not be able to write the derived column directly.
+const jobMutation = schema.match(/CREATE OR REPLACE FUNCTION public\.validate_job_mutation\(\)[\s\S]*?\$\$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;/i);
+if (!jobMutation) {
+  problems.push('validate_job_mutation() is missing from the marketplace schema');
+} else if (/NEW\.proposals_count\s*:=\s*OLD\.proposals_count/i.test(jobMutation[0])) {
+  problems.push('validate_job_mutation() overwrites the proposal counter trigger; do not reset proposals_count in the row guard');
+}
+if (!/REVOKE UPDATE ON public\.jobs FROM PUBLIC, anon, authenticated;/i.test(schema)) {
+  problems.push('jobs still grants table-level UPDATE to browser roles');
+}
+if (!/REVOKE UPDATE\s*\(id, client_id, proposals_count, created_at, updated_at\)\s*ON public\.jobs FROM PUBLIC, anon, authenticated;/i.test(schema)) {
+  problems.push('immutable job columns are not explicitly protected from browser UPDATE');
+}
+const jobUpdateGrant = schema.match(/GRANT UPDATE\s*\(([^)]*)\)\s*ON public\.jobs TO authenticated;/i);
+if (!jobUpdateGrant) {
+  problems.push('safe job UPDATE column allow-list is missing');
+} else if (/\b(id|client_id|proposals_count|created_at|updated_at)\b/i.test(jobUpdateGrant[1])) {
+  problems.push('safe job UPDATE grant includes an immutable or derived column');
+}
+
 if (problems.length) {
   console.error(`schema check FAILED: ${problems.length} unresolved reference(s)`);
   for (const p of problems) console.error(`  - ${p}`);

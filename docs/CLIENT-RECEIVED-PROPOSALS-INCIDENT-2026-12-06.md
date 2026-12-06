@@ -1,27 +1,31 @@
 # Client received-proposals visibility incident — 6 December 2026
 
 ## Reported behaviour
-A freelancer submitted a proposal to a client-owned project, but the client did not see the application on the client side.
+A freelancer submitted a proposal to a client-owned project, but the client still saw a zero proposal count and no received proposal in the Manage Proposals flow after the first dashboard-only patch.
 
 ## Production evidence
-Read-only query against the live `freelancing` Supabase project found a matching live record:
+Read-only checks against the live `freelancing` Supabase project confirmed:
 - Project: Professional Website Development for GAHANS COACHING CENTER – Child Play School
-- Proposal status: `submitted`
-- Proposal created: 2026-12-06 10:56:00 UTC
-- Proposal row joins to the expected job and its client owner.
+- Project row has one related proposal.
+- The proposal is readable under an authenticated SQL session representing the owning client.
+- The live `proposals_read` RLS policy permits SELECT for the freelancer, the owning client of the related job, or an admin.
+- The live `trg_sync_job_proposals_count` trigger exists and runs after proposal INSERT or DELETE.
+- Despite the proposal row existing, `jobs.proposals_count` was zero.
 
-The live `proposals_read` RLS policy permits SELECT when the authenticated user is the freelancer, the owning client of the related job, or an admin. The policy therefore includes the intended client access path. No database permission change was made.
+## Root cause confirmed in the live database
+The proposal-count trigger calls `UPDATE public.jobs SET proposals_count = ...`. That update fires `validate_job_mutation()`, whose BEFORE UPDATE body unconditionally assigned `NEW.proposals_count := OLD.proposals_count`. The validation trigger therefore discarded the value written by the count trigger. The count remained zero even though the proposal row existed.
 
-## Root cause found in Client Dashboard
-`GahonshDB.Jobs.getMyJobs()` selects each owned job with an embedded relation:
-`proposals:proposals (id, status, bid_amount)`.
-The Client Dashboard rendered its Manage Proposals button using `j.proposals_count`, a field that this query does not return. Consequently, the dashboard could show a misleading zero even when proposals existed.
+The earlier PR #80 fixed the dashboard's use of the wrong query field, but it could not fix this independent database trigger conflict. The job-details page also reads `jobs.proposals_count` for its proposal badge, so it continued to display zero.
 
-## Change
-The dashboard now counts `j.proposals.length` when the embedded relation is present, and falls back to `j.proposals_count` for compatibility. The existing Manage Proposals link continues to open `job-details.html?id=<job-id>`, whose owner view loads the full received proposal list.
+## Corrective change
+- Remove the counter overwrite from `validate_job_mutation()`.
+- Revoke direct UPDATE privilege on `jobs.proposals_count` from `PUBLIC`, `anon` and `authenticated`. The SECURITY DEFINER count trigger retains its trusted write path; browser users cannot forge the counter.
+- Backfill every job's counter from the actual number of related proposal rows.
+- Add a schema regression check to prevent the validation trigger from overwriting the derived counter again.
 
-## Verification and remaining work
-- Confirmed live submitted proposal exists for the reported GAHANS COACHING CENTER project.
-- Confirmed RLS policy includes owning-client SELECT access.
-- Updated Client Dashboard proposal count expression.
-- A full authenticated browser test using the user's real client account is still required to confirm the rendered proposal card and client actions. Do not treat the production UI as verified until deployment and that browser test pass.
+## Verification gates
+- Live evidence confirmed one proposal row and a zero stored counter before the correction.
+- Live authenticated-role read confirmed the owning client can read the proposal and freelancer's public display fields.
+- The live trigger and conflicting validation function were inspected.
+- After the migration, verify the affected job reports `proposals_count = 1`, then verify the Client Dashboard count and Manage Proposals card in the real browser session.
+- Do not call the end-to-end UI test complete until the user confirms the proposal is visible in their Client account.
