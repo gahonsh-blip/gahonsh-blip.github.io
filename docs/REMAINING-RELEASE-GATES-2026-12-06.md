@@ -88,3 +88,7 @@ The test has not been executed in this session because no signed-in test-account
 ## Release decision
 
 Do not mark the marketplace fully acceptance-tested yet. The public job feed root cause and low-risk performance/security advisor remediation are applied live, while PR #73 contains the front-end fix and regression checks. The remaining release gates are two-account browser E2E, Supabase Pro-plan leaked-password protection, and real Razorpay Test Mode provider/webhook/payout testing.
+
+## Additional file-transfer metadata hardening
+
+A follow-up review found that the `file_transfers_insert` metadata-row policy checked only `uploaded_by = auth.uid()`. Storage object upload was already restricted by `can_upload_job_files()`, but a caller could still create a metadata-only row pointing at an unrelated job. Applied migration `20261206083251_require_job_participation_for_file_transfer_metadata` to require the uploader to be the job's client, a freelancer with a submitted/shortlisted proposal for that exact job, an active contract party, or an admin. The policy also requires a non-null job ID. Live policy inspection confirms the participant predicates are installed. The two-account positive/negative upload/download/delete tests remain a release gate.
