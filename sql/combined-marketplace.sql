@@ -257,7 +257,8 @@ CREATE OR REPLACE FUNCTION public.validate_job_mutation()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW.client_id := OLD.client_id;
-    NEW.proposals_count := OLD.proposals_count;
+    -- proposals_count is maintained by sync_job_proposals_count(); direct
+    -- browser updates are revoked below.
     NEW.updated_at := TIMEZONE('utc', NOW());
 
     IF NEW.status IS DISTINCT FROM OLD.status THEN
@@ -298,6 +299,8 @@ DROP TRIGGER IF EXISTS trg_sync_job_proposals_count ON public.proposals;
 CREATE TRIGGER trg_sync_job_proposals_count
     AFTER INSERT OR DELETE ON public.proposals
     FOR EACH ROW EXECUTE PROCEDURE public.sync_job_proposals_count();
+
+REVOKE UPDATE (proposals_count) ON public.jobs FROM PUBLIC, anon, authenticated;
 
 -- ----------------------------------------------------------------------------
 -- 9. TRANSACTIONAL RPC: ATOMIC PROPOSAL ACCEPTANCE & CONTRACT CREATION
