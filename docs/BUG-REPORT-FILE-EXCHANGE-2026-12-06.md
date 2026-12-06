@@ -32,3 +32,31 @@ The File Transfer browser scanner rejected legitimate website source archives be
 
 ## Limitations / pending live test
 This is a free structural scanner, not a full antivirus engine. It does not decompress and behaviorally analyze every compressed HTML/JavaScript file, and it does not call VirusTotal or ClamAV. The seven pre-existing pending uploads remain quarantined. A real two-account upload/download exchange still needs to be exercised in the authenticated live UI; automated CI tests validate the scanner logic, not the user's browser session.
+
+
+## Follow-up incident — 2026-12-06: ZIP MIME alias rejection
+
+### User-visible error
+`gahans-play-school-website.zip` was rejected with:
+`mime type application/x-zip-compressed is not supported`.
+
+### Root cause
+- The browser/runtime (commonly Windows Chrome/Edge) reported the ZIP MIME alias `application/x-zip-compressed`.
+- The live `job-attachments` bucket allow-list contained only `application/zip`.
+- Supabase Storage validates the upload Content-Type against `allowed_mime_types` and rejected the request before the server-side scan function could run.
+- The frontend already mapped `.zip` to canonical `application/zip`, but the job page loaded versioned assets `supabase-client.js?v=22` and `file-transfer.js?v=8`; unchanged query versions allowed a browser/CDN cache to keep an older bundle that sent the browser-reported MIME alias.
+
+### Fix
+- Added `application/x-zip-compressed` to the private bucket MIME allow-list while retaining canonical `application/zip`.
+- Kept new frontend uploads normalized to canonical `application/zip`, independent of `File.type`.
+- Added `Files.contentTypeFor(file)` as the single upload MIME resolver.
+- Bumped shared script cache versions across all 21 marketplace HTML pages found by repository code search: Supabase client v23 and file-transfer v9 where the component is loaded.
+- Kept the 25 MB cap, private bucket setting, participant RLS and server-side clean-verdict download gate unchanged.
+- No paid service or external antivirus API added.
+
+### Verification required
+- Confirm the live bucket accepts both ZIP MIME labels and remains private.
+- ZIP MIME compatibility regression test: 7/7 passed.
+- Full Marketplace CI run `47624060027`: success. Lint and build passed; accessibility 25 pages, security 145 files, file-safety 6/6, schema 141 references, authorization 285 cases, content 25 pages, chat 101, email 27, lead, payment webhook, Razorpay, social 13 and voice 189 checks passed.
+- Supabase live bucket query confirms `public = false`, 25 MB cap and both ZIP MIME labels in `allowed_mime_types`.
+- Authenticated two-account upload/download test remains the final live workflow verification; automated CI does not simulate your signed-in browser accounts.

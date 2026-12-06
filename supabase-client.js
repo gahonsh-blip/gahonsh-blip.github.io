@@ -2449,7 +2449,7 @@
     // ========================================================================
     // 6. FILES SERVICE (SUPABASE STORAGE + file_transfers METADATA)
     // ========================================================================
-    // Files are stored in the public `job-attachments` bucket under a
+    // Files are stored in the private `job-attachments` bucket under a
     // per-project folder, and their metadata lives in `public.file_transfers`
     // (RLS restricts both to the client, the hired freelancer and admins).
     // Bytes are streamed back to the browser with storage.download(), so a
@@ -2483,6 +2483,17 @@
             return base.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120) || 'file';
         },
 
+        // Normalize legacy Windows ZIP MIME labels to the canonical type.
+        // The bucket accepts both labels during cache transition, but new
+        // uploads always send application/zip regardless of File.type.
+        contentTypeFor(file) {
+            const ext = Files.safeName(file && file.name).split('.').pop().toLowerCase();
+            if (ext === 'zip') return 'application/zip';
+            const reportedType = String(file && file.type || '').trim();
+            return FILE_MIME_BY_EXT[ext]
+                || (reportedType && reportedType !== 'application/octet-stream' ? reportedType : 'application/octet-stream');
+        },
+
         async upload({ jobId, proposalId = null, scope = 'job', file }) {
             const client = await getClient();
             if (!client) throw new Error('Supabase not configured');
@@ -2492,10 +2503,7 @@
             if (!file) throw new Error('No file was selected.');
 
             const safeName = Files.safeName(file.name);
-            const ext = safeName.split('.').pop().toLowerCase();
-            const reportedType = String(file.type || '').trim();
-            const contentType = FILE_MIME_BY_EXT[ext]
-                || (reportedType && reportedType !== 'application/octet-stream' ? reportedType : 'application/octet-stream');
+            const contentType = Files.contentTypeFor(file);
             const unique = (window.crypto && window.crypto.randomUUID)
                 ? window.crypto.randomUUID()
                 : Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
