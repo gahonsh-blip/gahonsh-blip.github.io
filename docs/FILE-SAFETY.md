@@ -2,6 +2,10 @@
 
 GAHONSH accepts ordinary project deliverables and website source-code archives while keeping project files private. The upload flow uses a browser pre-check and a **server-side structural scan** before a new file can be downloaded.
 
+## ZIP MIME compatibility
+
+Windows Chrome/Edge commonly report `.zip` uploads as `application/x-zip-compressed`, while the registered/common canonical type is `application/zip`. The private Storage bucket accepts both MIME labels to avoid rejecting older cached browser bundles. Current frontend code explicitly normalizes `.zip` uploads to `application/zip`. The MIME label is not treated as a malware verdict; archive structure checks still run.
+
 ## Accepted source-code ZIPs
 
 A ZIP containing normal website source files such as `.html`, `.htm`, `.css`, `.js`, `.mjs`, `.json`, images and documentation is not rejected merely because those files are present. This is required for website development hand-offs.
