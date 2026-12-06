@@ -57,7 +57,7 @@
 
 | File / route | Main experience | Current audit status |
 |---|---|---|
-| `jobs.html` | Freelancer job feed, search and filters | Source re-reviewed 6 Dec 2026; Services submenu hover-only in `main`; keyboard-focus fix proposed in PR #86 (CI passed, not merged); production visual re-check pending |
+| `jobs.html` | Freelancer job feed, search and filters | Source-reviewed; PR #86 merged and `:focus-within` rule confirmed in default-branch source; live keyboard, visual and responsive verification pending |
 | `job-details.html` | Job detail and proposal entry | Source inventoried; visual pending |
 | `post-job.html` | Client job-post form | Source inventoried; visual pending |
 | `find-talent.html` | Client talent search / matching | Source inventoried; visual pending |
