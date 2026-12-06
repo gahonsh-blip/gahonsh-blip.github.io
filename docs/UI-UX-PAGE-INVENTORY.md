@@ -180,3 +180,49 @@ The following five core marketplace pages were source-inspected from `main` duri
 - `job-details.html`, `post-job.html`, `find-talent.html`, and `marketplace-dashboard.html` are source-reviewed only, not visually audited.
 - A source scan found no page-local `prefers-reduced-motion` or explicit `:focus-visible` rule in the five sampled pages. Shared runtime style coverage and actual browser focus rendering are still to be traced; no confirmed global defect is asserted.
 - CI: Marketplace CI run #447 and GitHub Pages publish run #26 succeeded for merge commit `9f59a1ce7ec3dd34681830f26e008b7fdefe7b99`. PR #83 head CI run #448 succeeded; its two CodeRabbit minor threads are resolved/outdated. Supabase Preview remains skipped/disabled.
+
+
+## Run 9 live content audit — 7 December 2026, 05:02 IST
+
+A free public content-fetch route successfully retrieved 15 public pages and two noindex contract-context pages. This replaces earlier failed inspection-client attempts for the same URLs; those failures are not current production-blocked evidence. This is content/metadata/link inspection only, not visual or browser-interaction verification.
+
+### Public pages fetched (15)
+`/`, `jobs.html`, `job-details.html`, `post-job.html`, `find-talent.html`, `about.html`, `services.html`, `portfolio.html`, `pricing.html`, `fees.html`, `contact.html`, `catalog.html`, `privacy-policy.html`, `terms.html`, `dispute-policy.html`.
+
+### Noindex/role-context pages fetched
+- `messages.html`: noindex; tells users to open a conversation from a contract card; no private conversation content fetched.
+- `workspace.html`: noindex; public shell describes milestones, billable hours and verification, and points users to sign in or the portal.
+- `marketplace-dashboard.html`: public shell fetched; initial loading placeholder observed in extracted markup. Source confirms a guest sign-in prompt replaces the placeholder. No authenticated role data was accessed.
+
+### Route discovery from public navigation
+The main navigation exposes homepage, jobs, find talent, post job, marketplace dashboard, about, services and anchors (`#excel`, `#pdf`, `#web`), portfolio, pricing, fees, contact, catalog, privacy, terms and dispute policy. Dashboard links to workspace; messages links to marketplace dashboard.
+
+Guessed standalone root routes `signin.html`, `signup.html`, and `reset-password.html` returned 404. Do not list them as broken features: current auth entry is modal-based from the homepage. Dynamic query/hash states still need mapping.
+
+### Page-level observations
+- `jobs.html`: initial count is 0 in fetched markup; this is not proof that the live database has zero jobs. Source has distinct empty, saved-shortlist-empty and error/retry states.
+- `job-details.html`: static markup contains Loading placeholders; verify valid job ID, missing ID, nonexistent record and network failure to ensure a recoverable final state.
+- `post-job.html`: fixed/hourly pricing and brief-writing guidance present; form validation and submission remain untested.
+- `find-talent.html`: categories, profile verification and resume-access guidance present; dialog focus/Escape/mobile behavior remains untested.
+- `marketplace-dashboard.html`: guest sign-in branch and retry/error logic exist in source; client/freelancer role journeys remain untested.
+- Marketing/legal pages expose title/description/canonical/viewport metadata in returned metadata. Visual typography, spacing, responsive tables, calculators and form states remain pending.
+
+### Coverage snapshot
+| Metric | Value |
+|---|---:|
+| HTML source files in repository | 82 |
+| Inventoried source paths | 82 |
+| Public pages content-fetched | 15 |
+| Noindex pages fetched | 2 |
+| Portal shell fetched | 1 |
+| Screenshot/visual audits | 0 |
+| Browser-interaction audits | 0 |
+| Core marketplace files source-reviewed | 5 |
+| Source-fixed pages | 1 (`jobs.html`, PR #86) |
+| Guessed auth root URLs returning 404 | 3 (not registered routes) |
+| Other HTML files not content-fetched | 64 |
+| PR #83 | Merged |
+| PR #86 | Merged |
+| PR #89 | Open; documentation-only; CI required for latest commit |
+
+**Important:** the earlier five public URL inspection failures are superseded by the successful content fetches in this run. Do not continue to count those routes as currently blocked. Keep visual audit count at zero because content extraction is not a screenshot or rendered viewport review.
