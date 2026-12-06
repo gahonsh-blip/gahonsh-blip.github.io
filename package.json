@@ -30,7 +30,8 @@
     "test:razorpay": "node scripts/check-razorpay-test-mode.mjs",
     "test:file-safety": "node scripts/check-file-transfer-safety.mjs",
     "test:voice": "node scripts/check-voice.mjs",
-    "test:zip-mime": "node scripts/check-zip-mime-compat.mjs"
+    "test:zip-mime": "node scripts/check-zip-mime-compat.mjs",
+    "test:auth-state": "node scripts/check-auth-state.mjs"
   },
   "dependencies": {
     "express": "^4.19.2"
