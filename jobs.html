@@ -653,6 +653,9 @@
 <link rel="stylesheet" href="theme.css?v=10">
 <meta property="og:title" content="Find Work & Freelance Jobs | Gahonsh Freelancing">
 <meta property="og:image" content="https://gahonsh-blip.github.io/images/og-image.jpg">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebSite","name":"Gahonsh Freelancing","url":"https://gahonsh-blip.github.io/","potentialAction":{"@type":"SearchAction","target":{"@type":"EntryPoint","urlTemplate":"https://gahonsh-blip.github.io/jobs.html?q={search_term_string}"},"query-input":"required name=search_term_string"}}
+</script>
 </head>
 <body>
 
@@ -793,7 +796,18 @@
         </aside>
 
         <!-- JOBS FEED -->
-        <section class="jobs-feed">
+        <div class="filter-section">
+        <label class="filter-title" for="jobBudgetFilter"><i class="fa-solid fa-sack-dollar"></i> Budget</label>
+        <select id="jobBudgetFilter" onchange="loadJobs()" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--border-color,#e2e8f0);background:inherit;color:inherit;">
+          <option value="all">Any budget</option>
+          <option value="under-500">Under $500</option>
+          <option value="500-2000">$500 - $2,000</option>
+          <option value="2000-5000">$2,000 - $5,000</option>
+          <option value="over-5000">$5,000 and above</option>
+        </select>
+      </div>
+
+    <section class="jobs-feed">
             <div class="jobs-feed-header">
                 <h2>Open Projects (<span id="jobsCountDisplay">0</span>)</h2>
                 <a href="post-job.html" class="post-job-cta-btn">
@@ -977,6 +991,7 @@
             const expVal = document.querySelector('input[name="filterExperience"]:checked')?.value || 'all';
             const sortVal = document.getElementById('jobSortSelect')?.value || 'newest';
             const savedOnly = !!document.getElementById('savedOnlyToggle')?.checked;
+            const budgetVal = document.getElementById('jobBudgetFilter')?.value || 'all';
 
             let jobs = [];
 
@@ -1015,6 +1030,22 @@
                 jobs = jobs.filter((job) => savedIds.includes(job.id));
             }
 
+            // Budget filter runs on the already-fetched list, so it works with
+            // the Supabase engine and the local fallback alike.
+            if (budgetVal !== 'all') {
+                jobs = jobs.filter((job) => {
+                    const isFixed = job.job_type === 'fixed';
+                    const value = isFixed
+                        ? Number(job.budget_max || job.budget_min || 0)
+                        : Number(job.hourly_rate_max || job.hourly_rate_min || 0) * 160;
+                    if (budgetVal === 'under-500') return value < 500;
+                    if (budgetVal === '500-2000') return value >= 500 && value <= 2000;
+                    if (budgetVal === '2000-5000') return value > 2000 && value <= 5000;
+                    if (budgetVal === 'over-5000') return value > 5000;
+                    return true;
+                });
+            }
+
             countDisplay.innerText = jobs.length;
 
             if (jobs.length === 0) {
@@ -1040,8 +1071,12 @@
             }
 
             container.innerHTML = jobs.map(job => {
-                const budgetText = job.job_type === 'fixed' 
-                    ? `Fixed Budget: $${Number(job.budget_min) || 0}`
+                // Show the full range. Showing only the minimum made a
+                // $500-$2,000 brief read like a $500 job.
+                const bMin = Number(job.budget_min) || 0;
+                const bMax = Number(job.budget_max) || 0;
+                const budgetText = job.job_type === 'fixed'
+                    ? (bMax > bMin ? `Fixed: $${bMin} - $${bMax}` : `Fixed: $${bMin}`)
                     : `Hourly: $${Number(job.hourly_rate_min) || 20} - $${Number(job.hourly_rate_max) || 50}/hr`;
 
                 const clientName = escapeHtml(job.client?.full_name || 'Verified Client');
