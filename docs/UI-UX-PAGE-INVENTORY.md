@@ -23,7 +23,7 @@
 | Public pages content-fetched | 16 |
 | Noindex contract pages fetched | 2 |
 | Marketplace dashboard public shell fetched | 1 |
-| Core marketplace files source-reviewed | 5 |
+| Core marketplace files source-reviewed | 7 |
 | Screenshot/visual audits | 0 |
 | Keyboard/pointer interaction audits | 0 |
 | Source-fixed pages | 1 (jobs.html, PR #86) |
@@ -239,3 +239,11 @@ Guessed standalone root routes `signin.html`, `signup.html`, and `reset-password
 - `lead-automation/` — public adjacent lead-to-sales pipeline with Discover, Audit, Score and Draft stages; displayed sample state says `sent: false` and `requiresApproval: true`; not counted as a core marketplace workflow.
 
 Run 9 total content-fetch coverage: 16 public/indexable pages plus nine noindex/role/alias surfaces = 25 fetched URLs. The remaining 57 HTML files have not been content-fetched. No screenshot, viewport or interaction audit has been completed.
+
+
+### Additional source review — Run 9
+
+- `messages.html`: contract query context is required; guest and error states hide the composer; the composer appears only after the authorized conversation loads. `aria-live` / `aria-busy` are used for the thread.
+- `workspace.html`: sign-in gate precedes contract/milestone/timesheet/KYC data loading; milestone actions have disabled/error recovery behavior.
+- `admin.html`: noindex owner console checks session and admin-gated profile RPC before rendering private data.
+- Seven core marketplace files are cumulatively source-reviewed: jobs, job-details, post-job, find-talent, marketplace-dashboard, messages and workspace. Owner admin is tracked separately.
