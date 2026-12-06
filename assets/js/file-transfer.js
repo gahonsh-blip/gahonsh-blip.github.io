@@ -304,6 +304,9 @@
             if (/^(?:[a-zA-Z]:|\/\/)/.test(name) || name.split(/[\\/]/).some((part) => part === '..')) {
                 return { error: 'Archive contains an unsafe path (path traversal).' };
             }
+            if (name.split(/[\\/]/).some((part) => part.toLowerCase() === '.git')) {
+                return { error: 'Archive contains private Git repository metadata (.git).' };
+            }
             entries.push({ name, uncompressed, compressed });
             cursor = next;
         }
