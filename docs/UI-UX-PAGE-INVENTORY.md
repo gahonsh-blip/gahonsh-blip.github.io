@@ -46,7 +46,7 @@
 
 | File / route | Main experience | Current audit status |
 |---|---|---|
-| `jobs.html` | Freelancer job feed, search and filters | Prior code/UI work documented; production visual re-check pending |
+| `jobs.html` | Freelancer job feed, search and filters | Source re-reviewed 6 Dec 2026; Services submenu hover-only in `main`; keyboard-focus fix proposed in PR #86 (CI passed, not merged); production visual re-check pending |
 | `job-details.html` | Job detail and proposal entry | Source inventoried; visual pending |
 | `post-job.html` | Client job-post form | Source inventoried; visual pending |
 | `find-talent.html` | Client talent search / matching | Source inventoried; visual pending |
@@ -128,3 +128,12 @@ All are inventoried from the repository; production accessibility and visual ren
 ## Next inventory update
 
 For each path, record the exact live URL, HTTP result, page title, role/access requirement, sections, key interactions, tested viewport widths, keyboard/screen-reader notes, screenshot/evidence link, and issue IDs. Keep inaccessible/authenticated pages marked **blocked**, not audited.
+
+
+## Run 4 inventory note — 6 December 2026, 21:32 IST
+
+- `jobs.html` is the only page with a new source-level review in this run. It is **not** counted as visually audited.
+- The default-branch source still has a hover-only Services submenu. PR #86 proposes the `:focus-within` rule; it is not merged or production-verified.
+- PR #86 Marketplace CI run #440 passed dependency installation, lint, build and test suite. Browser keyboard and responsive checks remain pending.
+- Production root and `/jobs.html` remain inaccessible to the current inspection client; all 82 HTML files remain visual-pending. Authenticated routes are separately blocked pending isolated test access.
+- The 82-file count remains a repository file inventory, not proof that all 82 are core marketplace routes or live URLs.
