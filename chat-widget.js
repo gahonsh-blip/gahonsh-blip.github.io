@@ -392,8 +392,8 @@
             id: 'botHelp',
             kw: ['what can you do', 'what can i do', 'what do you do for me', 'help', 'kya kar sakta', 'kya kya kaam', 'kya kar sakte', 'commands', 'options', 'capabilities', 'तुम क्या कर सकते', 'क्या कर सकते हो', 'मदद'],
             chips: ['profileAudit', 'jobAudit', 'postJobBot', 'buildProfileBot', 'uploadResume', 'proposalBot', 'findWork', 'nextSteps', 'fileUpload', 'marketplacePayment', 'human'],
-            en: 'I can do these tasks with you:<br><br>• <b>Check my profile</b> — I score your saved profile and tell you what is missing or weak, then I can fill the gaps.<br>• <b>Check my job post</b> — I score a job you posted and tell you what to improve so the offer is clear and attractive.<br>• <b>Post a job</b> — I ask title, category, scope, budget, duration and skills, then publish it (client account).<br>• <b>Build or update a profile</b> — name, title, location, skills, rate and bio (worker or client).<br>• <b>Upload a resume</b> — I open the profile editor for a PDF up to 5 MB (worker).<br>• <b>Submit a proposal</b> — paste a job link, then give your bid, days and cover letter (worker).<br>• <b>File upload</b> — where project files and resumes go, and the size limits.<br>• <b>Escrow and payouts</b> — how funding, release and the payout reference work.<br>• <b>First steps</b> — a five-step start for a client or a freelancer.<br>• <b>Find work / Find talent</b> — open the right directory.<br>• <b>Quote</b> — I take your name, email and project and send it to the team.<br><br>Sign-in is required for checks, posting, applying and saving a profile, and I only ever read the account that is signed in — never the profile, email, resume or files of another member. I cannot take payments, approve accounts or bypass the site rules.',
-            hi: 'मैं आपके साथ ये काम कर सकता हूँ:<br><br>• <b>Profile check</b> — आपकी सेव की हुई profile को score करके बताता हूँ कि क्या कमी है, फिर उसे भर भी सकता हूँ.<br>• <b>Job post check</b> — आपकी post की हुई job को score करके बताता हूँ कि offer को साफ और आकर्षक बनाने के लिए क्या सुधारें.<br>• <b>Job post</b> — title, category, scope, budget, duration और skills पूछकर publish करता हूँ (client account).<br>• <b>Profile बनाना/अपडेट</b> — नाम, title, location, skills, rate और bio (worker या client).<br>• <b>Resume upload</b> — 5 MB तक PDF के लिए profile editor खोलता हूँ (worker).<br>• <b>Proposal भेजना</b> — job link paste कीजिए, फिर bid, days और cover letter (worker).<br>• <b>File upload</b> — project file और resume कहाँ जाती है, और size limit.<br>• <b>Escrow और payout</b> — funding, release और payout reference कैसे काम करते हैं.<br>• <b>पहले कदम</b> — client या freelancer के लिए पाँच कदम.<br>• <b>Find work / Find talent</b> — सही directory खोलता हूँ.<br>• <b>Quote</b> — नाम, email और project लेकर team तक भेजता हूँ.<br><br>Check, post, apply और profile सेव करने के लिए sign-in ज़रूरी है, और मैं सिर्फ उसी account को पढ़ता हूँ जो signed in है — किसी दूसरे member की profile, email, resume या file कभी नहीं. Payment, account approval या site के नियम bypass करना मैं नहीं कर सकता.'
+            en: 'I can do these tasks with you:<br><br>• <b>Check my profile</b> — I score your saved profile and tell you what is missing or weak, then I can fill the gaps.<br>• <b>Check my job post</b> — I score a job you posted and tell you what to improve so the offer is clear and attractive.<br>• <b>Post a job</b> — paste a whole brief or attach a TXT/MD file; I extract title, category, scope, budget, duration and skills, ask only the gaps, then publish after your confirmation (client account).<br>• <b>Build or update a profile</b> — name, title, location, skills, rate and bio (worker or client).<br>• <b>Upload a resume</b> — I open the profile editor for a PDF up to 5 MB (worker).<br>• <b>Submit a proposal</b> — paste a job link, then give your bid, days and cover letter (worker).<br>• <b>File upload</b> — where project files and resumes go, and the size limits.<br>• <b>Escrow and payouts</b> — how funding, release and the payout reference work.<br>• <b>First steps</b> — a five-step start for a client or a freelancer.<br>• <b>Find work / Find talent</b> — open the right directory.<br>• <b>Quote</b> — I take your name, email and project and send it to the team.<br><br>Sign-in is required for checks, posting, applying and saving a profile, and I only ever read the account that is signed in — never the profile, email, resume or files of another member. I cannot take payments, approve accounts or bypass the site rules.',
+            hi: 'मैं आपके साथ ये काम कर सकता हूँ:<br><br>• <b>Profile check</b> — आपकी सेव की हुई profile को score करके बताता हूँ कि क्या कमी है, फिर उसे भर भी सकता हूँ.<br>• <b>Job post check</b> — आपकी post की हुई job को score करके बताता हूँ कि offer को साफ और आकर्षक बनाने के लिए क्या सुधारें.<br>• <b>Job post</b> — पूरा brief paste कीजिए या TXT/MD file attach कीजिए; मैं title, category, scope, budget, duration और skills निकालकर सिर्फ बाकी जानकारी पूछता हूँ, फिर confirmation के बाद publish करता हूँ (client account).<br>• <b>Profile बनाना/अपडेट</b> — नाम, title, location, skills, rate और bio (worker या client).<br>• <b>Resume upload</b> — 5 MB तक PDF के लिए profile editor खोलता हूँ (worker).<br>• <b>Proposal भेजना</b> — job link paste कीजिए, फिर bid, days और cover letter (worker).<br>• <b>File upload</b> — project file और resume कहाँ जाती है, और size limit.<br>• <b>Escrow और payout</b> — funding, release और payout reference कैसे काम करते हैं.<br>• <b>पहले कदम</b> — client या freelancer के लिए पाँच कदम.<br>• <b>Find work / Find talent</b> — सही directory खोलता हूँ.<br>• <b>Quote</b> — नाम, email और project लेकर team तक भेजता हूँ.<br><br>Check, post, apply और profile सेव करने के लिए sign-in ज़रूरी है, और मैं सिर्फ उसी account को पढ़ता हूँ जो signed in है — किसी दूसरे member की profile, email, resume या file कभी नहीं. Payment, account approval या site के नियम bypass करना मैं नहीं कर सकता.'
         }
     ];
 
@@ -582,6 +582,9 @@
         + '#gc-in:focus{border-color:var(--gc-accent);}'
         + '#gc-send{width:42px;height:42px;border-radius:50%;border:0;cursor:pointer;background:linear-gradient(135deg,#00d9b2,#2b8cff);display:flex;align-items:center;justify-content:center;flex:0 0 auto;}'
         + '#gc-send svg{width:18px;height:18px;fill:#04121f;}'
+        + '#gc-file-btn{width:42px;height:42px;border-radius:50%;border:1px solid var(--gc-line);background:transparent;color:var(--gc-muted);display:flex;align-items:center;justify-content:center;flex:0 0 auto;cursor:pointer;padding:0;}'
+        + '#gc-file-btn:hover{border-color:var(--gc-accent);color:var(--gc-accent);}'
+        + '#gc-file-btn svg{width:18px;height:18px;}'
         + '.gc-foot{font-size:10px;text-align:center;color:var(--gc-muted);padding:0 10px 8px;}'
         + '.gc-typing{display:flex;gap:4px;padding:4px 0;}'
         + '.gc-typing i{width:6px;height:6px;border-radius:50%;background:var(--gc-muted);animation:gcB 1s infinite;}'
@@ -589,7 +592,7 @@
         + '@keyframes gcB{0%,60%,100%{opacity:.25;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}'
         + '@media(max-width:480px){#gc-root{right:16px;bottom:98px;}#gc-panel{width:calc(100vw - 24px);right:-4px;height:min(74vh,560px);}'
         + '.gc-chip{min-height:48px;padding:10px 14px;font-size:13px;}.gc-x{width:48px;height:48px;padding:0;display:inline-flex;align-items:center;justify-content:center;}'
-        + '#gc-in{min-height:48px;}#gc-send{width:48px;height:48px;}}';
+        + '#gc-in{min-height:48px;}#gc-send{width:48px;height:48px;}#gc-file-btn{width:48px;height:48px;}}';
 
     var root = el('div', '');
     root.id = 'gc-root';
@@ -605,8 +608,8 @@
         + '<div id="gc-panel" role="dialog" aria-label="Gahonsh assistant">'
         + '<div class="gc-head"><div class="gc-av">G</div><div class="gc-tt"><b>Gahonsh Assistant</b><span>Jobs, profiles, quotes · हिंदी / English</span></div><button class="gc-x" id="gc-close" aria-label="Close">&times;</button></div>'
         + '<div id="gc-log" aria-live="polite"></div><div class="gc-chips" id="gc-chips"></div>'
-        + '<div class="gc-form"><input id="gc-in" type="text" autocomplete="off" placeholder="Type in English or हिंदी…" aria-label="Message"><button id="gc-send" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M3 20.5 21 12 3 3.5v6.2L15 12 3 14.3z"/></svg></button></div>'
-        + '<div class="gc-foot">I can post a job or build your profile for you.</div>'
+        + '<div class="gc-form"><button id="gc-file-btn" type="button" aria-label="Attach a brief file (TXT, MD, PDF, DOCX)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.4 11.6-8.9 8.9a5.4 5.4 0 0 1-7.7-7.7l8.9-8.9a3.6 3.6 0 0 1 5.1 5.1l-8.9 8.9a1.8 1.8 0 0 1-2.5-2.5l8.2-8.2"/></svg></button><input id="gc-file" type="file" accept=".txt,.md,.markdown,.csv,.json,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.zip,image/png,image/jpeg,image/webp" style="display:none" aria-label="Choose a brief file"><input id="gc-in" type="text" autocomplete="off" placeholder="Type in English or हिंदी…" aria-label="Message"><button id="gc-send" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M3 20.5 21 12 3 3.5v6.2L15 12 3 14.3z"/></svg></button></div>'
+        + '<div class="gc-foot">Paste a job brief or attach a file — I will ask only what is missing.</div>'
         + '</div>';
 
     var style = el('style', '', CSS);
@@ -614,7 +617,8 @@
     document.body.appendChild(root);
 
     var launch = $('#gc-launch'), panel = $('#gc-panel'), log = $('#gc-log'),
-        chipsBox = $('#gc-chips'), input = $('#gc-in'), sendBtn = $('#gc-send');
+        chipsBox = $('#gc-chips'), input = $('#gc-in'), sendBtn = $('#gc-send'),
+        fileBtn = $('#gc-file-btn'), fileInput = $('#gc-file');
 
     var lang = store('gc_lang') || 'en';
     var lastIntent = null;
@@ -713,6 +717,8 @@
     // server: the browser does the work, and the existing RLS rules still apply.
     var task = null;
     var pendingTask = null;
+    var pendingTaskOptions = null;
+    var pendingJobFile = null;
     var jobPicker = null;
     var lastProfileAudit = null;
     var lastJobAudit = null;
@@ -745,6 +751,410 @@
         { value: 'fixed', en: 'Fixed price for the whole project', hi: 'पूरे project की fixed price' },
         { value: 'hourly', en: 'Hourly rate', hi: 'Hourly rate' }
     ];
+
+    // A pasted brief is a different kind of message from a question. These
+    // helpers read it locally: no API call, no key, and no guess at a field
+    // the text does not contain. The guided task then asks only for the gaps.
+    var KNOWN_SKILLS = [
+        'HTML', 'CSS', 'JavaScript', 'TypeScript', 'React', 'Next.js', 'Vue', 'Angular',
+        'Node.js', 'Express', 'REST API', 'JWT', 'Supabase', 'PostgreSQL', 'MySQL',
+        'MongoDB', 'Python', 'PHP', 'Laravel', 'Flutter', 'React Native', 'Excel', 'VBA',
+        'Figma', 'SEO', 'Accessibility', 'Git', 'GitHub', 'Cloudflare', 'Docker',
+        'Firebase', 'AWS', 'Razorpay', 'Stripe', 'Tailwind CSS'
+    ];
+
+    function briefClean(value) {
+        return String(value == null ? '' : value)
+            .replace(/\r/g, '')
+            .replace(/<[^>]*>/g, ' ')
+            .replace(/^\s*#{1,6}\s*/gm, '')
+            .replace(/\*\*|__/g, '')
+            .replace(/^\s*[-*•]\s+/gm, '• ')
+            .replace(/[ \t]+\n/g, '\n')
+            .replace(/\n{3,}/g, '\n\n')
+            .trim();
+    }
+
+    function briefNormalize(raw) {
+        return String(raw == null ? '' : raw)
+            .replace(/\r/g, '')
+            // A pasted brief can put "# 2. Category" on the same line as the
+            // previous value. Numbered headings are the section boundary.
+            .replace(/[ \t]*#[ \t]*(\d+[.)])/g, '\n# $1')
+            .replace(/[ \t]+(?=(?:Project\s+Title|Job\s+Title|Category|Pricing\s+Model|Total\s+Budget|Budget|Estimated\s+Duration|Duration|Detailed\s+Scope(?:\s*&\s*Requirements)?|Scope|Project\s+Description|Requirements|Deliverables|Skills|Required\s+Skills)\s*[:\-–])/gi, '\n');
+    }
+
+    function briefField(raw, labels, multiline) {
+        var lines = briefNormalize(raw).split('\n');
+        var pattern = new RegExp('^\\s*#?\\s*(?:\\d+[.)]\\s*)?(?:' + labels.join('|') + ')\\s*[:\\-–]?\\s*(.*)$', 'i');
+        for (var i = 0; i < lines.length; i += 1) {
+            var m = lines[i].match(pattern);
+            if (!m) continue;
+            var value = String(m[1] || '').trim();
+            if (!multiline) return briefClean(value);
+            var out = value ? [value] : [];
+            for (var j = i + 1; j < lines.length; j += 1) {
+                if (/^\s*#\s*\d+[.)]\s*/.test(lines[j])) break;
+                if (/^\s*\d+[.)]\s*(?:Project\s+Title|Job\s+Title|Category|Pricing\s+Model|Total\s+Budget|Budget|Estimated\s+Duration|Duration)\b/i.test(lines[j])) break;
+                // Only top-level fields end the scope. "Requirements" and
+                // "Deliverables" are usually sub-headings inside the scope, so
+                // treating them as boundaries truncated the brief.
+                if (/^\s*#?\s*(?:Project\s+Title|Job\s+Title|Category|Pricing\s+Model|Total\s+Budget|Budget|Estimated\s+Duration|Duration)\s*[:\-–]/i.test(lines[j])) break;
+                out.push(lines[j]);
+            }
+            return briefClean(out.join('\n'));
+        }
+        return '';
+    }
+
+    function briefCategory(value) {
+        var hay = String(value || '').toLowerCase();
+        if (/mobile|android|ios|flutter|react[-\s]?native/.test(hay)) return 'Mobile Development';
+        if (/excel|spreadsheet|vba|macro/.test(hay)) return 'Excel Automation';
+        if (/web|full[-\s]?stack|front[-\s]?end|back[-\s]?end|react|node|html|css|javascript|typescript|website|application|supabase/.test(hay)) return 'Web Engineering';
+        if (/python|machine learning|\bai\b|automation/.test(hay)) return 'Python & AI';
+        if (/data|analytics|dashboard|business intelligence|\bbi\b/.test(hay)) return 'Data & Analytics';
+        if (/pdf|brochure|catalogue|catalog|brand|graphic|design/.test(hay)) return 'PDF & Design';
+        return '';
+    }
+
+    function briefJobType(raw) {
+        var pricing = briefField(raw, ['Pricing\\s+Model', 'Pricing', 'Payment\\s+Type']).toLowerCase();
+        if (/hourly|per\s+hour|\/\s*hr/.test(pricing)) return 'hourly';
+        if (/fixed|flat[-\s]?fee/.test(pricing)) return 'fixed';
+        var hay = briefClean(raw).toLowerCase();
+        if (/hourly|per\s+hour|\/\s*hr/.test(hay) && !/fixed|flat[-\s]?fee/.test(hay)) return 'hourly';
+        if (/fixed|flat[-\s]?fee/.test(hay)) return 'fixed';
+        return '';
+    }
+
+    function briefBudget(raw, jobType) {
+        var lines = briefNormalize(raw).split('\n');
+        var candidates = [];
+        var budgetLabel = /^\s*#?\s*(?:\d+[.)]\s*)?(?:Total\s+Budget|Budget)\s*[:\-–]?\s*(.*)$/i;
+        lines.forEach(function (line) {
+            var m = line.match(budgetLabel);
+            if (m && briefClean(m[1])) candidates.push(briefClean(m[1]));
+        });
+        function parseSource(source) {
+            var range = source.match(/(?:USD\s*)?\$\s*([\d,]+(?:\.\d+)?)\s*(?:-|–|to)\s*\$?\s*([\d,]+(?:\.\d+)?)/i)
+                || source.match(/([\d,]+(?:\.\d+)?)\s*(?:-|–|to)\s*([\d,]+(?:\.\d+)?)\s*(?:USD|dollars?)/i);
+            if (jobType === 'hourly') {
+                if (range) {
+                    var lo = Number(String(range[1]).replace(/,/g, ''));
+                    var hi = Number(String(range[2]).replace(/,/g, ''));
+                    if (isFinite(lo) && isFinite(hi) && lo >= 5 && hi >= lo && hi <= 500) {
+                        return { min: Math.round(lo), max: Math.round(hi) };
+                    }
+                    return null;
+                }
+                var hourly = source.match(/(?:USD\s*)?\$\s*([\d,]+(?:\.\d+)?)/i);
+                if (!hourly) return null;
+                var rate = Number(String(hourly[1]).replace(/,/g, ''));
+                if (!isFinite(rate) || rate < 5 || rate > 500) return null;
+                return { min: Math.round(rate), max: Math.round(rate) };
+            }
+            var amountMatch = source.match(/(?:USD\s*)?\$\s*([\d,]+(?:\.\d+)?)/i)
+                || source.match(/(?:USD\s*)?([\d,]{2,}(?:\.\d+)?)/i);
+            if (!amountMatch) return null;
+            var before = source.slice(Math.max(0, amountMatch.index - 36), amountMatch.index);
+            // "minimum fixed budget of USD $20" is a platform floor, not the
+            // client's budget. Never turn a guideline into a fake amount.
+            if (/\b(minimum|at\s+least|starting|from)\b/i.test(before)) return null;
+            var amount = Number(String(amountMatch[1]).replace(/,/g, ''));
+            if (!isFinite(amount) || amount < 20 || amount > 1000000) return null;
+            return { fixed: Math.round(amount) };
+        }
+        // No budget line means no budget. Do not mine an unrelated number
+        // ("500 users", "12 branches") and present it as the client's amount.
+        if (!candidates.length) return null;
+        for (var i = 0; i < candidates.length; i += 1) {
+            var parsed = parseSource(candidates[i]);
+            if (parsed) return parsed;
+        }
+        return null;
+    }
+
+    function briefDuration(raw) {
+        var field = briefField(raw, ['Estimated\\s+Duration', 'Duration', 'Timeline']);
+        var hay = (field || briefClean(raw)).toLowerCase();
+        if (/less\s+than\s+(?:1|one)\s+month/.test(hay)) return 'Less than 1 month';
+        if (/more\s+than\s+(?:6|six)\s+months?/.test(hay)) return 'More than 6 months';
+        var range = hay.match(/(\d+)\s*(?:-|–|to)\s*(\d+)\s*months?/);
+        if (range) {
+            var lo = Number(range[1]);
+            var hi = Number(range[2]);
+            if (hi <= 1) return 'Less than 1 month';
+            if (lo >= 6) return 'More than 6 months';
+            if (lo >= 3) return '3 to 6 months';
+            return '1 to 3 months';
+        }
+        var months = hay.match(/(\d+)\s*months?/);
+        if (months) {
+            var m = Number(months[1]);
+            if (m < 1) return 'Less than 1 month';
+            if (m > 6) return 'More than 6 months';
+            if (m >= 3) return '3 to 6 months';
+            return '1 to 3 months';
+        }
+        var weeks = hay.match(/(\d+)\s*weeks?/);
+        if (weeks) return Number(weeks[1]) <= 4 ? 'Less than 1 month' : '1 to 3 months';
+        var days = hay.match(/(\d+)\s*days?/);
+        if (days) {
+            var d = Number(days[1]);
+            if (d <= 30) return 'Less than 1 month';
+            if (d <= 90) return '1 to 3 months';
+            if (d <= 180) return '3 to 6 months';
+            return 'More than 6 months';
+        }
+        return '';
+    }
+
+    function briefExperience(raw) {
+        var field = briefField(raw, ['Experience\\s+Level', 'Experience']);
+        var hay = (field || briefClean(raw)).toLowerCase();
+        if (/\b(expert|senior|experienced|lead)\b/.test(hay)) return 'expert';
+        if (/\b(entry|junior|beginner|fresher)\b/.test(hay)) return 'entry';
+        if (/\b(intermediate|mid[-\s]?level)\b/.test(hay)) return 'intermediate';
+        return '';
+    }
+
+    function briefSkills(raw, fallback) {
+        var explicit = briefField(raw, ['Required\\s+Skills', 'Skills', 'Preferred\\s+Technologies', 'Technologies']);
+        var hay = explicit || fallback || briefClean(raw);
+        var found = [];
+        var seen = {};
+        KNOWN_SKILLS.forEach(function (skill) {
+            var escaped = skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            if (new RegExp('(^|[^A-Za-z0-9])' + escaped + '($|[^A-Za-z0-9])', 'i').test(hay) && !seen[skill.toLowerCase()]) {
+                seen[skill.toLowerCase()] = 1;
+                found.push(skill);
+            }
+        });
+        if (!found.length && explicit) {
+            explicit.split(/[,;|]/).map(function (s) { return s.trim(); }).filter(function (s) {
+                return s.length >= 2 && s.length <= 40;
+            }).slice(0, 20).forEach(function (s) {
+                if (!seen[s.toLowerCase()]) { seen[s.toLowerCase()] = 1; found.push(s); }
+            });
+        }
+        return found.slice(0, 20);
+    }
+
+    function briefTitle(raw) {
+        var explicit = briefField(raw, ['Project\\s+Title', 'Job\\s+Title', 'Title']);
+        var title = explicit;
+        if (!title) {
+            var first = briefNormalize(raw).split('\n').map(briefClean).filter(Boolean)[0] || '';
+            title = first.replace(/^#?\s*\d+[.)]\s*/, '').replace(/^(?:project|job)\s+title\s*[:\-–]?\s*/i, '');
+        }
+        title = title.replace(/\s+/g, ' ').replace(/[.;:]+$/, '').trim();
+        if (title.length > 120) title = title.slice(0, 117).replace(/\s+\S*$/, '') + '…';
+        return title;
+    }
+
+    function parseJobBrief(raw) {
+        var text = briefClean(raw);
+        var title = briefTitle(raw);
+        var category = briefCategory(briefField(raw, ['Category', 'Project\\s+Category']) || (title + ' ' + text));
+        var description = briefField(raw, ['Detailed\\s+Scope(?:\\s*&\\s*Requirements)?', 'Scope', 'Project\\s+Description', 'Description', 'Requirements'], true);
+        if (!description) description = text;
+        description = description.slice(0, 2000);
+        var jobType = briefJobType(raw);
+        var budget = briefBudget(raw, jobType);
+        if (!jobType && budget) jobType = budget.min !== undefined ? 'hourly' : 'fixed';
+        var draft = {
+            title: title,
+            category: category,
+            description: description,
+            job_type: jobType,
+            estimated_duration: briefDuration(raw),
+            experience_level: briefExperience(raw),
+            required_skills: briefSkills(raw, description + ' ' + title)
+        };
+        if (budget && budget.fixed !== undefined) draft.budget_min = budget.fixed;
+        if (budget && budget.min !== undefined) {
+            draft.hourly_rate_min = budget.min;
+            draft.hourly_rate_max = budget.max;
+        }
+        return draft;
+    }
+
+    function looksLikeJobBrief(raw) {
+        var text = String(raw || '').trim();
+        if (text.length < 80) return false;
+        var hay = text.toLowerCase();
+        var labels = /(project\s+title|job\s+title|pricing\s+model|total\s+budget|estimated\s+duration|detailed\s+scope|project\s+description|deliverables|acceptance\s+criteria|required\s+skills)/i;
+        var action = /(post|publish|hire|freelancer|proposal|looking\s+for|we\s+need|i\s+need|client|developer|designer|build|develop|create|fix|audit)/i;
+        var jobWord = /(project|job|website|web\s+app|application|dashboard|marketplace|platform)/i;
+        var money = /(budget|usd|\$|hourly|fixed[-\s]?price|duration|deadline|timeline|skills?)/i;
+        var labelHits = (hay.match(new RegExp(labels.source, 'gi')) || []).length;
+        var actionHits = (hay.match(new RegExp(action.source, 'gi')) || []).length;
+        if (labels.test(hay) && jobWord.test(hay) && (action.test(hay) || money.test(hay))) return true;
+        if (text.length >= 220 && jobWord.test(hay) && action.test(hay) && money.test(hay) && (actionHits >= 2 || labelHits >= 2)) return true;
+        return false;
+    }
+
+    function hasTaskValue(value) {
+        if (value === undefined || value === null) return false;
+        if (Array.isArray(value)) return value.length > 0;
+        if (typeof value === 'object') return true;
+        return String(value).trim() !== '';
+    }
+
+    function taskValueIsValid(step, value) {
+        if (!hasTaskValue(value)) return false;
+        if (step.key === 'budget' && typeof value === 'object') return true;
+        try {
+            var result = step.parse(value);
+            return !!(result && !result.error);
+        } catch (e) { return false; }
+    }
+
+    function missingJobFields(draft) {
+        return jobSteps(draft).filter(function (step) {
+            return !step.optional && !taskValueIsValid(step, step.default);
+        });
+    }
+
+    function smartBriefLines(draft) {
+        return jobSteps(draft).filter(function (step) {
+            return taskValueIsValid(step, step.default);
+        }).map(function (step) {
+            if (step.key === 'description') {
+                return '<b>' + escapeHtml(t(step.label_en, step.label_hi)) + ':</b> ' +
+                    escapeHtml(String(step.default || '').length + ' ' + t('characters read', 'अक्षर पढ़े'));
+            }
+            return '<b>' + escapeHtml(t(step.label_en, step.label_hi)) + ':</b> ' + escapeHtml(displayTaskValue(step.default));
+        });
+    }
+
+    var BLOCKED_BRIEF_EXT = /^(exe|bat|cmd|com|scr|msi|jar|ps1|vbs|dll|sh|php|js|mjs|svg|html?)$/i;
+
+    function briefFileExt(file) {
+        var name = String((file && file.name) || '');
+        var dot = name.lastIndexOf('.');
+        return dot > -1 ? name.slice(dot + 1).toLowerCase() : '';
+    }
+
+    function briefFileIsText(file) {
+        var ext = briefFileExt(file);
+        return /^(txt|md|markdown|csv|json|log|tsv)$/.test(ext) || /^text\//i.test(String((file && file.type) || ''));
+    }
+
+    function readBriefFile(file) {
+        if (file && typeof file.text === 'function') return file.text();
+        return new Promise(function (resolve, reject) {
+            var reader = new FileReader();
+            reader.onload = function () { resolve(String(reader.result || '')); };
+            reader.onerror = function () { reject(new Error('The file could not be read.')); };
+            reader.readAsText(file);
+        });
+    }
+
+    async function startSmartJobBrief(raw, file) {
+        var draft = parseJobBrief(raw);
+        if (!draft.title && !draft.description) return false;
+        if (file) pendingJobFile = file;
+        var lines = smartBriefLines(draft);
+        var missing = missingJobFields(draft).map(function (step) {
+            return t(step.label_en, step.label_hi);
+        });
+        var fileLine = file
+            ? '<br>File: <b>' + escapeHtml(file.name) + '</b> (' + escapeHtml(t('attached after posting', 'posting के बाद attach होगी')) + ').'
+            : '';
+        addMsg('bot', t(
+            'This reads like a job brief, not a service question. I extracted:' +
+            (lines.length ? '<br>' + lines.join('<br>') : '') +
+            (missing.length
+                ? '<br><br>Only these are missing: <b>' + escapeHtml(missing.join(', ')) + '</b>. I will ask just those.'
+                : '<br><br>Every required field is filled. I will show a review before posting.') +
+            fileLine,
+            'यह job brief लग रहा है, service का सवाल नहीं. मैंने यह निकाला:' +
+            (lines.length ? '<br>' + lines.join('<br>') : '') +
+            (missing.length
+                ? '<br><br>सिर्फ ये बाकी हैं: <b>' + escapeHtml(missing.join(', ')) + '</b>. मैं सिर्फ यही पूछूँगा.'
+                : '<br><br>सारी ज़रूरी जानकारी मिल गई. Post से पहले review दिखाऊँगा.') +
+            fileLine
+        ));
+        await startTask('job', { seed: draft, smart: true });
+        return true;
+    }
+
+    var briefScannerPromise = null;
+
+    function ensureBriefScanner() {
+        if (window.GahonshFileTransfer && typeof window.GahonshFileTransfer.scanFile === 'function') {
+            return Promise.resolve();
+        }
+        if (briefScannerPromise) return briefScannerPromise;
+        briefScannerPromise = new Promise(function (resolve, reject) {
+            var script = document.createElement('script');
+            script.src = 'assets/js/file-transfer.js?v=8';
+            script.async = true;
+            script.onload = function () { resolve(); };
+            script.onerror = function () {
+                briefScannerPromise = null;
+                reject(new Error('The file safety scanner could not load.'));
+            };
+            document.head.appendChild(script);
+        });
+        return briefScannerPromise;
+    }
+
+    async function scanBriefFile(file) {
+        try {
+            await ensureBriefScanner();
+            if (!window.GahonshFileTransfer || typeof window.GahonshFileTransfer.scanFile !== 'function') {
+                return { status: 'error', detail: 'The file safety scanner is unavailable.' };
+            }
+            return await window.GahonshFileTransfer.scanFile(file, file.name);
+        } catch (err) {
+            return { status: 'error', detail: err.message || 'The file safety scanner could not run.' };
+        }
+    }
+
+    async function handleBriefFile(file) {
+        if (!file) return;
+        var ext = briefFileExt(file);
+        if (file.size > 25 * 1024 * 1024) {
+            addMsg('bot', t('That file is larger than 25 MB. Please choose a smaller file.',
+                'वो file 25 MB से बड़ी है. छोटी file चुनिए.'));
+            return;
+        }
+        if (BLOCKED_BRIEF_EXT.test(ext)) {
+            addMsg('bot', t('I do not accept executable or script files. Use a PDF, DOC/DOCX, XLS/XLSX, PPT/PPTX, TXT, MD, CSV or an image.',
+                'मैं executable या script file नहीं लेता. PDF, DOC/DOCX, XLS/XLSX, PPT/PPTX, TXT, MD, CSV या image दीजिए.'));
+            return;
+        }
+        var scan = await scanBriefFile(file);
+        if (!scan || scan.status !== 'clean') {
+            addMsg('bot', t('That file was blocked by the safety scan: ' + escapeHtml((scan && scan.detail) || 'unknown reason'),
+                'वो file safety scan में block हो गई: ' + escapeHtml((scan && scan.detail) || 'unknown reason')));
+            return;
+        }
+        if (briefFileIsText(file)) {
+            var text;
+            try {
+                text = await readBriefFile(file);
+            } catch (err) {
+                addMsg('bot', t('I could not read that file: ' + escapeHtml(err.message || 'unknown error'),
+                    'वो file पढ़ नहीं सका: ' + escapeHtml(err.message || 'unknown error')));
+                return;
+            }
+            if (looksLikeJobBrief(text)) {
+                await startSmartJobBrief(text, file);
+                return;
+            }
+            addMsg('bot', t('The file was read, but it does not look like a job brief. Paste the brief here, or tap *Post a job* and answer the questions; I can attach the file after posting.',
+                'File पढ़ ली, पर वो job brief जैसी नहीं लगी. Brief यहाँ paste कीजिए, या *Job post* दबाकर सवालों के जवाब दीजिए; posting के बाद file attach कर दूँगा.'));
+            return;
+        }
+        pendingJobFile = file;
+        addMsg('bot', t('File attached: <b>' + escapeHtml(file.name) + '</b>. I cannot read PDF/DOCX text automatically, so paste the brief or answer my questions; I will attach this file after posting.',
+            'File attach हो गई: <b>' + escapeHtml(file.name) + '</b>. PDF/DOCX का text मैं खुद नहीं पढ़ सकता, इसलिए brief paste कीजिए या सवालों के जवाब दीजिए; posting के बाद यह file attach हो जाएगी.'));
+        await startTask('job', { file: file });
+    }
 
     function choiceList(options) {
         return options.map(function (o, i) {
@@ -1656,6 +2066,15 @@
 
     function askTaskStep() {
         if (!task) return;
+        // A pasted brief already carries some answers. Skip those steps, but
+        // only when the value passes the same parser a typed answer would.
+        while (task.skipFilled && task.index < task.steps.length) {
+            var filled = task.steps[task.index];
+            var filledValue = task.data[filled.key] !== undefined ? task.data[filled.key] : filled.default;
+            if (!taskValueIsValid(filled, filledValue)) break;
+            task.data[filled.key] = filledValue;
+            task.index += 1;
+        }
         if (task.index >= task.steps.length) {
             renderTaskSummary();
             return;
@@ -1729,8 +2148,11 @@
             var value = task.data[step.key];
             return '<b>' + escapeHtml(t(step.label_en, step.label_hi)) + ':</b> ' + escapeHtml(displayTaskValue(value));
         });
+        var fileLine = pendingJobFile
+            ? '<br><b>' + escapeHtml(t('Attachment', 'Attachment')) + ':</b> ' + escapeHtml(pendingJobFile.name)
+            : '';
         addMsg('bot', t('Please review:', 'नीचे देख लीजिए:') +
-            '<div class="gc-summary">' + rows.join('<br>') + '</div>' +
+            '<div class="gc-summary">' + rows.join('<br>') + fileLine + '</div>' +
             renderDraftCheck() +
             t('<br>Type *yes* to save or post, *edit* to change, or *cancel*.',
                 '<br>सेव/पोस्ट करने के लिए *yes* लिखिए, बदलने के लिए *edit*, या *cancel*.'));
@@ -1740,6 +2162,8 @@
     function cancelTask() {
         task = null;
         pendingTask = null;
+        pendingTaskOptions = null;
+        pendingJobFile = null;
         jobPicker = null;
         addMsg('bot', t('Cancelled. Nothing was saved. What else can I do?', 'रद्द कर दिया. कुछ सेव नहीं हुआ. और क्या कर सकता हूँ?'));
         setChips();
@@ -1829,6 +2253,7 @@
             return;
         }
         if (/^(edit|change|बदलें|badal)\b/i.test(text)) {
+            task.skipFilled = false;
             task.index = 0;
             askTaskStep();
             return;
@@ -1839,6 +2264,21 @@
         }
         addMsg('bot', t('Please type *yes* to confirm, *edit* to change, or *cancel*.',
             '*yes* लिखिए पक्का करने के लिए, *edit* बदलने के लिए, या *cancel*.'));
+    }
+
+    async function uploadPendingJobFile(jobId) {
+        if (!pendingJobFile) return null;
+        var file = pendingJobFile;
+        pendingJobFile = null;
+        try {
+            if (!window.GahonshDB || !window.GahonshDB.Files || !window.GahonshDB.Files.upload) {
+                throw new Error('The file service is not loaded on this page.');
+            }
+            await window.GahonshDB.Files.upload({ jobId: jobId, scope: 'job', file: file });
+            return { name: file.name };
+        } catch (err) {
+            return { name: file.name, error: err.message || 'unknown error' };
+        }
     }
 
     async function submitTask() {
@@ -1888,15 +2328,27 @@
                     ? await window.GahonshDB.Jobs.updateJob(task.target.id, payload)
                     : await window.GahonshDB.Jobs.createJob(payload);
                 if (task !== current || epoch !== chatEpoch) return;
+                var attached = await uploadPendingJobFile(job.id);
+                if (task !== current || epoch !== chatEpoch) return;
                 success = true;
                 killTyping();
                 var jobUrl = BASE + 'job-details.html?id=' + encodeURIComponent(job.id);
+                var attachEn = attached
+                    ? (attached.error
+                        ? '<br>File <b>' + escapeHtml(attached.name) + '</b> attach nahi hui: ' + escapeHtml(attached.error)
+                        : '<br>File attached: <b>' + escapeHtml(attached.name) + '</b>')
+                    : '';
+                var attachHi = attached
+                    ? (attached.error
+                        ? '<br>File <b>' + escapeHtml(attached.name) + '</b> attach नहीं हुई: ' + escapeHtml(attached.error)
+                        : '<br>File attach हो गई: <b>' + escapeHtml(attached.name) + '</b>')
+                    : '';
                 addMsg('bot', t((isFix ? 'Job updated.' : 'Job posted.') + ' <b>' + escapeHtml(job.title) + '</b> ' +
-                    (isFix ? 'now shows the changes.' : 'is now open for proposals.') + '<br><br>' +
+                    (isFix ? 'now shows the changes.' : 'is now open for proposals.') + attachEn + '<br><br>' +
                     a(jobUrl, 'Open your job') + ' &middot; ' +
                     a(BASE + 'marketplace-dashboard.html', 'See proposals in your portal') + '<br><br>Here is the updated check:',
                     (isFix ? 'Job update हो गया.' : 'Job post हो गया.') + ' <b>' + escapeHtml(job.title) + '</b> ' +
-                    (isFix ? 'अब बदलाव दिख रहे हैं.' : 'अब proposals के लिए open है.') + '<br><br>' +
+                    (isFix ? 'अब बदलाव दिख रहे हैं.' : 'अब proposals के लिए open है.') + attachHi + '<br><br>' +
                     a(jobUrl, 'अपना job खोलें') + ' &middot; ' +
                     a(BASE + 'marketplace-dashboard.html', 'Portal में proposals देखें') + '<br><br>अब यह updated check है:'));
                 showJobAudit(job);
@@ -1967,8 +2419,10 @@
             return;
         }
         var next = pendingTask;
+        var nextOptions = pendingTaskOptions;
         pendingTask = null;
-        if (next) startTask(next);
+        pendingTaskOptions = null;
+        if (next) startTask(next, nextOptions);
     }
 
     function resumeLine(profile) {
@@ -2100,7 +2554,8 @@
         }
     }
 
-    async function startTask(type) {
+    async function startTask(type, options) {
+        var opts = options || {};
         if (task && task.busy) {
             addMsg('bot', t('One moment — I am still saving the previous step.', 'एक पल — पिछला step सेव हो रहा है.'));
             return;
@@ -2109,7 +2564,9 @@
             task = null;
             addMsg('bot', t('Switching tasks. The previous one was not saved.', 'नया काम शुरू कर रहा हूँ. पिछला सेव नहीं हुआ.'));
         }
+        if (type !== 'job') pendingJobFile = null;
         pendingTask = null;
+        pendingTaskOptions = null;
         jobPicker = null;
         flow = { step: 'idle', name: '', email: '', project: '' };
         if (type === 'resume') {
@@ -2139,6 +2596,7 @@
         killTyping();
         if (!user) {
             pendingTask = type;
+            pendingTaskOptions = opts;
             promptSignIn();
             return;
         }
@@ -2157,13 +2615,16 @@
             return;
         }
         var steps = type === 'profile' ? profileSteps(profile)
-            : type === 'job' ? jobSteps()
+            : type === 'job' ? jobSteps(opts.seed)
             : type === 'proposal' ? proposalSteps()
             : null;
         if (!steps) return;
-        task = { type: type, index: 0, steps: steps, data: {} };
-        addMsg('bot', t('Let us do it together. I will ask a few questions, then you confirm and I save it. Type *cancel* anytime.',
-            'चलिए साथ में करते हैं. मैं कुछ सवाल पूछूँगा, फिर आप confirm करेंगे और मैं सेव कर दूँगा. कभी भी *cancel* लिख सकते हैं.'));
+        task = { type: type, index: 0, steps: steps, data: {}, skipFilled: !!opts.smart };
+        addMsg('bot', opts.smart
+            ? t('I will ask only the missing details, then show a review before posting. Type *cancel* anytime.',
+                'मैं सिर्फ बाकी details पूछूँगा, फिर post से पहले review दिखाऊँगा. कभी भी *cancel* लिख सकते हैं.')
+            : t('Let us do it together. I will ask a few questions, then you confirm and I save it. Type *cancel* anytime.',
+                'चलिए साथ में करते हैं. मैं कुछ सवाल पूछूँगा, फिर आप confirm करेंगे और मैं सेव कर दूँगा. कभी भी *cancel* लिख सकते हैं.'));
         askTaskStep();
     }
 
@@ -2395,6 +2856,17 @@
             return;
         }
 
+        // A long pasted brief is a job post, not a service question. Detect it
+        // before keyword routing so "Full-Stack Web Development" does not get
+        // answered with the website price card.
+        if (looksLikeJobBrief(clean)) {
+            startSmartJobBrief(clean, null).catch(function () {
+                addMsg('bot', t('I could not read that brief. Please paste it again or use Post a job.',
+                    'वो brief पढ़ नहीं सका. फिर paste कीजिए या Post a job इस्तेमाल कीजिए.'));
+            });
+            return;
+        }
+
         // plain question routing
         var ranked = KB.map(function (i) { return { i: i, s: score(clean, i) }; })
             .filter(function (x) { return x.s >= 2; })
@@ -2451,8 +2923,8 @@
             }
             if (!restored) {
                 addMsg('bot', t(
-                    'Hi! I am the Gahonsh assistant. I can answer questions, and I can also do tasks with you:<br><br>• *Check my profile* — score and missing details<br>• *Check my job post* — score and improvements (client)<br>• *Post a job* (client)<br>• *Build or update your profile* (worker or client)<br>• *Upload a resume* (worker)<br>• *Submit a proposal* (worker)<br><br>Tap a button below, or just tell me what you need.',
-                    'नमस्ते! मैं GAHONSH का assistant हूँ. सवालों के जवाब के साथ-साथ मैं काम भी कर सकता हूँ:<br><br>• *Profile check* — score और क्या कमी है<br>• *Job post check* — score और सुधार (client)<br>• *Job post करना* (client)<br>• *Profile बनाना/अपडेट करना* (worker या client)<br>• *Resume upload* (worker)<br>• *Proposal भेजना* (worker)<br><br>नीचे button दबाइए, या सीधे बताइए क्या चाहिए.'
+                    'Hi! I am the Gahonsh assistant. I can answer questions, and I can also do tasks with you:<br><br>• *Check my profile* — score and missing details<br>• *Check my job post* — score and improvements (client)<br>• *Post a job* (client) — paste a brief or attach a file<br>• *Build or update your profile* (worker or client)<br>• *Upload a resume* (worker)<br>• *Submit a proposal* (worker)<br><br>Tap a button below, or just tell me what you need.',
+                    'नमस्ते! मैं GAHONSH का assistant हूँ. सवालों के जवाब के साथ-साथ मैं काम भी कर सकता हूँ:<br><br>• *Profile check* — score और क्या कमी है<br>• *Job post check* — score और सुधार (client)<br>• *Job post करना* (client) — brief paste कीजिए या file attach कीजिए<br>• *Profile बनाना/अपडेट करना* (worker या client)<br>• *Resume upload* (worker)<br>• *Proposal भेजना* (worker)<br><br>नीचे button दबाइए, या सीधे बताइए क्या चाहिए.'
                 ));
                 setChips(['profileAudit', 'jobAudit', 'postJobBot', 'buildProfileBot', 'uploadResume', 'botHelp']);
                 greetUser().catch(function () { /* keep the greeting visible */ });
@@ -2485,6 +2957,17 @@
     input.addEventListener('keydown', function (e) {
         if (e.key === 'Enter') { e.preventDefault(); send(); }
     });
+    fileBtn.addEventListener('click', function () { fileInput.click(); });
+    fileInput.addEventListener('change', function () {
+        var picked = fileInput.files && fileInput.files[0];
+        fileInput.value = '';
+        if (picked) {
+            handleBriefFile(picked).catch(function (err) {
+                addMsg('bot', t('I could not use that file: ' + escapeHtml(err.message || 'unknown error'),
+                    'वो file इस्तेमाल नहीं कर सका: ' + escapeHtml(err.message || 'unknown error')));
+            });
+        }
+    });
 
     // Draw attention once for a new visitor, without stealing focus.
     if (store('gc_seen') !== '1') {
@@ -2502,6 +2985,8 @@
         chatEpoch += 1;
         task = null;
         pendingTask = null;
+        pendingTaskOptions = null;
+        pendingJobFile = null;
         jobPicker = null;
         lastProfileAudit = null;
         lastJobAudit = null;

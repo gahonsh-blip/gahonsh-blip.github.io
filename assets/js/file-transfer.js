@@ -150,120 +150,35 @@
 
     const SETUP_MESSAGE = 'File transfer is not enabled on this deployment yet. The site owner needs to apply the latest database migration (docs/marketplace-schema.sql) to switch it on.';
 
-    /**
-     * Mounts the transfer panel inside `options.containerId`.
-     *
-     * options: {
-     *   containerId : id of the host element
-     *   jobId       : project the files belong to
-     *   proposalId  : optional, for proposal-scoped files
-     *   scope       : 'job' | 'proposal'
-     *   title       : panel heading
-     *   subtitle    : panel description
-     *   canUpload   : whether the signed-in viewer may upload
-     * }
-     */
-    function mount(options) {
-        const host = document.getElementById(options.containerId);
-        if (!host) return null;
+    const EXT_FAMILY = {
+        pdf: 'pdf',
+        png: 'png', jpg: 'jpg', jpeg: 'jpg',
+        gif: 'gif', webp: 'webp',
+        zip: 'zip', docx: 'zip', xlsx: 'zip', pptx: 'zip', odt: 'zip', ods: 'zip', odp: 'zip',
+        doc: 'ole', xls: 'ole', ppt: 'ole',
+        txt: 'text', md: 'text', csv: 'text', tsv: 'text', json: 'text', xml: 'text', log: 'text', yml: 'text', yaml: 'text'
+    };
 
-        injectStyles();
+    function sniff(bytes) {
+        const b = bytes;
+        const at = (i) => (b[i] === undefined ? -1 : b[i]);
+        if (at(0) === 0x25 && at(1) === 0x50 && at(2) === 0x44 && at(3) === 0x46) return 'pdf';
+        if (at(0) === 0x89 && at(1) === 0x50 && at(2) === 0x4e && at(3) === 0x47) return 'png';
+        if (at(0) === 0xff && at(1) === 0xd8 && at(2) === 0xff) return 'jpg';
+        if (at(0) === 0x47 && at(1) === 0x49 && at(2) === 0x46) return 'gif';
+        if (at(0) === 0x52 && at(1) === 0x49 && at(2) === 0x46 && at(3) === 0x46 &&
+            at(8) === 0x57 && at(9) === 0x45 && at(10) === 0x42 && at(11) === 0x50) return 'webp';
+        if (at(0) === 0x50 && at(1) === 0x4b && (at(2) === 0x03 || at(2) === 0x05)) return 'zip';
+        if (at(0) === 0xd0 && at(1) === 0xcf && at(2) === 0x11 && at(3) === 0xe0) return 'ole';
+        return 'text';
+    }
 
-        const scope = options.scope === 'proposal' ? 'proposal' : 'job';
-        const title = options.title || 'Project Files';
-        const subtitle = options.subtitle ||
-            'Send briefs, drafts and final deliverables securely. Files stay inside the site and are visible only to you and the other party on this project.';
-
-        const panel = el('section', 'gft-panel');
-        panel.setAttribute('aria-label', title);
-
-        const heading = el('h3', 'gft-title');
-        heading.appendChild(icon('fa-solid fa-paperclip'));
-        heading.appendChild(document.createTextNode(' ' + title));
-        panel.appendChild(heading);
-
-        panel.appendChild(el('p', 'gft-sub', subtitle));
-
-        const safetyNote = el('p', 'gft-safety-note');
-        safetyNote.appendChild(icon('fa-solid fa-shield-halved'));
-        safetyNote.appendChild(document.createTextNode(
-            'Every file is safety-scanned in this browser before upload and again before download. ' +
-            'This blocks common unsafe files, but it is not a full antivirus guarantee.'
-        ));
-        panel.appendChild(safetyNote);
-
-        const status = el('div', 'gft-status');
-        status.setAttribute('role', 'status');
-        status.setAttribute('aria-live', 'polite');
-
-        const list = el('ul', 'gft-list');
-        list.setAttribute('aria-label', title + ' list');
-
-        const inputId = 'gft-input-' + Math.random().toString(36).slice(2, 9);
-        let input = null;
-        let busy = false;
-
-        if (options.canUpload) {
-            const drop = el('div', 'gft-drop');
-            input = document.createElement('input');
-            input.type = 'file';
-            input.id = inputId;
-            input.className = 'gft-input';
-            input.multiple = true;
-            input.setAttribute('aria-label', 'Choose files to upload');
-
-            const chooseLabel = el('label', 'gft-choose');
-            chooseLabel.setAttribute('for', inputId);
-            chooseLabel.appendChild(icon('fa-solid fa-arrow-up-from-bracket'));
-            chooseLabel.appendChild(document.createTextNode(' Choose files'));
-
-            drop.appendChild(input);
-            drop.appendChild(chooseLabel);
-            drop.appendChild(el('span', 'gft-hint', 'Drag files here, or choose them. Up to ' + formatBytes(MAX_BYTES) + ' per file.'));
-
-            drop.addEventListener('dragover', (e) => {
-                e.preventDefault();
-                drop.classList.add('gft-over');
-            });
-            drop.addEventListener('dragleave', () => drop.classList.remove('gft-over'));
-            drop.addEventListener('drop', (e) => {
-                e.preventDefault();
-                drop.classList.remove('gft-over');
-                if (e.dataTransfer && e.dataTransfer.files) handleFiles(e.dataTransfer.files);
-            });
-            input.addEventListener('change', () => {
-                if (input.files) handleFiles(input.files);
-                input.value = '';
-            });
-
-            panel.appendChild(drop);
-        } else {
-            const locked = el('p', 'gft-locked');
-            locked.appendChild(document.createTextNode('Sign in as the client or the hired freelancer to send files on this project. '));
-            const link = document.createElement('a');
-            link.href = '#';
-            link.textContent = 'Sign in';
-            link.addEventListener('click', (e) => {
-                e.preventDefault();
-                if (window.GahonshAuthUI && window.GahonshAuthUI.openAuthModal) {
-                    window.GahonshAuthUI.openAuthModal('signin');
-                }
-            });
-            locked.appendChild(link);
-            panel.appendChild(locked);
+    function looksBinary(bytes) {
+        for (let i = 0; i < bytes.length; i += 1) {
+            if (bytes[i] === 0) return true;
         }
-
-        panel.appendChild(status);
-        panel.appendChild(list);
-
-        host.textContent = '';
-        host.appendChild(panel);
-
-        function setStatus(message, kind) {
-            status.textContent = message || '';
-            status.className = 'gft-status' + (kind ? ' gft-' + kind : '');
-        }
-
+        return false;
+    }
 
     // ------------------------------------------------------------------
     // Browser safety scan
@@ -451,6 +366,121 @@
         return result;
     }
 
+    /**
+     * Mounts the transfer panel inside `options.containerId`.
+     *
+     * options: {
+     *   containerId : id of the host element
+     *   jobId       : project the files belong to
+     *   proposalId  : optional, for proposal-scoped files
+     *   scope       : 'job' | 'proposal'
+     *   title       : panel heading
+     *   subtitle    : panel description
+     *   canUpload   : whether the signed-in viewer may upload
+     * }
+     */
+    function mount(options) {
+        const host = document.getElementById(options.containerId);
+        if (!host) return null;
+
+        injectStyles();
+
+        const scope = options.scope === 'proposal' ? 'proposal' : 'job';
+        const title = options.title || 'Project Files';
+        const subtitle = options.subtitle ||
+            'Send briefs, drafts and final deliverables securely. Files stay inside the site and are visible only to you and the other party on this project.';
+
+        const panel = el('section', 'gft-panel');
+        panel.setAttribute('aria-label', title);
+
+        const heading = el('h3', 'gft-title');
+        heading.appendChild(icon('fa-solid fa-paperclip'));
+        heading.appendChild(document.createTextNode(' ' + title));
+        panel.appendChild(heading);
+
+        panel.appendChild(el('p', 'gft-sub', subtitle));
+
+        const safetyNote = el('p', 'gft-safety-note');
+        safetyNote.appendChild(icon('fa-solid fa-shield-halved'));
+        safetyNote.appendChild(document.createTextNode(
+            'Every file is safety-scanned in this browser before upload and again before download. ' +
+            'This blocks common unsafe files, but it is not a full antivirus guarantee.'
+        ));
+        panel.appendChild(safetyNote);
+
+        const status = el('div', 'gft-status');
+        status.setAttribute('role', 'status');
+        status.setAttribute('aria-live', 'polite');
+
+        const list = el('ul', 'gft-list');
+        list.setAttribute('aria-label', title + ' list');
+
+        const inputId = 'gft-input-' + Math.random().toString(36).slice(2, 9);
+        let input = null;
+        let busy = false;
+
+        if (options.canUpload) {
+            const drop = el('div', 'gft-drop');
+            input = document.createElement('input');
+            input.type = 'file';
+            input.id = inputId;
+            input.className = 'gft-input';
+            input.multiple = true;
+            input.setAttribute('aria-label', 'Choose files to upload');
+
+            const chooseLabel = el('label', 'gft-choose');
+            chooseLabel.setAttribute('for', inputId);
+            chooseLabel.appendChild(icon('fa-solid fa-arrow-up-from-bracket'));
+            chooseLabel.appendChild(document.createTextNode(' Choose files'));
+
+            drop.appendChild(input);
+            drop.appendChild(chooseLabel);
+            drop.appendChild(el('span', 'gft-hint', 'Drag files here, or choose them. Up to ' + formatBytes(MAX_BYTES) + ' per file.'));
+
+            drop.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                drop.classList.add('gft-over');
+            });
+            drop.addEventListener('dragleave', () => drop.classList.remove('gft-over'));
+            drop.addEventListener('drop', (e) => {
+                e.preventDefault();
+                drop.classList.remove('gft-over');
+                if (e.dataTransfer && e.dataTransfer.files) handleFiles(e.dataTransfer.files);
+            });
+            input.addEventListener('change', () => {
+                if (input.files) handleFiles(input.files);
+                input.value = '';
+            });
+
+            panel.appendChild(drop);
+        } else {
+            const locked = el('p', 'gft-locked');
+            locked.appendChild(document.createTextNode('Sign in as the client or the hired freelancer to send files on this project. '));
+            const link = document.createElement('a');
+            link.href = '#';
+            link.textContent = 'Sign in';
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                if (window.GahonshAuthUI && window.GahonshAuthUI.openAuthModal) {
+                    window.GahonshAuthUI.openAuthModal('signin');
+                }
+            });
+            locked.appendChild(link);
+            panel.appendChild(locked);
+        }
+
+        panel.appendChild(status);
+        panel.appendChild(list);
+
+        host.textContent = '';
+        host.appendChild(panel);
+
+        function setStatus(message, kind) {
+            status.textContent = message || '';
+            status.className = 'gft-status' + (kind ? ' gft-' + kind : '');
+        }
+
+
         function toast(message) {
             if (window.GahonshAuthUI && window.GahonshAuthUI.showToast) {
                 window.GahonshAuthUI.showToast(message);
@@ -478,36 +508,6 @@
     // accepts the 15 allow-listed MIME types on the bucket, so the check
     // cannot be skipped by calling the API directly.
     // ------------------------------------------------------------------
-    const EXT_FAMILY = {
-        pdf: 'pdf',
-        png: 'png', jpg: 'jpg', jpeg: 'jpg',
-        gif: 'gif', webp: 'webp',
-        zip: 'zip', docx: 'zip', xlsx: 'zip', pptx: 'zip', odt: 'zip', ods: 'zip', odp: 'zip',
-        doc: 'ole', xls: 'ole', ppt: 'ole',
-        txt: 'text', md: 'text', csv: 'text', tsv: 'text', json: 'text', xml: 'text', log: 'text', yml: 'text', yaml: 'text'
-    };
-
-    function sniff(bytes) {
-        const b = bytes;
-        const at = (i) => (b[i] === undefined ? -1 : b[i]);
-        if (at(0) === 0x25 && at(1) === 0x50 && at(2) === 0x44 && at(3) === 0x46) return 'pdf';
-        if (at(0) === 0x89 && at(1) === 0x50 && at(2) === 0x4e && at(3) === 0x47) return 'png';
-        if (at(0) === 0xff && at(1) === 0xd8 && at(2) === 0xff) return 'jpg';
-        if (at(0) === 0x47 && at(1) === 0x49 && at(2) === 0x46) return 'gif';
-        if (at(0) === 0x52 && at(1) === 0x49 && at(2) === 0x46 && at(3) === 0x46 &&
-            at(8) === 0x57 && at(9) === 0x45 && at(10) === 0x42 && at(11) === 0x50) return 'webp';
-        if (at(0) === 0x50 && at(1) === 0x4b && (at(2) === 0x03 || at(2) === 0x05)) return 'zip';
-        if (at(0) === 0xd0 && at(1) === 0xcf && at(2) === 0x11 && at(3) === 0xe0) return 'ole';
-        return 'text';
-    }
-
-    function looksBinary(bytes) {
-        for (let i = 0; i < bytes.length; i += 1) {
-            if (bytes[i] === 0) return true;
-        }
-        return false;
-    }
-
     async function contentTypeProblem(file) {
         const family = EXT_FAMILY[fileExt(file.name)];
         if (!family) return '“' + file.name + '” has a file type this marketplace does not accept.';
@@ -739,5 +739,5 @@
         return { refresh, setStatus };
     }
 
-    window.GahonshFileTransfer = { mount, formatBytes, MAX_BYTES };
+    window.GahonshFileTransfer = { mount, formatBytes, MAX_BYTES, scanFile };
 })();

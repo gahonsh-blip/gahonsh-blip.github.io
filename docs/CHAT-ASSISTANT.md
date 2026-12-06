@@ -9,7 +9,7 @@ browser-only: no API key, no external LLM and no per-message cost.
 
 | Task | Who can use it | What it asks / checks | Service call |
 | :--- | :--- | :--- | :--- |
-| **Post a job** | Client or admin | Title, category, scope, pricing model, fixed budget or hourly range, duration, experience level, optional skills; the review scores the draft before publishing | `Jobs.createJob()` |
+| **Post a job** | Client or admin | Paste a whole brief or attach a TXT/MD file; the parser extracts title, category, scope, pricing model, budget, duration, experience level and skills, asks only the gaps, then reviews and publishes | `Jobs.createJob()`, `Files.upload()` for an attachment |
 | **Build / update profile** | Signed-in worker or client | Full name, professional title, location, skills and hourly rate (worker only), bio | `Profiles.updateMyProfile()` |
 | **Profile check** | Signed-in worker or client | Scores name, title, location, skills, hourly rate, bio and resume; lists warnings and gaps | `Profiles.getMyProfile()` |
 | **Fix my profile** | Signed-in worker or client | Asks only the gaps found by the profile check, then re-audits the saved profile | `Profiles.updateMyProfile()` |
@@ -41,6 +41,44 @@ Before a job is published, `renderTaskSummary()` scores the draft with
 `auditJob(draftJobFromTask())` — the same rubric as a saved post — and prints
 `Draft check: N/100` with the weak items. Publishing is not blocked; the check
 tells the client what a freelancer would find thin.
+
+### Paste a brief or attach a file
+
+A client often arrives with a full job brief, not one field at a time. Pasting
+it used to be answered with the website price card because "Full-Stack Web
+Development" matched the web intent. `looksLikeJobBrief()` now runs after the
+privacy guard and before keyword routing. It requires a long message (80+
+characters) plus a job signal: a labelled section, or a project word with a
+budget, duration or skills signal.
+
+`parseJobBrief()` is deterministic and browser-only. It reads:
+
+- **Title** from `Project Title` / `Job Title`, or the first meaningful line.
+- **Category** from the brief, mapped to the six real `JOB_CATEGORIES` values.
+- **Pricing model** from `Pricing Model` / `Pricing` / `Payment Type`.
+- **Budget** only from a line that actually names a budget. A platform floor
+  such as "minimum fixed budget of USD $20" is not the client's budget, so it
+  is never copied into the field. A missing amount stays missing.
+- **Duration** and **experience level** mapped to the values the job form
+  accepts (`1 to 3 months`, `expert`, and so on).
+- **Skills** from a `Skills` / `Preferred technologies` line or the known skill
+  names in the text.
+- **Scope** from `Detailed Scope` / `Scope` / `Project Description`; numbered
+  requirements inside the scope are not mistaken for new headings.
+
+The result seeds `startTask('job', { seed, smart: true })`. `askTaskStep()`
+skips a field only when the seeded value passes the same parser a typed answer
+would. The bot then asks only the missing fields, shows the normal review with
+the draft score, and still waits for **Confirm** before `Jobs.createJob()`.
+
+The paperclip opens a normal file picker. A TXT/MD/CSV/JSON brief is read
+locally and parsed the same way. PDF, DOC/DOCX, XLS/XLSX, PPT/PPTX, ZIP and
+image files are held as an attachment because the browser cannot read their
+text reliably. The file is safety-scanned by the shared
+`assets/js/file-transfer.js` scanner before it is held, blocked if the scan
+fails, and uploaded to the new job with `Files.upload({ jobId, scope: 'job' })`
+after the job is created. Executables and script extensions are refused before
+the scan. There is no OCR and no server-side antivirus claim.
 
 ## How the audit scores work
 
@@ -113,6 +151,8 @@ Natural language works in English, Hindi or Hinglish. Examples:
 - `improve this job`, `job fix`, `job post ठीक करो`
 - `upload resume`, `resume upload`, `रिज्यूमे अपलोड`
 - `submit a proposal`, `proposal bhejna hai`, `bid karna`
+- paste a full job brief (with `Project Title`, `Budget`, `Duration`, `Scope`
+  or similar headings) — the bot extracts it and asks only the gaps
 - `what can you do`, `kya kar sakta hai`, `मैं क्या कर सकता हूँ`
 - `cancel`, `skip`, `yes`, `edit`
 
@@ -161,8 +201,13 @@ The guided flows and audits also need a browser:
 
 `npm run test:chat` also asserts the asset wiring (every page with the chat
 loads the bell exactly once), that the resume step keeps its force flag and its
-watcher, that the summary scores the draft, and that both proposal paths raise
-the alert.
+watcher, that the summary scores the draft, that both proposal paths raise the
+alert, and that a pasted brief extracts only what it says. The brief tests use
+a real client-style brief: the platform `$20` minimum is not mistaken for the
+budget, numbered scope requirements stay in the scope, and only the missing
+field is asked. File tests use fake `File` objects: a TXT brief starts the smart
+flow, a binary file is held for upload, a script is refused, an oversized file
+is refused, and a safety-scan rejection starts no task.
 
 The security check scans `chat-widget.js` for unescaped values reaching
 `innerHTML`, so keep user input behind `escapeHtml()` or set it with
@@ -173,7 +218,12 @@ The security check scans `chat-widget.js` for unescaped values reaching
 - `chat-widget.js` — widget shell, knowledge base, audit engine
   (`auditProfile`, `auditJob`, `auditScore`), guided flows
   (`startProfileAudit`, `startJobAudit`, `startProfileFix`, `startJobFix`),
-  job picker, `extractJobId` and the auth-change guard (`chatEpoch`).
+  the pasted-brief parser (`looksLikeJobBrief`, `parseJobBrief`), the file
+  handler (`handleBriefFile`, `uploadPendingJobFile`), job picker,
+  `extractJobId` and the auth-change guard (`chatEpoch`).
+- `assets/js/file-transfer.js` — the shared browser safety scan
+  (`scanFile`) and the contract file panel. The chat loads this file only when
+  a file is selected, then calls the same scan before holding the attachment.
 - `auth.js` — `GahonshAuthUI.ensureCurrentUser()`, `openAuthModal()` and
   `openProfileModal()` used by the bot.
 - `supabase-client.js` / `marketplace-local.js` — the services the tasks call,

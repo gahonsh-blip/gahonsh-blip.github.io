@@ -2108,3 +2108,82 @@ Existing projects need
 `supabase/migrations/20261217000000_add_media_library.sql`. Until it runs, the
 console reports the media load error and the rest of the console still works;
 the local engine keeps the list available offline.
+
+## Smart job brief and chat file upload — 2026-12-06
+
+The owner asked the assistant to behave like a smart job board: paste a whole
+brief, or attach the file, and let the bot do the rest. A browser run with the
+local engine (`apex@client.demo` / `demo1234`) found four defects.
+
+### 1. A pasted brief was answered as a price question
+
+A client brief beginning `# 1. Project Title … # 2. Category Full-Stack Web
+Development` contains the phrase "Web Development", which matched the website
+price intent. The bot replied with the service price card and never opened the
+job wizard, so a client with a ready brief could not post it from the chat.
+
+Fixed by running `looksLikeJobBrief()` after the privacy guard and before
+keyword routing. It requires a long message (80+ characters) plus a job signal:
+a labelled section, or a project word with a budget, duration or skills signal.
+A short service question such as "excel dashboard price" still goes to the
+knowledge base.
+
+### 2. The parser invented a budget and cut the scope
+
+The first parser took the first dollar amount it saw. The brief says the form
+requires a "minimum fixed budget of USD $20"; that is a platform floor, not the
+client's budget. The review showed `$20` and would have posted a false amount.
+
+The same run showed the scope stopped at `PROJECT REQUIREMENTS:` because every
+`Requirements` / `Deliverables` line was treated as a new section. The posted
+job would have lost most of the brief.
+
+Fixed by parsing budget only from a line that names a budget, rejecting
+`minimum` / `at least` / `starting` / `from`, and requiring the amount to be
+present. If no amount is present the field stays missing and the bot asks for
+it. Scope parsing now stops only at the next numbered heading or a top-level
+field; numbered requirements and sub-headings stay inside the scope.
+
+### 3. There was no way to attach the brief file
+
+The chat had a text box only. Added a paperclip and a hidden file input.
+TXT/MD/CSV/JSON is read locally and parsed; PDF, DOC/DOCX, XLS/XLSX, PPT/PPTX,
+ZIP and images are held as an attachment. The file is uploaded with
+`Files.upload({ jobId, scope: 'job' })` only after the job is created, so a
+failed post does not leave an orphan transfer.
+
+The first attempt uploaded without the shared browser safety scan. The chat now
+loads `assets/js/file-transfer.js` on first use and calls the same `scanFile()`
+the contract panel uses. A script/executable, an oversized file, a PDF with
+active content, an Office/ZIP archive with a macro, or a scan that cannot run is
+refused before it is held.
+
+### 4. The scanner was not actually callable
+
+`scanFile()` was defined inside `mount()`, so exporting it as
+`window.GahonshFileTransfer.scanFile` raised a `ReferenceError` at load time and
+the chat reported "The file safety scanner is unavailable." The scan helpers
+(`EXT_FAMILY`, `sniff`, `looksBinary`, the scan block and `scanFile`) now live
+at the IIFE scope, beside `mount()`, so the panel and the chat share one
+implementation. `file-transfer.js?v=8` is the new token.
+
+### Regression guards
+
+- `npm run test:chat` now runs the real `parseJobBrief()` against a
+  client-style brief and checks:
+  - the title, category, fixed price, duration and expert level are extracted;
+  - `HTML` and `Supabase` are in the skills;
+  - `Complete Website Development` stays in the scope;
+  - the `$20` platform minimum is not used as the budget;
+  - only `budget` is reported missing;
+  - an explicit `$500` and a two-week duration are read.
+- It runs the real `handleBriefFile()` with fake `File` objects: a TXT brief
+  starts the smart flow, a binary file is held, a script is refused, a file
+  over 25 MB is refused, and a safety-scan rejection starts no task.
+- It asserts the smart path runs before keyword routing, the file picker
+  exists, the attachment goes through `Files.upload()`, and cancelling clears
+  the pending file. 101 chat cases pass.
+- The browser run used the local engine: pasted brief → review → job posted;
+  missing budget → only the budget question → review → job posted; TXT file →
+  parsed, attached, job posted; active-content PDF → blocked. The local
+  `file_transfers` row carried `marketplace-brief.txt` (300 bytes).

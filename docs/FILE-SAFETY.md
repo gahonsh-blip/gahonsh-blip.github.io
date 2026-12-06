@@ -5,7 +5,10 @@ the site. Every file goes through a **browser safety scan** before it is
 uploaded and again on the downloaded bytes before the other party receives it.
 
 The scan runs locally in the browser. No file, file name or file hash is sent to
-an external scanning service.
+an external scanning service. The contract file panel and the chat's paperclip
+call the same `GahonshFileTransfer.scanFile()`; the chat loads
+`assets/js/file-transfer.js` on first use, so a page that only needs the
+assistant does not download the whole panel up front.
 
 ## What the scanner checks
 
