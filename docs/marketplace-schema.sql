@@ -118,7 +118,7 @@ ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS availability_note TEXT;
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS portfolio_url TEXT;
 DO $$ BEGIN
     ALTER TABLE public.profiles ADD CONSTRAINT profiles_portfolio_url_safe
-        CHECK (portfolio_url IS NULL OR (char_length(portfolio_url) <= 500 AND portfolio_url ~* '^https?://[^[:space:]]+$'));
+        CHECK (portfolio_url IS NULL OR (char_length(portfolio_url) <= 500 AND portfolio_url ~* '^https?://[^[:space:]"<>]+$'));
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 -- A client's business identity. A company name alone is not enough to judge a
@@ -162,8 +162,8 @@ CREATE TABLE IF NOT EXISTS public.portfolio_items (
     freelancer_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
     title TEXT NOT NULL CHECK (char_length(TRIM(title)) BETWEEN 3 AND 120),
     description TEXT NOT NULL CHECK (char_length(TRIM(description)) BETWEEN 20 AND 1000),
-    project_url TEXT CHECK (project_url IS NULL OR (char_length(project_url) <= 500 AND project_url ~* '^https?://[^[:space:]]+$')),
-    image_url TEXT CHECK (image_url IS NULL OR (char_length(image_url) <= 500 AND image_url ~* '^https?://[^[:space:]]+$')),
+    project_url TEXT CHECK (project_url IS NULL OR (char_length(project_url) <= 500 AND project_url ~* '^https?://[^[:space:]"<>]+$')),
+    image_url TEXT CHECK (image_url IS NULL OR (char_length(image_url) <= 500 AND image_url ~* '^https?://[^[:space:]"<>]+$')),
     skills TEXT[] NOT NULL DEFAULT '{}',
     created_at TIMESTAMPTZ NOT NULL DEFAULT TIMEZONE('utc', NOW()),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT TIMEZONE('utc', NOW())
@@ -4745,3 +4745,43 @@ GRANT EXECUTE ON FUNCTION public.confirm_payout(UUID, TEXT, TEXT) TO authenticat
 REVOKE ALL ON FUNCTION public.admin_payment_issues() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.admin_payment_issues() FROM anon;
 GRANT EXECUTE ON FUNCTION public.admin_payment_issues() TO authenticated;
+
+-- ----------------------------------------------------------------------------
+-- 16. MEDIA LIBRARY
+-- ----------------------------------------------------------------------------
+-- The owner console keeps a small curated list of image URLs and captions.
+-- It is an owner tool, not a public gallery: only an admin may read or change
+-- the rows. The URL is a reference to an existing image, not an upload, so
+-- this table never holds bytes and never needs a Storage bucket.
+CREATE TABLE IF NOT EXISTS public.media_library (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    url TEXT NOT NULL CHECK (url ~* '^https?://[^[:space:]"<>]+$' AND char_length(url) <= 2048),
+    caption TEXT CHECK (caption IS NULL OR char_length(btrim(caption)) BETWEEN 1 AND 300),
+    created_by UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT TIMEZONE('utc', NOW())
+);
+
+CREATE INDEX IF NOT EXISTS media_library_created_by_idx
+    ON public.media_library (created_by);
+CREATE INDEX IF NOT EXISTS media_library_created_idx
+    ON public.media_library (created_at DESC);
+
+REVOKE ALL ON public.media_library FROM anon, authenticated;
+GRANT SELECT, INSERT, DELETE ON public.media_library TO authenticated;
+
+ALTER TABLE public.media_library ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS media_library_admin_read ON public.media_library;
+CREATE POLICY media_library_admin_read ON public.media_library FOR SELECT
+TO authenticated
+USING ((select public.is_admin()));
+
+DROP POLICY IF EXISTS media_library_admin_insert ON public.media_library;
+CREATE POLICY media_library_admin_insert ON public.media_library FOR INSERT
+TO authenticated
+WITH CHECK ((select public.is_admin()) AND created_by = (select auth.uid()));
+
+DROP POLICY IF EXISTS media_library_admin_delete ON public.media_library;
+CREATE POLICY media_library_admin_delete ON public.media_library FOR DELETE
+TO authenticated
+USING ((select public.is_admin()));

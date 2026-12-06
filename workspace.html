@@ -8,12 +8,12 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="canonical" href="https://gahonsh-blip.github.io/workspace.html">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="theme.css?v=10">
 </head>
 <body>
 <main class="container" style="max-width:1080px;margin:0 auto;padding:32px 18px 64px">
   <h1 style="margin-bottom:6px">Workspace</h1>
-  <p style="color:var(--text-slate,#54637a);margin-top:0">Milestones, billable hours and identity verification for your contracts.</p>
+  <p style="color:var(--text-slate,#54637a);margin-top:0">Milestones, billable hours and identity verification for your contracts. <a href="marketplace-dashboard.html">Sign in or open your portal</a>.</p>
 
   <p id="wsNotice" style="display:none;padding:14px 16px;border-radius:12px;background:#fff7e6;border:1px solid #f0d9a8"></p>
 
@@ -26,9 +26,9 @@
     <details style="margin-top:18px">
       <summary style="cursor:pointer;font-weight:600">Add a milestone</summary>
       <form id="addMilestoneForm" style="display:grid;gap:10px;margin-top:12px;max-width:520px">
-        <input id="msTitle" required minlength="3" maxlength="140" placeholder="Milestone title (e.g. Homepage design)" style="padding:10px 12px;border-radius:10px;border:1px solid #e2e8f0">
-        <input id="msAmount" type="number" min="0" step="0.01" placeholder="Amount (optional)" style="padding:10px 12px;border-radius:10px;border:1px solid #e2e8f0">
-        <input id="msDue" type="date" style="padding:10px 12px;border-radius:10px;border:1px solid #e2e8f0">
+        <input id="msTitle" aria-label="Milestone title" required minlength="3" maxlength="140" placeholder="Milestone title (e.g. Homepage design)" style="padding:10px 12px;border-radius:10px;border:1px solid #e2e8f0">
+        <input id="msAmount" aria-label="Milestone amount" type="number" min="0" step="0.01" placeholder="Amount (optional)" style="padding:10px 12px;border-radius:10px;border:1px solid #e2e8f0">
+        <input id="msDue" aria-label="Milestone due date" type="date" style="padding:10px 12px;border-radius:10px;border:1px solid #e2e8f0">
         <button type="submit" style="padding:11px 16px;border-radius:10px;border:0;background:#0f172a;color:#fff;font-weight:600;cursor:pointer">Add milestone</button>
       </form>
     </details>
@@ -52,15 +52,16 @@
     <p style="color:var(--text-slate,#54637a);margin-top:0">Upload one government ID or business registration document. It goes to review; the verified badge appears only after approval, never automatically.</p>
     <p id="kycStatus" style="font-weight:600"></p>
     <form id="kycForm" style="display:grid;gap:10px;max-width:520px">
-      <input id="kycFile" type="file" accept="image/*,application/pdf" required style="padding:10px 12px;border-radius:10px;border:1px solid #e2e8f0;background:#fff">
+      <input id="kycFile" aria-label="Identity document" type="file" accept="image/*,application/pdf" required style="padding:10px 12px;border-radius:10px;border:1px solid #e2e8f0;background:#fff">
       <label style="font-size:.9rem;color:var(--text-slate,#54637a)"><input type="checkbox" id="kycConsent" required> I confirm this document belongs to me and may be checked for verification.</label>
       <button type="submit" style="padding:11px 16px;border-radius:10px;border:0;background:#0f172a;color:#fff;font-weight:600;cursor:pointer">Submit for review</button>
     </form>
   </section>
 </main>
 
-<script src="supabase-config.js"></script>
-<script src="marketplace-local.js"></script>
+<script src="supabase-config.js?v=8"></script>
+<script src="marketplace-local.js?v=17"></script>
+<script src="supabase-client.js?v=22"></script>
 <script>
 (function () {
   const db = window.GahonshDB;
@@ -103,7 +104,7 @@
       esc(c.job_title || c.title || 'Contract ' + String(c.id).slice(-6)) + ' · ' + esc(c.status || 'active') +
       '</option>').join('');
     box.innerHTML = '<label style="font-weight:600;display:block;margin-bottom:6px">Contract</label>' +
-      '<select id="contractSelect" style="width:100%;max-width:520px;padding:10px 12px;border-radius:10px;border:1px solid #e2e8f0">' + options + '</select>';
+      '<select id="contractSelect" aria-label="Contract" style="width:100%;max-width:520px;padding:10px 12px;border-radius:10px;border:1px solid #e2e8f0">' + options + '</select>';
     $('contractSelect').addEventListener('change', (e) => {
       state.activeContract = e.target.value;
       renderMilestones();

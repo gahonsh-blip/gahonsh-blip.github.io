@@ -863,6 +863,17 @@ freelancer profiles. They are **generated**, never hand-edited:
   `messages.html`, a link or an error means there is nothing to send to; only a
   loaded, empty thread shows the form. `test:content` rule 15 guards it.
 
+- **The owner media list is `public.media_library`, not localStorage.** It is
+  admin-only for reads and writes, stores a URL plus an optional caption, and
+  keeps the offline copy under `gahonsh_mkt_v1_media_library`. The Super Agent
+  console must load `supabase-client.js` before `assets/js/super-agent.js`; a
+  page that mentions `GahonshDB` without the client is a silent dead page and
+  `npm run test:content` fails it.
+- **The owner gate reads `Profiles.getMyProfile()`, not `Auth.getMyProfile()`.**
+  Neither engine puts `getMyProfile` on `Auth`; calling it returns `null` through
+  the wrapped helper, so every owner looked like a freelancer. On success the
+  `#gateCard` must be hidden before `#console` is shown, or the sign-in notice
+  stays above the command box.
 - **File safety is a browser scan, not a server antivirus.** `file-transfer.js`
   scans content locally before upload and again before download. Do not
   reintroduce the retired external `scanFile` endpoint: it was credit-limited,

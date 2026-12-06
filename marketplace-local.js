@@ -3207,6 +3207,63 @@
     };
 
     // ------------------------------------------------------------------
+    // Owner media library. Admin-only, like the SQL policies: a non-admin
+    // gets an empty list and cannot add or remove a row. The URL is a
+    // reference to an existing image; no bytes are stored here.
+    // ------------------------------------------------------------------
+    const MEDIA_URL_RE = /^https?:\/\/[^\s"'<>]+$/i;
+
+    function cleanMediaInput({ url, caption } = {}) {
+        const cleanUrl = String(url == null ? '' : url).trim();
+        const cleanCaption = String(caption == null ? '' : caption).trim();
+        if (!MEDIA_URL_RE.test(cleanUrl) || cleanUrl.length > 2048) {
+            throw new Error('A media URL must start with http:// or https://.');
+        }
+        if (cleanCaption.length > 300) {
+            throw new Error('A caption can be at most 300 characters.');
+        }
+        return { url: cleanUrl, caption: cleanCaption || null };
+    }
+
+    const Media = {
+        async list() {
+            const profile = currentUserRecord();
+            if (!profile || profile.role !== 'admin') return [];
+            return readTable('media_library')
+                .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+                .map(clone);
+        },
+
+        async add({ url, caption } = {}) {
+            const profile = requireUser('Please sign in as the owner.');
+            if (profile.role !== 'admin') throw new Error('Only the owner can change the media library.');
+            const clean = cleanMediaInput({ url, caption });
+            const rows = readTable('media_library');
+            const row = {
+                id: newId('media'),
+                url: clean.url,
+                caption: clean.caption,
+                created_by: profile.id,
+                created_at: nowIso()
+            };
+            rows.push(row);
+            writeTable('media_library', rows);
+            return clone(row);
+        },
+
+        async remove(id) {
+            const profile = requireUser('Please sign in as the owner.');
+            if (profile.role !== 'admin') throw new Error('Only the owner can change the media library.');
+            const rows = readTable('media_library');
+            const index = rows.findIndex((row) => row.id === id);
+            if (index === -1) throw new Error('That media item was not found.');
+            rows.splice(index, 1);
+            writeTable('media_library', rows);
+            return true;
+        }
+    };
+
+    // ------------------------------------------------------------------
     // Payment ledger. Record-only: the owner confirms a payment that happened
     // outside the platform. The fee is computed here with the same 2% the SQL
     // function uses; no money moves and no card data is stored.
@@ -3305,6 +3362,7 @@
         Verification: readyAware(Verification),
         Timesheets: readyAware(Timesheets),
         Support: readyAware(Support),
+        Media: readyAware(Media),
         Payments: readyAware(Payments),
         ready: () => _ready,
         // Test/demo helpers
@@ -3315,7 +3373,7 @@
                 'invitations', 'service_packages', 'notifications', 'messages',
                 'verification_requests', 'contract_timesheets', 'disputes',
                 'job_reports', 'support_tickets', 'support_messages',
-                'payment_transactions', 'portfolio_items'].forEach((t) => {
+                'media_library', 'payment_transactions', 'portfolio_items'].forEach((t) => {
                 try { localStorage.removeItem(PREFIX + t); } catch (e) { /* ignore */ }
             });
             writeSession(null);

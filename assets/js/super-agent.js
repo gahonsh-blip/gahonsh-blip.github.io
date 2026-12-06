@@ -38,7 +38,7 @@
         if (!api || !api.Auth) return { role: 'guest', name: '' };
         var user = await safeAsync(function () { return api.Auth.getCurrentUser(); }, null);
         if (!user) return { role: 'guest', name: '' };
-        var profile = await safeAsync(function () { return api.Auth.getMyProfile(); }, null);
+        var profile = await safeAsync(function () { return api.Profiles.getMyProfile(); }, null);
         var role = (profile && profile.role) || 'freelancer';
         if (role === 'admin' || role === 'owner') return { role: 'owner', name: (profile && profile.full_name) || '' };
         if (role === 'client') return { role: 'client', name: (profile && profile.full_name) || '' };
@@ -125,9 +125,13 @@
     async function escalate(text, role) {
         var api = db();
         var ticket = null;
-        if (api && api.Support && api.Support.create) {
+        if (api && api.Support && api.Support.open) {
             ticket = await safeAsync(function () {
-                return api.Support.create({ message: String(text || '').slice(0, 1000), role: role.role });
+                return api.Support.open({
+                    subject: 'Super Agent escalation',
+                    category: 'General',
+                    body: 'Agent could not answer: ' + String(text || '').slice(0, 1000)
+                });
             }, null);
         }
         if (!ticket) {

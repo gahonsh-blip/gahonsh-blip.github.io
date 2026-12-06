@@ -434,6 +434,40 @@ check('a member cannot change a report',
         return (await one('select status from public.job_reports where id = $1', [reportId])).status === 'reviewed';
     })());
 
+// ------------------------------------------- 4c. owner media library -------
+// The owner console's media list is admin-only. A member must not be able to
+// read it or write to it, and the URL/caption rules belong to the table so a
+// direct REST call cannot store a javascript: URL or a giant caption.
+const mediaUrl = 'https://example.test/media/owner-card.png';
+const mediaId = (await as(admin, () => one(
+    `insert into public.media_library (url, caption, created_by)
+     values ($1, 'Owner card', $2) returning id`, [mediaUrl, admin]))).id;
+check('an admin can add a media row', !!mediaId);
+check('a member cannot read the media library',
+    (await as(freelancer, () => db.query('select * from public.media_library'))).rows.length === 0);
+check('a member cannot add a media row',
+    !!(await expectError(() => as(freelancer, () => db.query(
+        `insert into public.media_library (url, caption, created_by)
+         values ('https://example.test/member.png', 'Member image', $1)`, [freelancer])))));
+check('an anonymous visitor cannot add a media row',
+    !!(await expectError(() => asAnon(() => db.query(
+        `insert into public.media_library (url, caption, created_by)
+         values ('https://example.test/anon.png', 'Anon image', $1)`, [admin])))));
+check('a javascript: media URL is refused',
+    !!(await expectError(() => as(admin, () => db.query(
+        `insert into public.media_library (url, caption, created_by)
+         values ('javascript:alert(1)', 'Bad', $1)`, [admin])))));
+check('a caption over 300 characters is refused',
+    !!(await expectError(() => as(admin, () => db.query(
+        `insert into public.media_library (url, caption, created_by)
+         values ('https://example.test/long.png', $1, $2)`, ['x'.repeat(301), admin])))));
+await as(freelancer, () => db.query('delete from public.media_library where id = $1', [mediaId]));
+check('a member cannot delete a media row',
+    (await one('select count(*)::int c from public.media_library where id = $1', [mediaId])).c === 1);
+await as(admin, () => db.query('delete from public.media_library where id = $1', [mediaId]));
+check('the admin can delete a media row',
+    (await one('select count(*)::int c from public.media_library where id = $1', [mediaId])).c === 0);
+
 // A page cached before the written case existed still calls the no-reason RPC.
 // It must leave a case behind, or the contract can never be resolved.
 const legacyContract = await makeContract('fixed', 700);

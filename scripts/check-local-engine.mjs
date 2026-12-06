@@ -1468,6 +1468,30 @@ async function refuse(fn) {
   check('the freelancer is told a payment was recorded',
     (await DB.Notifications.list()).some((n) => n.type === 'payment'));
 
+  // --- owner media library -----------------------------------------------
+  // The table is admin-only in SQL. The offline engine has to return the same
+  // empty list to a member and refuse every write, not just hide the buttons.
+  await DB.Auth.signIn(client._email, password);
+  check('a member sees no media library rows', (await DB.Media.list()).length === 0);
+  check('a member cannot add a media row',
+    await refuse(() => DB.Media.add({ url: 'https://example.com/client.png', caption: 'Client image' })) !== null);
+  check('a member cannot remove a media row',
+    await refuse(() => DB.Media.remove('media-does-not-exist')) !== null);
+
+  await DB.Auth.signIn('owner.audit@example.com', password);
+  const mediaRow = await DB.Media.add({ url: 'https://example.com/owner.png', caption: 'Owner image' });
+  check('the owner can add a media row', !!mediaRow.id && mediaRow.url === 'https://example.com/owner.png');
+  check('the media row records the owner', mediaRow.created_by === (await DB.Auth.getCurrentUser()).id);
+  check('a non-http media URL is refused',
+    await refuse(() => DB.Media.add({ url: 'javascript:alert(1)', caption: 'Bad' })) !== null);
+  check('a caption over 300 characters is refused',
+    await refuse(() => DB.Media.add({ url: 'https://example.com/long.png', caption: 'x'.repeat(301) })) !== null);
+  check('the owner sees the row in the library', (await DB.Media.list()).length === 1);
+  await DB.Media.remove(mediaRow.id);
+  check('the owner can remove a media row', (await DB.Media.list()).length === 0);
+  check('removing a missing media row is refused',
+    await refuse(() => DB.Media.remove(mediaRow.id)) !== null);
+
   await DB.Auth.signOut();
   check('a signed-out visitor sees no hours',
     (await DB.Timesheets.list(hourlyContractId)).length === 0);
