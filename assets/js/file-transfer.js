@@ -195,10 +195,11 @@
     // docs/FILE-SAFETY.md for that boundary.
     // ------------------------------------------------------------------
     const EICAR_SIGNATURE = 'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*';
+    // Source-code files are valid deliverables in a software marketplace.
+    // Block executable/script launchers, not ordinary HTML/CSS/JS source files.
     const DANGEROUS_EXT = new Set([
-        ...BLOCKED_EXT, 'js', 'jse', 'vbs', 'vbe', 'ps1', 'psm1', 'sh', 'bash',
-        'zsh', 'jar', 'apk', 'dmg', 'deb', 'rpm', 'iso', 'img', 'hta', 'lnk',
-        'reg', 'wsf', 'wsh', 'html', 'htm', 'xhtml', 'svg', 'tar', 'gz'
+        ...BLOCKED_EXT, 'ps1', 'psm1', 'sh', 'bash', 'zsh', 'jar', 'apk',
+        'dmg', 'deb', 'rpm', 'iso', 'img', 'tar', 'gz'
     ]);
     const ZIP_DANGEROUS_EXT = new Set([
         ...DANGEROUS_EXT, 'class', 'php', 'py', 'rb', 'pl', 'cgi', 'jsp', 'aspx'
@@ -244,36 +245,64 @@
         return true;
     }
 
-    function zipEntryNames(bytes) {
-        if (bytes.length < 22) return [];
+    function inspectZipDirectory(bytes) {
         const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        const start = Math.max(0, bytes.length - 65557);
         let eocd = -1;
-        const start = Math.max(0, bytes.length - 66000);
         for (let i = bytes.length - 22; i >= start; i -= 1) {
             if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
         }
-        if (eocd < 0) return [];
+        if (eocd < 0 || eocd + 22 > bytes.length) return { error: 'ZIP central directory is missing or malformed.' };
+        const disk = view.getUint16(eocd + 4, true);
+        const centralDisk = view.getUint16(eocd + 6, true);
+        const diskCount = view.getUint16(eocd + 8, true);
         const count = view.getUint16(eocd + 10, true);
         const size = view.getUint32(eocd + 12, true);
         const offset = view.getUint32(eocd + 16, true);
-        const end = Math.min(bytes.length, offset + size);
+        if (disk || centralDisk || diskCount !== count) return { error: 'Multi-disk ZIP archives are not supported.' };
+        if (count === 0xffff || size === 0xffffffff || offset === 0xffffffff) {
+            return { error: 'ZIP64 archives are not supported by the safety scanner.' };
+        }
+        if (count > 500 || offset + size > eocd || offset + size > bytes.length) {
+            return { error: 'Archive has too many entries or an invalid central directory.' };
+        }
+
+        const entries = [];
         let cursor = offset;
-        const names = [];
-        for (let i = 0; i < count && cursor + 46 <= end && names.length < 500; i += 1) {
-            if (view.getUint32(cursor, true) !== 0x02014b50) break;
+        let totalUncompressed = 0;
+        for (let i = 0; i < count; i += 1) {
+            if (cursor + 46 > offset + size || view.getUint32(cursor, true) !== 0x02014b50) {
+                return { error: 'ZIP entry metadata is malformed.' };
+            }
+            const flags = view.getUint16(cursor + 8, true);
+            const method = view.getUint16(cursor + 10, true);
+            const compressed = view.getUint32(cursor + 20, true);
+            const uncompressed = view.getUint32(cursor + 24, true);
             const nameLength = view.getUint16(cursor + 28, true);
             const extraLength = view.getUint16(cursor + 30, true);
             const commentLength = view.getUint16(cursor + 32, true);
+            const externalAttrs = view.getUint32(cursor + 38, true);
             const nameStart = cursor + 46;
-            if (nameStart + nameLength > bytes.length) break;
-            try {
-                names.push(new TextDecoder().decode(bytes.subarray(nameStart, nameStart + nameLength)));
-            } catch (e) {
-                names.push('');
+            const next = nameStart + nameLength + extraLength + commentLength;
+            if (next > offset + size || next > bytes.length) return { error: 'ZIP entry name is truncated.' };
+            const name = new TextDecoder().decode(bytes.subarray(nameStart, nameStart + nameLength));
+            const unixMode = externalAttrs >>> 16;
+            const isSymlink = ((unixMode & 0xf000) === 0xa000);
+            if (flags & 1) return { error: 'Encrypted ZIP entries are not accepted.' };
+            if (![0, 8].includes(method)) return { error: 'ZIP uses an unsupported compression method.' };
+            if (compressed === 0xffffffff || uncompressed === 0xffffffff) return { error: 'ZIP64 entries are not supported.' };
+            if (uncompressed > MAX_BYTES) return { error: 'An archive entry exceeds the 25 MB file limit.' };
+            if (compressed > 0 && uncompressed / compressed > 100) return { error: 'Archive compression ratio is too high (possible ZIP bomb).' };
+            totalUncompressed += uncompressed;
+            if (totalUncompressed > 100 * 1024 * 1024) return { error: 'Archive expands beyond the 100 MB safety limit.' };
+            if (isSymlink) return { error: 'Symbolic links are not accepted inside project archives.' };
+            if (/^(?:[a-zA-Z]:|\/\/)/.test(name) || name.split(/[\\/]/).some((part) => part === '..')) {
+                return { error: 'Archive contains an unsafe path (path traversal).' };
             }
-            cursor = nameStart + nameLength + extraLength + commentLength;
+            entries.push({ name, uncompressed, compressed });
+            cursor = next;
         }
-        return names;
+        return { entries, totalUncompressed };
     }
 
     function decodeText(bytes) {
@@ -350,15 +379,18 @@
         }
 
         if (family === 'zip' || actual === 'zip') {
-            const names = zipEntryNames(bytes);
-            const unsafe = names.filter((entry) => {
-                const base = entry.split('/').pop() || entry;
-                return ZIP_DANGEROUS_EXT.has(fileExt(base)) || /^vbaProject\.bin$/i.test(base);
+            const archive = inspectZipDirectory(bytes);
+            if (archive.error) {
+                return Object.assign(result, { status: 'suspicious', detail: archive.error });
+            }
+            const unsafe = archive.entries.map((entry) => entry.name).filter((entry) => {
+                const base = entry.split(/[\\\\/]/).pop() || entry;
+                return ZIP_DANGEROUS_EXT.has(fileExt(base)) || /^vbaProject\\.bin$/i.test(base);
             });
             if (unsafe.length) {
                 return Object.assign(result, {
                     status: 'suspicious',
-                    detail: 'The archive contains an executable, script or VBA macro: ' + unsafe.slice(0, 3).join(', ')
+                    detail: 'The archive contains a prohibited executable, script launcher or VBA macro: ' + unsafe.slice(0, 3).join(', ')
                 });
             }
         }
@@ -403,8 +435,8 @@
         const safetyNote = el('p', 'gft-safety-note');
         safetyNote.appendChild(icon('fa-solid fa-shield-halved'));
         safetyNote.appendChild(document.createTextNode(
-            'Every file is safety-scanned in this browser before upload and again before download. ' +
-            'This blocks common unsafe files, but it is not a full antivirus guarantee.'
+            'Files receive a browser pre-check and a server-side archive safety check before they become downloadable. ' +
+            'This is not a full antivirus guarantee.'
         ));
         panel.appendChild(safetyNote);
 

@@ -1,0 +1,86 @@
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import assert from "node:assert/strict";
+
+const source = readFileSync("assets/js/file-transfer.js", "utf8");
+const window = {};
+const context = { window, TextDecoder, Uint8Array, DataView, Blob, console, setTimeout, clearTimeout };
+vm.runInNewContext(source, context, { filename: "assets/js/file-transfer.js" });
+assert.equal(typeof window.GahonshFileTransfer?.scanFile, "function", "scanner API is exposed");
+
+function zip(entries) {
+  const locals = [];
+  const centrals = [];
+  let offset = 0;
+  for (const entry of entries) {
+    const name = Buffer.from(entry.name, "utf8");
+    const data = Buffer.from(entry.data || "source", "utf8");
+    const flags = entry.flags || 0;
+    const compressed = entry.compressed ?? data.length;
+    const uncompressed = entry.uncompressed ?? data.length;
+    const local = Buffer.alloc(30 + name.length + data.length);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(flags, 6);
+    local.writeUInt16LE(0, 8);
+    local.writeUInt32LE(compressed, 18);
+    local.writeUInt32LE(uncompressed, 22);
+    local.writeUInt16LE(name.length, 26);
+    name.copy(local, 30);
+    data.copy(local, 30 + name.length);
+    locals.push(local);
+
+    const central = Buffer.alloc(46 + name.length);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(0x0314, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(flags, 8);
+    central.writeUInt16LE(0, 10);
+    central.writeUInt32LE(compressed, 20);
+    central.writeUInt32LE(uncompressed, 24);
+    central.writeUInt16LE(name.length, 28);
+    name.copy(central, 46);
+    centrals.push(central);
+    offset += local.length;
+  }
+  const centralSize = centrals.reduce((n, b) => n + b.length, 0);
+  const count = centrals.length;
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(count, 8);
+  end.writeUInt16LE(count, 10);
+  end.writeUInt32LE(centralSize, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, ...centrals, end]);
+}
+
+async function scan(name, bytes) {
+  const blob = new Blob([bytes]);
+  return window.GahonshFileTransfer.scanFile(blob, name);
+}
+
+const website = await scan("website-source.zip", zip([
+  { name: "contact.html", data: "<!doctype html><html><body>Contact</body></html>" },
+  { name: "routine.html", data: "<!doctype html><html><body>Routine</body></html>" },
+  { name: "safety.html", data: "<!doctype html><html><body>Safety</body></html>" },
+  { name: "assets/site.css", data: "body { font-family: sans-serif; }" },
+  { name: "assets/site.js", data: "document.addEventListener('DOMContentLoaded', () => {});" }
+]));
+assert.equal(website.status, "clean", "normal website source ZIP should pass");
+
+const executable = await scan("bad.zip", zip([{ name: "payload.exe", data: "MZ" }]));
+assert.equal(executable.status, "suspicious", "executable in ZIP should be blocked");
+
+const traversal = await scan("bad.zip", zip([{ name: "../outside.html", data: "x" }]));
+assert.equal(traversal.status, "suspicious", "path traversal should be blocked");
+
+const encrypted = await scan("bad.zip", zip([{ name: "notes.txt", flags: 1 }]));
+assert.equal(encrypted.status, "suspicious", "encrypted entries should be blocked");
+
+const bomb = await scan("bad.zip", zip([{ name: "large.txt", data: "x", compressed: 1, uncompressed: 1024 * 1024 }]));
+assert.equal(bomb.status, "suspicious", "excessive compression ratio should be blocked");
+
+const malformed = await scan("bad.zip", Buffer.from("PK\\x03\\x04not-a-zip"));
+assert.equal(malformed.status, "suspicious", "malformed ZIP should be blocked");
+
+console.log("file safety tests passed: 6/6 (website ZIP accepted; executable, traversal, encryption, zip-bomb and malformed archive blocked)");
