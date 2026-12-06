@@ -225,9 +225,31 @@
         async onAuthStateChange(callback) {
             const client = await getClient();
             if (!client) return { unsubscribe: () => {} };
-            const { data } = client.auth.onAuthStateChange(async (event, session) => {
-                const user = await Auth.getCurrentUser();
-                callback(event, session, user);
+            // Supabase warns against awaiting another Supabase request inside this
+            // callback: it can deadlock the auth lock. Deliver SIGNED_OUT
+            // synchronously (with no profile lookup), then hydrate the profile
+            // after the auth callback has returned.
+            const { data } = client.auth.onAuthStateChange((event, session) => {
+                if (event === 'SIGNED_OUT' || !session?.user) {
+                    callback(event, session, null);
+                    return;
+                }
+
+                const authUser = session.user;
+                callback(event, session, {
+                    ...authUser,
+                    profile: {
+                        id: authUser.id,
+                        full_name: authUser.user_metadata?.full_name || 'Member',
+                        role: authUser.user_metadata?.role || 'freelancer'
+                    }
+                });
+
+                setTimeout(() => {
+                    Auth.getCurrentUser()
+                        .then((user) => callback('PROFILE_REFRESHED', session, user))
+                        .catch((error) => console.warn('[Auth.onAuthStateChange] profile refresh failed:', error));
+                }, 0);
             });
             return data.subscription;
         }
