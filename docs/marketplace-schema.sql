@@ -1244,7 +1244,8 @@ CREATE OR REPLACE FUNCTION public.validate_job_mutation()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW.client_id := OLD.client_id;
-    NEW.proposals_count := OLD.proposals_count;
+    -- proposals_count is maintained by sync_job_proposals_count(); direct
+    -- browser updates are revoked at the end of this schema.
     NEW.updated_at := TIMEZONE('utc', NOW());
 
     IF NEW.status IS DISTINCT FROM OLD.status THEN
@@ -4820,3 +4821,7 @@ DROP POLICY IF EXISTS media_library_admin_delete ON public.media_library;
 CREATE POLICY media_library_admin_delete ON public.media_library FOR DELETE
 TO authenticated
 USING ((select public.is_admin()));
+
+-- The proposal count is a database-maintained value. Browser roles must not
+-- write it directly; sync_job_proposals_count() is SECURITY DEFINER and can.
+REVOKE UPDATE (proposals_count) ON public.jobs FROM PUBLIC, anon, authenticated;
