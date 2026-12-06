@@ -50,12 +50,13 @@ This is a free structural scanner, not a full antivirus engine. It does not deco
 - Added `application/x-zip-compressed` to the private bucket MIME allow-list while retaining canonical `application/zip`.
 - Kept new frontend uploads normalized to canonical `application/zip`, independent of `File.type`.
 - Added `Files.contentTypeFor(file)` as the single upload MIME resolver.
-- Bumped job-details script cache versions: Supabase client v23 and file-transfer v9.
+- Bumped shared script cache versions across all 21 marketplace HTML pages found by repository code search: Supabase client v23 and file-transfer v9 where the component is loaded.
 - Kept the 25 MB cap, private bucket setting, participant RLS and server-side clean-verdict download gate unchanged.
 - No paid service or external antivirus API added.
 
 ### Verification required
 - Confirm the live bucket accepts both ZIP MIME labels and remains private.
-- Run a compatibility regression test for browser-reported `application/x-zip-compressed` and canonical upload MIME.
-- Run the full Marketplace CI.
-- Authenticated two-account upload/download test remains the final live workflow verification.
+- ZIP MIME compatibility regression test: 7/7 passed.
+- Full Marketplace CI run `47624060027`: success. Lint and build passed; accessibility 25 pages, security 145 files, file-safety 6/6, schema 141 references, authorization 285 cases, content 25 pages, chat 101, email 27, lead, payment webhook, Razorpay, social 13 and voice 189 checks passed.
+- Supabase live bucket query confirms `public = false`, 25 MB cap and both ZIP MIME labels in `allowed_mime_types`.
+- Authenticated two-account upload/download test remains the final live workflow verification; automated CI does not simulate your signed-in browser accounts.
