@@ -431,3 +431,75 @@ Sources:
 
 - Fiverr public Marketplace Explorer was rechecked. The public page groups services into recognizable categories (e.g. Programming & Tech, Digital Marketing, Design, Video & Animation, Writing & Translation, AI Services) and explains a buyer journey of search/browse, select a package or custom offer, provide requirements, then review/approve delivery. This supports clear category taxonomy and explicit delivery/review stages for GAHONSH; it is a public marketplace page, not an authenticated dashboard teardown.
 - Source: https://www.fiverr.com/cp/explore-marketplace (publicly indexed page; search snapshot surfaced 7 December 2026; underlying page crawl date may be older).
+
+
+## Run 9 update — 7 December 2026, 05:02 IST
+
+### Phase 1 — live public content and route audit
+
+A free, public-page fetch path successfully retrieved the live HTML/content for 15 public pages and two noindex contract pages. This supersedes earlier inspection-client failures for the same URLs; those failures were tool-specific and must not be carried forward as current blocked status. Content extraction is not a screenshot or visual-browser pass.
+
+**Public pages fetched successfully (15):**
+- `/` — homepage: hero, trust metrics, service groups, value propositions, featured deployments, process, engagements, FAQ, long-form marketplace explanation and primary navigation.
+- `jobs.html` — Find Work title, count label (initial value 0), search/feed description, category/pricing/experience filtering guidance and cross-links. Source confirms explicit empty, saved-shortlist-empty and load-error/retry states. The extracted initial count does not prove the live backend currently has zero jobs; hydration/data state was not verified.
+- `job-details.html` — project overview, budget/category/experience/duration/proposal placeholders, skills and proposal section. Static markup begins with “Loading...” placeholders; the page must be checked with a valid job identifier to verify loading completion, missing-ID handling and not-found recovery.
+- `post-job.html` — project brief introduction, fixed/hourly pricing guidance, skills/duration and client journey content; form interaction and validation were not submitted.
+- `find-talent.html` — category discovery, profile/verification explanation, resume access expectations and invite/search entry points.
+- `about.html`, `services.html`, `portfolio.html`, `pricing.html`, `fees.html`, `contact.html`, `catalog.html`, `privacy-policy.html`, `terms.html`, `dispute-policy.html` — public marketing, catalogue, fee transparency, contact, and legal content. All returned page titles and viewport metadata; most exposed primary marketplace navigation links.
+
+**Additional context-only pages fetched:**
+- `messages.html` and `workspace.html` returned public noindex pages. Messages says it should be opened from a contract card; Workspace explicitly asks users to sign in or open the portal. No private conversation, contract or file data was accessed.
+- `marketplace-dashboard.html` returned the public shell/SEO content and an initial “Loading your projects…” placeholder. Source inspection confirms the unauthenticated branch replaces it with a sign-in prompt; authenticated client/freelancer states were not accessed.
+- Guessed standalone `signin.html`, `signup.html`, and `reset-password.html` URLs returned 404. These are not counted as broken routes: the repository implements authentication UI through the homepage/modal rather than those guessed root paths.
+
+**Navigation discoveries from fetched public pages:** root and marketplace links connect to jobs, find talent, post job, marketplace dashboard, about, services (including #excel/#pdf/#web anchors), portfolio, pricing, fees, contact, catalog, privacy, terms and dispute policy. Dashboard links to workspace; contract messages links back to the portal. Query/hash-driven states and role-gated destinations still need explicit route mapping.
+
+### Evidence-based observations / priorities
+
+| ID | Page/section | Evidence and severity | User impact | Recommendation / acceptance criteria | Status |
+|---|---|---|---|---|---|
+| UX-01 | Production-wide | 15 public pages now fetch successfully, but no screenshot, viewport or keyboard browser evidence exists. High QA/release gate, not a confirmed visual defect. | Layout regressions may remain undetected. | Obtain a free screenshot-capable browser path; record 360/768/1024/1440 widths, focus path, console/network and screenshots per page. | Visual QA pending; prior “blocked” tool status superseded |
+| UX-02 | Find Work feed | Static count label starts at 0; source has separate empty, saved-empty and load-error/retry states. Initial extracted count does not establish current backend job count. Medium. | Empty data and failed fetch must not be confused. | In browser, verify successful empty state says no matching projects and offers filter reset/post-job CTA; failed fetch must show distinct error + retry; non-empty cards must show budget, skills, posted time and truthful verification. | Source reviewed; runtime states pending |
+| UX-03 | Job Details | Static markup contains “Loading...” placeholders and depends on a job record. Medium QA priority. | A missing/invalid job ID or failed fetch could leave a confusing page. | Test valid ID, missing ID, deleted/nonexistent ID and network failure; each must end in details or a clear recoverable state, never an indefinite placeholder. | Source/content reviewed; runtime pending |
+| UX-04 | Marketplace Dashboard | Unauthenticated source branch renders a sign-in prompt; initial markup uses aria-live/aria-busy. Medium. | Guests need a clear route to sign in; members need role-specific data and recoverable failures. | Verify guest prompt replaces loading state; client and freelancer test roles show correct tabs, counts, empty/error/retry states and no cross-role leakage. | Guest source branch reviewed; authenticated flow pending |
+| UX-05 | Messages / Workspace | Both are noindex, contract-context pages. Messages instructs users to enter from a contract card; workspace explains sign-in/portal entry. Medium. | Direct links without a valid contract/session should fail safely and explain next action. | Verify invalid/missing context gives a clear sign-in/back-to-portal path and never leaks private content. | Public shell fetched; authenticated states pending |
+| UX-06 | Marketing and legal pages | 10 additional public pages fetched; page titles, descriptions/canonical and viewport metadata present in returned page metadata. Low/medium. | Users can navigate service, portfolio, pricing, fee and policy information before committing. | Screenshot audit long-page section rhythm, pricing comparison on mobile, fee calculator labels/results, contact validation and legal readability. | Content fetch complete; visual/forms pending |
+
+### Competitor research checked 7 December 2026
+
+- Upwork job search supports keyword queries, advanced filters, saved jobs and saved searches: https://support.upwork.com/hc/en-us/articles/211063078-How-to-search-for-jobs-on-Upwork
+- Upwork client jobs dashboard groups open jobs, proposals, contracts, messages, milestones, time logs and saved talent: https://support.upwork.com/hc/en-us/articles/360010153833-What-is-my-jobs-dashboard-on-Upwork
+- Upwork proposal review exposes shortlist, message, hire, decline and archive actions: https://support.upwork.com/hc/en-us/articles/18010402882195--Review-job-proposals
+- Upwork mobile job-search guidance describes synced feeds/saved searches and resumable proposal drafts: https://support.upwork.com/hc/en-us/articles/219506307-Using-the-mobile-app-for-job-searches-and-proposals
+- Freelancer.com project bidding describes project filters and proposal amount/delivery/description: https://www.freelancer.com/support/Project/how-to-bid-1633
+- Freelancer.com saved searches and alerts: https://www.freelancer.com/support/project/saving-my-project-searches
+- Fiverr public marketplace explorer: https://www.fiverr.com/cp/explore-marketplace
+
+Use these as workflow principles only; no proprietary assets or layouts copied and no authenticated competitor accounts accessed.
+
+### Phase 2 — development decision
+
+No application CSS/HTML/JavaScript was changed. Public content fetches improve route/content coverage but do not supply viewport screenshots or real keyboard interactions. A new visual patch would still be speculative. Documentation-only progress is being added to PR #89; CI must run for the new head before any merge decision. No Supabase, auth, RLS, payments, uploads, contracts, secrets or production data changed.
+
+### Corrected progress tracker
+
+| Metric | Value | Definition |
+|---|---:|---|
+| Repository HTML files | 82 | Recursive main tree; includes finance and school sub-sites |
+| Inventoried source paths | 82 | Listed in page inventory |
+| Public pages content-fetched | 15 | Successful public HTML/content fetch |
+| Noindex contract pages fetched | 2 | Messages and workspace public shell only |
+| Marketplace portal public shell fetched | 1 | Authenticated data not accessed |
+| Visually audited pages | 0 | No screenshots/viewport visual evidence |
+| Browser-interaction audited pages | 0 | No keyboard or pointer browser walkthrough |
+| Source-reviewed core marketplace files | 5 | jobs, job-details, post-job, find-talent, marketplace-dashboard |
+| Source-fixed pages | 1 | jobs.html keyboard submenu rule merged via PR #86 |
+| Public URL 404s among guessed auth paths | 3 | Not registered routes; auth appears modal-based |
+| Other inventoried HTML files not content-fetched | 64 | 82 total less 15 public + 2 noindex + 1 portal shell |
+| Open high / medium / low | 1 / 3 / 1 | Carried forward; not exhaustive re-rating |
+| PR #83 | Merged | Main audit/inventory baseline |
+| PR #86 | Merged | Keyboard CSS source fix |
+| PR #89 | Open | Documentation update; new CI required |
+| Production deployment | Existing Pages workflow previously passed | Not equivalent to visual/browser verification |
+
+**Next priority:** use a free screenshot-capable path if available without metered browser credits; first verify jobs empty/error/non-empty states, job-details valid/invalid ID states, and guest/client/freelancer dashboard states. Keep visual audit coverage at zero until screenshot and interaction evidence exists.
