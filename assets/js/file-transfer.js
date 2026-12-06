@@ -16,6 +16,7 @@
 
     const MAX_BYTES = 25 * 1024 * 1024; // 25 MB per file
     const MAX_FILES = 10;               // per single selection
+    const TEXT_SOURCE_EXT = new Set(['html','htm','css','js','mjs','cjs','ts','tsx','jsx','vue','svelte','sql','py','php','rb','go','rs','java','c','h','cpp','cs','toml','ini','conf','properties','lock']);
 
     // Files that the OS or browser would run directly are blocked: they are
     // never a deliverable and are the main way a shared file becomes a payload.
@@ -626,7 +627,9 @@
                         jobId: options.jobId,
                         proposalId: options.proposalId || null,
                         scope: scope,
-                        file: file
+                        file: TEXT_SOURCE_EXT.has(fileExt(file.name))
+                            ? new File([file], file.name, { type: 'text/plain', lastModified: file.lastModified })
+                            : file
                     });
                     if (row && row.id) scanCache.set(scanCacheKey(row.id), scan);
                     uploaded += 1;
