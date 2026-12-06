@@ -72,6 +72,7 @@ function inspectZip(bytes: Uint8Array): string | null {
     if (expanded > MAX_EXPANDED_BYTES) return "Archive expands beyond the 100 MB safety limit.";
     if ((mode & 0xf000) === 0xa000) return "Symbolic links are not accepted inside project archives.";
     if (/^(?:[a-zA-Z]:|\\\\)/.test(name) || name.split(/[\\/]/).some((part) => part === "..")) return "Archive contains an unsafe path (path traversal).";
+    if (name.split(/[\\/]/).some((part) => part.toLowerCase() === ".git")) return "Archive contains private Git repository metadata (.git).";
     const leaf = name.split(/[\\/]/).pop() || name;
     if (BLOCKED_ENTRY_EXT.has(ext(leaf)) || /^vbaProject\.bin$/i.test(leaf)) {
       return "Archive contains a prohibited executable, script launcher or VBA macro: " + leaf;
