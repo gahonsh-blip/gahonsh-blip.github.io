@@ -862,7 +862,12 @@
     const Jobs = {
         async getOpenJobs(filters = {}) {
             const client = await getClient();
-            if (!client) return [];
+            if (!client) {
+                if (window.isSupabaseConfigured && window.isSupabaseConfigured()) {
+                    throw new Error('The live Supabase client could not be initialized. Check the Supabase JavaScript SDK and network connection, then retry.');
+                }
+                return [];
+            }
 
             const buildQuery = () => {
                 let query = client
@@ -2819,11 +2824,19 @@
             wrapped[name] = async function () {
                 const args = Array.prototype.slice.call(arguments);
 
-                if (await remoteReachable()) {
+                // The public job feed must always try the production API directly.
+                // A failed /auth/v1/health preflight can be a false negative (for
+                // example, transient health-endpoint/CDN/network behaviour). If we
+                // trust that probe here, the feed silently reads this browser's
+                // private localStorage store and cannot see jobs posted by clients
+                // in another browser. Other services retain the normal fallback.
+                const liveJobsFeed = label === 'Jobs' && name === 'getOpenJobs' &&
+                    window.isSupabaseConfigured && window.isSupabaseConfigured();
+                if (liveJobsFeed || await remoteReachable()) {
                     try {
                         return await remoteService[name].apply(remoteService, args);
                     } catch (err) {
-                        if (!isNetworkError(err)) throw err;
+                        if (!isNetworkError(err) || liveJobsFeed) throw err;
                         console.warn('[GahonshDB] ' + label + '.' + name + ' network failure — falling back locally:', err && err.message);
                     }
                 }
