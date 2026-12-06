@@ -11,7 +11,7 @@ const started = performance.now();
 const sitemapResponse = await fetch(`${BASE}/sitemap.xml`, { signal: AbortSignal.timeout(timeoutMs) });
 if (!sitemapResponse.ok) throw new Error(`sitemap returned HTTP ${sitemapResponse.status}`);
 const sitemap = await sitemapResponse.text();
-const paths = [...new Set([...sitemap.matchAll(/<loc>([^<]+)<\\/loc>/g)].map(m => m[1]))];
+const paths = [...new Set([...sitemap.matchAll(/<loc>([^<]+)<[/]loc>/g)].map(m => m[1]))];
 if (!paths.length) throw new Error('No URLs found in sitemap.xml');
 
 const rows = [];
