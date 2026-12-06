@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Super Agent console | Gahonsh</title>
+<meta name="robots" content="noindex, nofollow">
+<style>
+    :root { --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --bg:#f8fafc; --card:#fff; --teal:#0d9488; --amber:#b45309; --red:#b91c1c; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+    header { background:var(--ink); color:#fff; padding:16px 20px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+    header h1 { font-size:18px; margin:0; letter-spacing:.3px; }
+    header .pill { font-size:12px; background:rgba(255,255,255,.15); padding:4px 10px; border-radius:999px; }
+    main { max-width:960px; margin:0 auto; padding:20px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:16px; }
+    .card h2 { font-size:15px; margin:0 0 10px; }
+    #log { height:320px; overflow-y:auto; font-size:14px; line-height:1.55; background:#0b1220; color:#e2e8f0; border-radius:10px; padding:12px; white-space:pre-wrap; }
+    #log .me { color:#7dd3fc; }
+    #log .sys { color:#94a3b8; }
+    #log .ok { color:#86efac; }
+    #log .warn { color:#fbbf24; }
+    #log .err { color:#fca5a5; }
+    .row { display:flex; gap:8px; margin-top:12px; }
+    input[type=text] { flex:1; padding:11px 13px; border:1px solid var(--line); border-radius:10px; font-size:14px; }
+    button { padding:11px 16px; border:0; border-radius:10px; background:var(--teal); color:#fff; font-weight:600; font-size:14px; cursor:pointer; }
+    button.ghost { background:#e2e8f0; color:var(--ink); }
+    button:disabled { opacity:.5; cursor:not-allowed; }
+    .hint { font-size:13px; color:var(--muted); margin:8px 0 0; }
+    .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+    .chip { font-size:12.5px; padding:7px 11px; border-radius:999px; background:#eef2f7; color:#334155; cursor:pointer; border:1px solid var(--line); }
+    .chip:hover { background:#e2e8f0; }
+    .gate { text-align:center; padding:40px 20px; }
+    .gate p { color:var(--muted); }
+    .danger { border-color:#fecaca; background:#fff5f5; }
+    .danger h2 { color:var(--red); }
+</style>
+</head>
+<body>
+<header>
+    <h1>Super Agent</h1>
+    <span class="pill" id="whoami">checking sign-in…</span>
+    <span class="pill" id="rolePill">role: —</span>
+</header>
+
+<main>
+    <div class="card" id="gateCard" style="display:none">
+        <div class="gate">
+            <h2>Owner sign-in required</h2>
+            <p id="gateMsg">This console changes real data, so it opens only for the owner account.</p>
+            <a href="admin.html"><button type="button">Go to sign in</button></a>
+        </div>
+    </div>
+
+    <div id="console" style="display:none">
+        <div class="card">
+            <h2>Command</h2>
+            <div id="log"></div>
+            <div class="row">
+                <input type="text" id="cmd" placeholder="Type a command, e.g. verifications / disputes / media / kpis" autocomplete="off">
+                <button id="run">Run</button>
+            </div>
+            <div class="chips" id="chips"></div>
+            <p class="hint">Read commands run straight away. Anything that changes or deletes data asks for a typed confirmation first, names exactly what will change, and keeps an undo where the change can be undone.</p>
+        </div>
+
+        <div class="card danger">
+            <h2>Confirmations</h2>
+            <div id="confirmBox" class="hint">Koi pending confirmation nahi hai.</div>
+        </div>
+    </div>
+</main>
+
+<script src="assets/js/super-agent.js"></script>
+<script>
+(function () {
+    'use strict';
+
+    var $ = function (id) { return document.getElementById(id); };
+    var log = $('log');
+    var pending = null;            // { action, target, consequence, phrase }
+    var auditKey = 'gahonsh_superagent_audit';
+    var mediaKey = 'gahonsh_media_library';
+
+    function line(text, cls) {
+        var d = document.createElement('div');
+        if (cls) d.className = cls;
+        d.textContent = text;
+        log.appendChild(d);
+        log.scrollTop = log.scrollHeight;
+    }
+
+    function audit(entry) {
+        try {
+            var rows = JSON.parse(localStorage.getItem(auditKey) || '[]');
+            entry.at = new Date().toISOString();
+            rows.push(entry);
+            localStorage.setItem(auditKey, JSON.stringify(rows.slice(-200)));
+        } catch (e) { /* audit is best effort, never blocks the action */ }
+    }
+
+    function db() { return window.GahonshDB || null; }
+
+    async function safe(fn, fallback) {
+        try { return await fn(); } catch (e) { return fallback; }
+    }
+
+    /* ------------------------------------------------------------- gating */
+
+    async function boot() {
+        var api = db();
+        if (!api || !api.Auth) {
+            $('gateCard').style.display = 'block';
+            $('gateMsg').textContent = 'Marketplace data layer load nahi hua. admin.html se sign in karke wapas aaiye.';
+            return;
+        }
+        var user = await safe(function () { return api.Auth.getCurrentUser(); }, null);
+        if (!user) {
+            $('gateCard').style.display = 'block';
+            return;
+        }
+        var profile = await safe(function () { return api.Auth.getMyProfile(); }, null);
+        var role = (profile && profile.role) || 'freelancer';
+        $('whoami').textContent = (profile && profile.email) || (user.email || 'signed in');
+        $('rolePill').textContent = 'role: ' + role;
+        if (role !== 'admin' && role !== 'owner') {
+            $('gateCard').style.display = 'block';
+            $('gateMsg').textContent = 'Ye console sirf owner account ke liye hai. Aapka role: ' + role + '.';
+            return;
+        }
+        $('console').style.display = 'block';
+        line('Super Agent ready. "help" likhiye commands ke liye.', 'sys');
+    }
+
+    /* ------------------------------------------------------------ commands */
+
+    var HELP = [
+        'verifications        - pending identity documents',
+        'approve <id>         - approve a verification (confirm)',
+        'reject <id> <reason> - reject a verification (confirm)',
+        'disputes             - open disputes',
+        'tickets              - support inbox',
+        'reply <id> <text>    - reply to a support ticket',
+        'media                - media library',
+        'media add <url> | <caption>  - add an image (confirm)',
+        'media remove <n>     - remove an image (confirm + undo)',
+        'undo                 - undo the last media removal',
+        'kpis                 - headline numbers',
+        'anything else        - the support agent answers from live data'
+    ].join('\n');
+
+    function chips() {
+        var list = ['help', 'verifications', 'disputes', 'tickets', 'media', 'kpis'];
+        var box = $('chips');
+        box.innerHTML = '';
+        list.forEach(function (c) {
+            var b = document.createElement('span');
+            b.className = 'chip';
+            b.textContent = c;
+            b.onclick = function () { $('cmd').value = c; run(); };
+            box.appendChild(b);
+        });
+    }
+
+    function askConfirm(action, target, consequence, phrase) {
+        pending = { action: action, target: target, consequence: consequence, phrase: phrase };
+        $('confirmBox').innerHTML = '';
+        var p = document.createElement('div');
+        p.textContent = consequence + ' Confirm karne ke liye likhiye: ' + phrase;
+        $('confirmBox').appendChild(p);
+        line('CONFIRM CHAHIYE: ' + consequence, 'warn');
+        line('Type: ' + phrase, 'warn');
+    }
+
+    function clearConfirm() {
+        pending = null;
+        $('confirmBox').textContent = 'Koi pending confirmation nahi hai.';
+    }
+
+    function media() {
+        try { return JSON.parse(localStorage.getItem(mediaKey) || '[]'); } catch (e) { return []; }
+    }
+
+    function saveMedia(rows) {
+        localStorage.setItem(mediaKey, JSON.stringify(rows));
+    }
+
+    async function run() {
+        var input = $('cmd');
+        var text = String(input.value || '').trim();
+        if (!text) return;
+        input.value = '';
+        line('> ' + text, 'me');
+
+        var lower = text.toLowerCase();
+
+        if (pending) {
+            if (text === pending.phrase) {
+                await execute(pending);
+                clearConfirm();
+            } else {
+                line('Confirmation match nahi hui, kuch nahi badla.', 'err');
+                clearConfirm();
+            }
+            return;
+        }
+
+        if (lower === 'help') { line(HELP, 'sys'); return; }
+        if (lower === 'undo') { undoMedia(); return; }
+
+        if (lower === 'verifications') {
+            var api = db();
+            var rows = await safe(function () { return api.Verification.listPending(); }, null);
+            if (!rows) { line('Verification list load nahi hui.', 'err'); return; }
+            if (!rows.length) { line('Koi pending verification nahi hai.', 'ok'); return; }
+            line(rows.length + ' pending:', 'ok');
+            rows.slice(0, 20).forEach(function (r) {
+                line('  ' + String(r.id).slice(0, 8) + ' | ' + (r.user_name || r.user_id || 'user') + ' | ' + (r.document_type || 'document') + ' | ' + (r.created_at || ''));
+            });
+            return;
+        }
+
+        var mApprove = lower.match(/^approve\s+(\S+)$/);
+        if (mApprove) {
+            askConfirm('approve-verification', mApprove[1],
+                'Verification ' + mApprove[1] + ' approve hoga aur us user ko verified badge mil jayega.',
+                'APPROVE ' + mApprove[1]);
+            return;
+        }
+
+        var mReject = text.match(/^reject\s+(\S+)\s+(.+)$/i);
+        if (mReject) {
+            askConfirm('reject-verification', { id: mReject[1], reason: mReject[2] },
+                'Verification ' + mReject[1] + ' reject hoga, reason user ko dikhega.',
+                'REJECT ' + mReject[1]);
+            return;
+        }
+
+        if (lower === 'disputes') {
+            var api2 = db();
+            var d = await safe(function () { return api2.Disputes.listOpen(); }, null);
+            if (!d) { line('Dispute list load nahi hui.', 'err'); return; }
+            if (!d.length) { line('Koi open dispute nahi hai.', 'ok'); return; }
+            d.slice(0, 20).forEach(function (r) {
+                line('  ' + String(r.id).slice(0, 8) + ' | contract ' + String(r.contract_id || '').slice(0, 8) + ' | ' + (r.reason || '') .slice(0, 70));
+            });
+            return;
+        }
+
+        if (lower === 'tickets') {
+            var api3 = db();
+            var t = await safe(function () { return api3.Support.list(); }, null);
+            if (!t) { line('Support inbox load nahi hui.', 'err'); return; }
+            if (!t.length) { line('Support inbox khaali hai.', 'ok'); return; }
+            t.slice(0, 20).forEach(function (r) {
+                line('  ' + String(r.id).slice(0, 8) + ' | ' + (r.role || 'user') + ' | ' + String(r.message || '').slice(0, 70));
+            });
+            return;
+        }
+
+        var mReply = text.match(/^reply\s+(\S+)\s+(.+)$/i);
+        if (mReply) {
+            var api4 = db();
+            var res = await safe(function () { return api4.Support.reply(mReply[1], mReply[2]); }, null);
+            if (res) { line('Reply bhej diya.', 'ok'); audit({ action: 'reply', id: mReply[1] }); }
+            else { line('Reply nahi gaya - ticket id ya permission check kijiye.', 'err'); }
+            return;
+        }
+
+        if (lower === 'media') {
+            var rows2 = media();
+            if (!rows2.length) { line('Media library khaali hai.', 'sys'); return; }
+            rows2.forEach(function (r, i) { line('  ' + (i + 1) + '. ' + r.url + ' | ' + (r.caption || ''), 'sys'); });
+            return;
+        }
+
+        var mAdd = text.match(/^media\s+add\s+(\S+)\s*\|\s*(.+)$/i);
+        if (mAdd) {
+            askConfirm('media-add', { url: mAdd[1], caption: mAdd[2] },
+                'Ye image library me jud jayegi: ' + mAdd[1],
+                'ADD');
+            return;
+        }
+
+        var mRemove = lower.match(/^media\s+remove\s+(\d+)$/);
+        if (mRemove) {
+            var idx = parseInt(mRemove[1], 10) - 1;
+            var cur = media();
+            if (!cur[idx]) { line('Us number par koi image nahi hai.', 'err'); return; }
+            askConfirm('media-remove', idx,
+                'Image hat jayegi: ' + cur[idx].url + '. Undo se wapas aa sakti hai.',
+                'REMOVE ' + mRemove[1]);
+            return;
+        }
+
+        if (lower === 'kpis') {
+            var api5 = db();
+            var jobs = await safe(function () { return api5.Jobs.getOpenJobs({}); }, []);
+            var pend = await safe(function () { return api5.Verification.listPending(); }, []);
+            var dis = await safe(function () { return api5.Disputes.listOpen(); }, []);
+            line('Open jobs: ' + (jobs ? jobs.length : 'n/a'), 'ok');
+            line('Pending verifications: ' + (pend ? pend.length : 'n/a'), 'ok');
+            line('Open disputes: ' + (dis ? dis.length : 'n/a'), 'ok');
+            return;
+        }
+
+        // Everything else goes to the shared support agent.
+        if (window.GahonshSuperAgent) {
+            var out = await window.GahonshSuperAgent.ask(text);
+            line(out.reply, 'sys');
+        } else {
+            line('Agent load nahi hua.', 'err');
+        }
+    }
+
+    async function execute(action) {
+        var api = db();
+        if (action.action === 'approve-verification') {
+            var r = await safe(function () { return api.Verification.decide(action.target, true, null); }, null);
+            if (r) { line('Approved ' + action.target, 'ok'); audit({ action: 'approve-verification', id: action.target }); }
+            else { line('Approve fail hua.', 'err'); }
+            return;
+        }
+        if (action.action === 'reject-verification') {
+            var r2 = await safe(function () { return api.Verification.decide(action.target.id, false, action.target.reason); }, null);
+            if (r2) { line('Rejected ' + action.target.id, 'ok'); audit({ action: 'reject-verification', id: action.target.id }); }
+            else { line('Reject fail hua.', 'err'); }
+            return;
+        }
+        if (action.action === 'media-add') {
+            var rows = media();
+            rows.push({ url: action.target.url, caption: action.target.caption, at: new Date().toISOString() });
+            saveMedia(rows);
+            line('Image add ho gayi.', 'ok');
+            audit({ action: 'media-add', url: action.target.url });
+            return;
+        }
+        if (action.action === 'media-remove') {
+            var cur = media();
+            var removed = cur.splice(action.target, 1)[0];
+            saveMedia(cur);
+            try { localStorage.setItem('gahonsh_media_undo', JSON.stringify(removed)); } catch (e) {}
+            line('Image hat gayi. "undo" se wapas aa jayegi.', 'ok');
+            audit({ action: 'media-remove', url: removed && removed.url });
+            return;
+        }
+    }
+
+    function undoMedia() {
+        try {
+            var last = JSON.parse(localStorage.getItem('gahonsh_media_undo') || 'null');
+            if (!last) { line('Undo ke liye kuch nahi hai.', 'sys'); return; }
+            var rows = media();
+            rows.push(last);
+            saveMedia(rows);
+            localStorage.removeItem('gahonsh_media_undo');
+            line('Wapas add ho gayi: ' + last.url, 'ok');
+            audit({ action: 'media-undo', url: last.url });
+        } catch (e) {
+            line('Undo fail hua.', 'err');
+        }
+    }
+
+    $('run').onclick = run;
+    $('cmd').addEventListener('keydown', function (e) { if (e.key === 'Enter') run(); });
+    chips();
+    boot();
+})();
+</script>
+</body>
+</html>
