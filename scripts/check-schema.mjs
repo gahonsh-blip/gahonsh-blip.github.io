@@ -161,6 +161,14 @@ if (/attachments\s*:\s*job_attachments/.test(clientSource)) {
   problems.push('supabase-client.js embeds private job_attachments in the public job read — ' +
     'anon receives 42501 and the job page reports "Project unavailable"; fetch attachments separately');
 }
+// A live project can have public_profiles without the matching column grants
+// after a partial migration. Embedding profiles (or the view) makes PostgREST
+// reject the whole jobs query with 42501, so every client post disappears from
+// Find Work. Read the client record separately instead.
+if (/client:\s*(?:public_)?profiles!jobs_client_id_fkey/.test(clientSource)) {
+  problems.push('supabase-client.js embeds profiles in a public job read — a project missing the ' +
+    'directory column grants returns 42501 and the whole jobs feed disappears; use attachClientProfiles()');
+}
 
 if (problems.length) {
   console.error(`schema check FAILED: ${problems.length} unresolved reference(s)`);

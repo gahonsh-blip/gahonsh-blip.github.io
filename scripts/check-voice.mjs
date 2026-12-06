@@ -248,6 +248,7 @@ ok('metrics are returned', good.metrics && good.metrics.frameCount === 30 && goo
 ok('text is normalized', good.text === 'Need a website for my business');
 ok('locale is returned', good.locale === 'en-IN');
 ok('language list is broad', Array.isArray(V.LANGUAGES) && V.LANGUAGES.length >= 15);
+ok('recording limit is 15 seconds', V.MAX_RECORD_MS === 15000);
 ok('unsupported microphone is reported', V.isSupported() === false);
 
 /* ---------------------------------------------------------- session contract */

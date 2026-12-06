@@ -1,6 +1,16 @@
 -- Require a successful server-side structural scan before project files can be downloaded.
 -- The scanner is free and self-hosted in Supabase Edge Functions; it does not call VirusTotal.
 
+-- A project that has not applied the server-scan migration yet has no
+-- verdict columns. Add them before the policy and the backfill reference them;
+-- fresh installs get the same columns from docs/marketplace-schema.sql.
+ALTER TABLE public.file_transfers
+    ADD COLUMN IF NOT EXISTS scan_status TEXT NOT NULL DEFAULT 'pending',
+    ADD COLUMN IF NOT EXISTS scan_engine TEXT,
+    ADD COLUMN IF NOT EXISTS scan_detail TEXT,
+    ADD COLUMN IF NOT EXISTS scan_report_url TEXT,
+    ADD COLUMN IF NOT EXISTS scanned_at TIMESTAMPTZ;
+
 DROP POLICY IF EXISTS "Project participants can read files" ON storage.objects;
 
 CREATE POLICY "Project participants can read scanned files"

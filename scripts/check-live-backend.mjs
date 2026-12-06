@@ -148,6 +148,27 @@ for (const [name, file] of [...tables].sort()) {
   results.push({ kind: 'table', name, file, missing, detail: missing ? 'PGRST205' : `HTTP ${r.status}` });
 }
 
+// A public read surface can exist and still answer 401 when its safe column
+// grants are missing. The talent directory and the job feed both broke that
+// way while every table probe returned 200. `profiles` itself is expected to
+// answer 401; only the views/read helpers below are public contracts.
+const PUBLIC_READ_SURFACES = ['public_profiles', 'jobs', 'worker_ratings'];
+for (const name of PUBLIC_READ_SURFACES) {
+  const r = await probe(url, key, `/rest/v1/${name}?select=*&limit=1`);
+  if (r.status === 0) unreachable += 1;
+  const denied = [401, 403].includes(r.status)
+    && /42501|permission denied/i.test(String(r.json?.message || r.json?.details || ''));
+  results.push({
+    kind: 'read',
+    name,
+    file: 'supabase-client.js',
+    missing: denied,
+    detail: denied
+      ? `HTTP ${r.status} — apply supabase/migrations/20261219000000_repair_public_directory_grants.sql`
+      : `HTTP ${r.status}`,
+  });
+}
+
 for (const [name, { file, args }] of [...rpcs].sort()) {
   const payload = Object.fromEntries(args.map((a) => [a, null]));
   const r = await probe(url, key, `/rest/v1/rpc/${name}`, {

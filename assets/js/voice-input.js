@@ -53,6 +53,8 @@
     var FILLER = /^(?:um+|uh+|erm+|hmm+|mmm+|अं+|उम+)$/i;
     var SILENCE_RMS = 0.006;
     var SPEECH_RMS = 0.012;
+    var MAX_RECORD_MS = 15000;
+    var SILENCE_STOP_FRAMES = 40;
     var HINGLISH = /\b(kya|hai|hain|chahiye|chahie|karna|karni|kar|mujhe|mera|meri|aap|nahi|haan|bana|banao|kitna|kitne|kaise|kaam|project|file|job)\b/i;
 
     function clamp01(value) {
@@ -360,8 +362,9 @@
             } else if (speechSeen) {
                 silentRun += 1;
             }
-            emit('onLevel', { rms: round(rms, 4), elapsed: round(elapsedSec(), 1), speaking: rms >= SPEECH_RMS });
-            if (speechSeen && silentRun >= 25) {
+            var remaining = Math.max(0, Math.ceil((MAX_RECORD_MS - (Date.now() - startedAt)) / 1000));
+            emit('onLevel', { rms: round(rms, 4), elapsed: round(elapsedSec(), 1), remaining: remaining, speaking: rms >= SPEECH_RMS });
+            if (speechSeen && silentRun >= SILENCE_STOP_FRAMES) {
                 stop();
                 return;
             }
@@ -435,9 +438,9 @@
             } else {
                 recognitionError = 'speech-recognition-unavailable';
             }
-            emit('onStart', { locale: opts.lang || 'en-IN', canTranscribe: !!recognition });
+            emit('onStart', { locale: opts.lang || 'en-IN', canTranscribe: !!recognition, maxSeconds: Math.round(MAX_RECORD_MS / 1000) });
             tick();
-            maxTimer = setTimeout(function () { stop(); }, 60000);
+            maxTimer = setTimeout(function () { stop(); }, MAX_RECORD_MS);
             } catch (error) {
                 cleanup();
                 throw error;
@@ -508,6 +511,7 @@
         assessVoice: assessVoice,
         isSupported: isSupported,
         canTranscribe: canTranscribe,
-        createSession: createSession
+        createSession: createSession,
+        MAX_RECORD_MS: MAX_RECORD_MS
     };
 })();

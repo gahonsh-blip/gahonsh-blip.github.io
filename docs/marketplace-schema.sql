@@ -402,6 +402,11 @@ CREATE TABLE IF NOT EXISTS public.file_transfers (
     file_type TEXT,
     file_size_bytes BIGINT NOT NULL DEFAULT 0 CHECK (file_size_bytes >= 0),
     scope TEXT NOT NULL DEFAULT 'job' CHECK (scope IN ('job', 'proposal')),
+    scan_status TEXT NOT NULL DEFAULT 'pending',
+    scan_engine TEXT,
+    scan_detail TEXT,
+    scan_report_url TEXT,
+    scanned_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT TIMEZONE('utc', NOW()) NOT NULL
 );
 

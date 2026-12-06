@@ -71,6 +71,12 @@ The marketplace features client-side Supabase integration with Row Level Securit
 > `supabase/migrations/20261127000000_add_milestones_and_review_rules.sql` for
 > contract milestones and post-completion reviews.
 >
+> If the talent directory or a job card is empty after the business-profile
+> migration, apply
+> `supabase/migrations/20261219000000_repair_public_directory_grants.sql`.
+> It re-grants the safe `profiles` columns used by `public_profiles`; without
+> them PostgREST returns `42501 permission denied for table profiles`.
+>
 > Then apply
 > `supabase/migrations/20261202000000_add_verification_and_timesheets.sql`. It
 > adds the verification request queue behind the verified badge, hourly
@@ -412,6 +418,18 @@ A confirmation link points at the Site URL. If that still says
 npm run check:auth-email      # ok  the mailer accepted a signup
 npm run e2e:live              # the whole flow, two real accounts
 ```
+
+The e2e run leaves two disposable `e2e.client.*@example.com` /
+`e2e.freelancer.*@example.com` accounts behind. Remove them with the
+service-role key (never put this key in a page or a committed file):
+
+```
+SUPABASE_SERVICE_ROLE_KEY=… npm run cleanup:test-accounts          # dry run
+SUPABASE_SERVICE_ROLE_KEY=… npm run cleanup:test-accounts -- --apply
+```
+
+The script selects only the e2e address pattern, deletes their test rows and
+storage objects, then removes the auth users. Real members are never matched.
 
 Then sign up once with a Gmail address and an Outlook address, open the link,
 and check it lands on the marketplace signed in. Resend's dashboard shows the
