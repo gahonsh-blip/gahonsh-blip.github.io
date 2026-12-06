@@ -258,7 +258,7 @@ Source: https://www.fiverr.com/cp/explore-marketplace (public page; search resul
 **Deadline assessment:** complete 82-page visual and authenticated acceptance by 7 December evening remains unsubstantiated and unlikely while the public inspection path and browser sessions are unavailable. No blocked page is counted as audited.
 
 
-## Run 5 update — 7 December 2026, 04:35 IST
+## Run 5 update — 6 December 2026, 23:04 IST
 
 ### Phase 1 — research & audit
 
@@ -266,7 +266,7 @@ Source: https://www.fiverr.com/cp/explore-marketplace (public page; search resul
 - Re-fetched `jobs.html` from the repository default branch. Its desktop Services dropdown rule is still hover-only: `.dropdown:hover .dropdown-content { display: block; }`. The `:focus-within` proposal exists only in PR #86; it is not on default branch and is not production-fixed.
 - Re-attempted public inspection of the production homepage and `/jobs.html`. The inspection service returned inaccessible responses for both. This is a tooling/access limitation, not proof of site downtime. No visual, responsive, keyboard, or live interaction pass is claimed.
 - Queried open PRs: #83 and #86 remain open. PR #86 has CI run #440 completed successfully (lint, build and test suite), but the successful run is branch automation only. No browser interaction evidence or production verification is available. No merge performed.
-- Fresh public research (7 December 2026): Upwork documents job search filters, saved jobs/searches and client job dashboard states; Fiverr public Explore groups services into categories and subcategories; Freelancer public Browse documents search tabs, filters, sorting and saved searches. These sources support reusable discovery and workflow principles, not a claim of full competitor flow inspection.
+- Fresh public research (6 December 2026): Upwork documents job search filters, saved jobs/searches and client job dashboard states; Fiverr public Explore groups services into categories and subcategories; Freelancer public Browse documents search tabs, filters, sorting and saved searches. These sources support reusable discovery and workflow principles, not a claim of full competitor flow inspection.
 
 Sources:
 - https://support.upwork.com/hc/en-us/articles/211063078-How-to-search-for-jobs-on-Upwork
