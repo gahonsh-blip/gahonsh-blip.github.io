@@ -84,6 +84,10 @@ function inspectZip(bytes: Uint8Array): string | null {
 
 function inspectBytes(bytes: Uint8Array, fileName: string): string | null {
   if (bytes.length > MAX_FILE_BYTES) return "File exceeds the 25 MB limit.";
+  const nameParts = fileName.toLowerCase().split(".");
+  if (nameParts.some((part) => BLOCKED_ENTRY_EXT.has(part))) return "File name contains a prohibited executable or script-launcher extension.";
+  if (bytes[0] === 0xcf && bytes[1] === 0xfa && bytes[2] === 0xed && bytes[3] === 0xfe) return "Mach-O executable signature detected.";
+  if (bytes[0] === 0xca && bytes[1] === 0xfe && bytes[2] === 0xba && bytes[3] === 0xbe) return "Universal executable signature detected.";
   const text = new TextDecoder().decode(bytes.subarray(0, Math.min(bytes.length, 2 * 1024 * 1024)));
   if (text.includes("X5O!P%@AP[4\\\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*")) return "EICAR antivirus test signature found.";
   if (bytes[0] === 0x4d && bytes[1] === 0x5a) return "Executable file signature detected.";
