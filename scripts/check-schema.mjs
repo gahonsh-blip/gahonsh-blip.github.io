@@ -179,8 +179,17 @@ if (!jobMutation) {
 } else if (/NEW\.proposals_count\s*:=\s*OLD\.proposals_count/i.test(jobMutation[0])) {
   problems.push('validate_job_mutation() overwrites the proposal counter trigger; do not reset proposals_count in the row guard');
 }
-if (!/REVOKE UPDATE\s*\(proposals_count\)\s*ON public\.jobs FROM PUBLIC, anon, authenticated;/i.test(schema)) {
-  problems.push('jobs.proposals_count is not protected from direct browser updates');
+if (!/REVOKE UPDATE ON public\.jobs FROM PUBLIC, anon, authenticated;/i.test(schema)) {
+  problems.push('jobs still grants table-level UPDATE to browser roles');
+}
+if (!/REVOKE UPDATE\s*\(id, client_id, proposals_count, created_at, updated_at\)\s*ON public\.jobs FROM PUBLIC, anon, authenticated;/i.test(schema)) {
+  problems.push('immutable job columns are not explicitly protected from browser UPDATE');
+}
+const jobUpdateGrant = schema.match(/GRANT UPDATE\s*\(([^)]*)\)\s*ON public\.jobs TO authenticated;/i);
+if (!jobUpdateGrant) {
+  problems.push('safe job UPDATE column allow-list is missing');
+} else if (/\b(id|client_id|proposals_count|created_at|updated_at)\b/i.test(jobUpdateGrant[1])) {
+  problems.push('safe job UPDATE grant includes an immutable or derived column');
 }
 
 if (problems.length) {
