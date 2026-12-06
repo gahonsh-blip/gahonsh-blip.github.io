@@ -156,7 +156,10 @@
         gif: 'gif', webp: 'webp',
         zip: 'zip', docx: 'zip', xlsx: 'zip', pptx: 'zip', odt: 'zip', ods: 'zip', odp: 'zip',
         doc: 'ole', xls: 'ole', ppt: 'ole',
-        txt: 'text', md: 'text', csv: 'text', tsv: 'text', json: 'text', xml: 'text', log: 'text', yml: 'text', yaml: 'text'
+        txt: 'text', md: 'text', csv: 'text', tsv: 'text', json: 'text', xml: 'text', log: 'text', yml: 'text', yaml: 'text',
+        html: 'text', htm: 'text', css: 'text', js: 'text', mjs: 'text', cjs: 'text', ts: 'text', tsx: 'text', jsx: 'text',
+        vue: 'text', svelte: 'text', sql: 'text', py: 'text', php: 'text', rb: 'text', go: 'text', rs: 'text', java: 'text',
+        c: 'text', h: 'text', cpp: 'text', cs: 'text', toml: 'text', ini: 'text', conf: 'text', properties: 'text', lock: 'text'
     };
 
     function sniff(bytes) {
@@ -591,12 +594,14 @@
             busy = true;
             let uploaded = 0;
             let failed = 0;
+            const failureDetails = [];
 
             for (let i = 0; i < files.length; i++) {
                 const file = files[i];
                 const problem = await validate(file);
                 if (problem) {
                     failed += 1;
+                    failureDetails.push(file.name + ': ' + problem);
                     setStatus(problem, 'err');
                     continue;
                 }
@@ -605,6 +610,7 @@
                 const scan = await scanFile(file, file.name);
                 if (scan.status !== 'clean') {
                     failed += 1;
+                    failureDetails.push(file.name + ': Safety scan blocked this file — ' + scan.detail);
                     setStatus('“' + file.name + '” was blocked by the safety scan: ' + scan.detail, 'err');
                     continue;
                 }
@@ -626,6 +632,7 @@
                     uploaded += 1;
                 } catch (err) {
                     failed += 1;
+                    failureDetails.push(file.name + ': ' + (err.message || 'unknown upload error'));
                     console.warn('[file-transfer] upload failed:', err);
                     setStatus(isNotProvisioned(err) ? SETUP_MESSAGE
                         : '“' + file.name + '” could not be uploaded: ' + (err.message || 'unknown error'), 'err');
@@ -640,9 +647,18 @@
                     + (skipped ? ' ' + skipped + ' extra file(s) were not sent — up to ' + MAX_FILES + ' at a time.' : ''), 'ok');
                 toast('✅ ' + uploaded + (uploaded === 1 ? ' file uploaded.' : ' files uploaded.'));
             } else if (uploaded && failed) {
-                setStatus(uploaded + ' uploaded, ' + failed + ' failed. See the messages above.', 'err');
+                setStatus(uploaded + ' uploaded, ' + failed + ' failed. Details are listed below.', 'err');
+            } else if (!uploaded && failed) {
+                setStatus(failed + ' file(s) could not be uploaded. Details are listed below.', 'err');
             } else if (!uploaded && skipped) {
                 setStatus('Nothing was sent. Up to ' + MAX_FILES + ' files can be sent at a time.', 'err');
+            }
+
+            if (failureDetails.length) {
+                const details = el('ul', 'gft-failure-details');
+                details.style.cssText = 'margin:8px 0 0;padding-left:20px;font-size:.82rem;line-height:1.55;';
+                failureDetails.forEach((detail) => details.appendChild(el('li', '', detail)));
+                status.appendChild(details);
             }
 
             await refresh();
