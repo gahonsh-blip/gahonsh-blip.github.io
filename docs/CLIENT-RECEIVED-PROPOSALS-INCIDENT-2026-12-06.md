@@ -23,6 +23,12 @@ The earlier PR #80 fixed the dashboard's use of the wrong query field, but it co
 - Backfill every job's counter from the actual number of related proposal rows.
 - Add a schema regression check to prevent the validation trigger from overwriting the derived counter again.
 
+## Production migration applied and verified
+- Supabase migration `20261206111546_fix_job_proposal_counter_trigger_20261206` applied successfully.
+- The affected job now has `proposals_count = 1`, matching the actual proposal row count of 1.
+- A rollback-only INSERT/DELETE regression probe passed: the counter moved 0 → 1 → 0 as expected.
+- Privilege checks confirmed authenticated users cannot UPDATE the jobs table or its proposal counter, while the allowed job title column remains editable.
+
 ## Verification gates
 - Live evidence confirmed one proposal row and a zero stored counter before the correction.
 - Live authenticated-role read confirmed the owning client can read the proposal and freelancer's public display fields.
