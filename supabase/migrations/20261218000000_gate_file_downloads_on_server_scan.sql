@@ -20,6 +20,7 @@ GRANT SELECT, INSERT, DELETE ON public.file_transfers TO authenticated;
 
 -- Bind the metadata row to its own project folder and force every upload to
 -- start pending, so a clean verdict can only come from the scanner.
+DROP POLICY IF EXISTS file_transfers_insert ON public.file_transfers;
 DROP POLICY IF EXISTS "Participants can upload project files" ON public.file_transfers;
 CREATE POLICY "Participants can upload project files"
 ON public.file_transfers FOR INSERT

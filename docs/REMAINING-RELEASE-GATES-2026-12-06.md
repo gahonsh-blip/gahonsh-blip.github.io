@@ -5,7 +5,7 @@ Repository: `gahonsh-blip/gahonsh-blip.github.io`
 
 ## Executive status
 
-This follow-up found and fixed the primary reason client-posted jobs were not visible to freelancers. Live database ACLs showed that the public role can read `jobs` and `public_profiles`, but cannot read `profiles`. The job feed embedded the restricted `profiles` table, so the joined request could fail as a whole even though the job row itself was public. The query now joins through `public_profiles`.
+This follow-up found and fixed the primary reason client-posted jobs were not visible to freelancers. Live database ACLs showed that the public role can read `jobs` and `public_profiles`, but cannot read `profiles`. The job feed embedded the restricted `profiles` table, so the joined request could fail as a whole even though the job row itself was public. The query now reads the job row and resolves the client without an embedded profile join: it tries `public_profiles`, then falls back to `get_client_record()`.
 
 The job feed also previously waited for a private saved-jobs lookup before starting the public jobs query. Those two requests now start concurrently, and a request sequence guard prevents a slow, stale filter response from overwriting a newer result.
 
@@ -16,7 +16,7 @@ The job feed also previously waited for a private saved-jobs lookup before start
 - `anon` does not have SELECT on `profiles`; authenticated has only limited/column-level access there, not a general table SELECT grant.
 - Previous `Jobs.getOpenJobs()` used `client:profiles!jobs_client_id_fkey`.
 - `Jobs.getJobById()` already used `public_profiles`, confirming the public view is the established public-profile boundary.
-- Fix: `Jobs.getOpenJobs()` now embeds `client:public_profiles!jobs_client_id_fkey`. Public company profile fields are present on the view.
+- Fix: `Jobs.getOpenJobs()` no longer embeds `profiles` or `public_profiles`; it reads the job row and resolves the client through `attachClientProfiles()`, which tries `public_profiles` and falls back to `get_client_record()`.
 - Regression test added: `scripts/check-job-feed.mjs`, wired into `npm test`.
 - Cache key for `supabase-client.js` bumped from v24 to v25 on all 21 pages that load the shared client.
 
@@ -87,11 +87,11 @@ The test has not been executed in this session because no signed-in test-account
 
 ## Release decision
 
-Do not mark the marketplace fully acceptance-tested yet. The public job feed root cause and low-risk performance/security advisor remediation are applied live, while PR #73 contains the front-end fix and regression checks. The remaining release gates are two-account browser E2E, Supabase Pro-plan leaked-password protection, and real Razorpay Test Mode provider/webhook/payout testing.
+Do not mark the marketplace fully acceptance-tested yet. The public job feed root cause and low-risk performance/security advisor remediation are applied live; the follow-up branch removes the embedded profile join entirely and adds the runtime feed guard. The remaining release gates are two-account browser E2E, Supabase Pro-plan leaked-password protection, and real Razorpay Test Mode provider/webhook/payout testing.
 
 ## Additional file-transfer metadata hardening
 
-A follow-up review found that the `file_transfers_insert` metadata-row policy checked only `uploaded_by = auth.uid()`. Storage object upload was already restricted by `can_upload_job_files()`, but a caller could still create a metadata-only row pointing at an unrelated job. Applied migration `20261206083251_require_job_participation_for_file_transfer_metadata` to require the uploader to be the job's client, a freelancer with a submitted/shortlisted proposal for that exact job, an active contract party, or an admin. The policy also requires a non-null job ID. Live policy inspection confirms the participant predicates are installed. The two-account positive/negative upload/download/delete tests remain a release gate.
+A follow-up review found that the `file_transfers_insert` metadata-row policy checked only `uploaded_by = auth.uid()`. Storage object upload was already restricted by `can_upload_job_files()`, but a caller could still create a metadata-only row pointing at an unrelated job. Applied migration `20261206083251_require_job_participation_for_file_transfer_metadata` to require the uploader to be the job's client, a freelancer with a submitted/shortlisted proposal for that exact job, an active contract party, or an admin. The policy also requires a non-null job ID. A later migration removes the weaker duplicate policy and adds the missing rule: a row must start `pending` with empty verdict fields, its `storage_path` must stay inside its own `job_id` folder, and only the service-role scanner may write a verdict. Live policy inspection confirms the participant predicates are installed; the verdict and path rules are pending deployment. The two-account positive/negative upload/download/delete tests remain a release gate.
 
 ## Merge and deployment verification
 

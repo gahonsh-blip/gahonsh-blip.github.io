@@ -2585,6 +2585,7 @@ ON public.file_transfers FOR SELECT
 TO authenticated
 USING (uploaded_by = (select auth.uid()) OR public.can_access_job_files(job_id::TEXT));
 
+DROP POLICY IF EXISTS file_transfers_insert ON public.file_transfers;
 DROP POLICY IF EXISTS "Participants can upload project files" ON public.file_transfers;
 CREATE POLICY "Participants can upload project files"
 ON public.file_transfers FOR INSERT

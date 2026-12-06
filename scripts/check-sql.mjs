@@ -1543,14 +1543,16 @@ const postInternal = await db.query(`select p.proname from pg_proc p
       and has_function_privilege('authenticated', p.oid, 'execute')`);
 check('the migrations do not grant internal definer functions to members',
     postInternal.rows.length === 0, postInternal.rows.map((r) => r.proname).join(','));
-const postDupIndexes = await db.query(`select indrelid::regclass::text tbl
+const postDupIndexes = await db.query(`select indrelid::regclass::text tbl,
+           array_agg(indexrelid::regclass::text) names
     from pg_index
     where indrelid in (select oid from pg_class
                        where relnamespace = 'public'::regnamespace and relkind = 'r')
     group by indrelid, indkey, indpred, indexprs, indisunique
     having count(*) > 1`);
 check('the migrations leave no duplicate index',
-    postDupIndexes.rows.length === 0, postDupIndexes.rows.map((r) => r.tbl).join(','));
+    postDupIndexes.rows.length === 0,
+    postDupIndexes.rows.map((r) => `${r.tbl}: ${r.names.join(' / ')}`).join(', '));
 const postMultiPolicies = await db.query(`select tablename, cmd, count(*)::int n
     from pg_policies where schemaname = 'public' and permissive = 'PERMISSIVE'
     group by tablename, cmd, roles having count(*) > 1`);
