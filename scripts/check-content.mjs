@@ -401,6 +401,27 @@ if (!/categorySelect\.value = '';/.test(postJobPage)) {
     fail('post-job.html', 'an unlisted package category must clear the category select, not keep the first option');
 }
 
+// 18. A failed directory read is not an empty directory. `getPublicFreelancers`
+//     answered 42501 on the deployed project (the view runs as the caller and
+//     `anon` has no SELECT on `profiles`), and the catch only logged a warning,
+//     so every visitor was told "Our specialist bench is opening up" — a claim
+//     about supply made on a refused query. The failure must be recorded and
+//     rendered as its own error card, before the empty-bench copy.
+if (!/let directoryError = null;/.test(talentPage)) {
+    fail('find-talent.html', 'a failed talent directory read must be recorded, not only logged');
+}
+if (!/directoryError = e;/.test(talentPage)) {
+    fail('find-talent.html', 'the getPublicFreelancers catch must set directoryError');
+}
+const errorBranch = talentPage.indexOf('if (directoryError) {');
+const emptyBenchCopy = talentPage.indexOf('Our specialist bench is opening up');
+if (errorBranch === -1 || emptyBenchCopy === -1 || errorBranch > emptyBenchCopy) {
+    fail('find-talent.html', 'the directory error card must be rendered instead of the empty-bench copy');
+}
+if (!/id="talentRetry"/.test(talentPage)) {
+    fail('find-talent.html', 'the directory error card needs a Try again control');
+}
+
 if (failures.length) {
     console.error(`content check failed (${failures.length}):`);
     for (const f of failures) console.error('  - ' + f);

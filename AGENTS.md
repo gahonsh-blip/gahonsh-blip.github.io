@@ -101,6 +101,9 @@ work, both keep shortlists, and every contract has a private thread.
 - **`find-talent.html`** — talent directory with search, availability, rate
   sort, verified-only and saved-only filters. Each card saves the freelancer
   (`SavedTalent`), records a public view, and opens the invite modal.
+  A refused directory read is not an empty directory: `directoryError` renders
+  its own error card with **Try again**, and the empty-bench copy only follows a
+  read that succeeded (`test:content` rule 18).
 - **`catalog.html`** — Project Catalog of fixed-price `service_packages` tiers.
   `Request this package` deep-links to `post-job.html?package=<id>`, which
   pre-fills the brief. Packages are the freelancer's own quote; no money moves.

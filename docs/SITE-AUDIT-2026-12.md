@@ -316,3 +316,62 @@ category. Re-adding `Web Development` to the package form fails the rule with
 | --- | --- |
 | `scripts/e2e-live.mjs` and `scripts/check-live-security.mjs` post a job with `category: 'Web Development'` | They are signed-in live probes that write to the deployed project, which this run must not touch. A live job in that category is still filterable only through `All categories`; the prefill now handles it correctly. |
 | `complete_contract()` does not require an accepted milestone | The portal enforces it (`marketplace-dashboard.html`) and `AGENTS.md` documents it as a UI guard; adding it to the RPC needs a `.sql` change and a live migration, which the merge gate forbids today. |
+
+---
+
+# Daily run — 2026-12-06
+
+Date: 2026-12-06
+Scope: the talent directory (`find-talent.html`) when the deployed
+`public_profiles` read is refused. Method: `npm test`, `npm run lint`,
+`npm run build`, `npm run audit:live`, `npm run check:live`, plus a jsdom pass
+over the real pages with the Supabase project unreachable and the CDN blocked.
+The production database was **not** touched.
+
+## Findings
+
+| # | Finding | Why it mattered | Fix |
+| --- | --- | --- | --- |
+| 1 | `find-talent.html` logged a failed `getPublicFreelancers()` read with `console.warn` and then fell through to the empty state, so a **refused** query rendered *"Our specialist bench is opening up — New freelancers are joining"* | The deployed `public_profiles` view runs as the caller and `anon` has no `SELECT` on `profiles`, so the live read answers `42501 permission denied for table profiles` (verified read-only with the site's own publishable key). Every visitor was told the platform has no talent, which is a false claim about supply made on an error, and the client was pointed at the contact form instead of the real problem. | The catch records `directoryError`; when it is set the grid renders an honest error card (*"The talent directory could not be loaded … not an empty directory"*) with a **Try again** control, and the empty-bench copy only renders for a read that actually succeeded. |
+
+## Reproduction
+
+1. Read-only probe with the committed publishable key:
+   `curl -H "apikey: sb_publishable_…" "$URL/rest/v1/public_profiles?select=id,full_name&limit=2"`
+   → `HTTP 401`, `{"code":"42501","message":"permission denied for table profiles"}`.
+2. `node server.js`, load `find-talent.html`, stub
+   `GahonshDB.Profiles.getPublicFreelancers` to throw that same `42501`.
+3. Before: grid text `Our specialist bench is opening up … Tell us what you need`,
+   0 cards. After: grid text `The talent directory could not be loaded … Try again`,
+   0 cards, and the retry button re-runs `loadTalent()`.
+4. Normal path unchanged: with the project unreachable the offline engine still
+   renders its three demo cards, and the deployed page renders its three cards.
+
+## New regression guard
+
+`npm run test:content` rule 18: `find-talent.html` must declare
+`directoryError`, set it in the `getPublicFreelancers` catch, render the error
+branch **before** the empty-bench copy, and keep the `talentRetry` control.
+Deleting the branch fails the rule with *"the directory error card must be
+rendered instead of the empty-bench copy"*.
+
+## Verified, not assumed
+
+- `npm test` — all sixteen suites pass (270 `ok` lines), including
+  `test:content` (25 pages), `test:a11y` (25 pages) and `test:local` (285 cases).
+- `npm run lint` 0 errors (47 js files, 30 html pages); `npm run build`
+  verified pages, sitemap and SQL.
+- `npm run audit:live` — 16 pages, 0 structural problems.
+- `npm run check:live` — 316 of 318 objects present (see *Still open*).
+- jsdom pass with the project unreachable and the CDN blocked: `index`, `jobs`,
+  `job-details?id=demo-job-1`, `find-talent`, `catalog`,
+  `marketplace-dashboard`, `messages`, `admin`, `super-agent` render with no
+  console error beyond the expected offline fallback warning.
+
+## Still open
+
+| Item | Why it is open |
+| --- | --- |
+| Live `public_profiles` answers `42501` for `anon` | The repair is `supabase/migrations/20261219000000_repair_public_directory_grants.sql` (a column grant on `profiles` for the `security_invoker` view). Applying SQL to the production project is out of scope for this run — the database is deliberately paused. Owner action: apply it in the SQL editor, then re-run `npm run check:live`. |
+| Live `media_library` is missing (`PGRST205`) | Same class of gap: the table exists in `docs/marketplace-schema.sql` and the offline engine, not on the deployed project. Needs the committed schema applied by the owner. |
+| The other 316 objects probed by `check:live` | Present. `HTTP 401` on `proposals`, `contracts` and the admin RPCs is the expected RLS answer for `anon`. |
