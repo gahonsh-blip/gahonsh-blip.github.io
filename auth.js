@@ -1297,7 +1297,7 @@
 
             if (user) {
                 const role = user.profile?.role || 'freelancer';
-                const name = user.profile?.full_name || 'Member';
+                const name = esc(user.profile?.full_name || 'Member');
                 const roleIcon = role === 'client' ? 'fa-briefcase' : (role === 'admin' ? 'fa-shield-halved' : 'fa-laptop-code');
 
                 authWrapper.innerHTML = `
@@ -1418,8 +1418,11 @@
         // Listen to auth events safely
         if (window.GahonshDB?.Auth?.onAuthStateChange) {
             window.GahonshDB.Auth.onAuthStateChange((event, session, user) => {
-                _currentUser = user;
-                updateHeaderNav(user);
+                _currentUser = user || null;
+                updateHeaderNav(_currentUser);
+                window.dispatchEvent(new CustomEvent('gahonsh:auth-state-changed', {
+                    detail: { event, user: _currentUser }
+                }));
                 if (typeof window.initDashboard === 'function') {
                     window.initDashboard();
                 }
