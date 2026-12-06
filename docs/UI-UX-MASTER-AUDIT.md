@@ -1,0 +1,421 @@
+# GAHONSH Freelancing — UI/UX Master Audit & Progress Tracker
+
+**Audit date:** 6 December 2026  
+**Repository:** `gahonsh-blip/gahonsh-blip.github.io`  
+**Production:** https://gahonsh-blip.github.io/  
+**Main baseline:** `56f67c91e070802270d251f44d1143a00b023529`  
+**Working branch:** `docs/sitewide-uiux-audit-tracker-2026-12-06`
+
+## Executive status
+
+The repository inventory contains **82 HTML files** across the marketplace, finance and school sub-sites. Source inventory was refreshed. Live production pages on the custom GitHub Pages host were inaccessible to the web inspection client in this run; no authenticated browser session, viewport screenshots, or browser interaction evidence was available. Therefore, **0/82 pages are marked visually audited** and none are newly marked production-verified.
+
+Prior code-level work is recorded for the Find Work page and other marketplace flows in the existing reports. Those changes are not counted as a new visual pass. The production re-check remains pending.
+
+## Single progress tracker
+
+| Metric | Current value | Meaning |
+|---|---:|---|
+| Discovered HTML pages | 82 | Recursive Git tree, all repository HTML files |
+| Source paths inventoried | 82 | Every discovered HTML path listed in `UI-UX-PAGE-INVENTORY.md` |
+| Visually audited pages this run | 0 | No production browser inspection completed |
+| Fixed pages this run | 0 | No UI code change made in this run |
+| Previously improved pages needing production re-check | 1+ | Find Work plus shared marketplace flows |
+| Pending visual pages | 82 | Includes pages without a successful live visual pass |
+| Confirmed blocked public marketplace URLs | 4 | Root, jobs.html, job-details.html, post-job.html returned inaccessible-tool responses on 7 Dec; not proof of site downtime |
+| Untested HTML pages | 78 | No live visual result recorded; do not classify as blocked without an attempted URL/access result |
+| Open high findings | 1 | Missing live visual and authenticated acceptance evidence is a release/QA blocker |
+| Open medium findings | 3 | Responsive proof, cross-page design-system consistency, complete empty/error/loading-state coverage |
+| Open low findings | 1 | Micro-interaction/motion consistency review |
+| UI/UX PR from this run | [PR #83](https://github.com/gahonsh-blip/gahonsh-blip.github.io/pull/83) | Documentation-only PR open; awaiting required checks |
+| CI status for this run | Passed | PR #83 head 2c62833 — Marketplace CI and CodeRabbit success; Supabase Preview skipped |
+| Production verification | Not completed | No browser proof available |
+
+## Phase 1 — research and audit
+
+### What was actually inspected
+
+1. Recursive GitHub tree on `main`: enumerated 82 HTML files and relevant CSS, JavaScript and documentation paths.
+2. Existing project reports reviewed:
+   - `docs/FULL-SITE-AUDIT-2026-12-06.md`
+   - `docs/UPWORK-INSPIRED-FIND-WORK-UI-UX-2026-12-06.md`
+   - `docs/COMPETITIVE-ANALYSIS-2026-12-05.md`
+   - `docs/COMPETITIVE-AUDIT.md`
+   - `docs/REMAINING-RELEASE-GATES-2026-12-06.md`
+3. Production URLs attempted: root, `jobs.html`, `job-details.html`, `post-job.html`, `find-talent.html`, `dashboard.html`, `marketplace-dashboard.html`, `messages.html`. The web inspection client reported these URLs inaccessible. This does **not** establish that the pages are down for ordinary users; it establishes that this run could not inspect them.
+4. Public competitor pages inspected: Fiverr homepage and Freelancer.com homepage. Upwork public help/product guidance researched for job search, proposals and client dashboards.
+
+### Competitor principles worth applying (not copying)
+
+- **Upwork:** centralize the client's jobs, incoming proposals, active contracts and action-needed states; expose useful quick filters and contextual messaging. Search should support query + relevant filters, and result previews should expose enough information for a confident next click.
+- **Fiverr:** clear category/service taxonomy and recognizable service groupings reduce discovery effort; service listings should communicate what is being bought without forcing a user to decode dense metadata.
+- **Freelancer.com:** make both sides' entry points obvious (hire talent vs find work); skill/category and location discovery should remain easy to scan.
+- **GAHONSH product direction:** preserve its low-fee positioning and existing business logic. Prefer transparent fit signals, explicit verification, legible budgets, clear next actions, and honest payment/security states. Do not import paid bid mechanics or imply escrow/payment protection unless the corresponding live flow is operational.
+
+### Prioritized evidence-based findings
+
+| ID | Page/section | Observed evidence | Severity / impact | Reference pattern | Recommended change / acceptance criteria | Status |
+|---|---|---|---|---|---|---|
+| UX-01 | All routes / production QA | Current run could not inspect any production route visually; private routes were not authenticated | High — visual regressions and broken live states could go undetected | Upwork client dashboard emphasizes action-needed and job/contract states | Browser pass records URL, role, viewport, screenshot, key interactions and console/network failures for every route; inaccessible routes remain blocked | Blocked |
+| UX-02 | Find Work cards | Prior audit found crowded metadata, weak posted-age hierarchy, and a verification icon rendered without checking actual verification data | Medium — scan speed and trust accuracy | Upwork search result previews show key fit/context; Freelancer highlights skills | Existing prior change makes verification conditional and improves responsive card order; re-check live and ensure no false verified signal, budget range and proposal count remain visible | Implemented in prior work; production re-check pending |
+| UX-03 | Client dashboard | Prior competitive review identified a missing unified milestone approve/release interaction at that time; later workspace implementation exists | Medium — clients may not see the next required action | Upwork dashboard groups open jobs, proposals, active contracts and work status | Ensure client overview has clear counts and action-needed states; verify accepted proposal/active contract is discoverable and status labels are unambiguous | Code path exists; live role test pending |
+| UX-04 | Forms across post-job, proposal, signup, profile, contact | Full keyboard/mobile validation has not been evidenced across all forms | Medium — error recovery and completion barriers | Mature marketplaces use guided fields, inline validation and clear progress | Every required field has a visible label, error text tied to the field, preserved values after errors, keyboard focus and mobile-sized controls | Not yet audited |
+| UX-05 | Messaging/workspace | Empty, loading, failed-send, upload-progress and retry states have not been visually validated across role states | Medium — users may mistake a stalled action for success | Upwork documents in-dashboard messaging; Freelancer emphasizes real-time updates | Each async state has explicit feedback; failures are recoverable; sent/uploaded states are not shown before backend confirmation | Not yet audited |
+| UX-06 | Shared shell / responsive navigation | 82 HTML pages imply multiple sub-sites and shared surfaces; no current viewport sweep was available | Low/Medium — inconsistent navigation and breakpoints | Consistent cross-surface navigation and clear role entry points | Define shared type/space/radius/control tokens where the marketplace already shares CSS; test 360, 768, 1024 and 1440 widths; no horizontal overflow | Not yet audited |
+| UX-07 | Motion and accessibility | Reduced-motion, focus visibility and purposeful animation were not tested live | Low — comfort and keyboard usability | Standard accessibility practice | Respect `prefers-reduced-motion`, maintain visible focus, semantic controls and sufficient contrast; no animation-only status communication | Not yet audited |
+
+### Research sources (accessed 6 December 2026)
+
+- Upwork client jobs dashboard: https://support.upwork.com/hc/en-us/articles/360010153833-What-is-my-jobs-dashboard-on-Upwork
+- Upwork marketplace/client dashboard patterns: https://www.upwork.com/resources/how-to-use-upwork-dashboards
+- Upwork job search and discovery guidance: https://support.upwork.com/hc/en-us/articles/34954643219987-Intro-to-Upwork
+- Upwork marketplace workflow overview: https://www.upwork.com/resources/freelance-marketplace
+- Fiverr public homepage: https://www.fiverr.com/
+- Freelancer.com public homepage: https://www.freelancer.com/
+
+These are public product/help pages, not a logged-in teardown. Competitor flows behind authentication were not accessed.
+
+## Phase 2 — development and verification
+
+### Decision this run
+
+No new visual styling was pushed. The only newly verified state was that the public production pages could not be rendered by the available inspection path; the existing Find Work report already records a scoped implementation and its test boundaries. Making another styling change without seeing the live baseline risks duplicating or undoing recent work. The safe development output for this run is the persistent inventory and audit tracker on a separate documentation branch.
+
+### Existing verified code work (historical evidence, not new work in this run)
+
+- Find Work UI improvements are described in `docs/UPWORK-INSPIRED-FIND-WORK-UI-UX-2026-12-06.md`: improved card scan order, explicit verified state, desktop filter rail and deliberate mobile stacking.
+- Prior audit states automated static regression assertions were added; a logged-in browser screenshot and multi-viewport visual regression remained outstanding.
+- Recent Marketplace CI run on 6 December 2026 completed successfully for commit `56f67c91e070802270d251f44d1143a00b023529`; lint, build and test suite steps passed. This is repository CI evidence, not proof of visual production rendering.
+
+### Files added in this run
+
+- `docs/UI-UX-PAGE-INVENTORY.md`
+- `docs/UI-UX-MASTER-AUDIT.md`
+
+### Safety boundaries
+
+No application HTML/CSS/JavaScript, Supabase schema, RLS, auth, payment, upload, proposal, contract, secret or production data was modified. No paid browser credits, paid scanner, subscription or hosting upgrade was used.
+
+## Coverage gaps and blockers
+
+1. Production visual inspection was inaccessible via the current web inspection route. Do not interpret this as confirmed site downtime.
+2. Authenticated client, freelancer and admin pages require a valid test session; none was assumed.
+3. No mobile/tablet screenshots, accessibility tree, keyboard walkthrough or browser console evidence was available.
+4. The repository includes 82 HTML files, including finance and school sub-sites. Their presence in the same repository does not prove they share the marketplace deployment host or are part of the same user journey.
+5. Query/hash routes and dynamic modal/panel states remain to be extracted from navigation links and JavaScript after a browser-capable session is available.
+
+## Next priority
+
+1. Obtain a free browser-capable verification path and inspect public marketplace routes at desktop/tablet/mobile widths; do not use the previously exhausted/negative-balance paid browser wallet.
+2. Re-check `jobs.html` and the Find Work card fixes first, then `job-details.html`, `post-job.html`, `find-talent.html`, `dashboard.html`, `marketplace-dashboard.html`, `messages.html` and `workspace.html`.
+3. Run authenticated disposable client/freelancer journeys only in an isolated test setup; verify proposal visibility, contract state, messaging and file-transfer UI without touching real customer records.
+4. After the visual baseline, implement the highest-impact shared design-system issue in a separate feature branch, run lint/build/full tests, and require CI plus post-deploy screenshots before calling it complete.
+
+**Deadline note:** completing a genuine 82-page visual and authenticated audit by the 7 December 2026 evening target is not currently supportable from this run's evidence. Report coverage incrementally; never mark inaccessible pages as audited.
+
+
+## Run 2 update — 6 December 2026, 18:26 IST
+
+### Phase 1 refresh
+
+- Re-read the committed page inventory and the prior Find Work audit. The inventory remains 82 HTML files; this is a source-file count, not 82 proven production routes. No route is newly counted as visually audited.
+- Re-attempted production root and `/jobs.html` through the public inspection path. Both returned an inaccessible-tool response. This remains a tooling/inspection limitation, not proof of downtime.
+- Inspected the source of `jobs.html` on the existing audit branch. Confirmed the page defines a dark marketplace shell, sticky header, desktop nav/dropdown, slide-in mobile nav, search hero and Plus Jakarta Sans. The source alone cannot establish actual viewport rendering, keyboard behavior, contrast in context, or runtime state.
+- Re-checked the prior Find Work audit and identified the highest-value production acceptance checks: verified badge only when `is_verified === true`; budget, proposal count and posted age remain scannable; mobile filter and card actions stack intentionally; save/search behavior remains intact.
+- Expanded fresh public competitor evidence: Upwork's official guide describes keyword search, filters, saved jobs and saved searches; its proposal guide separates apply, rate/terms, cover letter, screening questions, work samples and final review; its client proposal guide organizes shortlist, messaged and archived states. Freelancer.com's support guide describes search tabs, a filter rail, results sorting and saved searches. Fiverr's public marketplace explorer groups services by recognizable categories. These are public help/marketplace surfaces, not authenticated teardown evidence.
+
+### Phase 2 decision and verification
+
+No application styling change was made: live visual baseline and browser interactions remain unavailable, so an unobserved CSS change would be speculative. No business logic, Supabase, auth, RLS, payments, contracts or production data was touched.
+
+PR #83 remains open and mergeable. GitHub Actions Marketplace CI for head commit `db61d24be5820f07397b57e0c420d16077330735` completed with conclusion `success` (run #392, workflow run 47644046904). This verifies repository CI for the documentation PR; it does not verify production rendering or a live deployment. Merge is intentionally deferred pending review and the visual-evidence gap.
+
+### Updated tracker
+
+| Metric | Value |
+|---|---:|
+| Discovered HTML files | 82 |
+| Source paths inventoried | 82 |
+| New visual audits this run | 0 |
+| Fixed pages this run | 0 |
+| Visual pages pending / blocked | 82 |
+| Open high / medium / low findings | 1 / 3 / 1 |
+| PR | [#83](https://github.com/gahonsh-blip/gahonsh-blip.github.io/pull/83), open |
+| PR CI | Success — Marketplace CI run #392 |
+| Production verification | Not completed |
+
+### Sources checked this run (6 December 2026)
+
+- Upwork job search: https://support.upwork.com/hc/en-us/articles/211063078-How-to-search-for-jobs-on-Upwork
+- Upwork proposal submission: https://support.upwork.com/hc/en-us/articles/211062998-How-to-submit-a-proposal-on-Upwork
+- Upwork client proposal review: https://support.upwork.com/hc/en-us/articles/18010402882195--Review-job-proposals
+- Upwork public Find Work overview: https://www.upwork.com/work
+- Freelancer.com browse/search guide: https://www.freelancer.com/support/freelancer/general/browse-freelancers-projects-and-contests-pages
+- Freelancer.com finding projects: https://www.freelancer.com/support/project/how-to-find-projects
+- Fiverr public marketplace explorer: https://www.fiverr.com/cp/explore-marketplace
+
+### Next action
+
+Get a genuinely free browser-capable route to inspect production at 360/768/1024/1440px, then verify `jobs.html` first and capture screenshots plus keyboard/interaction evidence. Only then select a shared UI implementation task. Authenticated client/freelancer/admin routes remain blocked until isolated test sessions are available.
+
+
+## Run 3 update — 6 December 2026, 19:56 IST
+
+### Phase 1 — research and audit
+
+- Re-read the 82-file inventory and the complete prior audit tracker on the documentation branch.
+- Re-fetched `jobs.html` from `main` and inspected its navigation CSS and markup. The Services submenu had a hover-only visibility rule (`.dropdown:hover .dropdown-content`); the parent and submenu links are native anchors, but keyboard focus had no equivalent visibility rule. This is a source-confirmed accessibility defect, not a production visual observation.
+- Re-attempted the production root and `/jobs.html`; the public inspection client again reported both inaccessible. No production outage is inferred.
+- Refreshed public competitor evidence: Upwork documents keyword search, filters and saved searches; its client dashboard groups jobs/contracts and action-needed states; Freelancer documents search tabs, filter rail, sorting and saved searches. Public references: https://support.upwork.com/hc/en-us/articles/211063078-How-to-search-for-jobs-on-Upwork ; https://support.upwork.com/hc/en-us/articles/360010153833-What-is-my-jobs-dashboard-on-Upwork ; https://support.upwork.com/hc/en-us/articles/18010402882195--Review-job-proposals ; https://www.freelancer.com/support/freelancer/general/browse-freelancers-projects-and-contests-pages ; https://www.freelancer.com/support/project/how-to-bid-1633 . Accessed 6 December 2026.
+
+### Phase 2 — scoped development
+
+- Created feature branch `fix/jobs-nav-keyboard-access-2026-12-06` from `main`.
+- Changed only `jobs.html`: Services dropdown is now revealed on both pointer hover and keyboard `:focus-within`. Existing links and all marketplace logic are unchanged.
+- Commit: `ecd8acec65177083ae121a00e713b18f171a179b`.
+- Opened [PR #86](https://github.com/gahonsh-blip/gahonsh-blip.github.io/pull/86). PR is open; mergeability currently reports false and required CI has not been confirmed. Do not merge until GitHub reports mergeable and required checks pass.
+- No browser/keyboard interaction test, screenshot, or production verification was available. No lint/build/test result is claimed for this new code commit.
+
+### Updated tracker
+
+| Metric | Value |
+|---|---:|
+| Discovered HTML files | 82 |
+| Source paths inventoried | 82 |
+| Production pages visually audited this run | 0 |
+| Pages changed in code this run | 1 (Find Work source only; production not verified) |
+| Visually audited / production verified | 0 / 0 |
+| Visual pages pending / blocked | 82 / 82 |
+| Open high / medium / low findings | 1 / 3 / 1 (site-wide tracker; one scoped source defect now has a PR) |
+| Documentation PR | [#83](https://github.com/gahonsh-blip/gahonsh-blip.github.io/pull/83), open |
+| Code PR | [#86](https://github.com/gahonsh-blip/gahonsh-blip.github.io/pull/86), open; checks/mergeability pending |
+| Production verification | Not completed |
+
+### Next priority
+
+1. Check PR #86 CI and mergeability; keep it unmerged until required checks pass and review is safe.
+2. Obtain a genuinely free browser path to verify keyboard tab sequence, submenu visibility, Escape/blur behavior and 360/768/1024/1440px layouts.
+3. Continue source and route discovery beyond the 82 HTML paths, including SPA/hash/query states and link destinations; distinguish core marketplace from finance/school microsites.
+4. Audit job details, post-job, find-talent, client/freelancer dashboards and messaging in that order. Authenticated pages remain blocked without isolated test accounts.
+
+**Deadline assessment:** a complete, evidenced 82-page visual and authenticated audit by 7 December evening remains unlikely with production inspection and browser tooling blocked. No pages are marked visually audited or production-verified.
+
+
+### Fiverr public category research supplement — 6 December 2026
+
+Fiverr's public Explore Marketplace page groups services into recognizable categories (for example Programming & Tech, Graphic & Design, Digital Marketing, Writing & Translation and Consulting), then links to specific sub-services. Its public guidance describes searching talent or posting a brief, reviewing filters/reviews/past work, and selecting a package or requesting a custom offer. Reusable principle for GAHONSH: keep service taxonomy understandable, make category-to-skill drill-down predictable, and show enough work/review/package context before the user commits. This is a pattern reference only; do not copy Fiverr's visual identity or assume GAHONSH supports package purchasing unless its own flow already does.
+
+Source: https://www.fiverr.com/cp/explore-marketplace (public page; search result accessed 6 December 2026).
+
+
+## Run 4 update — 6 December 2026, 21:32 IST
+
+### Phase 1 — research & audit (before development)
+
+- Re-read the complete 82-file inventory and this master report from the documentation branch. The inventory count remains 82 repository HTML files; this is not a count of confirmed production routes.
+- Re-fetched `jobs.html` from the **main** branch. The current production-source branch still contains only `.dropdown:hover .dropdown-content { display: block; }`; it does **not** contain the keyboard-focus rule proposed by PR #86. Therefore the accessibility fix is not yet in the default branch and cannot be described as deployed or production-fixed.
+- Re-attempted public inspection of `https://gahonsh-blip.github.io/` and `/jobs.html`; both returned inaccessible responses from the available web inspection path. This does not prove downtime. No screenshot, responsive visual pass, or live keyboard test is claimed.
+- Rechecked PR inventory: #83 (audit documentation) and #86 (Find Work keyboard accessibility) are both open. PR #86's latest recorded branch commit is `ecd8acec65177083ae121a00e713b18f171a179b`.
+- Fresh public research (6 December 2026): Upwork's official job-search help describes keyword search, filters, saved jobs and saved searches; its proposal-review help documents shortlist/messaged/archived states and contextual actions. Freelancer.com's official browse guide describes search tabs, a left filter panel, result sorting and saved searches. These are public documentation/product references, not authenticated workflow teardowns:
+  - https://support.upwork.com/hc/en-us/articles/211063078-How-to-search-for-jobs-on-Upwork
+  - https://support.upwork.com/hc/en-us/articles/18010402882195--Review-job-proposals
+  - https://support.upwork.com/hc/en-us/articles/211063528-How-to-search-for-freelancers-on-Upwork
+  - https://www.freelancer.com/support/freelancer/general/browse-freelancers-projects-and-contests-pages
+  - https://www.freelancer.com/support/project/saving-my-project-searches
+
+### Phase 2 — development & verification
+
+- No additional application-code edit was made. The existing PR #86 is the smallest safe implementation for the source-confirmed hover-only submenu defect; duplicating it in a second branch would create avoidable conflict.
+- Verified GitHub Actions for PR #86 head commit `ecd8acec65177083ae121a00e713b18f171a179b`: Marketplace CI run #440 (`47660884441`) completed with conclusion **success**. Job `Lint, build and test` passed Install dependencies, Lint, Build and Test suite steps.
+- CI success proves the branch's automated checks only. It does not prove browser keyboard interaction, viewport rendering, deployment, or production behavior.
+- PR #86 remains open and unmerged. Mergeability was previously reported false; it must be rechecked in GitHub before any merge. Do not merge while mergeability/conflicts or review requirements are unresolved.
+- PR #83 remains open. Its documentation files exist on the PR branch; they are not present on default `main` at the checked paths, so the inventory/report is not yet part of the default branch.
+
+### Updated single tracker
+
+| Metric | Value | Evidence / caveat |
+|---|---:|---|
+| Discovered HTML files | 82 | Existing recursive Git-tree snapshot; source paths only |
+| Source paths inventoried | 82 | Inventory file on PR #83 branch |
+| Pages visually audited | 0 | No production browser screenshots or visual review |
+| Pages production-verified | 0 | Production inspection path inaccessible |
+| Source-reviewed page this run | 1 (`jobs.html`) | Default-branch source inspected; not visual audit |
+| New application pages fixed in this run | 0 | PR #86 remains pending, not merged |
+| Pending visual pages | 82 | Includes pages without a successful visual pass |
+| Blocked live visual pages | 82 | Current inspection path cannot render the site |
+| Open high / medium / low findings | 1 / 3 / 1 | High includes lack of live acceptance evidence |
+| Documentation PR | [#83](https://github.com/gahonsh-blip/gahonsh-blip.github.io/pull/83), open | Docs not yet on main |
+| Accessibility code PR | [#86](https://github.com/gahonsh-blip/gahonsh-blip.github.io/pull/86), open | CI success; mergeability/review and browser QA pending |
+| CI for PR #86 | Success | Marketplace CI run #440; lint/build/test passed |
+| Production verification | Not completed | No live rendering or keyboard test |
+
+### Highest-priority next actions
+
+1. Recheck PR #86 mergeability and required review/status checks. Merge only if GitHub confirms clean mergeability, all required checks pass, and review policy is satisfied.
+2. After any approved merge, wait for the Pages deployment and verify the exact deployed commit; then test Tab focus into/out of the Services submenu at desktop and mobile widths. Until then keep the fix marked pending.
+3. Merge PR #83 only after its current branch CI and documentation review pass; ensure its report clearly distinguishes source inventory from live route/visual coverage.
+4. Continue source route/link discovery and prioritize `job-details.html`, `post-job.html`, `find-talent.html`, client/freelancer dashboards and messaging. Authenticated flows remain blocked without isolated test sessions.
+
+**Deadline assessment:** complete 82-page visual and authenticated acceptance by 7 December evening remains unsubstantiated and unlikely while the public inspection path and browser sessions are unavailable. No blocked page is counted as audited.
+
+
+## Run 5 update — 6 December 2026, 23:04 IST
+
+### Phase 1 — research & audit
+
+- Re-read the existing master report and the 82-file page inventory from the documentation PR branch. The 82 count remains a recursive HTML source-file count, not a verified route count; SPA/query/hash routes and link destinations still require discovery.
+- Re-fetched `jobs.html` from the repository default branch. Its desktop Services dropdown rule is still hover-only: `.dropdown:hover .dropdown-content { display: block; }`. The `:focus-within` proposal exists only in PR #86; it is not on default branch and is not production-fixed.
+- Re-attempted public inspection of the production homepage and `/jobs.html`. The inspection service returned inaccessible responses for both. This is a tooling/access limitation, not proof of site downtime. No visual, responsive, keyboard, or live interaction pass is claimed.
+- Queried open PRs: #83 and #86 remain open. PR #86 has CI run #440 completed successfully (lint, build and test suite), but the successful run is branch automation only. No browser interaction evidence or production verification is available. No merge performed.
+- Fresh public research (6 December 2026): Upwork documents job search filters, saved jobs/searches and client job dashboard states; Fiverr public Explore groups services into categories and subcategories; Freelancer public Browse documents search tabs, filters, sorting and saved searches. These sources support reusable discovery and workflow principles, not a claim of full competitor flow inspection.
+
+Sources:
+- https://support.upwork.com/hc/en-us/articles/211063078-How-to-search-for-jobs-on-Upwork
+- https://support.upwork.com/hc/en-us/articles/18010402882195--Review-job-proposals
+- https://support.upwork.com/hc/en-us/articles/360010153833-What-is-my-jobs-dashboard-on-Upwork
+- https://www.fiverr.com/cp/explore-marketplace
+- https://www.freelancer.com/support/freelancer/general/browse-freelancers-projects-and-contests-pages
+- https://www.freelancer.com/support/freelancer/project/saving-my-project-searches
+
+### Phase 2 — development & verification
+
+- No duplicate application-code change was made. PR #86 already contains the narrow keyboard-focus CSS proposal; duplicating it would create conflicting fixes. Its status remains pending until review/merge and browser acceptance.
+- Updated this persistent audit with the latest default-branch source evidence, public inspection limitation, PR and CI state, competitor research, and coverage caveats.
+- No authentication, Supabase, RLS, payments, proposals, contracts, uploads, schema, secrets, or production data changed.
+
+### Single progress tracker — current evidence
+
+| Metric | Value | Evidence / caveat |
+|---|---:|---|
+| Discovered HTML source files | 82 | Existing recursive Git-tree snapshot; not equivalent to all routes |
+| Source paths inventoried | 82 | Inventory on PR #83 branch |
+| Visually audited pages | 0 | No successful production browser rendering/screenshots |
+| Production-verified pages | 0 | Public inspection path returned inaccessible responses |
+| Source-reviewed page | 1 (`jobs.html`) | Default-branch source read; source review is not visual audit |
+| New application pages fixed in this run | 0 | No duplicate change; PR #86 pending |
+| Pending visual pages | 82 | All lack a completed visual pass |
+| Blocked live visual pages | 82 | Current inspection path cannot render the production site |
+| Open high / medium / low findings | 1 / 3 / 1 | Carry-forward counts; not a fresh exhaustive severity re-triage |
+| Documentation PR | [#83](https://github.com/gahonsh-blip/gahonsh-blip.github.io/pull/83), open | Documentation remains outside default branch |
+| Accessibility PR | [#86](https://github.com/gahonsh-blip/gahonsh-blip.github.io/pull/86), open | CI run #440 success; browser acceptance and merge pending |
+| CI | PR #86 run #440 success | Does not prove visual behavior or production deployment; PR #83 current run not verified in this pass |
+| Production verification | Not completed | No live render, screenshot, keyboard test, or deployed-commit verification |
+
+### Next priorities
+
+1. Obtain a functioning free browser/screenshot path for the public production pages; do not infer visual outcomes from source alone.
+2. Recheck PR #86 mergeability, required review and current status checks; only merge if all are satisfied, then verify the deployed commit and test keyboard focus at desktop and mobile widths.
+3. Verify PR #83's current branch checks and merge only after documentation review; its tracker must remain clear that 82 is HTML inventory, not audited route coverage.
+4. Continue source discovery beyond HTML files (SPA routes, navigation links, query/hash states), then inspect job details, post-job, talent search, dashboards, messaging and workspace. Authenticated states remain blocked without authorized test accounts.
+
+**Deadline assessment:** a complete, evidenced 82-page visual and authenticated audit by 7 December evening remains unsubstantiated and unlikely while production rendering and authenticated browser access are unavailable. No blocked page is counted as audited.
+
+
+## Run 6 update — 7 December 2026, 00:26 IST
+
+### Phase 1 — research & audit refresh
+
+- Re-enumerated the recursive Git tree on main: 82 HTML files across marketplace/company, finance and school surfaces. This is a file inventory, not 82 verified live routes.
+- Re-read main/jobs.html. The Services dropdown still uses only the hover visibility rule; the keyboard fix was not in the default branch at the start of this run.
+- Attempted live URLs: root, /jobs.html, /job-details.html and /post-job.html. All returned inaccessible responses from the public inspection client. This does not prove ordinary-user downtime.
+- Fresh public competitor research: Upwork official job-search guidance covers keyword search, filters, saved jobs and saved searches; its client dashboard covers open jobs, proposals, contracts, messages and action tracking; its proposal review guide documents shortlist, message, hire, decline and archive actions. Freelancer.com public search exposes budget, duration, skill, language and job-state filters plus sorting. Fiverr public explorer groups services into recognizable categories.
+- Corrected audit classification: only four attempted public marketplace URLs are confirmed blocked by the inspection path; the other 78 HTML files are untested, not confirmed blocked. Finance and school files are repository sub-sites, not assumed to be marketplace routes.
+- CodeRabbit's PR #83 review identified two valid documentation issues: dashboard.html is a private website editor (write APIs require server.js), while marketplace-dashboard.html is the role-based marketplace portal; unattempted files must not be counted as blocked.
+
+### Phase 2 — development & verification
+
+- Merged PR #86 (keyboard access for Find Work Services submenu) after confirming clean mergeability, no review threads, CodeRabbit success and Marketplace CI success for head ecd8acec65177083ae121a00e713b18f171a179b. Squash merge commit: 9f59a1ce7ec3dd34681830f26e008b7fdefe7b99.
+- The CSS-only change adds :focus-within alongside hover. No destinations, business logic, Supabase, auth, RLS, payments or production data changed.
+- PR #86 is merged in GitHub; live Pages deployment and keyboard/browser rendering remain unverified.
+- PR #83 head 2c62833 has Marketplace CI and CodeRabbit success; Supabase Preview is skipped because preview branching is disabled. Its CodeRabbit review has two minor documentation findings, addressed in this update before merge consideration.
+
+### Current verified tracker
+
+| Metric | Value |
+|---|---:|
+| Discovered HTML files | 82 |
+| Source paths inventoried | 82 |
+| Pages visually audited | 0 |
+| Pages newly fixed in this run | 1 (source-level keyboard CSS fix; live verification pending) |
+| Confirmed blocked public URLs | 4 |
+| Untested HTML files | 78 |
+| Open high / medium / low findings | 1 / 3 / 1 (carried forward; not exhaustively re-rated) |
+| PR #83 | Open; docs-only; checks passed on head 2c62833; review corrections added |
+| PR #86 | Merged; head CI passed |
+| Production visual verification | Not completed |
+| Pages deployment | Not yet confirmed for merge commit |
+
+### Research sources checked 7 December 2026
+
+- Upwork job search and saved feeds: https://support.upwork.com/hc/en-us/articles/211063078-How-to-search-for-jobs-on-Upwork
+- Upwork client jobs dashboard: https://support.upwork.com/hc/en-us/articles/360010153833-What-is-my-jobs-dashboard-on-Upwork
+- Upwork proposal review: https://support.upwork.com/hc/en-us/articles/18010402882195--Review-job-proposals
+- Freelancer.com public job search: https://www.freelancer.com/jobs/search
+- Freelancer.com filters and saved searches: https://www.freelancer.com/support/freelancer/general/browse-freelancers-projects-and-contests-pages
+- Fiverr marketplace explorer: https://www.fiverr.com/cp/explore-marketplace
+
+### Next priority
+
+1. Confirm GitHub Pages deployment for merge commit 9f59a1c; then re-check the live Find Work route.
+2. Complete free browser-based keyboard and 360/768/1024/1440px verification before calling the dropdown fix production-verified.
+3. Confirm CI for updated PR #83, then merge only after its documentation review is clean.
+4. Continue route/source audit with job-details.html, post-job.html, find-talent.html, role portal, messaging and workspace. Authenticated journeys remain untested without isolated test sessions.
+
+**Deadline note:** a complete 82-file visual and authenticated audit by 7 December evening is not supported by available browser/test evidence. Keep visual coverage honest and prioritize the core marketplace first.
+
+
+## Run 7 update — 7 December 2026, 02:04 IST
+
+### Phase 1 — research and audit
+
+- Re-fetched `jobs.html` from `main` after PR #86 merged. Confirmed the merged CSS now includes both `:hover` and `:focus-within` for the Services submenu. This is source verification only; keyboard interaction and browser rendering remain untested.
+- Source-inspected four additional marketplace pages from `main`: `job-details.html`, `post-job.html`, `find-talent.html`, and `marketplace-dashboard.html`.
+- `job-details.html`: project detail sections and proposal form identified; proposal inputs have associated labels and native required/minimum constraints. The form is initially hidden in markup, so the authenticated reveal/submit states still need a role-based browser test.
+- `post-job.html`: job-post form has labelled title/category/pricing/budget/duration/scope fields and native validation constraints; runtime validation, error recovery and submit feedback are not yet verified.
+- `find-talent.html`: search input has an accessible name; availability/sort/verified/saved/new filters are present; resume and invite dialogs declare dialog semantics and labelled titles. Focus trapping, Escape handling, mobile layout and async feedback remain unverified.
+- `marketplace-dashboard.html`: source includes responsive breakpoints (480/640/768px), an `aria-live` listings container, `aria-busy` updates, labelled availability and milestone/time-entry controls. Authenticated client/freelancer states remain untested.
+- Source scan across these five pages (`jobs.html`, `job-details.html`, `post-job.html`, `find-talent.html`, `marketplace-dashboard.html`) found no page-local `prefers-reduced-motion` or explicit `:focus-visible` rules. This is recorded as a follow-up inspection item, not a confirmed site-wide defect, because shared runtime styles and rendered focus behavior have not been fully traced.
+- Re-attempted production root, `/jobs.html`, `/job-details.html`, and `/post-job.html` with the public inspection client; all four returned inaccessible responses. This remains an inspection-tool limitation, not evidence of site downtime.
+- Refreshed official public competitor guidance on 7 December: Upwork job search/saved jobs, client dashboard, proposal review and mobile job-search behavior; Freelancer.com browse/search, saved searches and project bidding. Competitor evidence supports search + filter + saved search, actionable client job/proposal states, and preserving proposal drafts/clear progress across mobile and desktop. Authenticated competitor surfaces were not accessed.
+
+### Phase 2 — development and verification
+
+- No application-code change made this run. The keyboard dropdown fix is already merged; adding duplicate styling without a working browser baseline would be speculative.
+- Confirmed merge commit `9f59a1ce7ec3dd34681830f26e008b7fdefe7b99` has successful Marketplace CI run #447 and GitHub Pages publish run #26 (both completed successfully on 7 December 2026 UTC).
+- Confirmed PR #83 head commit `0601207b19ec66ae1c673688860d1ca8f586425b` has Marketplace CI run #448 completed successfully. CodeRabbit's two minor documentation threads are marked resolved and outdated. Supabase Preview remains skipped/disabled; no preview deployment is claimed.
+- PR #83 remains open. Its changed files are documentation-only (`docs/UI-UX-MASTER-AUDIT.md`, `docs/UI-UX-PAGE-INVENTORY.md`). Mergeability metadata was not available from the current GitHub read actions, so it is not merged in this run.
+- No lint/build/test commands were executed locally in this run. CI evidence above is for the recorded commits only. No screenshot, browser viewport, keyboard walkthrough, authenticated flow, or production visual result is claimed.
+
+### Updated tracker
+
+| Metric | Value |
+|---|---:|
+| Discovered HTML files | 82 |
+| Source paths inventoried | 82 |
+| Marketplace pages source-inspected this run | 5 |
+| Visually audited pages | 0 |
+| Pages fixed in this run | 0 |
+| Prior source-fixed page | `jobs.html` (PR #86 merged; browser verification pending) |
+| Confirmed blocked public URLs | 4 |
+| Untested HTML files | 78 (includes non-marketplace sub-sites; route/host mapping pending) |
+| Open high / medium / low findings | 1 / 3 / 1 carried forward; not exhaustively re-rated |
+| PR #83 | Open; documentation-only; Marketplace CI run #448 success; two minor review threads resolved |
+| PR #86 | Merged |
+| Pages publish workflow | Successful, run #26 for merge commit |
+| Production visual verification | Not completed |
+
+### Next priority
+
+1. Obtain a free browser-rendering path and verify the live Find Work page, keyboard submenu behavior and 360/768/1024/1440px layouts.
+2. Inspect the authenticated reveal/submit/error states for `job-details.html` and `post-job.html` using isolated test accounts only.
+3. Test Find Talent dialogs for focus entry/return, Escape close, keyboard traversal and mobile sizing.
+4. Verify role-based marketplace dashboard loading, empty/error states and action feedback.
+5. Trace shared CSS/runtime styles for reduced-motion and focus treatment before making a cross-page accessibility change.
+
+**Deadline note:** the complete 82-file visual and authenticated audit is not achievable from the currently available browser evidence by the 7 December evening target. Keep the 82-file source inventory distinct from verified live routes and report visual coverage as 0 until screenshot/interaction evidence exists.
+
+
+### Run 7 competitor research supplement — 7 December 2026
+
+- Fiverr public Marketplace Explorer was rechecked. The public page groups services into recognizable categories (e.g. Programming & Tech, Digital Marketing, Design, Video & Animation, Writing & Translation, AI Services) and explains a buyer journey of search/browse, select a package or custom offer, provide requirements, then review/approve delivery. This supports clear category taxonomy and explicit delivery/review stages for GAHONSH; it is a public marketplace page, not an authenticated dashboard teardown.
+- Source: https://www.fiverr.com/cp/explore-marketplace (publicly indexed page; search snapshot surfaced 7 December 2026; underlying page crawl date may be older).
