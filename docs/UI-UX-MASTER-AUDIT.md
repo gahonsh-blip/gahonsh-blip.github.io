@@ -362,3 +362,54 @@ Sources:
 4. Continue route/source audit with job-details.html, post-job.html, find-talent.html, role portal, messaging and workspace. Authenticated journeys remain untested without isolated test sessions.
 
 **Deadline note:** a complete 82-file visual and authenticated audit by 7 December evening is not supported by available browser/test evidence. Keep visual coverage honest and prioritize the core marketplace first.
+
+
+## Run 7 update — 7 December 2026, 02:04 IST
+
+### Phase 1 — research and audit
+
+- Re-fetched `jobs.html` from `main` after PR #86 merged. Confirmed the merged CSS now includes both `:hover` and `:focus-within` for the Services submenu. This is source verification only; keyboard interaction and browser rendering remain untested.
+- Source-inspected four additional marketplace pages from `main`: `job-details.html`, `post-job.html`, `find-talent.html`, and `marketplace-dashboard.html`.
+- `job-details.html`: project detail sections and proposal form identified; proposal inputs have associated labels and native required/minimum constraints. The form is initially hidden in markup, so the authenticated reveal/submit states still need a role-based browser test.
+- `post-job.html`: job-post form has labelled title/category/pricing/budget/duration/scope fields and native validation constraints; runtime validation, error recovery and submit feedback are not yet verified.
+- `find-talent.html`: search input has an accessible name; availability/sort/verified/saved/new filters are present; resume and invite dialogs declare dialog semantics and labelled titles. Focus trapping, Escape handling, mobile layout and async feedback remain unverified.
+- `marketplace-dashboard.html`: source includes responsive breakpoints (480/640/768px), an `aria-live` listings container, `aria-busy` updates, labelled availability and milestone/time-entry controls. Authenticated client/freelancer states remain untested.
+- Source scan across these five pages (`jobs.html`, `job-details.html`, `post-job.html`, `find-talent.html`, `marketplace-dashboard.html`) found no page-local `prefers-reduced-motion` or explicit `:focus-visible` rules. This is recorded as a follow-up inspection item, not a confirmed site-wide defect, because shared runtime styles and rendered focus behavior have not been fully traced.
+- Re-attempted production root, `/jobs.html`, `/job-details.html`, and `/post-job.html` with the public inspection client; all four returned inaccessible responses. This remains an inspection-tool limitation, not evidence of site downtime.
+- Refreshed official public competitor guidance on 7 December: Upwork job search/saved jobs, client dashboard, proposal review and mobile job-search behavior; Freelancer.com browse/search, saved searches and project bidding. Competitor evidence supports search + filter + saved search, actionable client job/proposal states, and preserving proposal drafts/clear progress across mobile and desktop. Authenticated competitor surfaces were not accessed.
+
+### Phase 2 — development and verification
+
+- No application-code change made this run. The keyboard dropdown fix is already merged; adding duplicate styling without a working browser baseline would be speculative.
+- Confirmed merge commit `9f59a1ce7ec3dd34681830f26e008b7fdefe7b99` has successful Marketplace CI run #447 and GitHub Pages publish run #26 (both completed successfully on 7 December 2026 UTC).
+- Confirmed PR #83 head commit `0601207b19ec66ae1c673688860d1ca8f586425b` has Marketplace CI run #448 completed successfully. CodeRabbit's two minor documentation threads are marked resolved and outdated. Supabase Preview remains skipped/disabled; no preview deployment is claimed.
+- PR #83 remains open. Its changed files are documentation-only (`docs/UI-UX-MASTER-AUDIT.md`, `docs/UI-UX-PAGE-INVENTORY.md`). Mergeability metadata was not available from the current GitHub read actions, so it is not merged in this run.
+- No lint/build/test commands were executed locally in this run. CI evidence above is for the recorded commits only. No screenshot, browser viewport, keyboard walkthrough, authenticated flow, or production visual result is claimed.
+
+### Updated tracker
+
+| Metric | Value |
+|---|---:|
+| Discovered HTML files | 82 |
+| Source paths inventoried | 82 |
+| Marketplace pages source-inspected this run | 5 |
+| Visually audited pages | 0 |
+| Pages fixed in this run | 0 |
+| Prior source-fixed page | `jobs.html` (PR #86 merged; browser verification pending) |
+| Confirmed blocked public URLs | 4 |
+| Untested HTML files | 78 (includes non-marketplace sub-sites; route/host mapping pending) |
+| Open high / medium / low findings | 1 / 3 / 1 carried forward; not exhaustively re-rated |
+| PR #83 | Open; documentation-only; Marketplace CI run #448 success; two minor review threads resolved |
+| PR #86 | Merged |
+| Pages publish workflow | Successful, run #26 for merge commit |
+| Production visual verification | Not completed |
+
+### Next priority
+
+1. Obtain a free browser-rendering path and verify the live Find Work page, keyboard submenu behavior and 360/768/1024/1440px layouts.
+2. Inspect the authenticated reveal/submit/error states for `job-details.html` and `post-job.html` using isolated test accounts only.
+3. Test Find Talent dialogs for focus entry/return, Escape close, keyboard traversal and mobile sizing.
+4. Verify role-based marketplace dashboard loading, empty/error states and action feedback.
+5. Trace shared CSS/runtime styles for reduced-motion and focus treatment before making a cross-page accessibility change.
+
+**Deadline note:** the complete 82-file visual and authenticated audit is not achievable from the currently available browser evidence by the 7 December evening target. Keep the 82-file source inventory distinct from verified live routes and report visual coverage as 0 until screenshot/interaction evidence exists.
