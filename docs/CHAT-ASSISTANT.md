@@ -80,6 +80,61 @@ fails, and uploaded to the new job with `Files.upload({ jobId, scope: 'job' })`
 after the job is created. Executables and script extensions are refused before
 the scan. There is no OCR and no server-side antivirus claim.
 
+### Voice input and detector
+
+The mic button in the composer lets a client or worker speak instead of typing.
+The recognised text goes into the message box; it is **never sent
+automatically**. The member reviews it and presses **Send**, so a misheard
+sentence cannot become a job post or a proposal by itself.
+
+The voice code lives in `assets/js/voice-input.js?v=1` and is loaded only when
+the mic is first used. If it cannot load, the text box, file attachment and
+every other chat action still work.
+
+- **Browser support.** Chrome and Edge expose `SpeechRecognition`; Safari
+  exposes `webkitSpeechRecognition`; Firefox may record audio but cannot turn
+  it into text, so the bot says so and asks the member to type. There is no API
+  key and no GAHONSH speech server.
+- **Privacy.** The microphone stream is analysed in the page with the Web Audio
+  API and is not uploaded to GAHONSH or stored. The browser's own speech
+  service performs the transcription (for example Google on Chrome, Apple on
+  Safari, Microsoft on Edge); only the text the member chooses to send reaches
+  the site. The Privacy Policy names this browser service.
+- **Language.** A language select offers 35 locales, including English (India),
+  Hindi, Bengali, Marathi, Tamil, Telugu, Gujarati, Kannada, Malayalam, Punjabi,
+  Urdu, Arabic, Spanish, French, German, Chinese, Japanese, Korean, Russian,
+  Portuguese, Indonesian, Turkish, Vietnamese, Thai, Dutch, Italian, Polish,
+  Persian, Hebrew, Kiswahili, Filipino and Nepali. The
+  default follows the chat language (`gc_lang`) or `navigator.language`; the
+  choice is stored as `gc_voice_lang`. The speech engine needs the language
+  before recording starts, so changing it while recording cancels that take.
+- **Detector.** `analyzeFrames()` measures duration, speech duration, average
+  speech RMS, peak RMS, silence, clipping, internal cuts and the largest gap.
+  `assessVoice()` combines those audio metrics with the transcript confidence,
+  word count, symbol ratio and script. It returns a `good`, `fair` or `poor`
+  level and machine-readable reasons:
+  - **No audio / too short:** no frame above the speech threshold, or under
+    0.8 s of speech.
+  - **Too quiet / quiet:** average speech level below 0.02 / 0.035.
+  - **Clipped / too loud:** more than 8% clipped frames or a peak above 0.995.
+  - **Cut / choppy:** four or more internal gaps, or one gap of 1.2 s or more.
+  - **Transcript problems:** no words, only a word or two, more than 80 words,
+    confidence below 0.4 (or below 0.65), more than 35% symbols, or an
+    unsupported script.
+- **What the UI does.** A good or fair take is placed in the box with a
+  **Voice check** card showing length, volume, cuts, confidence and every
+  reason. A poor take is shown in the card with **Use text**, **Record again**
+  and **Cancel**, but the box is left unchanged. The member can always edit the
+  text before sending.
+- **Limit.** The detector judges recording quality and transcript confidence.
+  It cannot know whether a sentence is factually correct or whether the member
+  meant a different budget. That is why the text stays editable and the normal
+  job review/Confirm gate remains.
+
+`npm run test:voice` loads the real detector in a sandbox and verifies 189
+cases: quiet, clipped, choppy, short, empty, low-confidence, multilingual and
+good recordings, plus the normalisation and language helpers.
+
 ## How the audit scores work
 
 The audit is deterministic and runs in the browser. It never calls an LLM.
@@ -183,7 +238,7 @@ in the portal and the studio is notified by email.
 ## Testing
 
 Run `npm test` for the static checks (a11y, security, schema, the offline
-engine, the page content and the chat router). `npm run test:chat` loads the
+engine, the page content, the chat router and the voice detector). `npm run test:chat` loads the
 real keyword table and the real scorer from `chat-widget.js` and asserts that
 each phrasing reaches the intended intent, that the privacy guard blocks
 third-party questions, and that a step always offers Continue, Skip and Cancel.
@@ -199,7 +254,8 @@ The guided flows and audits also need a browser:
 4. Check the audit in light mode and at a 390 px viewport: the warning and
    missing colours must stay readable and the chips must keep a 48 px target.
 
-`npm run test:chat` also asserts the asset wiring (every page with the chat
+`npm run test:voice` runs the real `assets/js/voice-input.js` detector against
+189 audio/transcript cases. `npm run test:chat` also asserts the asset wiring (every page with the chat
 loads the bell exactly once), that the resume step keeps its force flag and its
 watcher, that the summary scores the draft, that both proposal paths raise the
 alert, and that a pasted brief extracts only what it says. The brief tests use
@@ -224,6 +280,8 @@ The security check scans `chat-widget.js` for unescaped values reaching
 - `assets/js/file-transfer.js` — the shared browser safety scan
   (`scanFile`) and the contract file panel. The chat loads this file only when
   a file is selected, then calls the same scan before holding the attachment.
+- `assets/js/voice-input.js` — the microphone recorder, Web Audio quality
+  detector and browser speech recognition wrapper (`GahonshVoice`).
 - `auth.js` — `GahonshAuthUI.ensureCurrentUser()`, `openAuthModal()` and
   `openProfileModal()` used by the bot.
 - `supabase-client.js` / `marketplace-local.js` — the services the tasks call,

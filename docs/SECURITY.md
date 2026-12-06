@@ -205,3 +205,14 @@ SELECT-only policy and `REVOKE INSERT, UPDATE, DELETE`. Without those three, any
 visitor holding the public anon key could set their own `avg_rating` to 5 or
 delete a competitor's row. `npm run check:sql` asserts the rule for every public
 table; `npm run check:live-security` asserts it against the deployed project.
+
+## Voice input
+
+The chat microphone is browser-only. `getUserMedia()` audio is measured in
+memory with an `AnalyserNode`; GAHONSH never receives or stores the recording.
+The browser's own `SpeechRecognition` service (Google on Chrome, Apple on
+Safari, Microsoft on Edge) performs the transcription. Only the text the member
+reviews and sends reaches the site, and there is no speech API key in the
+repository. The detector's output is advisory: a clear but factually wrong
+sentence is still possible, so the message box stays editable and the job
+review/Confirm gate is unchanged.

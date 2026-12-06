@@ -2208,3 +2208,73 @@ merge run caught it.
   missing budget → only the budget question → review → job posted; TXT file →
   parsed, attached, job posted; active-content PDF → blocked. The local
   `file_transfers` row carried `marketplace-brief.txt` (300 bytes).
+
+## Voice input and detector — 2026-12-06
+
+The chat composer now has a microphone button beside the paperclip. A client or
+worker can speak instead of typing; the recognised text is placed in the
+message box for review and is never sent automatically. The voice module is
+`assets/js/voice-input.js?v=1`, loaded only when the mic is first used. It uses
+`getUserMedia`, an `AnalyserNode` and the browser's own `SpeechRecognition`
+service. No audio is uploaded to GAHONSH and no speech API key is stored.
+
+### 1. Quiet speech was invisible to the detector
+
+The first metric pass treated every frame below `0.02` as silence, then
+measured "average speech RMS" only over frames at or above that threshold. A
+quiet recording could therefore never produce a `too_quiet` result: it became
+`no_audio` instead. The thresholds are now separate (`SILENCE_RMS = 0.006`,
+`SPEECH_RMS = 0.012`), so a quiet but real voice is measured and flagged.
+
+### 2. Japanese was classified as Chinese
+
+`detectLanguage()` checked Han characters before kana. Japanese text containing
+kanji plus hiragana (`サイトが必要です`) was therefore labelled `zh`. Kana is
+now checked first; Japanese reports `ja` and the locale is `ja-JP`.
+
+### 3. Cancel could deliver a result after the member stopped
+
+`stop()` waits up to 650 ms for a final speech result. Calling `cancel()` in
+that window could still run the pending timeout and show a voice card after the
+member had cancelled. A `cancelled` flag now suppresses the late result, and
+the test drives `stop()` then `cancel()` to prove it.
+
+### 4. A failed AudioContext setup left the microphone open
+
+If `getUserMedia()` succeeded but the AudioContext or analyser setup threw, the
+stream tracks were never stopped. The setup block now cleans up in its catch
+path before rethrowing, so the browser microphone indicator turns off.
+
+### 5. The unclear-transcript threshold missed symbol-heavy speech
+
+A transcript such as `h@e#l$l%o` has a 44% symbol ratio but was accepted
+because the threshold was 45%. The threshold is now 35%; normal punctuation,
+URLs and email addresses remain below it.
+
+### Regression guards
+
+- `npm run test:voice` loads the real detector and runs **189 cases**:
+  - 20 good English/Hindi/Hinglish recordings;
+  - quiet, clipped and choppy recordings with expected reason codes;
+  - empty, one-frame, short, silent and low-confidence recordings;
+  - transcript normalisation, symbol ratio, long text and unsupported script;
+  - language detection for Hindi, English, Arabic, Chinese, Japanese, Korean
+    and Russian, plus Hinglish locale selection;
+  - the real `createSession()` with fake Web Audio and SpeechRecognition:
+    frames are recorded, the transcript is returned, stopping twice is safe,
+    and cancel suppresses a late result.
+- The browser harness used a fake `GahonshVoice` so it could exercise the chat
+  UI without a microphone:
+  - good take → transcript placed in the box, voice card shown, Send adds one
+    user message;
+  - poor take → transcript shown in the card, input stays empty, no message is
+    sent.
+- The full suite (`npm test`), lint and build pass. The Privacy Policy now names
+  the browser's speech service and states that GAHONSH does not receive or
+  store the audio.
+
+### Limit
+
+The detector judges recording quality and transcript confidence, not whether
+the sentence is factually right. A clear but wrong budget is still possible;
+the text stays editable, and the normal job review/Confirm gate is unchanged.

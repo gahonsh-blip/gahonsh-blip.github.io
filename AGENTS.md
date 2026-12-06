@@ -270,7 +270,7 @@ must be kept in sync manually. The shared behaviour lives in `theme.css`
   exits non-zero when one is missing. A table can answer `200` while a column is
   gone, so a table-only probe is not enough. Run it after any schema change and
   before blaming the frontend for an empty card.
-- **Automated checks:** `npm test` runs all eleven suites.
+- **Automated checks:** `npm test` runs all twelve suites.
   - `npm run test:a11y` — static accessibility contract across all pages,
     including light-mode overrides for the accent palette.
   - `npm run test:security` — flags inline-handler interpolation, unescaped
@@ -320,6 +320,11 @@ must be kept in sync manually. The shared behaviour lives in `theme.css`
     and which status transitions are legal, plus the client → freelancer file
     transfer flow). Run it after editing the offline engine or the matching
     policies/RPCs in the schema.
+  - `npm run test:voice` — loads the real `assets/js/voice-input.js` detector in
+    a sandbox and drives 189 audio/transcript cases: quiet, clipped, choppy,
+    short, empty, low-confidence, multilingual and good recordings, plus the
+    transcript and language helpers. Run it after changing the detector or the
+    chat voice flow.
   - `npm run test:payments` — loads the webhook's real HMAC verifier and
     asserts a signed body passes, a tampered body, wrong secret, malformed
     header and empty secret fail, the handler reads its secret from the
@@ -579,6 +584,17 @@ no API key; keep it that way.
   attachment goes through the shared `GahonshFileTransfer.scanFile()` browser
   safety scan first; scripts/executables and a failed scan are refused. Keep
   the parser and `npm run test:chat` in step when a job field changes.
+- **Voice input is browser-only and reviewed.** The mic button lazily loads
+  `assets/js/voice-input.js?v=1`, records through `getUserMedia`, measures the
+  stream with `AnalyserNode`, and asks the browser's own `SpeechRecognition`
+  service for text. No audio is uploaded to GAHONSH or stored, and there is no
+  speech API key. The detector flags quiet, clipped, choppy, short, empty and
+  low-confidence takes. A good/fair take is placed in the message box; a poor
+  take is shown with **Use text** but never fills or sends the box. Nothing is
+  auto-sent: the member reviews the text and presses **Send**. Keep every
+  rendered value behind `escapeHtml()`/`textContent`, keep the language select
+  (`gc_voice_lang`), and add a `npm run test:voice` case for every new detector
+  rule. Firefox without `SpeechRecognition` must fall back to typing.
 - **Self-only reads.** The audits use `Profiles.getMyProfile()` and
   `Jobs.getMyJobs()`; no message text may become a user id or a lookup.
   `asksAboutSomeoneElse()` refuses a question about another member before

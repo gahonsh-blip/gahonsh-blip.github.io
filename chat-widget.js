@@ -585,6 +585,32 @@
         + '#gc-file-btn{width:42px;height:42px;border-radius:50%;border:1px solid var(--gc-line);background:transparent;color:var(--gc-muted);display:flex;align-items:center;justify-content:center;flex:0 0 auto;cursor:pointer;padding:0;}'
         + '#gc-file-btn:hover{border-color:var(--gc-accent);color:var(--gc-accent);}'
         + '#gc-file-btn svg{width:18px;height:18px;}'
+        + '#gc-mic-btn{width:42px;height:42px;border-radius:50%;border:1px solid var(--gc-line);background:transparent;color:var(--gc-muted);display:flex;align-items:center;justify-content:center;flex:0 0 auto;cursor:pointer;padding:0;}'
+        + '#gc-mic-btn:hover{border-color:var(--gc-accent);color:var(--gc-accent);}'
+        + '#gc-mic-btn.recording{border-color:#ef4444;background:#ef4444;color:#fff;animation:gcPulse 1.1s infinite;}'
+        + '#gc-mic-btn svg{width:18px;height:18px;}'
+        + '@keyframes gcPulse{0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.45)}50%{box-shadow:0 0 0 7px rgba(239,68,68,0)}}'
+        + '.gc-voice-bar{display:none;align-items:center;gap:8px;padding:7px 12px;border-top:1px solid var(--gc-line);background:var(--gc-panel);font-size:11.5px;color:var(--gc-muted);}'
+        + '.gc-voice-bar.open{display:flex;}'
+        + '#gc-voice-status{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}'
+        + '#gc-voice-lang{max-width:145px;background:rgba(255,255,255,.05);border:1px solid var(--gc-line);border-radius:8px;color:var(--gc-text);padding:4px 5px;font-size:11px;font-family:inherit;}'
+        + 'body.light-mode #gc-voice-lang{background:#f8fafc;}'
+        + '.gc-voice-card{margin-top:8px;padding:10px 11px;border:1px solid var(--gc-line);border-radius:10px;background:rgba(255,255,255,.03);font-size:12.5px;line-height:1.55;}'
+        + 'body.light-mode .gc-voice-card{background:#f8fafc;}'
+        + '.gc-voice-card b{font-weight:800;}'
+        + '.gc-voice-card .gc-voice-good{color:#34d399;}'
+        + '.gc-voice-card .gc-voice-fair{color:#fbbf24;}'
+        + '.gc-voice-card .gc-voice-poor{color:#f87171;}'
+        + 'body.light-mode .gc-voice-card .gc-voice-good{color:#047857;}'
+        + 'body.light-mode .gc-voice-card .gc-voice-fair{color:#b45309;}'
+        + 'body.light-mode .gc-voice-card .gc-voice-poor{color:#b91c1c;}'
+        + '.gc-voice-transcript{margin-top:6px;padding:7px 8px;border-radius:8px;background:rgba(0,0,0,.18);font-style:italic;overflow-wrap:anywhere;}'
+        + 'body.light-mode .gc-voice-transcript{background:#fff;}'
+        + '.gc-voice-meta{margin-top:6px;font-size:11px;color:var(--gc-muted);}'
+        + '.gc-voice-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;}'
+        + '.gc-voice-actions button{min-height:34px;border:1px solid var(--gc-line);border-radius:8px;background:transparent;color:var(--gc-text);font-family:inherit;font-size:11.5px;font-weight:700;padding:5px 9px;cursor:pointer;}'
+        + '.gc-voice-actions button:hover{border-color:var(--gc-accent);color:var(--gc-accent);}'
+        + '.gc-voice-actions button[data-gc-voice="use"]{background:rgba(0,224,184,.12);border-color:rgba(0,224,184,.45);}'
         + '.gc-foot{font-size:10px;text-align:center;color:var(--gc-muted);padding:0 10px 8px;}'
         + '.gc-typing{display:flex;gap:4px;padding:4px 0;}'
         + '.gc-typing i{width:6px;height:6px;border-radius:50%;background:var(--gc-muted);animation:gcB 1s infinite;}'
@@ -592,7 +618,7 @@
         + '@keyframes gcB{0%,60%,100%{opacity:.25;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}'
         + '@media(max-width:480px){#gc-root{right:16px;bottom:98px;}#gc-panel{width:calc(100vw - 24px);right:-4px;height:min(74vh,560px);}'
         + '.gc-chip{min-height:48px;padding:10px 14px;font-size:13px;}.gc-x{width:48px;height:48px;padding:0;display:inline-flex;align-items:center;justify-content:center;}'
-        + '#gc-in{min-height:48px;}#gc-send{width:48px;height:48px;}#gc-file-btn{width:48px;height:48px;}}';
+        + '#gc-in{min-height:48px;}#gc-send{width:48px;height:48px;}#gc-file-btn{width:48px;height:48px;}#gc-mic-btn{width:48px;height:48px;}#gc-voice-lang{min-height:48px;}.gc-voice-actions button{min-height:48px;}}';
 
     var root = el('div', '');
     root.id = 'gc-root';
@@ -608,8 +634,9 @@
         + '<div id="gc-panel" role="dialog" aria-label="Gahonsh assistant">'
         + '<div class="gc-head"><div class="gc-av">G</div><div class="gc-tt"><b>Gahonsh Assistant</b><span>Jobs, profiles, quotes · हिंदी / English</span></div><button class="gc-x" id="gc-close" aria-label="Close">&times;</button></div>'
         + '<div id="gc-log" aria-live="polite"></div><div class="gc-chips" id="gc-chips"></div>'
-        + '<div class="gc-form"><button id="gc-file-btn" type="button" aria-label="Attach a brief file (TXT, MD, PDF, DOCX)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.4 11.6-8.9 8.9a5.4 5.4 0 0 1-7.7-7.7l8.9-8.9a3.6 3.6 0 0 1 5.1 5.1l-8.9 8.9a1.8 1.8 0 0 1-2.5-2.5l8.2-8.2"/></svg></button><input id="gc-file" type="file" accept=".txt,.md,.markdown,.csv,.json,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.zip,image/png,image/jpeg,image/webp" style="display:none" aria-label="Choose a brief file"><input id="gc-in" type="text" autocomplete="off" placeholder="Type in English or हिंदी…" aria-label="Message"><button id="gc-send" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M3 20.5 21 12 3 3.5v6.2L15 12 3 14.3z"/></svg></button></div>'
-        + '<div class="gc-foot">Paste a job brief or attach a file — I will ask only what is missing.</div>'
+        + '<div class="gc-voice-bar" id="gc-voice-bar"><span id="gc-voice-status" role="status" aria-live="polite"></span><select id="gc-voice-lang" aria-label="Voice language"></select></div>'
+        + '<div class="gc-form"><button id="gc-file-btn" type="button" aria-label="Attach a brief file (TXT, MD, PDF, DOCX)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.4 11.6-8.9 8.9a5.4 5.4 0 0 1-7.7-7.7l8.9-8.9a3.6 3.6 0 0 1 5.1 5.1l-8.9 8.9a1.8 1.8 0 0 1-2.5-2.5l8.2-8.2"/></svg></button><button id="gc-mic-btn" type="button" aria-label="Speak instead of typing" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/><path d="M8 22h8"/></svg></button><input id="gc-file" type="file" accept=".txt,.md,.markdown,.csv,.json,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.zip,image/png,image/jpeg,image/webp" style="display:none" aria-label="Choose a brief file"><input id="gc-in" type="text" autocomplete="off" placeholder="Type or speak in English / हिंदी…" aria-label="Message"><button id="gc-send" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M3 20.5 21 12 3 3.5v6.2L15 12 3 14.3z"/></svg></button></div>'
+        + '<div class="gc-foot">Paste a brief, attach a file or use the mic — I will ask only what is missing.</div>'
         + '</div>';
 
     var style = el('style', '', CSS);
@@ -618,7 +645,9 @@
 
     var launch = $('#gc-launch'), panel = $('#gc-panel'), log = $('#gc-log'),
         chipsBox = $('#gc-chips'), input = $('#gc-in'), sendBtn = $('#gc-send'),
-        fileBtn = $('#gc-file-btn'), fileInput = $('#gc-file');
+        fileBtn = $('#gc-file-btn'), fileInput = $('#gc-file'),
+        micBtn = $('#gc-mic-btn'), voiceBar = $('#gc-voice-bar'),
+        voiceStatus = $('#gc-voice-status'), voiceLangSelect = $('#gc-voice-lang');
 
     var lang = store('gc_lang') || 'en';
     var lastIntent = null;
@@ -2164,6 +2193,7 @@
         pendingTask = null;
         pendingTaskOptions = null;
         pendingJobFile = null;
+        cancelVoice();
         jobPicker = null;
         addMsg('bot', t('Cancelled. Nothing was saved. What else can I do?', 'रद्द कर दिया. कुछ सेव नहीं हुआ. और क्या कर सकता हूँ?'));
         setChips();
@@ -2935,7 +2965,10 @@
         }
     }
 
-    function closePanel() { panel.classList.remove('open'); }
+    function closePanel() {
+        if (voiceSession && voiceSession.isActive()) cancelVoice();
+        panel.classList.remove('open');
+    }
 
     launch.addEventListener('click', function () {
         if (panel.classList.contains('open')) closePanel(); else openPanel();
@@ -2945,7 +2978,251 @@
         if (e.key === 'Escape' && panel.classList.contains('open')) closePanel();
     });
 
+    /* ----------------------------------------------------------- voice input */
+    var voiceSession = null;
+    var voiceModulePromise = null;
+    var voicePendingText = '';
+    var voiceStarting = false;
+    var voiceLevelAt = 0;
+    var voiceLang = store('gc_voice_lang') || defaultVoiceLang();
+
+    function defaultVoiceLang() {
+        if (lang === 'hi') return 'hi-IN';
+        var nav = String((navigator && navigator.language) || 'en-IN');
+        if (/^hi\b/i.test(nav)) return 'hi-IN';
+        if (/^en\b/i.test(nav)) return 'en-IN';
+        return nav;
+    }
+
+    function ensureVoiceModule() {
+        if (window.GahonshVoice) return Promise.resolve(window.GahonshVoice);
+        if (voiceModulePromise) return voiceModulePromise;
+        voiceModulePromise = new Promise(function (resolve, reject) {
+            var script = document.createElement('script');
+            script.src = 'assets/js/voice-input.js?v=1';
+            script.async = true;
+            script.onload = function () {
+                if (window.GahonshVoice) resolve(window.GahonshVoice);
+                else { voiceModulePromise = null; reject(new Error('The voice module did not load.')); }
+            };
+            script.onerror = function () {
+                voiceModulePromise = null;
+                reject(new Error('The voice module could not load.'));
+            };
+            document.head.appendChild(script);
+        });
+        return voiceModulePromise;
+    }
+
+    function populateVoiceLanguages(V) {
+        if (!voiceLangSelect || voiceLangSelect.options.length) return;
+        V.LANGUAGES.forEach(function (item) {
+            var option = document.createElement('option');
+            option.value = item.code;
+            option.textContent = item.label;
+            voiceLangSelect.appendChild(option);
+        });
+        var known = V.LANGUAGES.some(function (item) { return item.code === voiceLang; });
+        if (!known) voiceLang = 'en-IN';
+        voiceLangSelect.value = voiceLang;
+    }
+
+    var VOICE_REASON = {
+        no_audio: { en: 'No sound reached the microphone.', hi: 'माइक तक आवाज़ नहीं पहुँची.' },
+        too_short: { en: 'The recording is too short. Speak for at least one second.', hi: 'रिकॉर्डिंग बहुत छोटी है. कम से कम एक सेकंड बोलिए.' },
+        too_quiet: { en: 'The voice is too quiet. Move closer to the microphone.', hi: 'आवाज़ बहुत धीमी है. माइक के पास आइए.' },
+        quiet: { en: 'The voice is a little quiet; check the text before using it.', hi: 'आवाज़ थोड़ी धीमी है; text इस्तेमाल करने से पहले जाँच लें.' },
+        clipped: { en: 'The voice is too loud or clipped. Move back a little.', hi: 'आवाज़ बहुत तेज़ या clipped है. थोड़ा पीछे हटिए.' },
+        choppy: { en: 'The recording is cut or choppy. Record again in one go.', hi: 'रिकॉर्डिंग कट रही है. एक बार में फिर बोलिए.' },
+        gaps: { en: 'There are long gaps in the recording. Keep the sentence together.', hi: 'रिकॉर्डिंग में लंबे gap हैं. वाक्य एक साथ बोलिए.' },
+        too_long: { en: 'The recording is longer than one minute. Use a shorter sentence.', hi: 'रिकॉर्डिंग एक मिनट से लंबी है. छोटा वाक्य बोलिए.' },
+        no_speech: { en: 'No speech was recognised. Try again and speak clearly.', hi: 'कोई आवाज़ समझ नहीं आई. फिर बोलिए और साफ़ बोलिए.' },
+        too_short_text: { en: 'Only a word or two was recognised. Add a little more detail.', hi: 'सिर्फ एक-दो शब्द मिले. थोड़ा और बताइए.' },
+        too_long_text: { en: 'The text is long; review it before sending.', hi: 'Text लंबा है; भेजने से पहले जाँच लें.' },
+        low_confidence: { en: 'The speech service was not confident. Record again or type it.', hi: 'Speech service को भरोसा नहीं था. फिर रिकॉर्ड कीजिए या लिखिए.' },
+        uncertain: { en: 'Some words may be wrong. Check the text before sending.', hi: 'कुछ शब्द गलत हो सकते हैं. भेजने से पहले जाँच लें.' },
+        unclear_speech: { en: 'The words are unclear. Speak slowly and closer to the microphone.', hi: 'शब्द साफ़ नहीं हैं. धीरे और माइक के पास बोलिए.' },
+        unsupported_script: { en: 'The recognised script is not supported here. Type the text instead.', hi: 'यह script यहाँ support नहीं है. Text लिखिए.' }
+    };
+
+    function voiceReasonList(reasons) {
+        return (reasons || []).map(function (code) {
+            var copy = VOICE_REASON[code];
+            return copy ? t(copy.en, copy.hi) : code;
+        });
+    }
+
+    function voiceLevelLabel(level) {
+        if (level === 'good') return t('good', 'अच्छी');
+        if (level === 'fair') return t('check needed', 'जाँच ज़रूरी');
+        return t('not usable', 'इस्तेमाल लायक नहीं');
+    }
+
+    function voiceVolumeLabel(metrics) {
+        if (!metrics || !metrics.avgSpeechRms) return t('no sound', 'आवाज़ नहीं');
+        if (metrics.avgSpeechRms < 0.02) return t('too quiet', 'बहुत धीमी');
+        if (metrics.avgSpeechRms < 0.035) return t('quiet', 'धीमी');
+        if (metrics.peakRms > 0.995 || metrics.clippingRatio > 0.08) return t('too loud', 'बहुत तेज़');
+        return t('good', 'अच्छी');
+    }
+
+    function voiceErrorCopy(code) {
+        if (!code) return '';
+        if (code === 'not-allowed' || code === 'service-not-allowed') {
+            return t('Microphone permission was blocked. Allow it in the browser and try again.', 'माइक की permission बंद है. Browser में allow करके फिर कोशिश कीजिए.');
+        }
+        if (code === 'audio-capture') return t('No microphone was found.', 'कोई माइक नहीं मिला.');
+        if (code === 'speech-recognition-unavailable') {
+            return t('This browser cannot transcribe speech. Try Chrome or Edge, or type the text.', 'यह browser आवाज़ को text नहीं बदल सकता. Chrome या Edge आज़माइए, या text लिखिए.');
+        }
+        if (code === 'no-speech') return t('No speech was heard.', 'कोई आवाज़ सुनाई नहीं दी.');
+        return t('Voice error: ', 'Voice error: ') + code;
+    }
+
+    function finishVoice(result) {
+        micBtn.classList.remove('recording');
+        micBtn.setAttribute('aria-pressed', 'false');
+        voiceLangSelect.disabled = false;
+        voiceStatus.textContent = t('Voice check ready', 'Voice check तैयार');
+        var V = window.GahonshVoice;
+        if (!V) return;
+        var assessment = V.assessVoice(result);
+        voicePendingText = assessment.text || '';
+        var level = assessment.level;
+        var html = '<div class="gc-voice-card"><b>' + t('Voice check', 'Voice check') + ': <span class="gc-voice-' + level + '">' + escapeHtml(voiceLevelLabel(level)) + '</span></b>';
+        if (assessment.text) {
+            html += '<div class="gc-voice-transcript">“' + escapeHtml(assessment.text) + '”</div>';
+        }
+        var reasons = voiceReasonList(assessment.reasons);
+        if (result.error) {
+            var errorCopy = voiceErrorCopy(result.error);
+            if (errorCopy) reasons.push(errorCopy);
+        }
+        if (reasons.length) {
+            html += '<div class="gc-voice-meta">' + reasons.map(escapeHtml).join('<br>') + '</div>';
+        }
+        var metrics = assessment.metrics || {};
+        html += '<div class="gc-voice-meta">' + escapeHtml(
+            t('Length', 'लंबाई') + ' ' + (metrics.durationSec || 0) + 's · ' +
+            t('Volume', 'आवाज़') + ' ' + voiceVolumeLabel(metrics) + ' · ' +
+            t('Cuts', 'कट') + ' ' + (metrics.cutCount || 0) + ' · ' +
+            t('Confidence', 'भरोसा') + ' ' + (assessment.confidence ? Math.round(assessment.confidence * 100) + '%' : t('not reported', 'नहीं मिला'))
+        ) + '</div>';
+        html += '<div class="gc-voice-actions">' +
+            '<button type="button" data-gc-voice="retry">' + t('Record again', 'फिर रिकॉर्ड') + '</button>' +
+            (assessment.text ? '<button type="button" data-gc-voice="use">' + t('Use text', 'Text इस्तेमाल करें') + '</button>' : '') +
+            '<button type="button" data-gc-voice="cancel">' + t('Cancel', 'रद्द') + '</button>' +
+            '</div></div>';
+        addMsg('bot', html);
+        if (assessment.ok && assessment.text) {
+            input.value = assessment.text;
+            input.focus();
+            voiceStatus.textContent = t('Text is in the box. Review it, then press Send.', 'Text box में है. जाँच करके Send दबाइए.');
+        } else if (assessment.text) {
+            voiceStatus.textContent = t('Check the text, or record again.', 'Text जाँचिए, या फिर रिकॉर्ड कीजिए.');
+        } else {
+            voiceStatus.textContent = t('Nothing usable was recognised. Try again or type it.', 'कुछ काम का समझ नहीं आया. फिर कोशिश कीजिए या लिखिए.');
+        }
+    }
+
+    function cancelVoice() {
+        if (voiceSession) {
+            try { voiceSession.cancel(); } catch (e) { /* ignore */ }
+            voiceSession = null;
+        }
+        voicePendingText = '';
+        micBtn.classList.remove('recording');
+        micBtn.setAttribute('aria-pressed', 'false');
+        voiceLangSelect.disabled = false;
+        voiceStatus.textContent = '';
+        voiceBar.classList.remove('open');
+    }
+
+    async function startVoice() {
+        if (voiceSession && voiceSession.isActive()) {
+            voiceSession.stop();
+            return;
+        }
+        if (voiceStarting) return;
+        voiceStarting = true;
+        try {
+            var V = await ensureVoiceModule();
+            populateVoiceLanguages(V);
+            voiceBar.classList.add('open');
+            if (!V.isSupported()) {
+                addMsg('bot', t('Voice input needs microphone support. This browser cannot record audio; please type instead.',
+                    'Voice input के लिए microphone support चाहिए. यह browser audio record नहीं कर सकता; text लिखिए.'));
+                return;
+            }
+            if (!V.canTranscribe()) {
+                addMsg('bot', t('This browser can record but cannot turn speech into text. Use Chrome or Edge, or type the message.',
+                    'यह browser record कर सकता है पर आवाज़ को text नहीं बदल सकता. Chrome या Edge इस्तेमाल कीजिए, या message लिखिए.'));
+                return;
+            }
+            voicePendingText = '';
+            micBtn.classList.add('recording');
+            micBtn.setAttribute('aria-pressed', 'true');
+            voiceLangSelect.disabled = true;
+            voiceStatus.textContent = t('Listening… speak now', 'सुन रहा हूँ… बोलिए');
+            voiceSession = V.createSession({
+                lang: voiceLang,
+                onStart: function (info) {
+                    voiceStatus.textContent = t('Listening in ' + V.languageLabel(info.locale) + '…', V.languageLabel(info.locale) + ' में सुन रहा हूँ…');
+                },
+                onLevel: function (level) {
+                    if (!voiceSession || !voiceSession.isActive()) return;
+                    if (Date.now() - voiceLevelAt < 400) return;
+                    voiceLevelAt = Date.now();
+                    voiceStatus.textContent = t('Listening… ', 'सुन रहा हूँ… ') + level.elapsed + 's · ' +
+                        (level.rms < 0.012 ? t('too quiet', 'बहुत धीमी') : level.rms > 0.98 ? t('too loud', 'बहुत तेज़') : t('good level', 'आवाज़ ठीक'));
+                },
+                onInterim: function (info) {
+                    if (!voiceSession || !voiceSession.isActive()) return;
+                    voiceStatus.textContent = t('Hearing: ', 'सुनाई दे रहा: ') + String(info.text || '').slice(0, 70);
+                },
+                onResult: finishVoice,
+                onCancel: function () {
+                    micBtn.classList.remove('recording');
+                    micBtn.setAttribute('aria-pressed', 'false');
+                    voiceLangSelect.disabled = false;
+                    voiceStatus.textContent = '';
+                }
+            });
+            await voiceSession.start();
+        } catch (err) {
+            micBtn.classList.remove('recording');
+            micBtn.setAttribute('aria-pressed', 'false');
+            voiceLangSelect.disabled = false;
+            voiceStatus.textContent = '';
+            addMsg('bot', t('The microphone could not start: ' + escapeHtml(err.message || 'unknown error') + '<br>Check browser permission, or type the message.',
+                'माइक शुरू नहीं हो सका: ' + escapeHtml(err.message || 'unknown error') + '<br>Browser permission जाँचिए, या message लिखिए.'));
+        } finally {
+            voiceStarting = false;
+        }
+    }
+
+    micBtn.addEventListener('click', function () { startVoice(); });
+    voiceLangSelect.addEventListener('change', function () {
+        voiceLang = voiceLangSelect.value;
+        store('gc_voice_lang', voiceLang);
+        voiceStatus.textContent = t('Voice language: ', 'Voice भाषा: ') + (window.GahonshVoice ? window.GahonshVoice.languageLabel(voiceLang) : voiceLang);
+        if (voiceSession && voiceSession.isActive()) voiceSession.cancel();
+    });
+    log.addEventListener('click', function (event) {
+        var button = event.target && event.target.closest ? event.target.closest('[data-gc-voice]') : null;
+        if (!button) return;
+        var action = button.getAttribute('data-gc-voice');
+        if (action === 'retry') { startVoice(); return; }
+        if (action === 'cancel') { cancelVoice(); return; }
+        if (action === 'use' && voicePendingText) {
+            input.value = voicePendingText;
+            input.focus();
+            voiceStatus.textContent = t('Text is in the box. Review it, then press Send.', 'Text box में है. जाँच करके Send दबाइए.');
+        }
+    });
+
     function send() {
+        if (voiceSession && voiceSession.isActive()) cancelVoice();
         var v = input.value.trim();
         if (!v) return;
         addMsg('me', escapeHtml(v));
@@ -2987,6 +3264,7 @@
         pendingTask = null;
         pendingTaskOptions = null;
         pendingJobFile = null;
+        cancelVoice();
         jobPicker = null;
         lastProfileAudit = null;
         lastJobAudit = null;
