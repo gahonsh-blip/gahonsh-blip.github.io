@@ -26,7 +26,7 @@ This is a verified failure mode in the deployed code and it matches the cross-ac
 1. `Jobs.getOpenJobs()` now throws a clear initialization error if the production Supabase client is configured but the SDK/client could not initialize; it no longer silently returns an empty array in that state.
 2. The production Find Work feed now attempts the live Supabase Jobs query directly instead of allowing the health preflight to route it to browser-local storage.
 3. If the actual live query fails, the page shows a visible “We couldn't load live projects” error with the returned message/code and a Retry action. It no longer reports an API failure as “no jobs”.
-4. Bumped the Find Work page Supabase client cache key to `v=26`.
+4. Bumped the shared Supabase client cache key to `v=26` on all 21 HTML pages so every page uses the same client build.
 5. Expanded `scripts/check-job-feed.mjs` to guard the direct-live-query path, initialization error, visible error state, and cache-busting version.
 
 ## Verification
