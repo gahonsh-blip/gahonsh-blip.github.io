@@ -51,8 +51,8 @@
 | `post-job.html` | Client job-post form | Source inventoried; visual pending |
 | `find-talent.html` | Client talent search / matching | Source inventoried; visual pending |
 | `portfolio.html` | Freelancer portfolio | Source inventoried; visual pending |
-| `dashboard.html` | Role dashboard | Source inventoried; visual pending |
-| `marketplace-dashboard.html` | Marketplace dashboard | Source inventoried; visual pending |
+| `dashboard.html` | Private website editor; write APIs require server.js | Source inventoried; editor access/runtime visual pending |
+| `marketplace-dashboard.html` | Role-based marketplace portal | Source inventoried; authenticated visual pending |
 | `messages.html` | Messaging | Source inventoried; visual pending |
 | `workspace.html` | Contract / milestone workspace | Source inventoried; visual pending |
 | `admin.html` | Marketplace administration | Source inventoried; authenticated visual pending |
@@ -137,3 +137,13 @@ For each path, record the exact live URL, HTTP result, page title, role/access r
 - PR #86 Marketplace CI run #440 passed dependency installation, lint, build and test suite. Browser keyboard and responsive checks remain pending.
 - Production root and `/jobs.html` remain inaccessible to the current inspection client; all 82 HTML files remain visual-pending. Authenticated routes are separately blocked pending isolated test access.
 - The 82-file count remains a repository file inventory, not proof that all 82 are core marketplace routes or live URLs.
+
+
+## Run 6 status correction — 7 December 2026, 00:26 IST
+
+- Repository tree rechecked: 82 HTML files remain in the source inventory.
+- Four public marketplace URLs were attempted through the web inspection path (root, jobs.html, job-details.html, post-job.html) and returned inaccessible responses. This is an inspection-tool limitation, not confirmed site downtime.
+- The other 78 HTML files are untested, not blocked. Their deployment host and route availability must be established separately.
+- CodeRabbit's inventory correction applied: dashboard.html is the private website editor requiring server.js for write APIs; marketplace-dashboard.html is the role-based marketplace portal.
+- jobs.html keyboard dropdown fix was merged via PR #86 (merge commit 9f59a1ce7ec3dd34681830f26e008b7fdefe7b99). It is source-fixed, not visually or production-verified.
+- No authenticated client/freelancer/admin visual states or responsive screenshots were obtained.
