@@ -147,3 +147,25 @@ For each path, record the exact live URL, HTTP result, page title, role/access r
 - CodeRabbit's inventory correction applied: dashboard.html is the private website editor requiring server.js for write APIs; marketplace-dashboard.html is the role-based marketplace portal.
 - jobs.html keyboard dropdown fix was merged via PR #86 (merge commit 9f59a1ce7ec3dd34681830f26e008b7fdefe7b99). It is source-fixed, not visually or production-verified.
 - No authenticated client/freelancer/admin visual states or responsive screenshots were obtained.
+
+
+## Run 7 source review — 7 December 2026, 02:04 IST
+
+The following five core marketplace pages were source-inspected from `main` during this run. None is counted as visually audited.
+
+| File / route | Source evidence reviewed | Remaining verification |
+|---|---|---|
+| `jobs.html` | Confirmed merged `:focus-within` Services submenu rule; search/feed, filters, saved-search alerts, loading/error and empty states; responsive breakpoints 600/900px | Live keyboard behavior, 360/768/1024/1440px rendering, contrast, reduced motion |
+| `job-details.html` | Project overview, skills and proposal form; labelled bid, delivery and cover-letter controls with native constraints | Authenticated form reveal, validation recovery, submit feedback, responsive/keyboard test |
+| `post-job.html` | Labelled project title/category/pricing/budget/duration/scope/skills controls and native constraints | Authenticated reveal, conditional pricing validation, error recovery, submit state and responsive test |
+| `find-talent.html` | Named search/filter controls; resume and invite dialogs with dialog semantics and labelled headings | Focus trap/return, Escape behavior, async states, mobile dialog sizing |
+| `marketplace-dashboard.html` | Role-based portal; responsive breakpoints 480/640/768px; `aria-live`/busy listing state and labelled milestone/time-entry controls | Authenticated client/freelancer states, empty/error states, keyboard traversal and responsive screenshots |
+
+### Run 7 route/access notes
+
+- Production inspection attempts for the public root, `jobs.html`, `job-details.html`, and `post-job.html` returned inaccessible-tool responses on 7 December. This is not proof of production downtime.
+- The other 78 inventoried HTML files remain untested; do not mark them blocked without a specific attempt and observed access result.
+- `jobs.html` is source-fixed through merged PR #86, but is not visually or production-verified.
+- `job-details.html`, `post-job.html`, `find-talent.html`, and `marketplace-dashboard.html` are source-reviewed only, not visually audited.
+- A source scan found no page-local `prefers-reduced-motion` or explicit `:focus-visible` rule in the five sampled pages. Shared runtime style coverage and actual browser focus rendering are still to be traced; no confirmed global defect is asserted.
+- CI: Marketplace CI run #447 and GitHub Pages publish run #26 succeeded for merge commit `9f59a1ce7ec3dd34681830f26e008b7fdefe7b99`. PR #83 head CI run #448 succeeded; its two CodeRabbit minor threads are resolved/outdated. Supabase Preview remains skipped/disabled.
