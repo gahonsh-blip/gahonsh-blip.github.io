@@ -11,6 +11,10 @@ assert.match(client, /const contentType = Files\.contentTypeFor\(file\)/, "uploa
 assert.match(migration, /application\/zip/, "bucket accepts canonical ZIP MIME");
 assert.match(migration, /application\/x-zip-compressed/, "bucket accepts Windows ZIP MIME alias");
 assert.match(jobPage, /supabase-client\.js\?v=\d+/, "job page cache-busts Supabase client");
-assert.match(jobPage, /assets\/js\/file-transfer\.js\?v=10/, "job page cache-busts file-transfer UI");
+assert.match(jobPage, /assets\/js\/file-transfer\.js\?v=11/, "job page cache-busts file-transfer UI");
 
-console.log("ZIP MIME compatibility tests passed: 7/7");
+assert.match(client, /html: 'text\/plain'/, "HTML source uploads use the existing safe text/plain bucket MIME");
+assert.match(client, /css: 'text\/plain'/, "CSS source uploads use the existing safe text/plain bucket MIME");
+assert.match(client, /js: 'text\/plain'/, "JavaScript source uploads use the existing safe text/plain bucket MIME");
+assert.match(jobPage, /supabase-client\.js\?v=27/, "job page cache-busts the MIME resolver");
+console.log("ZIP and source-code MIME compatibility tests passed: 11/11");
