@@ -111,3 +111,48 @@ No application HTML/CSS/JavaScript, Supabase schema, RLS, auth, payment, upload,
 4. After the visual baseline, implement the highest-impact shared design-system issue in a separate feature branch, run lint/build/full tests, and require CI plus post-deploy screenshots before calling it complete.
 
 **Deadline note:** completing a genuine 82-page visual and authenticated audit by the 7 December 2026 evening target is not currently supportable from this run's evidence. Report coverage incrementally; never mark inaccessible pages as audited.
+
+
+## Run 2 update — 6 December 2026, 18:26 IST
+
+### Phase 1 refresh
+
+- Re-read the committed page inventory and the prior Find Work audit. The inventory remains 82 HTML files; this is a source-file count, not 82 proven production routes. No route is newly counted as visually audited.
+- Re-attempted production root and `/jobs.html` through the public inspection path. Both returned an inaccessible-tool response. This remains a tooling/inspection limitation, not proof of downtime.
+- Inspected the source of `jobs.html` on the existing audit branch. Confirmed the page defines a dark marketplace shell, sticky header, desktop nav/dropdown, slide-in mobile nav, search hero and Plus Jakarta Sans. The source alone cannot establish actual viewport rendering, keyboard behavior, contrast in context, or runtime state.
+- Re-checked the prior Find Work audit and identified the highest-value production acceptance checks: verified badge only when `is_verified === true`; budget, proposal count and posted age remain scannable; mobile filter and card actions stack intentionally; save/search behavior remains intact.
+- Expanded fresh public competitor evidence: Upwork's official guide describes keyword search, filters, saved jobs and saved searches; its proposal guide separates apply, rate/terms, cover letter, screening questions, work samples and final review; its client proposal guide organizes shortlist, messaged and archived states. Freelancer.com's support guide describes search tabs, a filter rail, results sorting and saved searches. Fiverr's public marketplace explorer groups services by recognizable categories. These are public help/marketplace surfaces, not authenticated teardown evidence.
+
+### Phase 2 decision and verification
+
+No application styling change was made: live visual baseline and browser interactions remain unavailable, so an unobserved CSS change would be speculative. No business logic, Supabase, auth, RLS, payments, contracts or production data was touched.
+
+PR #83 remains open and mergeable. GitHub Actions Marketplace CI for head commit `db61d24be5820f07397b57e0c420d16077330735` completed with conclusion `success` (run #392, workflow run 47644046904). This verifies repository CI for the documentation PR; it does not verify production rendering or a live deployment. Merge is intentionally deferred pending review and the visual-evidence gap.
+
+### Updated tracker
+
+| Metric | Value |
+|---|---:|
+| Discovered HTML files | 82 |
+| Source paths inventoried | 82 |
+| New visual audits this run | 0 |
+| Fixed pages this run | 0 |
+| Visual pages pending / blocked | 82 |
+| Open high / medium / low findings | 1 / 3 / 1 |
+| PR | [#83](https://github.com/gahonsh-blip/gahonsh-blip.github.io/pull/83), open |
+| PR CI | Success — Marketplace CI run #392 |
+| Production verification | Not completed |
+
+### Sources checked this run (6 December 2026)
+
+- Upwork job search: https://support.upwork.com/hc/en-us/articles/211063078-How-to-search-for-jobs-on-Upwork
+- Upwork proposal submission: https://support.upwork.com/hc/en-us/articles/211062998-How-to-submit-a-proposal-on-Upwork
+- Upwork client proposal review: https://support.upwork.com/hc/en-us/articles/18010402882195--Review-job-proposals
+- Upwork public Find Work overview: https://www.upwork.com/work
+- Freelancer.com browse/search guide: https://www.freelancer.com/support/freelancer/general/browse-freelancers-projects-and-contests-pages
+- Freelancer.com finding projects: https://www.freelancer.com/support/project/how-to-find-projects
+- Fiverr public marketplace explorer: https://www.fiverr.com/cp/explore-marketplace
+
+### Next action
+
+Get a genuinely free browser-capable route to inspect production at 360/768/1024/1440px, then verify `jobs.html` first and capture screenshots plus keyboard/interaction evidence. Only then select a shared UI implementation task. Authenticated client/freelancer/admin routes remain blocked until isolated test sessions are available.
