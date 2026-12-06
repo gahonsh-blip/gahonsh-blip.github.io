@@ -379,14 +379,168 @@
             color: #070c19;
         }
 
+        /* Upwork-inspired opportunity card: compact scan order, readable metadata,
+           and responsive stacking without copying Upwork's visual identity. */
         .job-card {
             background: var(--bg-card);
             border: 1px solid var(--border-color);
-            border-radius: 14px;
-            padding: 26px;
-            margin-bottom: 20px;
-            transition: all 0.25s ease;
+            border-radius: 16px;
+            padding: 24px 26px;
+            margin-bottom: 16px;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
             position: relative;
+            min-width: 0;
+        }
+        .job-card:hover {
+            border-color: var(--border-hover);
+            transform: translateY(-1px);
+            box-shadow: 0 12px 28px rgba(0,0,0,0.16);
+        }
+        .job-card-topline,
+        .job-card-footer,
+        .job-card-heading,
+        .job-card-actions { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+        .job-card-topline { margin-bottom:12px; color:var(--text-slate); font-size:.8rem; }
+        .job-posted-label { display:inline-flex; align-items:center; gap:6px; }
+        .job-card-heading { align-items:flex-start; margin-bottom:10px; }
+        .job-card-title {
+            display:block;
+            font-size:1.22rem;
+            line-height:1.38;
+            letter-spacing:-.02em;
+            font-weight:750;
+            color:var(--text-main);
+            text-decoration:none;
+            overflow-wrap:anywhere;
+        }
+        .job-card-title:hover { color:var(--accent-cyan); }
+        .job-budget-badge {
+            flex:0 0 auto;
+            background:rgba(0,255,204,.09);
+            color:var(--accent-cyan);
+            border:1px solid rgba(0,255,204,.22);
+            padding:7px 11px;
+            border-radius:9px;
+            font-size:.9rem;
+            line-height:1.35;
+            font-weight:750;
+            white-space:normal;
+            text-align:right;
+        }
+        .light-mode .job-budget-badge {
+            background:rgba(0,119,255,.07);
+            color:var(--accent-blue);
+            border-color:rgba(0,119,255,.2);
+        }
+        .job-meta-row {
+            display:flex;
+            align-items:center;
+            gap:8px 16px;
+            flex-wrap:wrap;
+            margin:0 0 14px;
+            color:var(--text-slate);
+            font-size:.84rem;
+            line-height:1.5;
+        }
+        .job-meta-item { display:inline-flex; align-items:center; gap:6px; }
+        .job-meta-item i { opacity:.8; }
+        .job-description-preview {
+            color:var(--text-slate);
+            font-size:.94rem;
+            line-height:1.65;
+            margin:0 0 16px;
+            display:-webkit-box;
+            -webkit-line-clamp:3;
+            -webkit-box-orient:vertical;
+            overflow:hidden;
+        }
+        .skills-tag-cloud { display:flex; flex-wrap:wrap; gap:7px; margin:0 0 18px; }
+        .skill-tag {
+            background:rgba(255,255,255,.045);
+            border:1px solid var(--border-color);
+            color:var(--text-slate);
+            padding:5px 10px;
+            border-radius:999px;
+            font-size:.76rem;
+            line-height:1.25;
+            font-weight:600;
+        }
+        .job-card-footer {
+            border-top:1px solid var(--border-color);
+            padding-top:15px;
+            flex-wrap:wrap;
+        }
+        .client-info-snippet {
+            display:flex;
+            align-items:center;
+            flex-wrap:wrap;
+            gap:7px;
+            min-width:0;
+            color:var(--text-slate);
+            font-size:.84rem;
+            line-height:1.5;
+        }
+        .client-verified-badge {
+            display:inline-flex;
+            align-items:center;
+            gap:4px;
+            padding:2px 7px;
+            border-radius:999px;
+            background:rgba(16,185,129,.1);
+            color:#10b981;
+            font-size:.72rem;
+            font-weight:700;
+        }
+        .job-card-actions { flex:0 0 auto; }
+        .btn-view-job {
+            display:inline-flex;
+            align-items:center;
+            justify-content:center;
+            min-height:42px;
+            padding:9px 17px;
+            border-radius:9px;
+            background:var(--accent-blue);
+            color:#fff;
+            text-decoration:none;
+            font-size:.88rem;
+            font-weight:700;
+            transition:filter .2s ease, transform .2s ease;
+        }
+        .btn-view-job:hover { filter:brightness(1.08); transform:translateY(-1px); }
+        .jobs-feed-header { gap:14px; flex-wrap:wrap; }
+        .jobs-feed-header h2 { font-size:1.25rem; letter-spacing:-.02em; }
+        .jobs-feed-subtitle { margin-top:4px; color:var(--text-slate); font-size:.86rem; }
+        .marketplace-container { max-width:1440px; grid-template-columns:minmax(230px,260px) minmax(0,1fr); gap:28px; }
+        .filters-sidebar { padding:20px; }
+        .filter-section .filter-label { font-size:.82rem; letter-spacing:.06em; }
+        .filter-option { font-size:.88rem; line-height:1.45; }
+        .search-bar-wrapper { max-width:980px; margin:0 auto; }
+        .search-bar-wrapper input { min-height:48px; }
+        .btn-search { min-height:48px; justify-content:center; }
+        @media (max-width: 900px) {
+            .marketplace-container { grid-template-columns:minmax(0,1fr); gap:18px; }
+            .filters-sidebar { position:static; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 20px; }
+            .filters-sidebar .filter-section { margin:0; padding:0 0 12px; }
+        }
+        @media (max-width: 600px) {
+            .jobs-hero { padding:34px 5% 24px; }
+            .jobs-hero h1 { font-size:clamp(1.75rem,8vw,2.25rem); line-height:1.15; }
+            .jobs-hero p { font-size:.94rem; line-height:1.55; }
+            .search-bar-wrapper { flex-direction:column; padding:8px; gap:8px; }
+            .search-bar-wrapper input { width:100%; min-height:46px; }
+            .btn-search { width:100%; }
+            .marketplace-container { margin:22px auto; padding:0 4%; }
+            .filters-sidebar { grid-template-columns:minmax(0,1fr); padding:16px; }
+            .job-card { padding:17px; border-radius:13px; }
+            .job-card-heading { flex-direction:column; align-items:stretch; gap:9px; }
+            .job-card-title { font-size:1.08rem; }
+            .job-budget-badge { align-self:flex-start; text-align:left; }
+            .job-meta-row { gap:7px 12px; font-size:.79rem; }
+            .job-description-preview { font-size:.9rem; -webkit-line-clamp:4; }
+            .job-card-footer { align-items:stretch; }
+            .client-info-snippet { width:100%; }
+            .job-card-actions { width:100%; display:grid; grid-template-columns:1fr 1.25fr; }
+            .btn-save-job,.btn-view-job { width:100%; justify-content:center; min-height:44px; }
         }
 
         .job-card:hover {
@@ -809,7 +963,10 @@
 
     <section class="jobs-feed">
             <div class="jobs-feed-header">
-                <h2>Open Projects (<span id="jobsCountDisplay">0</span>)</h2>
+                <div>
+                    <h2>Latest opportunities <span aria-hidden="true">·</span> <span id="jobsCountDisplay">0</span></h2>
+                    <p class="jobs-feed-subtitle">Browse projects, compare the details, and save the ones worth applying to.</p>
+                </div>
                 <a href="post-job.html" class="post-job-cta-btn">
                     <i class="fa-solid fa-plus"></i> Post a Job
                 </a>
@@ -968,6 +1125,20 @@
             }[m]));
         }
 
+        function formatPostedAge(value) {
+            if (!value) return 'Posting date unavailable';
+            const timestamp = new Date(value).getTime();
+            if (!Number.isFinite(timestamp)) return 'Posting date unavailable';
+            const minutes = Math.max(0, Math.floor((Date.now() - timestamp) / 60000));
+            if (minutes < 1) return 'Posted just now';
+            if (minutes < 60) return `Posted ${minutes}m ago`;
+            const hours = Math.floor(minutes / 60);
+            if (hours < 24) return `Posted ${hours}h ago`;
+            const days = Math.floor(hours / 24);
+            if (days < 30) return `Posted ${days}d ago`;
+            return `Posted ${Math.floor(days / 30)}mo ago`;
+        }
+
         let jobsLoadSequence = 0;
 
         async function loadJobs() {
@@ -1110,39 +1281,45 @@
                 const clientIndustry = job.client?.company_industry
                     ? ' · ' + escapeHtml(job.client.company_industry)
                     : '';
-                const skillsHtml = (job.required_skills || []).map(s => `<span class="skill-tag">${escapeHtml(s)}</span>`).join('');
+                const verifiedBadge = job.client?.is_verified
+                    ? '<span class="client-verified-badge"><i class="fa-solid fa-circle-check"></i> Verified</span>'
+                    : '';
+                const skillsHtml = (job.required_skills || []).slice(0, 6).map(s => `<span class="skill-tag">${escapeHtml(s)}</span>`).join('');
                 const jobId = encodeURIComponent(job.id);
+                const proposalCount = Number(job.proposals_count) || 0;
+                const proposalLabel = proposalCount === 1 ? '1 proposal' : `${proposalCount} proposals`;
+                const postedAge = formatPostedAge(job.created_at);
 
                 return `
                     <article class="job-card" id="job-card-${escapeHtml(job.id)}">
-                        <div class="job-card-header">
-                            <div>
-                                <a href="job-details.html?id=${jobId}" class="job-card-title">${escapeHtml(job.title)}</a>
-                                <div class="job-meta-row" style="margin-top:6px;">
-                                    <span class="job-meta-item"><i class="fa-solid fa-layer-group"></i> ${escapeHtml(job.category || 'General')}</span>
-                                    <span class="job-meta-item"><i class="fa-solid fa-gauge-high"></i> ${escapeHtml(job.experience_level || 'intermediate')}</span>
-                                    <span class="job-meta-item"><i class="fa-regular fa-clock"></i> ${escapeHtml(job.estimated_duration || '1 to 3 months')}</span>
-                                    <span class="job-meta-item"><i class="fa-solid fa-paperclip"></i> ${job.proposals_count || 0} Proposals</span>
-                                </div>
-                            </div>
+                        <div class="job-card-topline">
+                            <span class="job-posted-label"><i class="fa-regular fa-clock"></i> ${escapeHtml(postedAge)}</span>
+                            <span>${escapeHtml(job.category || 'General')}</span>
+                        </div>
+                        <div class="job-card-heading">
+                            <a href="job-details.html?id=${jobId}" class="job-card-title">${escapeHtml(job.title)}</a>
                             <div class="job-budget-badge">${escapeHtml(budgetText)}</div>
                         </div>
-
+                        <div class="job-meta-row" aria-label="Project details">
+                            <span class="job-meta-item"><i class="fa-solid fa-briefcase"></i> ${job.job_type === 'fixed' ? 'Fixed price' : 'Hourly'}</span>
+                            <span class="job-meta-item"><i class="fa-solid fa-gauge-high"></i> ${escapeHtml(job.experience_level || 'Intermediate')}</span>
+                            <span class="job-meta-item"><i class="fa-regular fa-calendar"></i> ${escapeHtml(job.estimated_duration || 'Duration not specified')}</span>
+                            <span class="job-meta-item"><i class="fa-regular fa-message"></i> ${proposalLabel}</span>
+                        </div>
                         <p class="job-description-preview">${escapeHtml(job.description)}</p>
-
-                        <div class="skills-tag-cloud">${skillsHtml}</div>
-
+                        ${skillsHtml ? `<div class="skills-tag-cloud" aria-label="Required skills">${skillsHtml}</div>` : ''}
                         <div class="job-card-footer">
                             <div class="client-info-snippet">
-                                <i class="fa-solid fa-shield-check" style="color:var(--accent-cyan);"></i>
-                                <strong>${clientName}</strong> • ${clientLocation}${clientIndustry}
+                                <i class="fa-regular fa-building" aria-hidden="true"></i>
+                                <strong>${clientName}</strong><span>· ${clientLocation}${clientIndustry}</span>
+                                ${verifiedBadge}
                             </div>
                             <div class="job-card-actions">
                                 <button type="button" class="btn-save-job${savedIds.includes(job.id) ? ' is-saved' : ''}" data-save-job="${escapeHtml(job.id)}" aria-pressed="${savedIds.includes(job.id) ? 'true' : 'false'}">
                                     <i class="fa-${savedIds.includes(job.id) ? 'solid' : 'regular'} fa-bookmark"></i>
                                     <span>${savedIds.includes(job.id) ? 'Saved' : 'Save'}</span>
                                 </button>
-                                <a href="job-details.html?id=${jobId}" class="btn-view-job">View & Apply</a>
+                                <a href="job-details.html?id=${jobId}" class="btn-view-job">View job <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
                             </div>
                         </div>
                     </article>
