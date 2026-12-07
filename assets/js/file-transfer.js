@@ -15,7 +15,7 @@
     'use strict';
 
     const MAX_BYTES = 25 * 1024 * 1024; // 25 MB per file
-    const MAX_FILES = 10;               // per single selection
+    const MAX_FILES = 500;              // selection ceiling
     const TEXT_SOURCE_EXT = new Set(['gitignore','html','htm','css','js','mjs','cjs','ts','tsx','jsx','vue','svelte','sql','py','php','rb','go','rs','java','c','h','cpp','cs','toml','ini','conf','properties','lock']);
 
     // Files that the OS or browser would run directly are blocked: they are
@@ -65,6 +65,34 @@
         return 'fa-file';
     }
 
+    // Small ZIP writer using the uncompressed ZIP method; no paid service or CDN dependency.
+    const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n=0;n<256;n++){ let v=n; for(let k=0;k<8;k++) v=(v&1)?(0xedb88320^(v>>>1)):(v>>>1); t[n]=v>>>0; } return t; })();
+    function crc32(bytes) { let c=0xffffffff; for(let i=0;i<bytes.length;i++) c=CRC_TABLE[(c^bytes[i])&255]^(c>>>8); return (c^0xffffffff)>>>0; }
+    function archivePath(value) {
+        const parts=String(value||'file').replace(/\\/g,'/').split('/').filter(p=>p && p!=='.');
+        if(!parts.length || parts.some(p=>p==='..' || /^[a-zA-Z]:$/.test(p))) throw new Error('Unsafe folder path detected.');
+        return parts.map(p=>sanitizeFileName(p)).join('/');
+    }
+    async function makeZip(entries, maxBytes) {
+        if(!entries.length || entries.length>500) throw new Error('A folder can contain up to 500 files.');
+        const enc=new TextEncoder(), locals=[], centrals=[]; let offset=0, expanded=0, total=22;
+        for(const entry of entries){
+            const name=archivePath(entry.path||entry.name), nb=enc.encode(name), data=new Uint8Array(await entry.blob.arrayBuffer());
+            if(data.length>MAX_BYTES) throw new Error(name+' exceeds the 25 MB per-file limit.');
+            expanded+=data.length; if(expanded>100*1024*1024) throw new Error('Folder expands beyond the 100 MB safety limit.');
+            const crc=crc32(data), lh=new Uint8Array(30+nb.length), lv=new DataView(lh.buffer);
+            lv.setUint32(0,0x04034b50,true); lv.setUint16(4,20,true); lv.setUint16(6,0x0800,true); lv.setUint16(8,0,true); lv.setUint16(10,0,true); lv.setUint16(12,0x21,true);
+            lv.setUint32(14,crc,true); lv.setUint32(18,data.length,true); lv.setUint32(22,data.length,true); lv.setUint16(26,nb.length,true); lv.setUint16(28,0,true); lh.set(nb,30); locals.push(lh,data);
+            const ch=new Uint8Array(46+nb.length), cv=new DataView(ch.buffer);
+            cv.setUint32(0,0x02014b50,true); cv.setUint16(4,0x0314,true); cv.setUint16(6,20,true); cv.setUint16(8,0x0800,true); cv.setUint16(10,0,true); cv.setUint16(12,0,true); cv.setUint16(14,0x21,true);
+            cv.setUint32(16,crc,true); cv.setUint32(20,data.length,true); cv.setUint32(24,data.length,true); cv.setUint16(28,nb.length,true); cv.setUint16(30,0,true); cv.setUint16(32,0,true); cv.setUint16(34,0,true); cv.setUint16(36,0,true); cv.setUint32(38,0,true); cv.setUint32(42,offset,true); ch.set(nb,46); centrals.push(ch);
+            offset+=lh.length+data.length; total+=lh.length+data.length+ch.length; if(maxBytes && total>maxBytes) throw new Error('Folder ZIP exceeds the 25 MB upload limit. Reduce the folder size.');
+        }
+        const centralSize=centrals.reduce((n,p)=>n+p.length,0), end=new Uint8Array(22), ev=new DataView(end.buffer);
+        ev.setUint32(0,0x06054b50,true); ev.setUint16(4,0,true); ev.setUint16(6,0,true); ev.setUint16(8,entries.length,true); ev.setUint16(10,entries.length,true); ev.setUint32(12,centralSize,true); ev.setUint32(16,offset,true); ev.setUint16(20,0,true);
+        return new Blob([...locals,...centrals,end],{type:'application/zip'});
+    }
+    function uniqueZipEntries(entries) { const seen=new Set(); return entries.map(e=>{ let path=archivePath(e.path||e.name); if(seen.has(path)){ const dot=path.lastIndexOf('.'), slash=path.lastIndexOf('/'), base=dot>slash?path.slice(0,dot):path, ext=dot>slash?path.slice(dot):''; let n=2; while(seen.has(base+' ('+n+')'+ext)) n++; path=base+' ('+n+')'+ext; } seen.add(path); return {...e,path}; }); }
     // ------------------------------------------------------------------
     // Styles (injected once, themed with the page's CSS custom properties)
     // ------------------------------------------------------------------
@@ -97,6 +125,8 @@
             .gft-name { display: block; font-weight: 700; font-size: 0.92rem; color: var(--text-main, #e2e8f0); overflow-wrap: anywhere; }
             .gft-detail { display: block; font-size: 0.78rem; color: var(--text-slate, #94a3b8); margin-top: 3px; }
             .gft-actions { display: flex; gap: 8px; flex-shrink: 0; }
+            .gft-bulk-actions { display:flex; justify-content:flex-end; margin:14px 0 0; }
+            .gft-folder-input { display:none; }
             .gft-btn { min-height: 44px; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--border-color, #1e293b); background: none; color: var(--text-main, #e2e8f0); font-weight: 700; font-size: 0.85rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
             .gft-btn:hover { border-color: var(--accent-cyan, #00ffcc); color: var(--accent-cyan, #00ffcc); }
             .gft-btn.gft-remove:hover { border-color: #f87171; color: #f87171; }
@@ -461,12 +491,21 @@
         status.setAttribute('role', 'status');
         status.setAttribute('aria-live', 'polite');
 
+        const bulkActions = el('div', 'gft-bulk-actions');
+        const downloadAllButton = el('button', 'gft-btn', 'Download all files');
+        downloadAllButton.type = 'button';
+        downloadAllButton.hidden = true;
+        bulkActions.appendChild(downloadAllButton);
+
         const list = el('ul', 'gft-list');
         list.setAttribute('aria-label', title + ' list');
 
         const inputId = 'gft-input-' + Math.random().toString(36).slice(2, 9);
         let input = null;
+        let folderInput = null;
         let busy = false;
+        let bulkBusy = false;
+        let currentRecords = [];
 
         if (options.canUpload) {
             const drop = el('div', 'gft-drop');
@@ -484,7 +523,15 @@
 
             drop.appendChild(input);
             drop.appendChild(chooseLabel);
-            drop.appendChild(el('span', 'gft-hint', 'Drag files here, or choose them. Up to ' + formatBytes(MAX_BYTES) + ' per file.'));
+            folderInput = document.createElement('input');
+            folderInput.type = 'file'; folderInput.multiple = true;
+            folderInput.setAttribute('webkitdirectory', ''); folderInput.setAttribute('directory', '');
+            folderInput.className = 'gft-folder-input'; folderInput.id = inputId + '-folder';
+            folderInput.setAttribute('aria-label', 'Choose a project folder');
+            const folderLabel = el('label', 'gft-btn', 'Choose folder');
+            folderLabel.setAttribute('for', folderInput.id);
+            drop.appendChild(folderInput); drop.appendChild(folderLabel);
+            drop.appendChild(el('span', 'gft-hint', 'Choose files or an entire folder. Folder is packaged as one ZIP (25 MB max; 500 files; 100 MB expanded).'));
 
             drop.addEventListener('dragover', (e) => {
                 e.preventDefault();
@@ -499,6 +546,16 @@
             input.addEventListener('change', () => {
                 if (input.files) handleFiles(input.files);
                 input.value = '';
+            });
+            folderInput.addEventListener('change', async () => {
+                const selected = Array.from(folderInput.files || []); folderInput.value = '';
+                if (!selected.length) return;
+                try {
+                    setStatus('Preparing folder archive (' + selected.length + ' files)…', 'busy');
+                    const archive = await makeZip(selected.map(file => ({ path: file.webkitRelativePath || file.name, blob: file })), MAX_BYTES);
+                    const root = (selected[0].webkitRelativePath || selected[0].name).split('/')[0].replace(/[^a-zA-Z0-9._-]/g, '_') || 'project';
+                    await handleFiles([new File([archive], root + '-project-files.zip', { type: 'application/zip' })]);
+                } catch (err) { setStatus(err.message || 'Folder packaging failed.', 'err'); }
             });
 
             panel.appendChild(drop);
@@ -519,6 +576,7 @@
         }
 
         panel.appendChild(status);
+        panel.appendChild(bulkActions);
         panel.appendChild(list);
 
         host.textContent = '';
@@ -651,7 +709,7 @@
             const skipped = all.length - files.length;
             if (uploaded && !failed) {
                 setStatus(uploaded + (uploaded === 1 ? ' file uploaded successfully.' : ' files uploaded successfully.')
-                    + (skipped ? ' ' + skipped + ' extra file(s) were not sent — up to ' + MAX_FILES + ' at a time.' : ''), 'ok');
+                    + (skipped ? ' ' + skipped + ' extra file(s) were not sent — the selection limit is ' + MAX_FILES + ' files.' : ''), 'ok');
                 toast('✅ ' + uploaded + (uploaded === 1 ? ' file uploaded.' : ' files uploaded.'));
             } else if (uploaded && failed) {
                 setStatus(uploaded + ' uploaded, ' + failed + ' failed. Details are listed below.', 'err');
@@ -734,6 +792,43 @@
             return item;
         }
 
+        downloadAllButton.addEventListener('click', async () => {
+            if (bulkBusy || !currentRecords.length) return;
+            bulkBusy = true;
+            downloadAllButton.disabled = true;
+            downloadAllButton.textContent = 'Preparing ZIP…';
+            try {
+                if (currentRecords.length === 1) {
+                    const only = await window.GahonshDB.Files.getDownload(currentRecords[0].id);
+                    const onlyScan = await scanFile(only.blob, only.fileName);
+                    if (onlyScan.status !== 'clean') throw new Error(only.fileName + ' failed the safety scan: ' + onlyScan.detail);
+                    triggerDownload(only.blob, only.fileName);
+                    setStatus('The only project file download has started.', 'ok');
+                    return;
+                }
+                const entries = [];
+                for (let i = 0; i < currentRecords.length; i++) {
+                    setStatus('Preparing file ' + (i + 1) + ' of ' + currentRecords.length + '…', 'busy');
+                    const result = await window.GahonshDB.Files.getDownload(currentRecords[i].id);
+                    const scan = await scanFile(result.blob, result.fileName);
+                    scanCache.set(scanCacheKey(currentRecords[i].id), scan);
+                    if (scan.status !== 'clean') throw new Error(result.fileName + ' failed the safety scan: ' + scan.detail);
+                    entries.push({ path: result.fileName, name: result.fileName, blob: result.blob });
+                }
+                const archive = await makeZip(uniqueZipEntries(entries), 250 * 1024 * 1024);
+                const jobLabel = String(options.jobId || 'project').replace(/[^a-zA-Z0-9_-]/g, '');
+                triggerDownload(archive, 'gahonsh-project-' + jobLabel + '-all-files.zip');
+                setStatus(currentRecords.length + ' files packaged. One ZIP download has started.', 'ok');
+            } catch (err) {
+                setStatus(err.message || 'Files could not be packaged.', 'err');
+                toast('❌ ' + (err.message || 'Bulk download failed.'));
+            } finally {
+                bulkBusy = false;
+                downloadAllButton.disabled = false;
+                downloadAllButton.textContent = 'Download all files (.zip)';
+            }
+        });
+
         async function doDownload(id, btn) {
             btn.disabled = true;
             btn.textContent = 'Scanning…';
@@ -780,6 +875,8 @@
 
         async function refresh() {
             list.textContent = '';
+            currentRecords = [];
+            downloadAllButton.hidden = true;
             if (!options.jobId) return;
 
             let records = [];
@@ -798,12 +895,14 @@
                 return;
             }
 
+            currentRecords = records || [];
             if (!records || !records.length) {
                 const empty = el('li', 'gft-empty', 'No files shared yet.');
                 list.appendChild(empty);
                 return;
             }
 
+            downloadAllButton.hidden = records.length < 1;
             records.forEach((record) => list.appendChild(buildRow(record)));
         }
 
@@ -823,5 +922,5 @@
         });
     }
 
-    window.GahonshFileTransfer = { mount, formatBytes, MAX_BYTES, scanFile };
+    window.GahonshFileTransfer = { mount, formatBytes, MAX_BYTES, scanFile, makeZip };
 })();

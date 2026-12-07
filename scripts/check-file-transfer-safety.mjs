@@ -4,9 +4,10 @@ import assert from "node:assert/strict";
 
 const source = readFileSync("assets/js/file-transfer.js", "utf8");
 const window = {};
-const context = { window, TextDecoder, Uint8Array, DataView, Blob, console, setTimeout, clearTimeout };
+const context = { window, TextDecoder, TextEncoder, Uint8Array, DataView, Blob, console, setTimeout, clearTimeout };
 vm.runInNewContext(source, context, { filename: "assets/js/file-transfer.js" });
 assert.equal(typeof window.GahonshFileTransfer?.scanFile, "function", "scanner API is exposed");
+assert.equal(typeof window.GahonshFileTransfer?.makeZip, "function", "folder ZIP builder is exposed");
 
 function zip(entries) {
   const locals = [];
@@ -59,6 +60,15 @@ async function scan(name, bytes) {
   return window.GahonshFileTransfer.scanFile(blob, name);
 }
 
+const generatedFolder = await window.GahonshFileTransfer.makeZip([
+  { path: "gahonsh-play-school/index.php", blob: new Blob(["<?php echo home;"]) },
+  { path: "gahonsh-play-school/theme/header.php", blob: new Blob(["<?php // header"]) },
+  { path: "gahonsh-play-school/theme/assets/site.css", blob: new Blob(["body { color: #123; }"]) },
+  { path: "gahonsh-play-school/.gitignore", blob: new Blob(["vendor/"]) }
+], 25 * 1024 * 1024);
+const generatedFolderScan = await scan("gahonsh-play-school-project-files.zip", generatedFolder);
+assert.equal(generatedFolderScan.status, "clean", "browser-generated folder ZIP with nested PHP and .gitignore should pass scanner");
+
 const website = await scan("website-source.zip", zip([
   { name: "contact.html", data: "<!doctype html><html><body>Contact</body></html>" },
   { name: "routine.html", data: "<!doctype html><html><body>Routine</body></html>" },
@@ -101,4 +111,4 @@ const jsFile = await scan("app.js", Buffer.from("console.log('project');"));
 assert.equal(jsFile.status, "clean", "standalone JavaScript source should pass the content scanner");
 const pythonFile = await scan("main.py", Buffer.from("print('project')"));
 assert.equal(pythonFile.status, "clean", "standalone Python source should pass the content scanner");
-console.log("file safety tests passed: 12/12 (website ZIP with PHP source and .gitignore accepted; private .git metadata, executable, traversal, encryption, zip-bomb and malformed archive blocked)");
+console.log("file safety tests passed: 13/13 (website ZIP with PHP source and .gitignore accepted; private .git metadata, executable, traversal, encryption, zip-bomb and malformed archive blocked)");
