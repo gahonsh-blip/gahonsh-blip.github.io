@@ -1,8 +1,8 @@
 # GAHONSH UI/UX Page & Route Inventory
 
-**Snapshot:** 7 December 2026, 05:02 IST  
+**Snapshot:** 7 December 2026, 08:00 IST  
 **Repository:** `gahonsh-blip/gahonsh-blip.github.io`  
-**Branch:** `docs/uiux-sprint8-status-2026-12-07`  
+**Branch:** `main` (after PR #89 merge)  
 **Source:** recursive Git tree on `main`, not truncated
 
 ## Coverage rules
@@ -33,7 +33,7 @@
 | Authenticated states pending | Dashboard, workspace, messages |
 | PR #83 | Merged |
 | PR #86 | Merged |
-| PR #89 | Open; latest CI pending at last check |
+| PR #89 | Merged; Marketplace CI #461 passed |
 
 ## Core marketplace and company pages
 
@@ -244,7 +244,7 @@ Run 9 total content-fetch coverage: 16 public/indexable pages plus nine noindex/
 ### Additional source review — Run 9
 
 - `messages.html`: contract query context is required; guest and error states hide the composer; the composer appears only after the authorized conversation loads. `aria-live` / `aria-busy` are used for the thread.
-- `workspace.html`: for signed-out users, the sign-in gate precedes contract, milestone and timesheet loading. The guest path still calls `renderKyc()`, which reads KYC records from local storage, and the KYC form accepts guest submissions; the timesheet save path also needs a guest-state check. Milestone actions have disabled/error recovery behavior. This is a source-level privacy/security review item, not a confirmed exploit; assess separately before changing application behavior.
+- `workspace.html`: for signed-out users, contract/milestone loading is gated, but `renderKyc()` still runs. The guest KYC submit handler stores only metadata (ID, null `user_id`, filename, size, timestamp and pending status) in browser localStorage; the selected file bytes are not uploaded by this handler. It then shows a success notice, which may misleadingly imply server-side verification. Guest timesheet entries also use null `user_id` and localStorage. This is a high-priority product-trust/data-ownership finding, not evidence of server-side KYC exposure or a confirmed exploit. Review separately before changing behavior. Milestone actions retain disabled/error recovery behavior.
 - `admin.html`: noindex owner console checks session and admin-gated profile RPC before rendering private data.
 - Seven core marketplace files are cumulatively source-reviewed: jobs, job-details, post-job, find-talent, marketplace-dashboard, messages and workspace. Owner admin is tracked separately.
 
@@ -254,3 +254,11 @@ Run 9 total content-fetch coverage: 16 public/indexable pages plus nine noindex/
 - The historical Coverage snapshot above is explicitly labelled interim; authoritative current totals remain in “Current snapshot totals” and the final Run 9 coverage table.
 - Workspace guest-state review: test KYC rendering/submission and timesheet save as a signed-out visitor in an isolated environment. Confirm intended ownership, retention and whether guest drafts are local-only. Do not test with real customer KYC data.
 - PR #89 CI run #460 passed for the prior head; this correction requires a fresh CI run. PR #89 remains open pending CI and review-thread resolution.
+
+
+## Run 11 current-state correction — 7 December 2026, 08:00 IST
+
+- PR #89 merged as `20a42b18750e3399f5c0db3d86e4fbca77b21878`; Marketplace CI #461 passed all steps, including the test suite.
+- Fresh source review of `workspace.html` confirms guest KYC stores metadata only in localStorage; the selected document is not uploaded by this handler. A success notice can still imply a server submission. Guest timesheet entries are also localStorage-only with null `user_id`. Track as a high-priority product-trust/data-ownership issue; do not describe it as a confirmed backend leak.
+- Live visual client retries for root, jobs, job-details and post-job remain inaccessible. This is an inspection limitation, not proof of production downtime.
+- Visual audits: 0. Browser interaction audits: 0. Production visual verification: 0. Keep these counts unchanged until screenshot and real interaction evidence exists.
