@@ -768,7 +768,11 @@
             if (busy) return;
             const all = Array.prototype.slice.call(fileList);
             if (!all.length) return;
-            const files = all.slice(0, MAX_FILES);\n            if (!scanDeclarationCheckbox.checked) {\n                setStatus('Before uploading, scan the files with an up-to-date antivirus tool and confirm the security declaration.', 'err');\n                return;\n            }
+            const files = all.slice(0, MAX_FILES);
+            if (!scanDeclarationCheckbox.checked) {
+                setStatus('Before uploading, scan the files with an up-to-date antivirus tool and confirm the security declaration.', 'err');
+                return;
+            }
 
             if (!options.jobId) {
                 setStatus('This project is still loading. Please try again in a moment.', 'err');
