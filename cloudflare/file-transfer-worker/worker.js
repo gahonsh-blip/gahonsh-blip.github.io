@@ -28,7 +28,7 @@ function fileExt(name) {
   return i < 0 ? "" : leaf.slice(i + 1).toLowerCase();
 }
 function safeName(name) {
-  return String(name || "file").split(/[\\/]/).pop().replace(/[\\/:*?"<>|\u0000-\u001f]/g,"_").replace(/\.{2,}/g,".").slice(0,120) || "file";
+  return String(name || "file").split(/[\\/]/).pop().replace(/[^a-zA-Z0-9._-]/g,"_").replace(/\.{2,}/g,".").slice(0,120) || "file";
 }
 function bearer(req) {
   const value = req.headers.get("Authorization") || "";
