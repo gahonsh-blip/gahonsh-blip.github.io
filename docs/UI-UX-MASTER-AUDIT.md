@@ -1,10 +1,10 @@
 # GAHONSH Freelancing — UI/UX Master Audit & Progress Tracker
 
-**Audit date:** 7 December 2026, 05:02 IST  
+**Audit date:** 7 December 2026, 09:30 IST  
 **Repository:** `gahonsh-blip/gahonsh-blip.github.io`  
 **Production:** https://gahonsh-blip.github.io/  
 **Main baseline:** `b24649dba376f549f359931a2531a18abf82ac76`  
-**Working branch:** `docs/uiux-sprint8-status-2026-12-07`
+**Working branch:** `docs/uiux-run11-status-2026-12-07`
 
 ## Executive status
 
@@ -30,13 +30,13 @@ The recursive Git tree contains **82 HTML files** across marketplace/company, fi
 | Other HTML files not content-fetched | 57 | 82 less 16 public + 9 noindex/role-specific |
 | Authenticated role states not verified | 3 key surfaces | Marketplace dashboard, workspace, messages |
 | Guessed standalone auth URLs returning 404 | 3 | signin.html, signup.html, reset-password.html; not registered routes, auth is modal-based |
-| Open high findings | 1 | Missing screenshot/interaction acceptance evidence |
+| Open high findings | 2 | Missing screenshot/interaction acceptance evidence; misleading KYC success semantics for both signed-in and guest users |
 | Open medium findings | 3 | Feed runtime state, job-detail loading/ID recovery, authenticated role/context states |
 | Open low findings | 1 | Cross-page motion/focus/typography consistency still needs visual review |
 | PR #83 | Merged | Master inventory/audit baseline |
 | PR #86 | Merged | Find Work keyboard CSS source fix |
-| PR #89 | Open | Documentation-only Run 9 update; Marketplace CI #460 passed on head `b8917e5`; review follow-ups being addressed |
-| Latest PR #89 CI | Pending at last check | Run #457 started for head dfce892; do not claim pass yet |
+| PR #89 | Merged | Merge commit `20a42b18750e3399f5c0db3d86e4fbca77b21878`; Marketplace CI #461 passed |
+| PR #91 | Open | Documentation-only Run 11 update; Marketplace CI #482 passed; one CodeRabbit inline thread and tracker correction remain to resolve |
 | Production visual verification | Not completed | Content fetch is not screenshot/browser proof |
 
 ## Phase 1 — research and audit
@@ -590,7 +590,7 @@ No source-level defect was sufficiently verified to justify a speculative applic
 | Browser-interaction audits | 0 |
 | Source-fixed pages | 1 (jobs.html, PR #86) |
 | Production visual-verified pages | 0 |
-| Open high findings | 2 (missing visual/interaction acceptance evidence; guest KYC success semantics/data ownership) |
+| Open high findings | 2 (missing visual/interaction acceptance evidence; signed-in and guest KYC success semantics/data ownership) |
 | Open medium findings | 3 (feed runtime states; job ID recovery; authenticated role/context workflows) |
 | Open low findings | 1 (cross-page motion/focus/typography consistency) |
 | PR #83 | Merged |
@@ -600,8 +600,16 @@ No source-level defect was sufficiently verified to justify a speculative applic
 
 ### Next priorities
 
-1. Decide and implement the intended guest Workspace behavior: require sign-in before KYC/timesheet actions, or explicitly label them as local drafts and never imply server submission. Review data ownership/retention and clear local drafts on account transitions as appropriate. Keep this as a separate application PR.
+1. Decide and implement the intended Workspace KYC behavior for **both signed-in and guest users**: the current handler stores only metadata in browser localStorage and shows “Submitted for review”, while it does not upload the selected document bytes or create a server review. Either implement a genuine authenticated server submission with safe storage and explicit consent, or label it clearly as a local draft and remove the implication of server review. Review ownership, retention and account-transition cleanup. Keep this as a separately reviewed application PR.
 2. Verify Job Details valid/missing/invalid ID recovery and Find Work empty/error/non-empty feed states in a free screenshot-capable browser.
 3. Test Post Job validation and Find Talent dialog keyboard/mobile behavior.
 4. Obtain isolated client/freelancer test sessions for dashboard, messages and workspace role states.
 5. Do not mark a page visually audited until screenshots and interaction evidence are recorded.
+
+
+## Run 12 correction — 7 December 2026, 09:30 IST
+
+- Rechecked PR #91 head `338c5fa1fd3b3100052a78e0cb4f3145b52d6c34`: Marketplace CI run #482 completed successfully. The PR remains open because CodeRabbit left one unresolved inline finding and the top-level tracker had stale PR #89/priority rows.
+- Re-read `workspace.html` on `main`: the KYC handler writes metadata-only records to localStorage for **both** signed-in users (`state.user.id`) and guests (`null` user ID), and then displays “Submitted for review”. The selected document bytes are not uploaded by this handler. This is a product-trust/data-integrity concern, not evidence of a backend KYC leak.
+- The follow-up now explicitly covers both signed-in and guest KYC paths. No runtime behavior or user data was changed.
+- Live production visual inspection was not achieved in this run; screenshot, viewport, keyboard and pointer audit counts remain zero.
