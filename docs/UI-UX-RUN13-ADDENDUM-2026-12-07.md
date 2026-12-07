@@ -150,6 +150,6 @@ This addendum does not change runtime behavior. Reverting its single documentati
 A further check of the current main head `b28cae8917a6f5e5c4637130c9bd051365784105` found:
 - Marketplace CI #491 and #492: passed.
 - GitHub Pages publish #36: failed at the Deploy to GitHub Pages step. The job log reports an artifact-metadata fetch error and then “No artifacts named github-pages were found”, even though the upload step itself completed successfully. This points to a GitHub Pages/Actions artifact metadata or service-side issue in this run; it does not prove the site is down.
-- The failed deploy job was safely re-run using the existing workflow job. At the latest check, the retry was queued, not yet successful.
+- The failed deploy job was re-run once using the existing workflow job. That retry also failed: its Deploy to GitHub Pages step reported two artifacts named `github-pages`. Re-running only the failed deploy job re-executed the upload step and created an ambiguous duplicate artifact. Do not repeat job-only retries. A fresh full workflow run (which creates a new run-scoped artifact) is required; no workflow-dispatch action was available in this run.
 
 The previous statement that PR #91's post-merge Pages deployment was successful is not sufficient for the current main head: the current main head's publish attempt needs a successful retry and a fresh production check. Do not claim production deployment verification until the retry completes and the affected public pages can be checked.
