@@ -44,8 +44,9 @@ This source is not production-ready until the gateway, queue, secrets, migration
 5. Review the migration, including its impact on existing clean rows and download gating.
 6. Create an isolated staging environment (separate Worker name, queue, Supabase staging project/branch and non-production R2 bucket). Do not point staging at production secrets or objects.
 7. Review and apply the migration only in staging after the scanner host, queue consumer and rollback plan are verified.
-8. Deploy the staging Worker and Edge Function; run isolated EICAR, clean-file, infected-ZIP, scanner-unavailable, timeout and client/freelancer authorization tests.
-9. Verify downloads and quarantine recovery in staging. Production migration/deployment remains a separate owner-approved change after staging passes; never apply it automatically.
+8. Build and serve an isolated staging browser-client copy. Its Supabase URL, staging publishable key and R2 Worker URL must all point to staging resources; verify the built configuration before opening the page. Never use the production `supabase-config.js` or production Worker URL for staging tests.
+9. Deploy the staging Worker and Edge Function; run isolated EICAR, clean-file, infected-ZIP, scanner-unavailable, timeout and client/freelancer authorization tests only from that isolated client.
+10. Verify downloads and quarantine recovery in staging. Production migration/deployment remains a separate owner-approved change after staging passes; never apply it automatically.
 
 Do not apply the migration or deploy the queue consumer before step 1. A premature migration can re-quarantine existing R2 rows and make old files unavailable.
 
