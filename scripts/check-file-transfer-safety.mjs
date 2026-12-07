@@ -8,6 +8,20 @@ const context = { window, TextDecoder, TextEncoder, Uint8Array, DataView, Blob, 
 vm.runInNewContext(source, context, { filename: "assets/js/file-transfer.js" });
 assert.equal(typeof window.GahonshFileTransfer?.scanFile, "function", "scanner API is exposed");
 assert.equal(typeof window.GahonshFileTransfer?.makeZip, "function", "folder ZIP builder is exposed");
+assert.equal(typeof window.GahonshFileTransfer?.partitionFolderFiles, "function", "folder archive partitioner is exposed");
+
+const folderSelection = window.GahonshFileTransfer.partitionFolderFiles([
+  { name: "index.html" },
+  { name: "assets/site.css" },
+  { name: "gahonsh-play-school-project-files.zip" },
+  { name: "GAHONSH-PRESCHOOL-COMPLETE-PROJECT.zip" },
+  { name: "notes.txt" }
+]);
+assert.deepEqual(Array.from(folderSelection.regularFiles, file => file.name), ["index.html", "assets/site.css", "notes.txt"]);
+assert.deepEqual(Array.from(folderSelection.archiveFiles, file => file.name), [
+  "gahonsh-play-school-project-files.zip",
+  "GAHONSH-PRESCHOOL-COMPLETE-PROJECT.zip"
+], "intended ZIP deliverables are kept separate from the generated folder archive");
 
 function zip(entries) {
   const locals = [];
@@ -132,4 +146,4 @@ const jsFile = await scan("app.js", Buffer.from("console.log('project');"));
 assert.equal(jsFile.status, "clean", "standalone JavaScript source should pass the content scanner");
 const pythonFile = await scan("main.py", Buffer.from("print('project')"));
 assert.equal(pythonFile.status, "clean", "standalone Python source should pass the content scanner");
-console.log("file safety tests passed: Office Open XML package with embedded archive accepted; ordinary nested project ZIP, private .git metadata, executable, traversal, encryption, zip-bomb and malformed archive blocked");
+console.log("file safety tests passed: folder uploads separate intended archive deliverables; Office Open XML package with embedded archive accepted; ordinary nested project ZIP, private .git metadata, executable, traversal, encryption, zip-bomb and malformed archive blocked");
