@@ -1,6 +1,6 @@
 # GAHONSH Freelancing — UI/UX Master Audit & Progress Tracker
 
-**Audit date:** 7 December 2026, 09:30 IST  
+**Audit date:** 7 December 2026, 11:03 IST  
 **Repository:** `gahonsh-blip/gahonsh-blip.github.io`  
 **Production:** https://gahonsh-blip.github.io/  
 **Main baseline:** `b24649dba376f549f359931a2531a18abf82ac76`  
@@ -36,7 +36,7 @@ The recursive Git tree contains **82 HTML files** across marketplace/company, fi
 | PR #83 | Merged | Master inventory/audit baseline |
 | PR #86 | Merged | Find Work keyboard CSS source fix |
 | PR #89 | Merged | Merge commit `20a42b18750e3399f5c0db3d86e4fbca77b21878`; Marketplace CI #461 passed |
-| PR #91 | Open | Documentation-only Run 11 update; Marketplace CI #482 passed; one CodeRabbit inline thread and tracker correction remain to resolve |
+| PR #91 | Open | Documentation-only Run 11 update; CI #482 passed on the previous head; review thread resolved; Run 13 tracker correction committed; new-head CI pending |
 | Production visual verification | Not completed | Content fetch is not screenshot/browser proof |
 
 ## Phase 1 — research and audit
@@ -613,3 +613,39 @@ No source-level defect was sufficiently verified to justify a speculative applic
 - Re-read `workspace.html` on `main`: the KYC handler writes metadata-only records to localStorage for **both** signed-in users (`state.user.id`) and guests (`null` user ID), and then displays “Submitted for review”. The selected document bytes are not uploaded by this handler. This is a product-trust/data-integrity concern, not evidence of a backend KYC leak.
 - The follow-up now explicitly covers both signed-in and guest KYC paths. No runtime behavior or user data was changed.
 - Live production visual inspection was not achieved in this run; screenshot, viewport, keyboard and pointer audit counts remain zero.
+
+
+## Run 13 — 7 December 2026, 11:03 IST
+
+### Phase 1 — fresh review and evidence refresh
+
+- Re-read the PR #91 branch versions of both audit documents and the current `workspace.html` on `main`.
+- Rechecked PR #91 review threads and submitted reviews. The only inline CodeRabbit thread is now **resolved and outdated**. The submitted review still contains an outside-diff tracker comment: the top summary rows must reflect the already-merged PR #89 and the current finding count. The PR must remain open until the tracker correction and a fresh head CI are verified.
+- Reconfirmed `workspace.html`: the KYC handler records metadata only in localStorage for both signed-in and guest paths; it does not upload the selected document bytes or create a server review. It then displays “Submitted for review”. The form's surrounding copy also says the document goes to review. This is a high-priority trust/functional-correctness issue, not evidence of a backend KYC leak.
+- Reconfirmed guest timesheet entries can be stored locally with `user_id: null`; their account ownership and retention behavior need a separately reviewed product decision.
+- Fresh public inspection attempts for production root, `jobs.html`, `job-details.html` and `post-job.html` remain inaccessible through the available web inspection client. This is a tooling limitation, not proof of site downtime.
+- Refreshed competitor guidance from current public help pages: Upwork documents query + filters + saved jobs/searches and talent filters; Freelancer.com documents search tabs, filter rail, sorting and saved searches. No authenticated competitor flows were accessed.
+
+### Phase 2 — safe documentation correction
+
+- Corrected the stale PR #91 summary row to show that the inline review thread is resolved and that CI #482 applies to the previous head only.
+- No application code, styles, Supabase schema/RLS, authentication, payment, upload logic, secrets or production data were changed.
+- A new CI run is required for the updated PR head. Do not merge until it succeeds and the PR's full review/mergeability state is checked again.
+
+### Run 13 acceptance and coverage
+
+- Repository HTML files / inventoried paths: 82 / 82.
+- Content-fetched surfaces: 25 (16 public/indexable + 9 noindex/role/alias); remaining HTML files not content-fetched: 57.
+- Core marketplace source-reviewed: 7; owner admin reviewed separately: 1.
+- Screenshot visual audits: 0; browser interaction audits: 0; production visual verification: 0.
+- Source-fixed pages: 1 (`jobs.html`, PR #86); no new page was visually fixed this run.
+- Open high findings: 2; medium: 3; low: 1. The KYC issue remains open for both signed-in and guest users.
+- PR #91 remains open; prior-head CI #482 passed, but new-head CI is pending.
+- No authenticated customer account or private KYC data was used.
+
+### Next priority
+
+1. Obtain a genuinely free screenshot-capable browser path and complete the first viewport/keyboard pass on Find Work at 360, 768, 1024 and 1440px.
+2. Prepare a separate application PR for truthful KYC draft/submission semantics and explicit timesheet ownership; do not imply server review until server storage/review exists.
+3. Verify job-detail valid/invalid/missing-ID and load-failure states, then Post Job validation and Find Talent dialog behavior.
+4. Keep all untested authenticated states blocked rather than inferred.
