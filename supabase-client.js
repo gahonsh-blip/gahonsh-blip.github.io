@@ -2601,6 +2601,7 @@
 
             let started;
             if (state) {
+                let completedAlready = false;
                 try {
                     started = await Files.r2Request(client, '/v1/uploads/resume', {
                         method: 'POST',
@@ -2610,12 +2611,7 @@
                             fileName: safeName, fileSize: file.size
                         })
                     });
-                    if (started.complete) {
-                        clearState();
-                        const { data, error } = await client.from('file_transfers').select('*').eq('id', started.fileTransferId).single();
-                        if (error) throw error;
-                        return data;
-                    }
+                    completedAlready = !!started.complete;
                 } catch (resumeError) {
                     try {
                         await Files.r2Request(client, '/v1/uploads/cancel', {
@@ -2625,6 +2621,12 @@
                     } catch (cleanupError) { /* expired multipart sessions are also cleared by R2 lifecycle */ }
                     clearState();
                     state = null;
+                }
+                if (completedAlready) {
+                    clearState();
+                    const { data, error } = await client.from('file_transfers').select('*').eq('id', started.fileTransferId).single();
+                    if (error) throw error;
+                    return data;
                 }
             }
             if (!state) {
