@@ -36,7 +36,11 @@ window.GAHONSH_CONFIG = window.GAHONSH_CONFIG || {};
     } catch (e) { /* localStorage unavailable — use production defaults */ }
 
     window.GAHONSH_CONFIG.SUPABASE_URL = GAHONSH_PRODUCTION_URL;
-    window.GAHONSH_CONFIG.SUPABASE_ANON_KEY = gahonshValidKey(lsKey)
+    // A browser-local key override must never replace the production key.
+    // Old or mistyped localStorage values were otherwise able to route a
+    // visitor to the wrong Supabase project and make valid credentials fail.
+    var isLocalDevelopment = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+    window.GAHONSH_CONFIG.SUPABASE_ANON_KEY = isLocalDevelopment && gahonshValidKey(lsKey)
         ? lsKey.trim()
         : GAHONSH_PUBLISHABLE_KEY;
     window.GAHONSH_CONFIG.STORAGE_BUCKET = GAHONSH_STORAGE_BUCKET;
@@ -56,7 +60,8 @@ window.isSupabaseConfigured = function() {
  * The production URL is never changed; only a valid sb_publishable_ key is saved.
  */
 window.saveSupabaseConfig = function(url, anonKey) {
-    if (url && gahonshValidUrlForDev(url) && gahonshValidKey(anonKey)) {
+    var isLocalDevelopment = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+    if (isLocalDevelopment && url && gahonshValidUrlForDev(url) && gahonshValidKey(anonKey)) {
         try {
             localStorage.setItem('GAHONSH_SUPABASE_ANON_KEY', anonKey.trim());
         } catch (e) { return false; }

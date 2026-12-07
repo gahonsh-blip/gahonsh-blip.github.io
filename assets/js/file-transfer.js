@@ -14,7 +14,7 @@
 (function () {
     'use strict';
 
-    const MAX_BYTES = 25 * 1024 * 1024; // 25 MB per file
+    const MAX_BYTES = 150 * 1024 * 1024; // 150 MiB per file (R2 multipart)
     const MAX_FILES = 500;              // selection ceiling
     const TEXT_SOURCE_EXT = new Set(['gitignore','html','htm','css','js','mjs','cjs','ts','tsx','jsx','vue','svelte','sql','py','php','rb','go','rs','java','c','h','cpp','cs','toml','ini','conf','properties','lock']);
 
@@ -78,15 +78,15 @@
         const enc=new TextEncoder(), locals=[], centrals=[]; let offset=0, expanded=0, total=22;
         for(const entry of entries){
             const name=archivePath(entry.path||entry.name), nb=enc.encode(name), data=new Uint8Array(await entry.blob.arrayBuffer());
-            if(data.length>MAX_BYTES) throw new Error(name+' exceeds the 25 MB per-file limit.');
-            expanded+=data.length; if(expanded>100*1024*1024) throw new Error('Folder expands beyond the 100 MB safety limit.');
+            if(data.length>100*1024*1024) throw new Error(name+' exceeds the 100 MiB per-entry safety limit.');
+            expanded+=data.length; if(expanded>250*1024*1024) throw new Error('Folder expands beyond the 250 MiB safety limit.');
             const crc=crc32(data), lh=new Uint8Array(30+nb.length), lv=new DataView(lh.buffer);
             lv.setUint32(0,0x04034b50,true); lv.setUint16(4,20,true); lv.setUint16(6,0x0800,true); lv.setUint16(8,0,true); lv.setUint16(10,0,true); lv.setUint16(12,0x21,true);
             lv.setUint32(14,crc,true); lv.setUint32(18,data.length,true); lv.setUint32(22,data.length,true); lv.setUint16(26,nb.length,true); lv.setUint16(28,0,true); lh.set(nb,30); locals.push(lh,data);
             const ch=new Uint8Array(46+nb.length), cv=new DataView(ch.buffer);
             cv.setUint32(0,0x02014b50,true); cv.setUint16(4,0x0314,true); cv.setUint16(6,20,true); cv.setUint16(8,0x0800,true); cv.setUint16(10,0,true); cv.setUint16(12,0,true); cv.setUint16(14,0x21,true);
             cv.setUint32(16,crc,true); cv.setUint32(20,data.length,true); cv.setUint32(24,data.length,true); cv.setUint16(28,nb.length,true); cv.setUint16(30,0,true); cv.setUint16(32,0,true); cv.setUint16(34,0,true); cv.setUint16(36,0,true); cv.setUint32(38,0,true); cv.setUint32(42,offset,true); ch.set(nb,46); centrals.push(ch);
-            offset+=lh.length+data.length; total+=lh.length+data.length+ch.length; if(maxBytes && total>maxBytes) throw new Error('Folder ZIP exceeds the 25 MB upload limit. Reduce the folder size.');
+            offset+=lh.length+data.length; total+=lh.length+data.length+ch.length; if(maxBytes && total>maxBytes) throw new Error('Folder ZIP exceeds the 150 MiB upload limit. Reduce the folder size.');
         }
         const centralSize=centrals.reduce((n,p)=>n+p.length,0), end=new Uint8Array(22), ev=new DataView(end.buffer);
         ev.setUint32(0,0x06054b50,true); ev.setUint16(4,0,true); ev.setUint16(6,0,true); ev.setUint16(8,entries.length,true); ev.setUint16(10,entries.length,true); ev.setUint32(12,centralSize,true); ev.setUint32(16,offset,true); ev.setUint16(20,0,true);
@@ -326,10 +326,10 @@
             if (flags & 1) return { error: 'Encrypted ZIP entries are not accepted.' };
             if (![0, 8].includes(method)) return { error: 'ZIP uses an unsupported compression method.' };
             if (compressed === 0xffffffff || uncompressed === 0xffffffff) return { error: 'ZIP64 entries are not supported.' };
-            if (uncompressed > MAX_BYTES) return { error: 'An archive entry exceeds the 25 MB file limit.' };
+            if (uncompressed > 100 * 1024 * 1024) return { error: 'An archive entry exceeds the 100 MiB safety limit.' };
             if (compressed > 0 && uncompressed / compressed > 100) return { error: 'Archive compression ratio is too high (possible ZIP bomb).' };
             totalUncompressed += uncompressed;
-            if (totalUncompressed > 100 * 1024 * 1024) return { error: 'Archive expands beyond the 100 MB safety limit.' };
+            if (totalUncompressed > 250 * 1024 * 1024) return { error: 'Archive expands beyond the 250 MiB safety limit.' };
             if (isSymlink) return { error: 'Symbolic links are not accepted inside project archives.' };
             if (/^(?:[a-zA-Z]:|\/\/)/.test(name) || name.split(/[\\/]/).some((part) => part === '..')) {
                 return { error: 'Archive contains an unsafe path (path traversal).' };
@@ -347,6 +347,55 @@
         try { return new TextDecoder('utf-8', { fatal: false }).decode(bytes); } catch (e) { return ''; }
     }
 
+    async function scanLargeZip(file, result) {
+        const size = Number(file.size || 0);
+        const tailStart = Math.max(0, size - 65557);
+        const tail = new Uint8Array(await file.slice(tailStart, size).arrayBuffer());
+        if (tail.length < 22) return 'ZIP archive is truncated.';
+        const tv = new DataView(tail.buffer, tail.byteOffset, tail.byteLength);
+        let eocd = -1;
+        for (let i = tail.length - 22; i >= Math.max(0, tail.length - 65557); i -= 1) {
+            if (tv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+        }
+        if (eocd < 0) return 'ZIP central directory is missing or malformed.';
+        const disk = tv.getUint16(eocd + 4, true), centralDisk = tv.getUint16(eocd + 6, true);
+        const diskCount = tv.getUint16(eocd + 8, true), count = tv.getUint16(eocd + 10, true);
+        const centralSize = tv.getUint32(eocd + 12, true), centralOffset = tv.getUint32(eocd + 16, true);
+        if (disk || centralDisk || diskCount !== count) return 'Multi-disk ZIP archives are not supported.';
+        if (count === 0xffff || centralSize === 0xffffffff || centralOffset === 0xffffffff) return 'ZIP64 archives are not supported by the safety scanner.';
+        if (count > 500 || centralSize > 2 * 1024 * 1024 || centralOffset + centralSize > size) return 'Archive has too many entries or an invalid/oversized central directory.';
+        const central = new Uint8Array(await file.slice(centralOffset, centralOffset + centralSize).arrayBuffer());
+        const view = new DataView(central.buffer, central.byteOffset, central.byteLength);
+        let cursor = 0, expanded = 0;
+        const decoder = new TextDecoder();
+        for (let i = 0; i < count; i += 1) {
+            if (cursor + 46 > central.length || view.getUint32(cursor, true) !== 0x02014b50) return 'ZIP entry metadata is malformed.';
+            const flags = view.getUint16(cursor + 8, true), method = view.getUint16(cursor + 10, true);
+            const compressed = view.getUint32(cursor + 20, true), uncompressed = view.getUint32(cursor + 24, true);
+            const nameLength = view.getUint16(cursor + 28, true), extraLength = view.getUint16(cursor + 30, true), commentLength = view.getUint16(cursor + 32, true);
+            const external = view.getUint32(cursor + 38, true), nameStart = cursor + 46;
+            const next = nameStart + nameLength + extraLength + commentLength;
+            if (next > central.length) return 'ZIP entry name is truncated.';
+            const entry = decoder.decode(central.subarray(nameStart, nameStart + nameLength));
+            const mode = external >>> 16, leaf = entry.split(/[\\\\/]/).pop() || entry;
+            const ext = fileExt(leaf);
+            if (flags & 1) return 'Encrypted ZIP entries are not accepted.';
+            if (![0, 8].includes(method)) return 'ZIP uses an unsupported compression method.';
+            if (compressed === 0xffffffff || uncompressed === 0xffffffff) return 'ZIP64 entries are not supported.';
+            if (uncompressed > 100 * 1024 * 1024) return 'An archive entry exceeds the 100 MiB safety limit.';
+            if (compressed > 0 && uncompressed / compressed > 100) return 'Archive compression ratio is too high (possible ZIP bomb).';
+            expanded += uncompressed;
+            if (expanded > 250 * 1024 * 1024) return 'Archive expands beyond the 250 MiB safety limit.';
+            if ((mode & 0xf000) === 0xa000) return 'Symbolic links are not accepted inside project archives.';
+            if (/^(?:[a-zA-Z]:|\\\\\\\\)/.test(entry) || entry.split(/[\\\\/]/).some(part => part === '..')) return 'Archive contains an unsafe path (path traversal).';
+            if (entry.split(/[\\\\/]/).some(part => part.toLowerCase() === '.git')) return 'Archive contains private Git repository metadata (.git).';
+            if (ZIP_DANGEROUS_EXT.has(ext) || /^vbaProject\\.bin$/i.test(leaf)) return 'Archive contains a prohibited executable, script launcher or VBA macro: ' + leaf;
+            if (['zip', 'rar', '7z', 'gz', 'tar'].includes(ext)) return 'Nested archives must be reviewed separately before sharing.';
+            cursor = next;
+        }
+        return null;
+    }
+
     async function scanFile(fileOrBlob, name) {
         const fileName = String(name || (fileOrBlob && fileOrBlob.name) || 'file');
         const result = { status: 'clean', detail: '', checkedAt: Date.now(), sha256: '' };
@@ -356,6 +405,40 @@
                 status: 'suspicious',
                 detail: 'The file name contains an executable or script extension.'
             });
+        }
+
+        if (Number(fileOrBlob && fileOrBlob.size || 0) > 16 * 1024 * 1024) {
+            try {
+                const size = Number(fileOrBlob.size);
+                const headBuffer = await fileOrBlob.slice(0, Math.min(size, 2 * 1024 * 1024)).arrayBuffer();
+                const headBytes = new Uint8Array(headBuffer);
+                const family = EXT_FAMILY[fileExt(fileName)];
+                const actual = sniff(headBytes.subarray(0, 512));
+                if (family && family !== 'text' && actual !== family) {
+                    return Object.assign(result, { status: 'suspicious', detail: 'The file contents do not match its extension.' });
+                }
+                if (family === 'text' && (looksBinary(headBytes.subarray(0, 512)) || actual !== 'text')) {
+                    return Object.assign(result, { status: 'suspicious', detail: 'The file is named as text but contains binary data.' });
+                }
+                const headText = decodeText(headBytes);
+                if (headText.includes(EICAR_SIGNATURE)) return Object.assign(result, { status: 'infected', detail: 'The EICAR antivirus test signature was found.' });
+                if (EXECUTABLE_MAGIC.some(signature => startsWithBytes(headBytes, signature))) {
+                    return Object.assign(result, { status: 'infected', detail: 'An executable file signature was found.' });
+                }
+                if (family === 'zip' || actual === 'zip') {
+                    const zipProblem = await scanLargeZip(fileOrBlob, result);
+                    if (zipProblem) return Object.assign(result, { status: 'suspicious', detail: zipProblem });
+                }
+                if (family === 'pdf' || actual === 'pdf') {
+                    const tailText = decodeText(new Uint8Array(await fileOrBlob.slice(Math.max(0, size - 2 * 1024 * 1024), size).arrayBuffer()));
+                    if (PDF_ACTIVE_PATTERNS.some(pattern => pattern.test(headText + tailText))) {
+                        return Object.assign(result, { status: 'suspicious', detail: 'The PDF contains active content (JavaScript, launch action or embedded file).' });
+                    }
+                }
+                return result;
+            } catch (e) {
+                return Object.assign(result, { status: 'error', detail: 'The large file could not be read for scanning.' });
+            }
         }
 
         let buffer;
@@ -531,7 +614,7 @@
             const folderLabel = el('label', 'gft-btn', 'Choose folder');
             folderLabel.setAttribute('for', folderInput.id);
             drop.appendChild(folderInput); drop.appendChild(folderLabel);
-            drop.appendChild(el('span', 'gft-hint', 'Choose files or an entire folder. Folder is packaged as one ZIP (25 MB max; 500 files; 100 MB expanded).'));
+            drop.appendChild(el('span', 'gft-hint', 'Choose files or an entire folder. Folder is packaged as one ZIP (150 MiB max; 500 files; 250 MiB expanded).'));
 
             drop.addEventListener('dragover', (e) => {
                 e.preventDefault();

@@ -81,21 +81,34 @@
         if (window.supabase && typeof window.supabase.createClient === 'function') return true;
         if (Date.now() - _sdkFailedAt < SDK_RETRY_MS) return false;
 
-        try {
-            await new Promise((resolve, reject) => {
-                const script = document.createElement('script');
-                script.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';
-                script.onload = resolve;
-                script.onerror = () => reject(new Error('Failed to load Supabase JS SDK'));
-                document.head.appendChild(script);
-            });
-        } catch (err) {
-            _sdkFailedAt = Date.now();
-            console.warn('[Gahonsh Marketplace] Supabase JS SDK unavailable — using the local marketplace engine.', err && err.message);
-            return false;
+        const cdnUrls = [
+            'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js',
+            'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.min.js'
+        ];
+
+        for (const url of cdnUrls) {
+            try {
+                await new Promise((resolve, reject) => {
+                    const script = document.createElement('script');
+                    script.src = url;
+                    script.async = true;
+                    script.onload = () => {
+                        if (window.supabase && typeof window.supabase.createClient === 'function') resolve();
+                        else reject(new Error('Supabase SDK loaded without createClient'));
+                    };
+                    script.onerror = () => reject(new Error('Supabase SDK CDN request failed'));
+                    document.head.appendChild(script);
+                });
+                _sdkFailedAt = 0;
+                return true;
+            } catch (err) {
+                console.warn('[Gahonsh Marketplace] Supabase SDK CDN failed:', new URL(url).hostname);
+            }
         }
 
-        return !!(window.supabase && typeof window.supabase.createClient === 'function');
+        _sdkFailedAt = Date.now();
+        console.error('[Gahonsh Marketplace] Supabase JS SDK could not be loaded from either CDN.');
+        return false;
     }
 
     /**
@@ -2557,6 +2570,158 @@
                 || (reportedType && reportedType !== 'application/octet-stream' ? reportedType : 'application/octet-stream');
         },
 
+        r2Endpoint() {
+            return String(window.GAHONSH_CONFIG && window.GAHONSH_CONFIG.R2_FILE_TRANSFER_URL || '').replace(/\/+$/, '');
+        },
+
+        async r2Request(client, path, options = {}) {
+            const endpoint = Files.r2Endpoint();
+            if (!endpoint) throw new Error('Large-file transfer is not configured on this deployment.');
+            const session = (await client.auth.getSession())?.data?.session;
+            const token = session && session.access_token;
+            if (!token) throw new Error('Your sign-in session expired. Please sign in again.');
+            const headers = new Headers(options.headers || {});
+            headers.set('Authorization', 'Bearer ' + token);
+            const res = await fetch(endpoint + path, { ...options, headers });
+            const raw = await res.text();
+            let data = null;
+            try { data = raw ? JSON.parse(raw) : null; } catch (e) { data = null; }
+            if (!res.ok) { const error = new Error((data && (data.error || data.detail)) || ('File transfer failed (' + res.status + ').')); error.status = res.status; throw error; }
+            return data;
+        },
+
+        async uploadToR2(client, { jobId, proposalId, scope, file, safeName, contentType }) {
+            const fingerprint = [jobId, proposalId || '', scope, file.name, file.size, file.lastModified || 0].join('|');
+            const storageKey = 'gahonsh:r2-upload:' + encodeURIComponent(fingerprint);
+            const saveState = state => { try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch (e) { /* upload still works without persistent resume */ } };
+            const clearState = () => { try { localStorage.removeItem(storageKey); } catch (e) { /* storage may be blocked */ } };
+            let state = null;
+            try { state = JSON.parse(localStorage.getItem(storageKey) || 'null'); } catch (e) { state = null; }
+            if (state && state.fileTransferId && state.uploadId && state.createdAt &&
+                Date.now() - state.createdAt > 23 * 60 * 60 * 1000) {
+                try {
+                    await Files.r2Request(client, '/v1/uploads/cancel', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ fileTransferId: state.fileTransferId, uploadId: state.uploadId })
+                    });
+                } catch (cleanupError) { /* R2 lifecycle also aborts incomplete multipart uploads after 24 hours */ }
+            }
+            if (!state || !state.fileTransferId || !state.uploadId || !Array.isArray(state.parts) ||
+                !state.createdAt || Date.now() - state.createdAt > 23 * 60 * 60 * 1000) {
+                clearState();
+                state = null;
+            }
+
+            let started;
+            if (state) {
+                let completedAlready = false;
+                try {
+                    started = await Files.r2Request(client, '/v1/uploads/resume', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            fileTransferId: state.fileTransferId, uploadId: state.uploadId,
+                            fileName: safeName, fileSize: file.size
+                        })
+                    });
+                    completedAlready = !!started.complete;
+                } catch (resumeError) {
+                    try {
+                        await Files.r2Request(client, '/v1/uploads/cancel', {
+                            method: 'POST', headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ fileTransferId: state.fileTransferId, uploadId: state.uploadId })
+                        });
+                    } catch (cleanupError) { /* expired multipart sessions are also cleared by R2 lifecycle */ }
+                    clearState();
+                    state = null;
+                }
+                if (completedAlready) {
+                    clearState();
+                    const { data, error } = await client.from('file_transfers').select('*').eq('id', started.fileTransferId).single();
+                    if (error) throw error;
+                    return data;
+                }
+            }
+            if (!state) {
+                started = await Files.r2Request(client, '/v1/uploads/start', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        jobId, proposalId, scope, fileName: safeName,
+                        fileSize: file.size, contentType
+                    })
+                });
+                state = {
+                    fileTransferId: started.fileTransferId,
+                    uploadId: started.uploadId,
+                    parts: [],
+                    createdAt: Date.now()
+                };
+                saveState(state);
+            }
+
+            const chunkSize = Number(started.partBytes) || (8 * 1024 * 1024);
+            const completedParts = new Map(state.parts.map(part => [Number(part.partNumber), String(part.etag)]));
+            try {
+                let partNumber = 1;
+                for (let offset = 0; offset < file.size; offset += chunkSize, partNumber += 1) {
+                    if (completedParts.has(partNumber)) continue;
+                    const chunk = file.slice(offset, Math.min(file.size, offset + chunkSize));
+                    let uploaded = false;
+                    let lastError = null;
+                    for (let attempt = 1; attempt <= 3 && !uploaded; attempt += 1) {
+                        try {
+                            const part = await Files.r2Request(
+                                client,
+                                '/v1/uploads/part?id=' + encodeURIComponent(started.fileTransferId) +
+                                    '&uploadId=' + encodeURIComponent(started.uploadId) +
+                                    '&partNumber=' + partNumber,
+                                { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: chunk }
+                            );
+                            completedParts.set(partNumber, part.etag);
+                            state.parts = Array.from(completedParts, ([number, etag]) => ({ partNumber: number, etag }))
+                                .sort((a, b) => a.partNumber - b.partNumber);
+                            saveState(state);
+                            uploaded = true;
+                        } catch (err) {
+                            lastError = err;
+                            if (attempt < 3) await new Promise(resolve => setTimeout(resolve, attempt * 700));
+                        }
+                    }
+                    if (!uploaded) throw lastError || new Error('Upload part failed.');
+                }
+                const parts = Array.from(completedParts, ([partNumber, etag]) => ({ partNumber, etag }))
+                    .sort((a, b) => a.partNumber - b.partNumber);
+                const verdict = await Files.r2Request(client, '/v1/uploads/complete', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ fileTransferId: started.fileTransferId, uploadId: started.uploadId, parts })
+                });
+                clearState();
+                if (!verdict || verdict.status !== 'clean') {
+                    throw new Error((verdict && verdict.detail) || 'The server safety scan did not approve this file.');
+                }
+                const { data, error } = await client.from('file_transfers').select('*').eq('id', started.fileTransferId).single();
+                if (error) throw error;
+                return data;
+            } catch (err) {
+                if (err && [409, 413, 415, 422].includes(err.status)) {
+                    try {
+                        await Files.r2Request(client, '/v1/uploads/cancel', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ fileTransferId: started.fileTransferId, uploadId: started.uploadId })
+                        });
+                    } catch (cleanupError) { /* best effort */ }
+                    clearState();
+                }
+                if (!(err && [409, 413, 415, 422].includes(err.status)) && state.parts.length) {
+                    err.message += ' Upload progress is saved; select the same file again to resume.';
+                }
+                throw err;
+            }
+        },
+
         async upload({ jobId, proposalId = null, scope = 'job', file }) {
             const client = await getClient();
             if (!client) throw new Error('Supabase not configured');
@@ -2567,6 +2732,12 @@
 
             const safeName = Files.safeName(file.name);
             const contentType = Files.contentTypeFor(file);
+            if (Files.r2Endpoint()) {
+                return Files.uploadToR2(client, { jobId, proposalId, scope, file, safeName, contentType });
+            }
+            if (file.size > 25 * 1024 * 1024) {
+                throw new Error('This deployment still uses the 25 MB Supabase Storage bucket. The R2 large-file service is not connected yet.');
+            }
             const unique = (window.crypto && window.crypto.randomUUID)
                 ? window.crypto.randomUUID()
                 : Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
@@ -2585,30 +2756,21 @@
                 storage_path: path,
                 file_type: contentType,
                 file_size_bytes: file.size || 0,
-                scope: scope === 'proposal' ? 'proposal' : 'job'
+                scope: scope === 'proposal' ? 'proposal' : 'job',
+                storage_provider: 'supabase'
             };
 
-            const { data, error } = await client
-                .from('file_transfers')
-                .insert(payload)
-                .select()
-                .single();
-
+            const { data, error } = await client.from('file_transfers').insert(payload).select().single();
             if (error) {
-                // Do not leave an orphaned object behind if the row is rejected.
                 try { await client.storage.from(Files.bucket()).remove([path]); } catch (e) { /* best effort */ }
                 throw error;
             }
 
-            // The server-side scanner owns the final verdict. Storage read
-            // policies keep this object quarantined until the function marks it clean.
             const { data: verdict, error: scanError } = await client.functions.invoke(
                 'scan-file-transfer',
                 { body: { fileTransferId: data.id } }
             );
             if (scanError || !verdict || verdict.status !== 'clean') {
-                // Remove the metadata and object if scanning cannot complete or
-                // the archive is unsafe; never leave an unscanned file exposed.
                 try { await client.from('file_transfers').delete().eq('id', data.id); } catch (e) { /* best effort */ }
                 try { await client.storage.from(Files.bucket()).remove([path]); } catch (e) { /* best effort */ }
                 throw new Error((verdict && verdict.detail) || (scanError && scanError.message) ||
@@ -2688,6 +2850,22 @@
                 throw new Error('This file is quarantined until the server safety scan passes.');
             }
 
+            if (record.storage_provider === 'r2') {
+                const endpoint = Files.r2Endpoint();
+                if (!endpoint) throw new Error('The secure R2 download service is not configured.');
+                const session = (await client.auth.getSession())?.data?.session;
+                const token = session && session.access_token;
+                if (!token) throw new Error('Your sign-in session expired. Please sign in again.');
+                const res = await fetch(endpoint + '/v1/files/' + encodeURIComponent(id), {
+                    headers: { Authorization: 'Bearer ' + token }
+                });
+                if (!res.ok) {
+                    let message = 'File download failed (' + res.status + ').';
+                    try { const body = await res.json(); message = body.error || message; } catch (e) {}
+                    throw new Error(message);
+                }
+                return { blob: await res.blob(), fileName: record.file_name, mimeType: record.file_type };
+            }
             const { data: blob, error: dlError } = await client.storage
                 .from(Files.bucket())
                 .download(record.storage_path);
@@ -2705,6 +2883,10 @@
                 .single();
             if (error) throw error;
 
+            if (record.storage_provider === 'r2') {
+                await Files.r2Request(client, '/v1/files/' + encodeURIComponent(id) + '/delete', { method: 'POST' });
+                return true;
+            }
             const { error: delError } = await client
                 .from('file_transfers')
                 .delete()

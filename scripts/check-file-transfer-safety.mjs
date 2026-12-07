@@ -103,6 +103,11 @@ assert.equal(gitignoreFile.status, "clean", "standalone .gitignore dotfile shoul
 const gitMetadata = await scan("repo.zip", zip([{ name: ".git/config", data: "[remote]" }]));
 assert.equal(gitMetadata.status, "suspicious", "private .git metadata should be blocked");
 
+const largeText = await scan("large-project.txt", Buffer.alloc(17 * 1024 * 1024, 0x61));
+assert.equal(largeText.status, "clean", "large text files use bounded browser range pre-checks");
+const largeZip = await scan("large-project.zip", zip([{ name: "index.html", data: Buffer.alloc(17 * 1024 * 1024, 0x61) }]));
+assert.equal(largeZip.status, "clean", "large ZIP files use bounded central-directory range checks");
+
 const htmlFile = await scan("index.html", Buffer.from("<!doctype html><html><body>Project brief</body></html>"));
 assert.equal(htmlFile.status, "clean", "standalone HTML source should pass the content scanner");
 const cssFile = await scan("styles.css", Buffer.from("body { color: #123; }"));
@@ -111,4 +116,4 @@ const jsFile = await scan("app.js", Buffer.from("console.log('project');"));
 assert.equal(jsFile.status, "clean", "standalone JavaScript source should pass the content scanner");
 const pythonFile = await scan("main.py", Buffer.from("print('project')"));
 assert.equal(pythonFile.status, "clean", "standalone Python source should pass the content scanner");
-console.log("file safety tests passed: 13/13 (website ZIP with PHP source and .gitignore accepted; private .git metadata, executable, traversal, encryption, zip-bomb and malformed archive blocked)");
+console.log("file safety tests passed: 15/15 (website ZIP with PHP source and .gitignore accepted; private .git metadata, executable, traversal, encryption, zip-bomb and malformed archive blocked)");
