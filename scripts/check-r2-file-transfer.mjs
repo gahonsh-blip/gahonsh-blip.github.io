@@ -14,7 +14,7 @@ assert.match(worker, /SUPABASE_SERVICE_ROLE_KEY/);
 assert.match(worker, /async queue/);
 assert.match(worker, /async scheduled/);
 assert.match(worker, /scan_status:"queued"/);
-assert.match(worker, /message\.retry/);
+assert.match(worker, /msg\.retry/);
 assert.match(worker, /startsWith\("ClamAV"\)/, "downloads require a clean ClamAV verdict");
 assert.match(worker, /path traversal/);
 assert.match(worker, /MAX_CENTRAL_BYTES/);
