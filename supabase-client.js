@@ -2557,6 +2557,84 @@
                 || (reportedType && reportedType !== 'application/octet-stream' ? reportedType : 'application/octet-stream');
         },
 
+        r2Endpoint() {
+            return String(window.GAHONSH_CONFIG && window.GAHONSH_CONFIG.R2_FILE_TRANSFER_URL || '').replace(/\\/+$/, '');
+        },
+
+        async r2Request(client, path, options = {}) {
+            const endpoint = Files.r2Endpoint();
+            if (!endpoint) throw new Error('Large-file transfer is not configured on this deployment.');
+            const session = (await client.auth.getSession())?.data?.session;
+            const token = session && session.access_token;
+            if (!token) throw new Error('Your sign-in session expired. Please sign in again.');
+            const headers = new Headers(options.headers || {});
+            headers.set('Authorization', 'Bearer ' + token);
+            const res = await fetch(endpoint + path, { ...options, headers });
+            const raw = await res.text();
+            let data = null;
+            try { data = raw ? JSON.parse(raw) : null; } catch (e) { data = null; }
+            if (!res.ok) throw new Error((data && (data.error || data.detail)) || ('File transfer failed (' + res.status + ').'));
+            return data;
+        },
+
+        async uploadToR2(client, { jobId, proposalId, scope, file, safeName, contentType }) {
+            const started = await Files.r2Request(client, '/v1/uploads/start', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    jobId, proposalId, scope, fileName: safeName,
+                    fileSize: file.size, contentType
+                })
+            });
+            const parts = [];
+            const chunkSize = Number(started.partBytes) || (8 * 1024 * 1024);
+            try {
+                let partNumber = 1;
+                for (let offset = 0; offset < file.size; offset += chunkSize, partNumber += 1) {
+                    const chunk = file.slice(offset, Math.min(file.size, offset + chunkSize));
+                    let uploaded = false;
+                    let lastError = null;
+                    for (let attempt = 1; attempt <= 3 && !uploaded; attempt += 1) {
+                        try {
+                            const part = await Files.r2Request(
+                                client,
+                                '/v1/uploads/part?id=' + encodeURIComponent(started.fileTransferId) +
+                                    '&uploadId=' + encodeURIComponent(started.uploadId) +
+                                    '&partNumber=' + partNumber,
+                                { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: chunk }
+                            );
+                            parts.push({ partNumber, etag: part.etag });
+                            uploaded = true;
+                        } catch (err) {
+                            lastError = err;
+                            if (attempt < 3) await new Promise(resolve => setTimeout(resolve, attempt * 700));
+                        }
+                    }
+                    if (!uploaded) throw lastError || new Error('Upload part failed.');
+                }
+                const verdict = await Files.r2Request(client, '/v1/uploads/complete', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ fileTransferId: started.fileTransferId, uploadId: started.uploadId, parts })
+                });
+                if (!verdict || verdict.status !== 'clean') {
+                    throw new Error((verdict && verdict.detail) || 'The server safety scan did not approve this file.');
+                }
+                const { data, error } = await client.from('file_transfers').select('*').eq('id', started.fileTransferId).single();
+                if (error) throw error;
+                return data;
+            } catch (err) {
+                try {
+                    await Files.r2Request(client, '/v1/uploads/cancel', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ fileTransferId: started.fileTransferId, uploadId: started.uploadId })
+                    });
+                } catch (cleanupError) { /* pending metadata remains quarantined if cleanup is unavailable */ }
+                throw err;
+            }
+        },
+
         async upload({ jobId, proposalId = null, scope = 'job', file }) {
             const client = await getClient();
             if (!client) throw new Error('Supabase not configured');
@@ -2567,6 +2645,12 @@
 
             const safeName = Files.safeName(file.name);
             const contentType = Files.contentTypeFor(file);
+            if (Files.r2Endpoint()) {
+                return Files.uploadToR2(client, { jobId, proposalId, scope, file, safeName, contentType });
+            }
+            if (file.size > 25 * 1024 * 1024) {
+                throw new Error('This deployment still uses the 25 MB Supabase Storage bucket. The R2 large-file service is not connected yet.');
+            }
             const unique = (window.crypto && window.crypto.randomUUID)
                 ? window.crypto.randomUUID()
                 : Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
@@ -2585,30 +2669,21 @@
                 storage_path: path,
                 file_type: contentType,
                 file_size_bytes: file.size || 0,
-                scope: scope === 'proposal' ? 'proposal' : 'job'
+                scope: scope === 'proposal' ? 'proposal' : 'job',
+                storage_provider: 'supabase'
             };
 
-            const { data, error } = await client
-                .from('file_transfers')
-                .insert(payload)
-                .select()
-                .single();
-
+            const { data, error } = await client.from('file_transfers').insert(payload).select().single();
             if (error) {
-                // Do not leave an orphaned object behind if the row is rejected.
                 try { await client.storage.from(Files.bucket()).remove([path]); } catch (e) { /* best effort */ }
                 throw error;
             }
 
-            // The server-side scanner owns the final verdict. Storage read
-            // policies keep this object quarantined until the function marks it clean.
             const { data: verdict, error: scanError } = await client.functions.invoke(
                 'scan-file-transfer',
                 { body: { fileTransferId: data.id } }
             );
             if (scanError || !verdict || verdict.status !== 'clean') {
-                // Remove the metadata and object if scanning cannot complete or
-                // the archive is unsafe; never leave an unscanned file exposed.
                 try { await client.from('file_transfers').delete().eq('id', data.id); } catch (e) { /* best effort */ }
                 try { await client.storage.from(Files.bucket()).remove([path]); } catch (e) { /* best effort */ }
                 throw new Error((verdict && verdict.detail) || (scanError && scanError.message) ||
@@ -2688,6 +2763,22 @@
                 throw new Error('This file is quarantined until the server safety scan passes.');
             }
 
+            if (record.storage_provider === 'r2') {
+                const endpoint = Files.r2Endpoint();
+                if (!endpoint) throw new Error('The secure R2 download service is not configured.');
+                const session = (await client.auth.getSession())?.data?.session;
+                const token = session && session.access_token;
+                if (!token) throw new Error('Your sign-in session expired. Please sign in again.');
+                const res = await fetch(endpoint + '/v1/files/' + encodeURIComponent(id), {
+                    headers: { Authorization: 'Bearer ' + token }
+                });
+                if (!res.ok) {
+                    let message = 'File download failed (' + res.status + ').';
+                    try { const body = await res.json(); message = body.error || message; } catch (e) {}
+                    throw new Error(message);
+                }
+                return { blob: await res.blob(), fileName: record.file_name, mimeType: record.file_type };
+            }
             const { data: blob, error: dlError } = await client.storage
                 .from(Files.bucket())
                 .download(record.storage_path);
@@ -2705,6 +2796,10 @@
                 .single();
             if (error) throw error;
 
+            if (record.storage_provider === 'r2') {
+                await Files.r2Request(client, '/v1/files/' + encodeURIComponent(id) + '/delete', { method: 'POST' });
+                return true;
+            }
             const { error: delError } = await client
                 .from('file_transfers')
                 .delete()
