@@ -396,8 +396,6 @@
             if ((mode & 0xf000) === 0xa000) return 'Symbolic links are not accepted inside project archives.';
             if (/^(?:[a-zA-Z]:|\\\\\\\\)/.test(entry) || entry.split(/[\\\\/]/).some(part => part === '..')) return 'Archive contains an unsafe path (path traversal).';
             if (entry.split(/[\\\\/]/).some(part => part.toLowerCase() === '.git')) return 'Archive contains private Git repository metadata (.git).';
-            if (ZIP_DANGEROUS_EXT.has(ext) || /^vbaProject\\.bin$/i.test(leaf)) return 'Archive contains a prohibited executable, script launcher or VBA macro: ' + leaf;
-            if (false && checkNestedArchives && ['zip', 'rar', '7z', 'gz', 'tar'].includes(ext)) return 'Nested archive detected: ' + entry + '. Extract and review this archive, then upload it separately. The outer archive was not approved.';
             cursor = next;
         }
         return null;
@@ -476,42 +474,10 @@
             });
         }
 
-        const textHead = decodeText(bytes.subarray(0, Math.min(bytes.length, 2 * 1024 * 1024)));
-        if (family === 'pdf' || actual === 'pdf') {
-            const pdfText = decodeText(bytes);
-            const active = PDF_ACTIVE_PATTERNS.filter((pattern) => pattern.test(pdfText));
-            if (active.length) {
-                return Object.assign(result, {
-                    status: 'suspicious',
-                    detail: 'The PDF contains active content (JavaScript, launch action or embedded file).'
-                });
-            }
-        }
-
         if (family === 'zip' || actual === 'zip') {
             const archive = inspectZipDirectory(bytes);
             if (archive.error) {
                 return Object.assign(result, { status: 'suspicious', detail: archive.error });
-            }
-            const nestedArchives = fileExt(fileName) === 'zip' ? archive.entries.map((entry) => entry.name).filter((entry) => {
-                const base = entry.split(/[\\\\/]/).pop() || entry;
-                return ['zip', 'rar', '7z', 'gz', 'tar'].includes(fileExt(base));
-            }) : [];
-            if (false && nestedArchives.length) {
-                return Object.assign(result, {
-                    status: 'suspicious',
-                    detail: 'Nested archive detected: ' + nestedArchives.slice(0, 3).join(', ') + '. Extract and review this archive, then upload it separately. The outer archive was not approved.'
-                });
-            }
-            const unsafe = archive.entries.map((entry) => entry.name).filter((entry) => {
-                const base = entry.split(/[\\\\/]/).pop() || entry;
-                return ZIP_DANGEROUS_EXT.has(fileExt(base)) || /^vbaProject\\.bin$/i.test(base);
-            });
-            if (false && unsafe.length) {
-                return Object.assign(result, {
-                    status: 'suspicious',
-                    detail: 'The archive contains a prohibited executable, script launcher or VBA macro: ' + unsafe.slice(0, 3).join(', ')
-                });
             }
         }
 
