@@ -25,7 +25,7 @@ DOCX/XLSX/PPTX are exempt from the *nested project archive* filename rule becaus
 ## Uploader / freelancer security responsibility
 Every uploader must scan files with a current, reputable antivirus or endpoint-security product **before** uploading and must only share files they are authorized to distribute. Freelancers are specifically responsible for scanning project files and final deliverables before sending them to a client. Clients have the same responsibility for briefs, reference files, and attachments they send to freelancers.
 
-The upload control requires the uploader to confirm this declaration before transfer. This confirmation is a user attestation, not proof that an antivirus scan occurred. GAHONSH performs additional browser and server-side checks, but does not currently provide a full antivirus engine or guarantee malware-free files. Recipients should keep their device protection enabled and scan downloaded files before opening them.
+The upload interface displays a short reminder below the file controls asking users to scan files with antivirus before uploading. This reminder is advisory only: it is not a checkbox, declaration, or upload prerequisite. The application does not block an otherwise valid upload merely because the user has not confirmed an antivirus scan. GAHONSH performs additional browser and server-side structural checks, but does not currently provide a full antivirus engine or guarantee malware-free files. Recipients should keep their device protection enabled and scan downloaded files before opening them.
 
 ## Blocked / review conditions
 Executable and script-launcher types, executable signatures, macro indicators, suspicious PDF active-content markers, malformed/encrypted/unsupported archives, unsafe paths, symbolic links, private Git metadata, and ZIP-bomb indicators are blocked. Unsupported archive formats or encrypted archives must be extracted and reviewed locally; do not disguise them by renaming extensions.
@@ -36,6 +36,6 @@ The configured application maximum is 150 MiB. This is a configured limit, not p
 ## Troubleshooting
 - **Folder contains archive deliverables**: ordinary files are packaged separately and each archive is scanned as an individual upload. A nested archive inside a ZIP is blocked; inspect/extract it and upload reviewed contents. RAR/7Z/TAR/GZ are not supported by the current scanner.
 - **Office document rejected**: verify it is a valid DOCX/XLSX/PPTX and not renamed content; inspect macro-enabled content.
-- **Security declaration required**: scan the files with current antivirus software, then tick the confirmation.
+- **Antivirus reminder**: the upload page displays a one-line reminder below the file controls. It does not require a checkbox or block upload; the uploader should scan files before sharing.
 - **Safety scan failed / pending**: the file remains unavailable until the server-side check completes. Do not retry repeatedly without checking the upload status.
 - **100 MiB transfer failure**: record the upload error, object size, and transfer stage; do not claim successful large-file support without a hash comparison.
