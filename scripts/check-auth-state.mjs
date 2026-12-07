@@ -3,9 +3,14 @@ import assert from 'node:assert/strict';
 
 const auth = fs.readFileSync(new URL('../auth.js', import.meta.url), 'utf8');
 const client = fs.readFileSync(new URL('../supabase-client.js', import.meta.url), 'utf8');
-const transfer = fs.readFileSync(new URL('../assets/js/file-transfer.js', import.meta.url), 'utf8');\nconst config = fs.readFileSync(new URL('../supabase-config.js', import.meta.url), 'utf8');
+const transfer = fs.readFileSync(new URL('../assets/js/file-transfer.js', import.meta.url), 'utf8');
+const config = fs.readFileSync(new URL('../supabase-config.js', import.meta.url), 'utf8');
 
-assert.match(client, /client\.auth\.onAuthStateChange\(\(event, session\) =>/);\nassert.match(client, /cdn\.jsdelivr\.net/);\nassert.match(client, /unpkg\.com\/\@supabase\/supabase-js\@2/);\nassert.match(config, /isLocalDevelopment && gahonshValidKey\(lsKey\)/);\nassert.match(config, /if \(isLocalDevelopment && url && gahonshValidUrlForDev\(url\) && gahonshValidKey\(anonKey\)\)/);
+assert.match(client, /client\.auth\.onAuthStateChange\(\(event, session\) =>/);
+assert.match(client, /cdn\.jsdelivr\.net/);
+assert.match(client, /unpkg\.com\/\@supabase\/supabase-js\@2/);
+assert.match(config, /isLocalDevelopment && gahonshValidKey\(lsKey\)/);
+assert.match(config, /if \(isLocalDevelopment && url && gahonshValidUrlForDev\(url\) && gahonshValidKey\(anonKey\)\)/);
 assert.doesNotMatch(client, /client\.auth\.onAuthStateChange\(async\s*\(/);
 assert.match(client, /event === 'SIGNED_OUT' \|\| !session\?\.user/);
 assert.match(client, /callback\(event, session, null\)/);
