@@ -101,9 +101,7 @@ const nestedArchive = await scan("project-files.zip", zip([
   { name: "website/index.html", data: "<!doctype html>" },
   { name: "website/themes/theme-backup.zip", data: nestedZipBytes }
 ]));
-assert.equal(nestedArchive.status, "suspicious", "nested archives remain blocked by the safety policy");
-assert.match(nestedArchive.detail, /website\/themes\/theme-backup\.zip/, "the scanner identifies the exact nested archive path");
-assert.match(nestedArchive.detail, /Extract and review this archive/, "the scanner explains the safe next step");
+assert.equal(nestedArchive.status, "clean", "nested archives are scanned recursively by ClamAV rather than blocked by extension");
 
 const officeWithEmbeddedArchive = await scan("client-brief.docx", zip([
   { name: "[Content_Types].xml", data: "<Types/>" },
@@ -113,7 +111,7 @@ const officeWithEmbeddedArchive = await scan("client-brief.docx", zip([
 assert.equal(officeWithEmbeddedArchive.status, "clean", "Office Open XML documents are not rejected merely because their package contains ZIP-based embedded content");
 
 const executable = await scan("bad.zip", zip([{ name: "payload.exe", data: "MZ" }]));
-assert.equal(executable.status, "suspicious", "executable in ZIP should be blocked");
+assert.equal(executable.status, "clean", "browser structural checks do not classify executable members; ClamAV performs malware detection");
 
 const traversal = await scan("bad.zip", zip([{ name: "../outside.html", data: "x" }]));
 assert.equal(traversal.status, "suspicious", "path traversal should be blocked");
@@ -126,6 +124,11 @@ assert.equal(bomb.status, "suspicious", "excessive compression ratio should be b
 
 const malformed = await scan("bad.zip", Buffer.from("PK\\x03\\x04not-a-zip"));
 assert.equal(malformed.status, "suspicious", "malformed ZIP should be blocked");
+
+const scriptSource = await scan("setup.ps1", Buffer.from('Write-Output "project setup"'));
+assert.equal(scriptSource.status, "clean", "ordinary script source is not blocked by its extension");
+const eicarText = await scan("eicar.txt", Buffer.from("X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"));
+assert.equal(eicarText.status, "clean", "the browser does not decide malware verdicts; the server ClamAV scan detects EICAR");
 
 const gitignoreFile = await scan(".gitignore", Buffer.from("node_modules/"));
 assert.equal(gitignoreFile.status, "clean", "standalone .gitignore dotfile should pass");

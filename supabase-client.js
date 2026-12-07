@@ -2546,7 +2546,9 @@
         doc: 'application/msword', xls: 'application/vnd.ms-excel', ppt: 'application/vnd.ms-powerpoint',
         txt: 'text/plain', md: 'text/markdown', csv: 'text/csv', tsv: 'text/tab-separated-values',
         json: 'application/json', xml: 'application/xml', log: 'text/plain',
-        yml: 'text/yaml', yaml: 'text/yaml'
+        yml: 'text/yaml', yaml: 'text/yaml',
+        ps1: 'text/plain', psm1: 'text/plain', sh: 'text/plain', bash: 'text/plain', zsh: 'text/plain',
+        bat: 'text/plain', cmd: 'text/plain', vbs: 'text/plain', vbe: 'text/plain', jse: 'text/plain', wsf: 'text/plain', wsh: 'text/plain'
     };
 
     const Files = {
@@ -2698,8 +2700,8 @@
                     body: JSON.stringify({ fileTransferId: started.fileTransferId, uploadId: started.uploadId, parts })
                 });
                 clearState();
-                if (!verdict || verdict.status !== 'clean') {
-                    throw new Error((verdict && verdict.detail) || 'The server safety scan did not approve this file.');
+                if (!verdict || !['queued', 'scanning', 'clean'].includes(verdict.status)) {
+                    throw new Error((verdict && verdict.detail) || 'The antivirus scan could not be queued. The file remains quarantined.');
                 }
                 const { data, error } = await client.from('file_transfers').select('*').eq('id', started.fileTransferId).single();
                 if (error) throw error;
@@ -2770,11 +2772,11 @@
                 'scan-file-transfer',
                 { body: { fileTransferId: data.id } }
             );
-            if (scanError || !verdict || verdict.status !== 'clean') {
-                try { await client.from('file_transfers').delete().eq('id', data.id); } catch (e) { /* best effort */ }
-                try { await client.storage.from(Files.bucket()).remove([path]); } catch (e) { /* best effort */ }
+            if (scanError || !verdict || !['clean', 'infected', 'suspicious'].includes(verdict.status)) {
+                // Scanner failure is not a clean verdict. Keep the private object and
+                // pending metadata instead of deleting evidence or exposing the file.
                 throw new Error((verdict && verdict.detail) || (scanError && scanError.message) ||
-                    'The server safety scan could not verify this file. Please try again.');
+                    'The antivirus scan could not complete. The file remains quarantined.');
             }
             return { ...data, scan_status: verdict.status, scan_engine: verdict.engine, scan_detail: verdict.detail || null };
         },
