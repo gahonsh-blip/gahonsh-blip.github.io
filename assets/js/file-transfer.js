@@ -709,7 +709,7 @@
             const skipped = all.length - files.length;
             if (uploaded && !failed) {
                 setStatus(uploaded + (uploaded === 1 ? ' file uploaded successfully.' : ' files uploaded successfully.')
-                    + (skipped ? ' ' + skipped + ' extra file(s) were not sent — up to ' + MAX_FILES + ' at a time.' : ''), 'ok');
+                    + (skipped ? ' ' + skipped + ' extra file(s) were not sent — the selection limit is ' + MAX_FILES + ' files.' : ''), 'ok');
                 toast('✅ ' + uploaded + (uploaded === 1 ? ' file uploaded.' : ' files uploaded.'));
             } else if (uploaded && failed) {
                 setStatus(uploaded + ' uploaded, ' + failed + ' failed. Details are listed below.', 'err');
@@ -792,6 +792,35 @@
             return item;
         }
 
+        downloadAllButton.addEventListener('click', async () => {
+            if (bulkBusy || !currentRecords.length) return;
+            bulkBusy = true;
+            downloadAllButton.disabled = true;
+            downloadAllButton.textContent = 'Preparing ZIP…';
+            try {
+                const entries = [];
+                for (let i = 0; i < currentRecords.length; i++) {
+                    setStatus('Preparing file ' + (i + 1) + ' of ' + currentRecords.length + '…', 'busy');
+                    const result = await window.GahonshDB.Files.getDownload(currentRecords[i].id);
+                    const scan = await scanFile(result.blob, result.fileName);
+                    scanCache.set(scanCacheKey(currentRecords[i].id), scan);
+                    if (scan.status !== 'clean') throw new Error(result.fileName + ' failed the safety scan: ' + scan.detail);
+                    entries.push({ path: result.fileName, name: result.fileName, blob: result.blob });
+                }
+                const archive = await makeZip(uniqueZipEntries(entries), 250 * 1024 * 1024);
+                const jobLabel = String(options.jobId || 'project').replace(/[^a-zA-Z0-9_-]/g, '');
+                triggerDownload(archive, 'gahonsh-project-' + jobLabel + '-all-files.zip');
+                setStatus(currentRecords.length + ' files packaged. One ZIP download has started.', 'ok');
+            } catch (err) {
+                setStatus(err.message || 'Files could not be packaged.', 'err');
+                toast('❌ ' + (err.message || 'Bulk download failed.'));
+            } finally {
+                bulkBusy = false;
+                downloadAllButton.disabled = false;
+                downloadAllButton.textContent = 'Download all files (.zip)';
+            }
+        });
+
         async function doDownload(id, btn) {
             btn.disabled = true;
             btn.textContent = 'Scanning…';
@@ -838,6 +867,8 @@
 
         async function refresh() {
             list.textContent = '';
+            currentRecords = [];
+            downloadAllButton.hidden = true;
             if (!options.jobId) return;
 
             let records = [];
@@ -856,12 +887,14 @@
                 return;
             }
 
+            currentRecords = records || [];
             if (!records || !records.length) {
                 const empty = el('li', 'gft-empty', 'No files shared yet.');
                 list.appendChild(empty);
                 return;
             }
 
+            downloadAllButton.hidden = records.length < 2;
             records.forEach((record) => list.appendChild(buildRow(record)));
         }
 
