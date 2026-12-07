@@ -11,6 +11,10 @@ The 25 MB ceiling was enforced in three independent places:
 
 The Supabase organization is on the Free plan. Supabase documents a 50 MB global maximum on Free projects, so raising the existing bucket to 100 MB is not a valid free-tier fix. The dedicated R2 bucket is the separate storage path for larger files.
 
+## Free-tier budget
+
+The new bucket uses Standard storage. Cloudflare R2's published free tier includes 10 GB-month of Standard storage, 1 million Class A operations and 10 million Class B operations per month; internet egress is free. The free tier does not apply to Infrequent Access storage. A 100 MiB file kept for a full month uses about 0.1 GB-month, so approximately 100 such files stored for the entire month would use the 10 GB-month allowance before counting other files and operations. Monitor usage in the Cloudflare dashboard; exceeding the allowance can create charges.
+
 ## New architecture
 
 - Supabase Auth remains the identity provider.
