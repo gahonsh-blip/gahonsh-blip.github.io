@@ -11,7 +11,7 @@ Investigated the reported inability to sign in on the GAHONSH Freelancing websit
 
 ## Bugs found and fixes prepared on this branch
 1. **Single-CDN dependency for the Supabase browser SDK.** The client attempted only jsDelivr. Networks that block or fail that CDN could leave the login client unavailable. Added a second UMD CDN fallback (unpkg), validation that `createClient` actually exists after script load, and a clear failure log.
-2. **Stale shared-client cache versions across pages.** The shared client version had drifted between pages. Bumped the `supabase-client.js` cache query version to `v28` across the affected marketplace pages so the same client build is loaded consistently.
+2. **Stale shared-client cache versions across pages.** The shared client version had drifted between pages. Bumped the `supabase-client.js` cache query version to `v28` and the `supabase-config.js` version to `v9` across the affected marketplace pages so the same client/config build is loaded consistently.
 3. **CI regression assertion was stale.** `scripts/check-job-feed.mjs` still expected `supabase-client.js?v=26` while the page had moved to v27. Updated the assertion to v28.
 4. **Regression coverage.** Added checks that both the primary and fallback Supabase SDK CDN URLs are present.
 
