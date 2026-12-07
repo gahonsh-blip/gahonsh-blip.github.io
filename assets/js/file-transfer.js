@@ -507,7 +507,7 @@
             const nestedArchives = fileExt(fileName) === 'zip' ? archive.entries.map((entry) => entry.name).filter((entry) => {
                 const base = entry.split(/[\\\\/]/).pop() || entry;
                 return ['zip', 'rar', '7z', 'gz', 'tar'].includes(fileExt(base));
-            });
+            }) : [];
             if (nestedArchives.length) {
                 return Object.assign(result, {
                     status: 'suspicious',
