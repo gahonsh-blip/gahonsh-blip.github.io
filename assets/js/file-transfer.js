@@ -592,22 +592,6 @@
         ));
         panel.appendChild(safetyNote);
 
-        const scanDeclaration = document.createElement('label');
-        scanDeclaration.className = 'gft-safety-note';
-        scanDeclaration.style.display = 'flex';
-        scanDeclaration.style.alignItems = 'flex-start';
-        scanDeclaration.style.gap = '8px';
-        scanDeclaration.style.cursor = 'pointer';
-        const scanDeclarationCheckbox = document.createElement('input');
-        scanDeclarationCheckbox.type = 'checkbox';
-        scanDeclarationCheckbox.setAttribute('aria-label', 'Confirm files were scanned for viruses before upload');
-        scanDeclarationCheckbox.style.marginTop = '3px';
-        const scanDeclarationText = document.createElement('span');
-        scanDeclarationText.textContent = 'I confirm that I have scanned these files with an up-to-date antivirus/security tool before sharing them. I understand the website checks file structure and known risky signatures, but this is not a full antivirus guarantee. Freelancers are responsible for scanning deliverables before upload; clients must also scan files they share.';
-        scanDeclaration.appendChild(scanDeclarationCheckbox);
-        scanDeclaration.appendChild(scanDeclarationText);
-        panel.appendChild(scanDeclaration);
-
         const status = el('div', 'gft-status');
         status.setAttribute('role', 'status');
         status.setAttribute('aria-live', 'polite');
@@ -704,6 +688,10 @@
             });
 
             panel.appendChild(drop);
+            const antivirusReminder = el('p', 'gft-safety-note');
+            antivirusReminder.setAttribute('role', 'note');
+            antivirusReminder.textContent = 'अपलोड करने से पहले कृपया सभी फाइलों को एंटीवायरस से स्कैन कर लें।';
+            panel.appendChild(antivirusReminder);
         } else {
             const locked = el('p', 'gft-locked');
             locked.appendChild(document.createTextNode('Sign in as the client or the hired freelancer to send files on this project. '));
@@ -793,11 +781,6 @@
             const all = Array.prototype.slice.call(fileList);
             if (!all.length) return;
             const files = all.slice(0, MAX_FILES);
-            if (!scanDeclarationCheckbox.checked) {
-                setStatus('Before uploading, scan the files with an up-to-date antivirus tool and confirm the security declaration.', 'err');
-                return;
-            }
-
             if (!options.jobId) {
                 setStatus('This project is still loading. Please try again in a moment.', 'err');
                 return;
