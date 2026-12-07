@@ -225,7 +225,7 @@ async function handle(request,env) {
       if(!/^[0-9a-f-]{36}$/i.test(id) || !uploadId || !Array.isArray(body.parts) || !body.parts.length || body.parts.length>MAX_PARTS) return response(400,{error:"Invalid upload completion request."},origin);
       const record=await authorizedRecord(env,token,id,user.id);
       const parts=body.parts.map(p=>({partNumber:Number(p.partNumber),etag:String(p.etag || "")})).sort((a,b)=>a.partNumber-b.partNumber);
-      if(parts.some((p,i)=>!Number.isInteger(p.partNumber) || p.partNumber!==i+1 || !p.etag)) return response(400,{error:"Multipart part list is invalid."},origin);
+      if(parts.length!==expectedParts || parts.some((p,i)=>!Number.isInteger(p.partNumber) || p.partNumber!==i+1 || !p.etag)) return response(400,{error:"Multipart part list is invalid."},origin);
       const upload=env.FILES_BUCKET.resumeMultipartUpload(record.storage_path,uploadId);
       const completed=await upload.complete(parts);
       if(completed.size!==Number(record.file_size_bytes)) {
