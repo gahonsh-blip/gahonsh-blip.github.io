@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 
 const source = readFileSync("assets/js/file-transfer.js", "utf8");
 const window = {};
-const context = { window, TextDecoder, Uint8Array, DataView, Blob, console, setTimeout, clearTimeout };
+const context = { window, TextDecoder, TextEncoder, Uint8Array, DataView, Blob, console, setTimeout, clearTimeout };
 vm.runInNewContext(source, context, { filename: "assets/js/file-transfer.js" });
 assert.equal(typeof window.GahonshFileTransfer?.scanFile, "function", "scanner API is exposed");
 assert.equal(typeof window.GahonshFileTransfer?.makeZip, "function", "folder ZIP builder is exposed");
