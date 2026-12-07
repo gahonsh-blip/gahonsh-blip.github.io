@@ -15,7 +15,7 @@
     'use strict';
 
     const MAX_BYTES = 25 * 1024 * 1024; // 25 MB per file
-    const MAX_FILES = 10;               // per single selection
+    const MAX_FILES = 500;              // selection ceiling
     const TEXT_SOURCE_EXT = new Set(['gitignore','html','htm','css','js','mjs','cjs','ts','tsx','jsx','vue','svelte','sql','py','php','rb','go','rs','java','c','h','cpp','cs','toml','ini','conf','properties','lock']);
 
     // Files that the OS or browser would run directly are blocked: they are
@@ -97,6 +97,8 @@
             .gft-name { display: block; font-weight: 700; font-size: 0.92rem; color: var(--text-main, #e2e8f0); overflow-wrap: anywhere; }
             .gft-detail { display: block; font-size: 0.78rem; color: var(--text-slate, #94a3b8); margin-top: 3px; }
             .gft-actions { display: flex; gap: 8px; flex-shrink: 0; }
+            .gft-bulk-actions { display:flex; justify-content:flex-end; margin:14px 0 0; }
+            .gft-folder-input { display:none; }
             .gft-btn { min-height: 44px; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--border-color, #1e293b); background: none; color: var(--text-main, #e2e8f0); font-weight: 700; font-size: 0.85rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
             .gft-btn:hover { border-color: var(--accent-cyan, #00ffcc); color: var(--accent-cyan, #00ffcc); }
             .gft-btn.gft-remove:hover { border-color: #f87171; color: #f87171; }
@@ -461,12 +463,21 @@
         status.setAttribute('role', 'status');
         status.setAttribute('aria-live', 'polite');
 
+        const bulkActions = el('div', 'gft-bulk-actions');
+        const downloadAllButton = el('button', 'gft-btn', 'Download all files (.zip)');
+        downloadAllButton.type = 'button';
+        downloadAllButton.hidden = true;
+        bulkActions.appendChild(downloadAllButton);
+
         const list = el('ul', 'gft-list');
         list.setAttribute('aria-label', title + ' list');
 
         const inputId = 'gft-input-' + Math.random().toString(36).slice(2, 9);
         let input = null;
+        let folderInput = null;
         let busy = false;
+        let bulkBusy = false;
+        let currentRecords = [];
 
         if (options.canUpload) {
             const drop = el('div', 'gft-drop');
@@ -484,7 +495,15 @@
 
             drop.appendChild(input);
             drop.appendChild(chooseLabel);
-            drop.appendChild(el('span', 'gft-hint', 'Drag files here, or choose them. Up to ' + formatBytes(MAX_BYTES) + ' per file.'));
+            folderInput = document.createElement('input');
+            folderInput.type = 'file'; folderInput.multiple = true;
+            folderInput.setAttribute('webkitdirectory', ''); folderInput.setAttribute('directory', '');
+            folderInput.className = 'gft-folder-input'; folderInput.id = inputId + '-folder';
+            folderInput.setAttribute('aria-label', 'Choose a project folder');
+            const folderLabel = el('label', 'gft-btn', 'Choose folder');
+            folderLabel.setAttribute('for', folderInput.id);
+            drop.appendChild(folderInput); drop.appendChild(folderLabel);
+            drop.appendChild(el('span', 'gft-hint', 'Choose files or an entire folder. Folder is packaged as one ZIP (25 MB max; 500 files; 100 MB expanded).'));
 
             drop.addEventListener('dragover', (e) => {
                 e.preventDefault();
@@ -499,6 +518,16 @@
             input.addEventListener('change', () => {
                 if (input.files) handleFiles(input.files);
                 input.value = '';
+            });
+            folderInput.addEventListener('change', async () => {
+                const selected = Array.from(folderInput.files || []); folderInput.value = '';
+                if (!selected.length) return;
+                try {
+                    setStatus('Preparing folder archive (' + selected.length + ' files)…', 'busy');
+                    const archive = await makeZip(selected.map(file => ({ path: file.webkitRelativePath || file.name, blob: file })), MAX_BYTES);
+                    const root = (selected[0].webkitRelativePath || selected[0].name).split('/')[0].replace(/[^a-zA-Z0-9._-]/g, '_') || 'project';
+                    await handleFiles([new File([archive], root + '-project-files.zip', { type: 'application/zip' })]);
+                } catch (err) { setStatus(err.message || 'Folder packaging failed.', 'err'); }
             });
 
             panel.appendChild(drop);
@@ -519,6 +548,7 @@
         }
 
         panel.appendChild(status);
+        panel.appendChild(bulkActions);
         panel.appendChild(list);
 
         host.textContent = '';
