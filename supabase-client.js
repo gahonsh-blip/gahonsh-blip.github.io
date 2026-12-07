@@ -2558,7 +2558,7 @@
         },
 
         r2Endpoint() {
-            return String(window.GAHONSH_CONFIG && window.GAHONSH_CONFIG.R2_FILE_TRANSFER_URL || '').replace(/\\/+$/, '');
+            return String(window.GAHONSH_CONFIG && window.GAHONSH_CONFIG.R2_FILE_TRANSFER_URL || '').replace(/\/+$/, '');
         },
 
         async r2Request(client, path, options = {}) {
