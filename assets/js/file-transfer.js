@@ -804,6 +804,15 @@
             await refresh();
         }
 
+        function canDownloadRecord(record) {
+            if (String(record.scan_status || '') !== 'clean') return false;
+            const engine = String(record.scan_engine || '');
+            if (record.storage_provider !== 'r2') return true;
+            return /^ClamAV(?:$|[-/])/i.test(engine) ||
+                engine === 'gahonsh-r2-structure-v1' ||
+                engine === 'gahonsh-transfer-guard-v2';
+        }
+
         function buildRow(record) {
             const item = el('li', 'gft-item');
             item.appendChild(icon('fa-solid ' + iconFor(record.file_name)));
@@ -833,7 +842,7 @@
             const actions=el('div','gft-actions');
             const downloadBtn=el('button','gft-btn');
             downloadBtn.type='button'; downloadBtn.appendChild(icon('fa-solid fa-download')); downloadBtn.appendChild(document.createTextNode(' Download'));
-            const allowed = status === 'clean';
+            const allowed = canDownloadRecord(record);
             downloadBtn.disabled = !allowed;
             if (!allowed) downloadBtn.title = 'Download is locked until the configured safety checks complete.';
             downloadBtn.addEventListener('click',()=>doDownload(record.id,downloadBtn));
@@ -957,7 +966,7 @@
                 return;
             }
 
-            downloadAllButton.hidden = !records.some(record => record.scan_status === 'clean');
+            downloadAllButton.hidden = !records.some(canDownloadRecord);
             records.forEach((record) => list.appendChild(buildRow(record)));
             if (records.some(record => ['pending', 'queued', 'scanning'].includes(String(record.scan_status || 'pending')))) {
                 setTimeout(() => { if (host.isConnected && window.GahonshAuthUI?.getCurrentUser?.()) refresh(); }, 5000);
