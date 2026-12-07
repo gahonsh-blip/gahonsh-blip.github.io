@@ -65,6 +65,34 @@
         return 'fa-file';
     }
 
+    // Small ZIP writer using the uncompressed ZIP method; no paid service or CDN dependency.
+    const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n=0;n<256;n++){ let v=n; for(let k=0;k<8;k++) v=(v&1)?(0xedb88320^(v>>>1)):(v>>>1); t[n]=v>>>0; } return t; })();
+    function crc32(bytes) { let c=0xffffffff; for(let i=0;i<bytes.length;i++) c=CRC_TABLE[(c^bytes[i])&255]^(c>>>8); return (c^0xffffffff)>>>0; }
+    function archivePath(value) {
+        const parts=String(value||'file').replace(/\\/g,'/').split('/').filter(p=>p && p!=='.');
+        if(!parts.length || parts.some(p=>p==='..' || /^[a-zA-Z]:$/.test(p))) throw new Error('Unsafe folder path detected.');
+        return parts.map(p=>sanitizeFileName(p)).join('/');
+    }
+    async function makeZip(entries, maxBytes) {
+        if(!entries.length || entries.length>500) throw new Error('A folder can contain up to 500 files.');
+        const enc=new TextEncoder(), locals=[], centrals=[]; let offset=0, expanded=0, total=22;
+        for(const entry of entries){
+            const name=archivePath(entry.path||entry.name), nb=enc.encode(name), data=new Uint8Array(await entry.blob.arrayBuffer());
+            if(data.length>MAX_BYTES) throw new Error(name+' exceeds the 25 MB per-file limit.');
+            expanded+=data.length; if(expanded>100*1024*1024) throw new Error('Folder expands beyond the 100 MB safety limit.');
+            const crc=crc32(data), lh=new Uint8Array(30+nb.length), lv=new DataView(lh.buffer);
+            lv.setUint32(0,0x04034b50,true); lv.setUint16(4,20,true); lv.setUint16(6,0x0800,true); lv.setUint16(8,0,true); lv.setUint16(10,0,true); lv.setUint16(12,0x21,true);
+            lv.setUint32(14,crc,true); lv.setUint32(18,data.length,true); lv.setUint32(22,data.length,true); lv.setUint16(26,nb.length,true); lv.setUint16(28,0,true); lh.set(nb,30); locals.push(lh,data);
+            const ch=new Uint8Array(46+nb.length), cv=new DataView(ch.buffer);
+            cv.setUint32(0,0x02014b50,true); cv.setUint16(4,0x0314,true); cv.setUint16(6,20,true); cv.setUint16(8,0x0800,true); cv.setUint16(10,0,true); cv.setUint16(12,0,true); cv.setUint16(14,0x21,true);
+            cv.setUint32(16,crc,true); cv.setUint32(20,data.length,true); cv.setUint32(24,data.length,true); cv.setUint16(28,nb.length,true); cv.setUint16(30,0,true); cv.setUint16(32,0,true); cv.setUint16(34,0,true); cv.setUint16(36,0,true); cv.setUint32(38,0,true); cv.setUint32(42,offset,true); ch.set(nb,46); centrals.push(ch);
+            offset+=lh.length+data.length; total+=lh.length+data.length+ch.length; if(maxBytes && total>maxBytes) throw new Error('Folder ZIP exceeds the 25 MB upload limit. Reduce the folder size.');
+        }
+        const centralSize=centrals.reduce((n,p)=>n+p.length,0), end=new Uint8Array(22), ev=new DataView(end.buffer);
+        ev.setUint32(0,0x06054b50,true); ev.setUint16(4,0,true); ev.setUint16(6,0,true); ev.setUint16(8,entries.length,true); ev.setUint16(10,entries.length,true); ev.setUint32(12,centralSize,true); ev.setUint32(16,offset,true); ev.setUint16(20,0,true);
+        return new Blob([...locals,...centrals,end],{type:'application/zip'});
+    }
+    function uniqueZipEntries(entries) { const seen=new Set(); return entries.map(e=>{ let path=archivePath(e.path||e.name); if(seen.has(path)){ const dot=path.lastIndexOf('.'), slash=path.lastIndexOf('/'), base=dot>slash?path.slice(0,dot):path, ext=dot>slash?path.slice(dot):''; let n=2; while(seen.has(base+' ('+n+')'+ext)) n++; path=base+' ('+n+')'+ext; } seen.add(path); return {...e,path}; }); }
     // ------------------------------------------------------------------
     // Styles (injected once, themed with the page's CSS custom properties)
     // ------------------------------------------------------------------
