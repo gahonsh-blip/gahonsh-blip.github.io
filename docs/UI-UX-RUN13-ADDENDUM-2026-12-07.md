@@ -143,3 +143,13 @@ This addendum does not change runtime behavior. Reverting its single documentati
 2. Resolve the KYC false-submission UX and guest/shared-browser timesheet behavior in a separate tested PR.
 3. Run authenticated two-account file exchange and keyboard/screen-reader/mobile acceptance tests only in an isolated test setup.
 4. Resume page-by-page visual QA when a free, reliable browser/screenshot path is available.
+
+
+## CI and deployment cross-check — 7 December 2026, 12:45 IST
+
+A further check of the current main head `b28cae8917a6f5e5c4637130c9bd051365784105` found:
+- Marketplace CI #491 and #492: passed.
+- GitHub Pages publish #36: failed at the Deploy to GitHub Pages step. The job log reports an artifact-metadata fetch error and then “No artifacts named github-pages were found”, even though the upload step itself completed successfully. This points to a GitHub Pages/Actions artifact metadata or service-side issue in this run; it does not prove the site is down.
+- The failed deploy job was safely re-run using the existing workflow job. At the latest check, the retry was queued, not yet successful.
+
+The previous statement that PR #91's post-merge Pages deployment was successful is not sufficient for the current main head: the current main head's publish attempt needs a successful retry and a fresh production check. Do not claim production deployment verification until the retry completes and the affected public pages can be checked.
