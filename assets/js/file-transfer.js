@@ -614,7 +614,7 @@
             const folderLabel = el('label', 'gft-btn', 'Choose folder');
             folderLabel.setAttribute('for', folderInput.id);
             drop.appendChild(folderInput); drop.appendChild(folderLabel);
-            drop.appendChild(el('span', 'gft-hint', 'Choose files or an entire folder. Folder is packaged as one ZIP (25 MB max; 500 files; 100 MB expanded).'));
+            drop.appendChild(el('span', 'gft-hint', 'Choose files or an entire folder. Folder is packaged as one ZIP (150 MiB max; 500 files; 250 MiB expanded).'));
 
             drop.addEventListener('dragover', (e) => {
                 e.preventDefault();
