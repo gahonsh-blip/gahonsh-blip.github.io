@@ -10,7 +10,7 @@ assert.match(worker, /createMultipartUpload/);
 assert.match(worker, /resumeMultipartUpload/);
 assert.match(worker, /finalize_r2_file_scan/);
 assert.match(worker, /storage_provider/);
-assert.match(worker, /scan_status !== "clean"/);
+assert.match(worker, /scan_status\\s*!==\\s*"clean"/);
 assert.match(worker, /path traversal/);
 assert.match(worker, /MAX_CENTRAL_BYTES/);
 assert.doesNotMatch(worker, /service_role|sb_secret_/i);
