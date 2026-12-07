@@ -16,7 +16,7 @@ The previous R2 Worker scanner (`gahonsh-r2-structure-v1`) and browser checks ar
 - configured filename, content-format and archive-policy checks; these are not malware signatures;
 - files that exceed configured size/entry limits.
 
-These checks do **not** inspect every byte with an antivirus signature database, do not provide behavioral analysis, and cannot prove a file is malware-free. A clean result from the legacy engine means only that the configured structural checks passed. The browser-only test fixture for the EICAR string intentionally expects a structural `clean` result; it is not an antivirus test and does not demonstrate EICAR detection. Only a separately deployed, authenticated ClamAV server with a real signature database can provide that verdict.
+These checks do **not** inspect every byte with an antivirus signature database, do not provide behavioral analysis, and cannot prove a file is malware-free. A clean result from the legacy engine means only that the configured structural checks passed. The browser-only structural test suite does not exercise an antivirus signature engine. Its results must not be interpreted as EICAR detection, executable detection, or any other malware verdict. Only a separately deployed, authenticated ClamAV server with a real signature database can provide that verdict.
 
 ## UI behavior
 
