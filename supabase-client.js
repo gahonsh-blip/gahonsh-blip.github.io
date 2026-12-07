@@ -2610,6 +2610,12 @@
                             fileName: safeName, fileSize: file.size
                         })
                     });
+                    if (started.complete) {
+                        clearState();
+                        const { data, error } = await client.from('file_transfers').select('*').eq('id', started.fileTransferId).single();
+                        if (error) throw error;
+                        return data;
+                    }
                 } catch (resumeError) {
                     try {
                         await Files.r2Request(client, '/v1/uploads/cancel', {
