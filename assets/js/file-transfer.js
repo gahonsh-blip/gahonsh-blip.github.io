@@ -492,7 +492,7 @@
         status.setAttribute('aria-live', 'polite');
 
         const bulkActions = el('div', 'gft-bulk-actions');
-        const downloadAllButton = el('button', 'gft-btn', 'Download all files (.zip)');
+        const downloadAllButton = el('button', 'gft-btn', 'Download all files');
         downloadAllButton.type = 'button';
         downloadAllButton.hidden = true;
         bulkActions.appendChild(downloadAllButton);
@@ -798,6 +798,14 @@
             downloadAllButton.disabled = true;
             downloadAllButton.textContent = 'Preparing ZIP…';
             try {
+                if (currentRecords.length === 1) {
+                    const only = await window.GahonshDB.Files.getDownload(currentRecords[0].id);
+                    const onlyScan = await scanFile(only.blob, only.fileName);
+                    if (onlyScan.status !== 'clean') throw new Error(only.fileName + ' failed the safety scan: ' + onlyScan.detail);
+                    triggerDownload(only.blob, only.fileName);
+                    setStatus('The only project file download has started.', 'ok');
+                    return;
+                }
                 const entries = [];
                 for (let i = 0; i < currentRecords.length; i++) {
                     setStatus('Preparing file ' + (i + 1) + ' of ' + currentRecords.length + '…', 'busy');
@@ -894,7 +902,7 @@
                 return;
             }
 
-            downloadAllButton.hidden = records.length < 2;
+            downloadAllButton.hidden = records.length < 1;
             records.forEach((record) => list.appendChild(buildRow(record)));
         }
 
