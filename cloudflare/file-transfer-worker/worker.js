@@ -18,7 +18,7 @@ function cors(origin) {
   const headers = new Headers({
     "Content-Type":"application/json",
     "Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info",
-    "Access-Control-Allow-Methods":"GET, POST, OPTIONS",
+    "Access-Control-Allow-Methods":"GET, POST, PUT, OPTIONS",
     "Access-Control-Max-Age":"86400",
     "Vary":"Origin"
   });
