@@ -93,7 +93,8 @@ function scanZipDirectory(bytes, fileSize) {
   const size=view.getUint32(eocd+12,true), offset=view.getUint32(eocd+16,true);
   if(disk || centralDisk || diskCount!==count) return "Multi-disk ZIP archives are not accepted.";
   if(count===0xffff || size===0xffffffff || offset===0xffffffff) return "ZIP64 archives are not supported by the free safety scanner.";
-  const absoluteEocd=fileSize-bytes.length+eocd;\n  if(count>MAX_ENTRIES || size>MAX_CENTRAL_BYTES || offset+size>absoluteEocd) return "Archive has too many entries or an invalid/oversized central directory.";
+  const absoluteEocd=fileSize-bytes.length+eocd;
+  if(count>MAX_ENTRIES || size>MAX_CENTRAL_BYTES || offset+size>absoluteEocd) return "Archive has too many entries or an invalid/oversized central directory.";
   return {count,size,offset,eocd};
 }
 async function scanObject(bucket,key,name,size) {
