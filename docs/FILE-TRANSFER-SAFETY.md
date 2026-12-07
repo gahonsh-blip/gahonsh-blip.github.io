@@ -13,7 +13,7 @@ Therefore, do not describe production files as ClamAV-scanned or antivirus-clean
 The previous R2 Worker scanner (`gahonsh-r2-structure-v1`) and browser checks are lightweight safety/structure checks, not a full antivirus engine. They can reject:
 - malformed, encrypted, ZIP64/unsupported or suspiciously compressed ZIP packages;
 - path traversal, symbolic links and private `.git` metadata;
-- selected executable signatures/extensions and a literal EICAR test string in the browser path;
+- configured filename, content-format and archive-policy checks; these are not malware signatures;
 - files that exceed configured size/entry limits.
 
 These checks do **not** inspect every byte with an antivirus signature database, do not provide behavioral analysis, and cannot prove a file is malware-free. A clean result from the legacy engine means only that the configured structural checks passed.
@@ -22,7 +22,7 @@ These checks do **not** inspect every byte with an antivirus signature database,
 
 - A clean result from an engine whose name starts with `ClamAV` is labelled as a ClamAV antivirus verdict.
 - A clean result from the legacy GAHONSH/browser/structural scanner is labelled **Structural safety checks passed (not antivirus)**.
-- Legacy clean records remain downloadable for compatibility with the existing deployed free Worker. The browser safety check is still run again before a download is handed to the user.
+- Legacy clean records remain downloadable for compatibility with the existing deployed free Worker. The browser format/archive checks are run again before a download is handed to the user. They do not detect EICAR or provide antivirus protection.
 - Pending, queued, scanning, infected, suspicious and error records remain blocked.
 - The server-side Worker remains the authorization boundary. UI labels are not security enforcement.
 
