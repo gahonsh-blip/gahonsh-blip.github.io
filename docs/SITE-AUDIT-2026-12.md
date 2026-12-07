@@ -375,3 +375,71 @@ rendered instead of the empty-bench copy"*.
 | Live `public_profiles` answers `42501` for `anon` | The repair is `supabase/migrations/20261219000000_repair_public_directory_grants.sql` (a column grant on `profiles` for the `security_invoker` view). Applying SQL to the production project is out of scope for this run — the database is deliberately paused. Owner action: apply it in the SQL editor, then re-run `npm run check:live`. |
 | Live `media_library` is missing (`PGRST205`) | Same class of gap: the table exists in `docs/marketplace-schema.sql` and the offline engine, not on the deployed project. Needs the committed schema applied by the owner. |
 | The other 316 objects probed by `check:live` | Present. `HTTP 401` on `proposals`, `contracts` and the admin RPCs is the expected RLS answer for `anon`. |
+
+---
+
+# Daily run — 2026-12-07
+
+Date: 2026-12-07
+Scope: the shared file panel (`assets/js/file-transfer.js`) against the offline
+engine, after the ClamAV quarantine work made every download depend on a stored
+scan verdict. Method: `npm test`, `npm run lint`, `npm run build`,
+`npm run audit:live`, `npm run check:live`, plus a jsdom pass over
+`marketplace-dashboard.html` with the Supabase project unreachable, IndexedDB
+emulated, a real demo sign-in, a real job and a real upload. The production
+database was **not** touched.
+
+## Findings
+
+| # | Finding | Why it mattered | Fix |
+| --- | --- | --- | --- |
+| 1 | The offline engine wrote a `file_transfers` row with **no `scan_status`**, while the shared file panel only enables **Download** for a row whose status is `clean` | In the offline engine (the path every visitor without a reachable project uses) a member could upload a brief or deliverable and then never download it — not on the page that uploaded it after a reload, not from the portal contract card. The row rendered *"Awaiting antivirus scan…"* with the button disabled and the tooltip *"Download is locked until ClamAV confirms the file is clean"*, but the offline engine has no ClamAV, so the verdict never arrived. `refresh()` also re-polled every 5 s for as long as the panel stayed open, because the row stayed `pending` forever. | `marketplace-local.js` `Files.upload()` now records `storage_provider: 'local'`, `scan_status: 'clean'`, `scan_engine: 'Browser scan'` and `scanned_at` — the verdict the shared panel already produces with `scanFile()` before every offline upload and again before every offline download. `decorateTransfer()` backfills the same fields for rows stored before this change, so an existing browser store unlocks too. |
+| 2 | The clean label was hard-coded to *"✔ ClamAV scan passed"* | Offline, that is a claim about a scanner that never ran — the same "no claim without a feature" rule the legal pages are held to. | The label follows the recorded engine: `ClamAV…` keeps the ClamAV wording, any other engine prints *"✔ Browser safety scan passed"*. |
+
+## Reproduction
+
+1. `node server.js`; load `http://127.0.0.1:3000/marketplace-dashboard.html` in
+   jsdom with `fetch` rejecting (project unreachable) and IndexedDB emulated.
+2. `GahonshDB.Auth.signIn('apex@client.demo', 'demo1234')`, create a job, then
+   `GahonshDB.Files.upload({ jobId, scope: 'job', file })`.
+3. Mount the real panel: `GahonshFileTransfer.mount({ containerId, jobId, ... })`.
+4. Before: uploaded row keys ended at `created_at` (`scan_status: undefined`),
+   panel label `Awaiting antivirus scan…`, download button `disabled: true`,
+   title `Download is locked until ClamAV confirms the file is clean.`
+5. After: the row carries `scan_status: "clean"`, `storage_provider: "local"`,
+   label `✔ Browser safety scan passed`, download button `disabled: false`.
+   The download itself still re-runs `scanFile()` on the bytes and blocks a
+   non-clean result, so the gate is not weakened — only its trigger is honest.
+
+## New regression guard
+
+`npm run test:local` (two new cases, 285 → 287):
+*"an offline upload records the browser scan verdict"* — the record returned by
+`Files.upload()` must carry `scan_status: 'clean'`, `scan_engine: 'Browser scan'`
+and `storage_provider: 'local'`; and *"the listed row keeps the scan verdict the
+file panel reads"* — the same fields must survive `listForJob()` →
+`decorateTransfer()`, which is what the panel reads on reload.
+
+`scripts/check-zip-mime-compat.mjs` pins the `file-transfer.js?v=` token, so it
+was moved to `?v=15` with the panel edit; `marketplace-local.js` moved to
+`?v=19` on all 21 pages that load it.
+
+## Verified, not assumed
+
+- `npm test` — all nineteen suites pass (exit 0), including `test:local`
+  (287 cases), `test:content` (25 pages), `test:a11y` (25 pages) and
+  `test:security` (153 files).
+- `npm run lint` 0 errors; `npm run build` verified pages, sitemap and SQL.
+- `npm run audit:live` — 16 pages, 0 structural problems.
+- `npm run check:live` — 316 of 318 objects present (read-only probe; see
+  *Still open*).
+- The two new guards fail against the previous code and pass against the fix.
+
+## Still open
+
+| Item | Why it is open |
+| --- | --- |
+| Live `public_profiles` answers `401`/`42501` for `anon` | Needs `supabase/migrations/20261219000000_repair_public_directory_grants.sql` applied in the Supabase SQL editor. The production database is deliberately paused and this run may not run SQL against it. |
+| Live `media_library` is missing (`PGRST205`) | Same class of gap; needs the committed schema applied by the owner. |
+| The scan label's inline colours (`#4ade80`, `#fbbf24`) have no light-mode variant | They are written as inline `style` by `file-transfer.js`, so `theme.css` cannot override them and a light-mode card shows low-contrast text. Moving them to classes in `theme.css` is a contained follow-up, not part of this fix. |
+| Direct push to `main` — `798048a2` (*"Record merged and deployed file upload fix status"*, docs only) | Reported, not reverted: it adds `docs/FILE-UPLOAD-SECURITY-BENCHMARK-2026-12-06.md` and deleting the owner's own audit record would lose content. Needs the branch ruleset (Settings → Rules → require a pull request, include administrators). |

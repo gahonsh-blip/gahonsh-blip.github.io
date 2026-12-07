@@ -927,6 +927,11 @@ freelancer profiles. They are **generated**, never hand-edited:
   the table has no verdict columns, and the download path stalled waiting for
   a `clean` status. The boundary and the optional ClamAV/VirusTotal design are
   documented in `docs/FILE-SAFETY.md`.
+- **An upload row must carry the verdict the panel gates on.** The shared panel
+  only enables Download for `scan_status === 'clean'`, so `marketplace-local.js`
+  records `scan_status: 'clean'`, `scan_engine: 'Browser scan'` (never the
+  ClamAV wording) and `storage_provider: 'local'`; a row with no verdict stays
+  locked forever because no offline scanner will ever fill it in.
 - The private `job-attachments` bucket keeps a 25 MB object limit and a MIME
   allow-list in `docs/marketplace-schema.sql` and
   `supabase/migrations/20261126000000_harden_file_transfers.sql`. Keep the

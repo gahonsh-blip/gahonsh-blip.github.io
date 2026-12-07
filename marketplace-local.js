@@ -2944,6 +2944,15 @@
                 file_type: file.type || 'application/octet-stream',
                 file_size_bytes: file.size || 0,
                 scope: scope === 'proposal' ? 'proposal' : 'job',
+                // There is no server scanner offline: the shared file panel
+                // scans the bytes in the browser before every upload and again
+                // before every download. Record that verdict so a reloaded page
+                // does not lock the file behind a ClamAV scan that never comes.
+                storage_provider: 'local',
+                scan_status: 'clean',
+                scan_engine: 'Browser scan',
+                scan_detail: null,
+                scanned_at: nowIso(),
                 created_at: nowIso()
             };
 
@@ -3053,6 +3062,13 @@
 
     function decorateTransfer(record, profile) {
         const out = clone(record);
+        // Rows written before the browser verdict was stored have no scan
+        // status; a local blob was still scanned by the shared file panel, so
+        // label it instead of leaving it locked behind a server scan forever.
+        if (!out.scan_status && String(record.storage_path || '').startsWith('local:')) {
+            out.scan_status = 'clean';
+            out.scan_engine = 'Browser scan';
+        }
         const uploader = findProfile(record.uploaded_by);
         out.uploader = uploader ? { id: uploader.id, full_name: uploader.full_name, role: uploader.role } : null;
         out.can_remove = canRemoveTransfer(record, profile);
