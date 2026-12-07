@@ -145,7 +145,7 @@ This addendum does not change runtime behavior. Reverting its single documentati
 4. Resume page-by-page visual QA when a free, reliable browser/screenshot path is available.
 
 
-## CI and deployment cross-check — 7 December 2026, 12:45 IST
+## CI and deployment cross-check — 7 December 2026, 12:32 IST
 
 A further check of the current main head `b28cae8917a6f5e5c4637130c9bd051365784105` found:
 - Marketplace CI #491 and #492: passed.
