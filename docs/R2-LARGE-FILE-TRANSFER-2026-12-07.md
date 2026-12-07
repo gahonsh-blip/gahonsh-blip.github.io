@@ -20,7 +20,7 @@ Until an already-owned, genuinely free always-on host is proven, production stay
 
 ## Existing legacy scanner
 
-The earlier Worker used `gahonsh-r2-structure-v1` and archive/path/size checks. Browser-side checks also inspect a limited set of file signatures, EICAR text and PDF active-content patterns. This is not a comprehensive antivirus engine.
+The earlier Worker used `gahonsh-r2-structure-v1` and archive/path/size checks. Browser-side checks perform limited format, file-signature and archive-policy validation. They do not perform antivirus signature scanning, and no EICAR detection claim is made.
 
 The UI compatibility correction labels these results as **Structural safety checks passed (not antivirus)** and retains download access for previously clean legacy records, with a browser re-check before download.
 
@@ -42,9 +42,10 @@ This source is not production-ready until the gateway, queue, secrets, migration
 3. Create the Cloudflare Queue and configure bindings within free quotas.
 4. Configure Worker and Supabase secrets through their secure settings interfaces.
 5. Review the migration, including its impact on existing clean rows and download gating.
-6. Deploy the Worker and Edge Function only after end-to-end staging tests.
-7. Run isolated EICAR, clean-file, infected-ZIP, scanner-unavailable, timeout and client/freelancer authorization tests.
-8. Verify real downloads and quarantine recovery before changing production traffic.
+6. Create an isolated staging environment (separate Worker name, queue, Supabase staging project/branch and non-production R2 bucket). Do not point staging at production secrets or objects.
+7. Review and apply the migration only in staging after the scanner host, queue consumer and rollback plan are verified.
+8. Deploy the staging Worker and Edge Function; run isolated EICAR, clean-file, infected-ZIP, scanner-unavailable, timeout and client/freelancer authorization tests.
+9. Verify downloads and quarantine recovery in staging. Production migration/deployment remains a separate owner-approved change after staging passes; never apply it automatically.
 
 Do not apply the migration or deploy the queue consumer before step 1. A premature migration can re-quarantine existing R2 rows and make old files unavailable.
 
