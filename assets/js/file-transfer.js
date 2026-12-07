@@ -390,7 +390,7 @@
             if (/^(?:[a-zA-Z]:|\\\\\\\\)/.test(entry) || entry.split(/[\\\\/]/).some(part => part === '..')) return 'Archive contains an unsafe path (path traversal).';
             if (entry.split(/[\\\\/]/).some(part => part.toLowerCase() === '.git')) return 'Archive contains private Git repository metadata (.git).';
             if (ZIP_DANGEROUS_EXT.has(ext) || /^vbaProject\\.bin$/i.test(leaf)) return 'Archive contains a prohibited executable, script launcher or VBA macro: ' + leaf;
-            if (['zip', 'rar', '7z', 'gz', 'tar'].includes(ext)) return 'Nested archives must be reviewed separately before sharing.';
+            if (['zip', 'rar', '7z', 'gz', 'tar'].includes(ext)) return 'Nested archive detected: ' + entry + '. Extract and review this archive, then upload it separately. The outer archive was not approved.';
             cursor = next;
         }
         return null;
@@ -503,6 +503,16 @@
             const archive = inspectZipDirectory(bytes);
             if (archive.error) {
                 return Object.assign(result, { status: 'suspicious', detail: archive.error });
+            }
+            const nestedArchives = archive.entries.map((entry) => entry.name).filter((entry) => {
+                const base = entry.split(/[\\\\/]/).pop() || entry;
+                return ['zip', 'rar', '7z', 'gz', 'tar'].includes(fileExt(base));
+            });
+            if (nestedArchives.length) {
+                return Object.assign(result, {
+                    status: 'suspicious',
+                    detail: 'Nested archive detected: ' + nestedArchives.slice(0, 3).join(', ') + '. Extract and review this archive, then upload it separately. The outer archive was not approved.'
+                });
             }
             const unsafe = archive.entries.map((entry) => entry.name).filter((entry) => {
                 const base = entry.split(/[\\\\/]/).pop() || entry;
@@ -633,6 +643,18 @@
             folderInput.addEventListener('change', async () => {
                 const selected = Array.from(folderInput.files || []); folderInput.value = '';
                 if (!selected.length) return;
+                const nestedArchives = selected.filter((file) => ['zip', 'rar', '7z', 'tar', 'gz'].includes(fileExt(file.name)));
+                if (nestedArchives.length) {
+                    const names = nestedArchives.slice(0, 8).map((file) => file.webkitRelativePath || file.name);
+                    const extra = nestedArchives.length > names.length ? ' (and ' + (nestedArchives.length - names.length) + ' more)' : '';
+                    setStatus(
+                        'Folder upload paused: ' + nestedArchives.length + ' archive file(s) were found inside this folder: ' +
+                        names.join(', ') + extra + '. Extract and review these archives first, then choose the folder again. ' +
+                        'If an archive is an intended deliverable, upload it separately only after checking that it contains no further archives.',
+                        'err'
+                    );
+                    return;
+                }
                 try {
                     setStatus('Preparing folder archive (' + selected.length + ' files)…', 'busy');
                     const archive = await makeZip(selected.map(file => ({ path: file.webkitRelativePath || file.name, blob: file })), MAX_BYTES);

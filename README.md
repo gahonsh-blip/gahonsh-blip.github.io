@@ -17,6 +17,13 @@ The platform is designed with a lightweight zero-build client-side architecture 
 - **Contact (`contact.html`)** — Direct Formspree inquiry form, embedded Google Maps, instant WhatsApp deep links.
 - **Global Theme Engine (`theme.js`, `theme.css`)** — Seamless Dark/Light mode toggle with persistence across all pages.
 
+### 3. Project File Transfer & Archive Safety
+- Contract file transfers use the Cloudflare R2 multipart-transfer service when configured; the UI's displayed size limits are not proof of a successful transfer.
+- ZIP archives are inspected in the browser and again by the Cloudflare Worker before they become downloadable.
+- Nested ZIP/RAR/7Z/TAR/GZ archives are intentionally blocked. Extract and review them first; upload the reviewed deliverables separately if appropriate.
+- Folder selection is pre-checked for archive files and reports the relative paths found before packaging.
+- See `docs/FILE-TRANSFER-SAFETY.md` for limits, scan behavior, troubleshooting and verification steps.
+
 ### 2. Upwork-Style Freelance Marketplace
 - **Find Work & Job Feed (`jobs.html`)** — Comprehensive search, multi-filter navigation (Category, Experience level, Job type), live proposal counters, and direct project exploration.
 - **Project Details & Bidding (`job-details.html`)** — Detailed scope requirements, required skills cloud, client credibility card, and proposal submission form with real-time bid validation.
