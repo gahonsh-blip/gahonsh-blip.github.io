@@ -157,7 +157,7 @@ async function scanObject(bucket,key,name,size) {
     if(entry.split(/[\\/]/).some(p=>p.toLowerCase()===".git")) return {status:"suspicious",detail:"Archive contains private Git repository metadata (.git)."};
     const leaf=entry.split(/[\\/]/).pop() || entry, entryExt=fileExt(leaf);
     if(BLOCKED.has(entryExt) || /^vbaProject\.bin$/i.test(leaf)) return {status:"suspicious",detail:"Archive contains a prohibited executable, script launcher or VBA macro: "+leaf};
-    if(["zip","rar","7z","gz","tar"].includes(entryExt)) return {status:"suspicious",detail:"Nested archive detected: "+entry+". Extract and review this archive, then upload it separately. The outer archive was not approved."};
+    if(ext==="zip" && ["zip","rar","7z","gz","tar"].includes(entryExt)) return {status:"suspicious",detail:"Nested archive detected: "+entry+". Extract and review this archive, then upload it separately. The outer archive was not approved."};
     cursor=next;
   }
   return {status:"clean",detail:null};

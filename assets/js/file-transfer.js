@@ -347,7 +347,7 @@
         try { return new TextDecoder('utf-8', { fatal: false }).decode(bytes); } catch (e) { return ''; }
     }
 
-    async function scanLargeZip(file, result) {
+    async function scanLargeZip(file, result, checkNestedArchives) {
         const size = Number(file.size || 0);
         const tailStart = Math.max(0, size - 65557);
         const tail = new Uint8Array(await file.slice(tailStart, size).arrayBuffer());
@@ -390,7 +390,7 @@
             if (/^(?:[a-zA-Z]:|\\\\\\\\)/.test(entry) || entry.split(/[\\\\/]/).some(part => part === '..')) return 'Archive contains an unsafe path (path traversal).';
             if (entry.split(/[\\\\/]/).some(part => part.toLowerCase() === '.git')) return 'Archive contains private Git repository metadata (.git).';
             if (ZIP_DANGEROUS_EXT.has(ext) || /^vbaProject\\.bin$/i.test(leaf)) return 'Archive contains a prohibited executable, script launcher or VBA macro: ' + leaf;
-            if (['zip', 'rar', '7z', 'gz', 'tar'].includes(ext)) return 'Nested archive detected: ' + entry + '. Extract and review this archive, then upload it separately. The outer archive was not approved.';
+            if (checkNestedArchives && ['zip', 'rar', '7z', 'gz', 'tar'].includes(ext)) return 'Nested archive detected: ' + entry + '. Extract and review this archive, then upload it separately. The outer archive was not approved.';
             cursor = next;
         }
         return null;
@@ -426,7 +426,7 @@
                     return Object.assign(result, { status: 'infected', detail: 'An executable file signature was found.' });
                 }
                 if (family === 'zip' || actual === 'zip') {
-                    const zipProblem = await scanLargeZip(fileOrBlob, result);
+                    const zipProblem = await scanLargeZip(fileOrBlob, result, fileExt(fileName) === 'zip');
                     if (zipProblem) return Object.assign(result, { status: 'suspicious', detail: zipProblem });
                 }
                 if (family === 'pdf' || actual === 'pdf') {
@@ -504,10 +504,10 @@
             if (archive.error) {
                 return Object.assign(result, { status: 'suspicious', detail: archive.error });
             }
-            const nestedArchives = archive.entries.map((entry) => entry.name).filter((entry) => {
+            const nestedArchives = fileExt(fileName) === 'zip' ? archive.entries.map((entry) => entry.name).filter((entry) => {
                 const base = entry.split(/[\\\\/]/).pop() || entry;
                 return ['zip', 'rar', '7z', 'gz', 'tar'].includes(fileExt(base));
-            });
+            }) : [];
             if (nestedArchives.length) {
                 return Object.assign(result, {
                     status: 'suspicious',
@@ -579,6 +579,22 @@
             'This is not a full antivirus guarantee.'
         ));
         panel.appendChild(safetyNote);
+
+        const scanDeclaration = document.createElement('label');
+        scanDeclaration.className = 'gft-safety-note';
+        scanDeclaration.style.display = 'flex';
+        scanDeclaration.style.alignItems = 'flex-start';
+        scanDeclaration.style.gap = '8px';
+        scanDeclaration.style.cursor = 'pointer';
+        const scanDeclarationCheckbox = document.createElement('input');
+        scanDeclarationCheckbox.type = 'checkbox';
+        scanDeclarationCheckbox.setAttribute('aria-label', 'Confirm files were scanned for viruses before upload');
+        scanDeclarationCheckbox.style.marginTop = '3px';
+        const scanDeclarationText = document.createElement('span');
+        scanDeclarationText.textContent = 'I confirm that I have scanned these files with an up-to-date antivirus/security tool before sharing them. I understand the website checks file structure and known risky signatures, but this is not a full antivirus guarantee. Freelancers are responsible for scanning deliverables before upload; clients must also scan files they share.';
+        scanDeclaration.appendChild(scanDeclarationCheckbox);
+        scanDeclaration.appendChild(scanDeclarationText);
+        panel.appendChild(scanDeclaration);
 
         const status = el('div', 'gft-status');
         status.setAttribute('role', 'status');
@@ -753,6 +769,10 @@
             const all = Array.prototype.slice.call(fileList);
             if (!all.length) return;
             const files = all.slice(0, MAX_FILES);
+            if (!scanDeclarationCheckbox.checked) {
+                setStatus('Before uploading, scan the files with an up-to-date antivirus tool and confirm the security declaration.', 'err');
+                return;
+            }
 
             if (!options.jobId) {
                 setStatus('This project is still loading. Please try again in a moment.', 'err');
