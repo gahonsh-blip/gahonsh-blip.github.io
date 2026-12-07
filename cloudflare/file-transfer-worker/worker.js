@@ -1,5 +1,5 @@
 const MAX_FILE_BYTES = 150 * 1024 * 1024;
-const MAX_PART_BYTES = 10 * 1024 * 1024;
+const MAX_PART_BYTES = 10 * 1024 * 1024;\nconst MAX_PARTS = Math.ceil(MAX_FILE_BYTES / PART_BYTES);
 const PART_BYTES = 8 * 1024 * 1024;
 const MAX_ENTRIES = 500;
 const MAX_CENTRAL_BYTES = 2 * 1024 * 1024;
@@ -13,7 +13,7 @@ function response(status, body, origin) {
   return new Response(JSON.stringify(body), { status, headers: cors(origin) });
 }
 function cors(origin) {
-  const allowed = new Set(["https://gahonsh-blip.github.io","https://gahonsh.com","https://www.gahonsh.com","http://localhost:3000","http://localhost:5173","http://127.0.0.1:5500"]);
+  const allowed = new Set(["https://gahonsh-blip.github.io","https://gahonsh.com","https://www.gahonsh.com","http://localhost:3000","http://localhost:5173","http://localhost:5500","http://127.0.0.1:3000","http://127.0.0.1:5173","http://127.0.0.1:5500"]);
   const headers = new Headers({
     "Content-Type":"application/json",
     "Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info",
@@ -129,7 +129,7 @@ async function scanObject(bucket,key,name,size) {
   const tail=await readRange(bucket,key,Math.max(0,size-65557),Math.min(size,65557));
   const info=scanZipDirectory(tail,size);
   if(typeof info==="string") return {status:"suspicious",detail:info};
-  const central=await readRange(bucket,key,info.offset,info.size);
+  const central=info.size ? await readRange(bucket,key,info.offset,info.size) : new Uint8Array();
   const view=new DataView(central.buffer,central.byteOffset,central.byteLength);
   const decoder=new TextDecoder();
   let cursor=0,expanded=0;
@@ -146,7 +146,7 @@ async function scanObject(bucket,key,name,size) {
     if(![0,8].includes(method)) return {status:"suspicious",detail:"ZIP uses an unsupported compression method."};
     if(compressed===0xffffffff || uncompressed===0xffffffff) return {status:"suspicious",detail:"ZIP64 entries are not supported."};
     if(uncompressed>100*1024*1024) return {status:"suspicious",detail:"An archive entry exceeds the 100 MiB limit."};
-    if(compressed>0 && uncompressed/compressed>100) return {status:"suspicious",detail:"Archive compression ratio is too high (possible ZIP bomb)."};
+    if(compressed===0 && uncompressed>0) return {status:"suspicious",detail:"ZIP entry has an invalid zero compressed size."};\n    if(compressed>0 && uncompressed/compressed>100) return {status:"suspicious",detail:"Archive compression ratio is too high (possible ZIP bomb)."};
     expanded+=uncompressed;
     if(expanded>MAX_EXPANDED_BYTES) return {status:"suspicious",detail:"Archive expands beyond the 250 MiB safety limit."};
     if((mode&0xf000)===0xa000) return {status:"suspicious",detail:"Symbolic links are not accepted inside project archives."};
@@ -210,7 +210,7 @@ async function handle(request,env) {
     }
     if(request.method==="PUT" && path==="/v1/uploads/part") {
       const id=url.searchParams.get("id") || "", uploadId=url.searchParams.get("uploadId") || "", partNumber=Number(url.searchParams.get("partNumber"));
-      if(!/^[0-9a-f-]{36}$/i.test(id) || !uploadId || !Number.isInteger(partNumber) || partNumber<1 || partNumber>10000) return response(400,{error:"Invalid multipart upload details."},origin);
+      if(!/^[0-9a-f-]{36}$/i.test(id) || !uploadId || !Number.isInteger(partNumber) || partNumber<1 || partNumber>MAX_PARTS) return response(400,{error:"Invalid multipart upload details."},origin);
       const record=await authorizedRecord(env,token,id,user.id);
       const length=Number(request.headers.get("Content-Length") || 0);
       if(length>MAX_PART_BYTES) return response(413,{error:"Upload part exceeds 10 MiB."},origin);
@@ -220,7 +220,7 @@ async function handle(request,env) {
     }
     if(request.method==="POST" && path==="/v1/uploads/complete") {
       const body=await request.json(), id=String(body.fileTransferId || ""), uploadId=String(body.uploadId || "");
-      if(!/^[0-9a-f-]{36}$/i.test(id) || !uploadId || !Array.isArray(body.parts) || !body.parts.length || body.parts.length>10000) return response(400,{error:"Invalid upload completion request."},origin);
+      if(!/^[0-9a-f-]{36}$/i.test(id) || !uploadId || !Array.isArray(body.parts) || !body.parts.length || body.parts.length>MAX_PARTS) return response(400,{error:"Invalid upload completion request."},origin);
       const record=await authorizedRecord(env,token,id,user.id);
       const parts=body.parts.map(p=>({partNumber:Number(p.partNumber),etag:String(p.etag || "")})).sort((a,b)=>a.partNumber-b.partNumber);
       if(parts.some((p,i)=>!Number.isInteger(p.partNumber) || p.partNumber!==i+1 || !p.etag)) return response(400,{error:"Multipart part list is invalid."},origin);
