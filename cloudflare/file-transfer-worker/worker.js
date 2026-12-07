@@ -214,6 +214,7 @@ async function handle(request,env) {
       const id=url.searchParams.get("id") || "", uploadId=url.searchParams.get("uploadId") || "", partNumber=Number(url.searchParams.get("partNumber"));
       if(!/^[0-9a-f-]{36}$/i.test(id) || !uploadId || !Number.isInteger(partNumber) || partNumber<1 || partNumber>MAX_PARTS) return response(400,{error:"Invalid multipart upload details."},origin);
       const record=await authorizedRecord(env,token,id,user.id);
+      if(record.scan_status!=="pending" || partNumber>Math.ceil(Number(record.file_size_bytes)/PART_BYTES)) return response(409,{error:"This upload is no longer active."},origin);
       const length=Number(request.headers.get("Content-Length") || 0);
       if(length>MAX_PART_BYTES) return response(413,{error:"Upload part exceeds 10 MiB."},origin);
       const upload=env.FILES_BUCKET.resumeMultipartUpload(record.storage_path,uploadId);
@@ -224,6 +225,8 @@ async function handle(request,env) {
       const body=await request.json(), id=String(body.fileTransferId || ""), uploadId=String(body.uploadId || "");
       if(!/^[0-9a-f-]{36}$/i.test(id) || !uploadId || !Array.isArray(body.parts) || !body.parts.length || body.parts.length>MAX_PARTS) return response(400,{error:"Invalid upload completion request."},origin);
       const record=await authorizedRecord(env,token,id,user.id);
+      if(record.scan_status!=="pending") return response(409,{error:"This upload is no longer pending."},origin);
+      const expectedParts=Math.ceil(Number(record.file_size_bytes)/PART_BYTES);
       const parts=body.parts.map(p=>({partNumber:Number(p.partNumber),etag:String(p.etag || "")})).sort((a,b)=>a.partNumber-b.partNumber);
       if(parts.length!==expectedParts || parts.some((p,i)=>!Number.isInteger(p.partNumber) || p.partNumber!==i+1 || !p.etag)) return response(400,{error:"Multipart part list is invalid."},origin);
       const upload=env.FILES_BUCKET.resumeMultipartUpload(record.storage_path,uploadId);
