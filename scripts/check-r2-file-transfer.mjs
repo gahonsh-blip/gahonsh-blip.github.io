@@ -47,3 +47,7 @@ assert.match(ui, /const cached = scanCache\.get\(scanCacheKey\(record\.id\)\)/, 
 
 assert.doesNotMatch(ui, /Antivirus scanning continues in the background/, "upload UI must not claim live antivirus scanning when only structural checks are configured");
 assert.match(ui, /Structural checks passed \(not antivirus\)/, "upload UI accurately labels structural-only checks");
+
+assert.match(client, /scanStatus: record\.scan_status, scanEngine: record\.scan_engine/, "download returns the exact server verdict fetched and checked before streaming");
+assert.match(ui, /result\.scanStatus === 'clean'/, "ClamAV success message requires the fetched server record to be clean");
+assert.match(ui, /result\.scanEngine/, "download verdict does not depend on a refreshable UI record list");
