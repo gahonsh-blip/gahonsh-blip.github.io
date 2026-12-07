@@ -2573,24 +2573,69 @@
             const raw = await res.text();
             let data = null;
             try { data = raw ? JSON.parse(raw) : null; } catch (e) { data = null; }
-            if (!res.ok) throw new Error((data && (data.error || data.detail)) || ('File transfer failed (' + res.status + ').'));
+            if (!res.ok) { const error = new Error((data && (data.error || data.detail)) || ('File transfer failed (' + res.status + ').')); error.status = res.status; throw error; }
             return data;
         },
 
         async uploadToR2(client, { jobId, proposalId, scope, file, safeName, contentType }) {
-            const started = await Files.r2Request(client, '/v1/uploads/start', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    jobId, proposalId, scope, fileName: safeName,
-                    fileSize: file.size, contentType
-                })
-            });
-            const parts = [];
+            const fingerprint = [jobId, proposalId || '', scope, file.name, file.size, file.lastModified || 0].join('|');
+            const storageKey = 'gahonsh:r2-upload:' + encodeURIComponent(fingerprint);
+            const saveState = state => { try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch (e) { /* upload still works without persistent resume */ } };
+            const clearState = () => { try { localStorage.removeItem(storageKey); } catch (e) { /* storage may be blocked */ } };
+            let state = null;
+            try { state = JSON.parse(localStorage.getItem(storageKey) || 'null'); } catch (e) { state = null; }
+            if (!state || !state.fileTransferId || !state.uploadId || !Array.isArray(state.parts) ||
+                !state.createdAt || Date.now() - state.createdAt > 23 * 60 * 60 * 1000) {
+                clearState();
+                state = null;
+            }
+
+            let started;
+            if (state) {
+                try {
+                    started = await Files.r2Request(client, '/v1/uploads/resume', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            fileTransferId: state.fileTransferId, uploadId: state.uploadId,
+                            fileName: safeName, fileSize: file.size
+                        })
+                    });
+                } catch (resumeError) {
+                    try {
+                        await Files.r2Request(client, '/v1/uploads/cancel', {
+                            method: 'POST', headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ fileTransferId: state.fileTransferId, uploadId: state.uploadId })
+                        });
+                    } catch (cleanupError) { /* expired multipart sessions are also cleared by R2 lifecycle */ }
+                    clearState();
+                    state = null;
+                }
+            }
+            if (!state) {
+                started = await Files.r2Request(client, '/v1/uploads/start', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        jobId, proposalId, scope, fileName: safeName,
+                        fileSize: file.size, contentType
+                    })
+                });
+                state = {
+                    fileTransferId: started.fileTransferId,
+                    uploadId: started.uploadId,
+                    parts: [],
+                    createdAt: Date.now()
+                };
+                saveState(state);
+            }
+
             const chunkSize = Number(started.partBytes) || (8 * 1024 * 1024);
+            const completedParts = new Map(state.parts.map(part => [Number(part.partNumber), String(part.etag)]));
             try {
                 let partNumber = 1;
                 for (let offset = 0; offset < file.size; offset += chunkSize, partNumber += 1) {
+                    if (completedParts.has(partNumber)) continue;
                     const chunk = file.slice(offset, Math.min(file.size, offset + chunkSize));
                     let uploaded = false;
                     let lastError = null;
@@ -2603,7 +2648,10 @@
                                     '&partNumber=' + partNumber,
                                 { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: chunk }
                             );
-                            parts.push({ partNumber, etag: part.etag });
+                            completedParts.set(partNumber, part.etag);
+                            state.parts = Array.from(completedParts, ([number, etag]) => ({ partNumber: number, etag }))
+                                .sort((a, b) => a.partNumber - b.partNumber);
+                            saveState(state);
                             uploaded = true;
                         } catch (err) {
                             lastError = err;
@@ -2612,11 +2660,14 @@
                     }
                     if (!uploaded) throw lastError || new Error('Upload part failed.');
                 }
+                const parts = Array.from(completedParts, ([partNumber, etag]) => ({ partNumber, etag }))
+                    .sort((a, b) => a.partNumber - b.partNumber);
                 const verdict = await Files.r2Request(client, '/v1/uploads/complete', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ fileTransferId: started.fileTransferId, uploadId: started.uploadId, parts })
                 });
+                clearState();
                 if (!verdict || verdict.status !== 'clean') {
                     throw new Error((verdict && verdict.detail) || 'The server safety scan did not approve this file.');
                 }
@@ -2624,13 +2675,19 @@
                 if (error) throw error;
                 return data;
             } catch (err) {
-                try {
-                    await Files.r2Request(client, '/v1/uploads/cancel', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ fileTransferId: started.fileTransferId, uploadId: started.uploadId })
-                    });
-                } catch (cleanupError) { /* pending metadata remains quarantined if cleanup is unavailable */ }
+                if (err && [409, 413, 415, 422].includes(err.status)) {
+                    try {
+                        await Files.r2Request(client, '/v1/uploads/cancel', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ fileTransferId: started.fileTransferId, uploadId: started.uploadId })
+                        });
+                    } catch (cleanupError) { /* best effort */ }
+                    clearState();
+                }
+                if (!(err && [409, 413, 415, 422].includes(err.status)) && state.parts.length) {
+                    err.message += ' Upload progress is saved; select the same file again to resume.';
+                }
                 throw err;
             }
         },
