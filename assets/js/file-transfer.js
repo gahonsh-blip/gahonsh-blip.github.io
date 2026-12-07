@@ -783,7 +783,7 @@
 
             const skipped = all.length - files.length;
             if (uploaded && !failed) {
-                setStatus(uploaded + (uploaded === 1 ? ' file uploaded. Antivirus scanning continues in the background; the file stays private until cleared.' : ' files uploaded. Antivirus scanning continues in the background; files stay private until cleared.')
+                setStatus(uploaded + (uploaded === 1 ? ' file uploaded. Structural checks passed (not antivirus); the file remains private.' : ' files uploaded. Structural checks passed (not antivirus); files remain private.')
                     + (skipped ? ' ' + skipped + ' extra file(s) were not sent — the selection limit is ' + MAX_FILES + ' files.' : ''), 'ok');
                 toast('✅ ' + uploaded + (uploaded === 1 ? ' file uploaded.' : ' files uploaded.'));
             } else if (uploaded && failed) {
@@ -922,7 +922,7 @@
                 }
 
                 triggerDownload(result.blob, result.fileName);
-                setStatus('Safety scan passed. Download started.', 'ok');
+                setStatus(/^ClamAV(?:$|[-/])/i.test(String(scan.engine || '')) ? 'ClamAV antivirus scan passed. Download started.' : 'Structural safety checks passed (not antivirus). Download started.', 'ok');
                 await refresh();
             } catch (err) {
                 console.warn('[file-transfer] download failed:', err);
