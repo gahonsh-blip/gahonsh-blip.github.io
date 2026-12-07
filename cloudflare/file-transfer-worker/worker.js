@@ -4,7 +4,7 @@ const PART_BYTES = 8 * 1024 * 1024;
 const MAX_ENTRIES = 500;
 const MAX_CENTRAL_BYTES = 2 * 1024 * 1024;
 const MAX_EXPANDED_BYTES = 250 * 1024 * 1024;
-const BLOCKED = new Set(["exe","msi","com","scr","pif","cpl","dll","sys","vbs","vbe","jse","wsf","wsh","hta","lnk","reg","msc","bat","cmd","ps1","psm1","sh","bash","zsh","jar","apk","dmg","deb","rpm","iso","img"]);
+const BLOCKED = new Set(["exe","msi","com","scr","pif","cpl","dll","sys","vbs","vbe","jse","wsf","wsh","hta","lnk","reg","msc","bat","cmd","ps1","psm1","sh","bash","zsh","jar","apk","dmg","deb","rpm","iso","img"]);\nconst ALLOWED = new Set(["pdf","png","jpg","jpeg","gif","webp","zip","docx","xlsx","pptx","odt","ods","odp","doc","xls","ppt","txt","md","csv","tsv","json","xml","log","yml","yaml","gitignore","html","htm","css","js","mjs","cjs","ts","tsx","jsx","vue","svelte","sql","py","php","rb","go","rs","java","c","h","cpp","cs","toml","ini","conf","properties","lock"]);\nconst ZIP_FAMILY = new Set(["zip","docx","xlsx","pptx","odt","ods","odp"]);
 const EICAR = "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*";
 
 function response(status, body, origin) {
@@ -105,9 +105,20 @@ async function scanObject(bucket,key,name,size) {
      (head[0]===0xca && head[1]===0xfe && head[2]===0xba && head[3]===0xbe)) {
     return {status:"suspicious",detail:"Executable file signature detected."};
   }
-  const isZip=ext==="zip" || (head[0]===0x50 && head[1]===0x4b && [0x03,0x05].includes(head[2]));
-  if(!isZip) return {status:"clean",detail:null};
-  if(!(head[0]===0x50 && head[1]===0x4b)) return {status:"suspicious",detail:"ZIP extension does not match archive signature."};
+  const zipSignature=head[0]===0x50 && head[1]===0x4b && [0x03,0x05].includes(head[2]);
+  if(ZIP_FAMILY.has(ext) && !zipSignature) return {status:"suspicious",detail:"Office/archive extension does not match ZIP content."};
+  if(ext==="pdf" && !(head[0]===0x25 && head[1]===0x50 && head[2]===0x44 && head[3]===0x46)) return {status:"suspicious",detail:"PDF extension does not match file signature."};
+  if(ext==="png" && !(head[0]===0x89 && head[1]===0x50 && head[2]===0x4e && head[3]===0x47)) return {status:"suspicious",detail:"PNG extension does not match file signature."};
+  if(["jpg","jpeg"].includes(ext) && !(head[0]===0xff && head[1]===0xd8 && head[2]===0xff)) return {status:"suspicious",detail:"JPEG extension does not match file signature."};
+  if(ext==="gif" && !(text.startsWith("GIF87a") || text.startsWith("GIF89a"))) return {status:"suspicious",detail:"GIF extension does not match file signature."};
+  if(ext==="webp" && !(text.slice(0,4)==="RIFF" && text.slice(8,12)==="WEBP")) return {status:"suspicious",detail:"WebP extension does not match file signature."};
+  if(["txt","md","csv","tsv","json","xml","log","yml","yaml","gitignore","html","htm","css","js","mjs","cjs","ts","tsx","jsx","vue","svelte","sql","py","php","rb","go","rs","java","c","h","cpp","cs","toml","ini","conf","properties","lock"].includes(ext) && head.subarray(0,512).includes(0)) return {status:"suspicious",detail:"Text file contains binary data."};
+  const isZip=ZIP_FAMILY.has(ext) || zipSignature;
+  if(!isZip) {
+    if(ext==="pdf" && ["/JavaScript","/JS","/Launch","/EmbeddedFile","/OpenAction"].some(marker=>text.includes(marker))) return {status:"suspicious",detail:"PDF contains active content markers."};
+    return {status:"clean",detail:null};
+  }
+  if(!zipSignature) return {status:"suspicious",detail:"ZIP extension does not match archive signature."};
   const tail=await readRange(bucket,key,Math.max(0,size-65557),Math.min(size,65557));
   const info=scanZipDirectory(tail,size);
   if(typeof info==="string") return {status:"suspicious",detail:info};
@@ -163,7 +174,7 @@ async function handle(request,env) {
       const jobId=String(body.jobId || ""), name=safeName(body.fileName), size=Number(body.fileSize), contentType=String(body.contentType || "application/octet-stream");
       if(!/^[0-9a-f-]{36}$/i.test(jobId)) return response(400,{error:"Invalid project reference."},origin);
       if(!Number.isSafeInteger(size) || size<1 || size>MAX_FILE_BYTES) return response(413,{error:"Maximum file size is 150 MiB."},origin);
-      if(BLOCKED.has(fileExt(name))) return response(415,{error:"Executable or script-launcher file types are not accepted."},origin);
+      if(BLOCKED.has(fileExt(name))) return response(415,{error:"Executable or script-launcher file types are not accepted."},origin);\n      if(!ALLOWED.has(fileExt(name))) return response(415,{error:"This file type is not supported by project file transfer."},origin);
       const key=jobId+"/"+crypto.randomUUID()+"-"+name;
       const inserted=await sbFetch(env,"/rest/v1/file_transfers?select=*",token,{
         method:"POST",headers:{"Prefer":"return=representation"},
