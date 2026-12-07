@@ -1,8 +1,8 @@
 # GAHONSH UI/UX Page & Route Inventory
 
-**Snapshot:** 7 December 2026, 08:00 IST  
+**Snapshot:** 7 December 2026, 09:30 IST  
 **Repository:** `gahonsh-blip/gahonsh-blip.github.io`  
-**Branch:** `main` (after PR #89 merge)  
+**Branch:** `docs/uiux-run11-status-2026-12-07` (PR #91; based on main after PR #89 merge)  
 **Source:** recursive Git tree on `main`, not truncated
 
 ## Coverage rules
@@ -34,6 +34,7 @@
 | PR #83 | Merged |
 | PR #86 | Merged |
 | PR #89 | Merged; Marketplace CI #461 passed |
+| PR #91 | Open; Marketplace CI #482 passed; one review thread and tracker correction pending |
 
 ## Core marketplace and company pages
 
@@ -262,3 +263,11 @@ Run 9 total content-fetch coverage: 16 public/indexable pages plus nine noindex/
 - Fresh source review of `workspace.html` confirms guest KYC stores metadata only in localStorage; the selected document is not uploaded by this handler. A success notice can still imply a server submission. Guest timesheet entries are also localStorage-only with null `user_id`. Track as a high-priority product-trust/data-ownership issue; do not describe it as a confirmed backend leak.
 - Live visual client retries for root, jobs, job-details and post-job remain inaccessible. This is an inspection limitation, not proof of production downtime.
 - Visual audits: 0. Browser interaction audits: 0. Production visual verification: 0. Keep these counts unchanged until screenshot and real interaction evidence exists.
+
+
+## Run 12 correction — 7 December 2026, 09:30 IST
+
+- PR #91 head CI #482 passed, but the PR remains open pending one inline review thread and corrected current-state tracker rows.
+- `workspace.html` stores KYC metadata in localStorage for both signed-in and guest users; the selected document bytes are not uploaded by this handler. The same success notice (“Submitted for review”) is misleading in both states. This is not evidence of server-side KYC exposure.
+- Application code remains unchanged. KYC behavior requires a separate reviewed implementation decision for both account states.
+- Screenshot/visual audits: 0. Browser interaction audits: 0. Production visual verification: 0.
