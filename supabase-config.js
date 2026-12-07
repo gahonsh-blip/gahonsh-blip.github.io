@@ -18,6 +18,7 @@
 var GAHONSH_PRODUCTION_URL = "https://evdpmombgymthzqegqwr.supabase.co";
 var GAHONSH_PUBLISHABLE_KEY = "sb_publishable_2r2qEViIYoChRsXGFvpGqg__PeH8GFy";
 var GAHONSH_STORAGE_BUCKET = "job-attachments";
+var GAHONSH_R2_FILE_TRANSFER_URL = "https://gahonsh-freelancing-file-transfer.gahonsh.workers.dev";
 
 function gahonshValidKey(k) {
     return typeof k === 'string' &&
@@ -44,6 +45,7 @@ window.GAHONSH_CONFIG = window.GAHONSH_CONFIG || {};
         ? lsKey.trim()
         : GAHONSH_PUBLISHABLE_KEY;
     window.GAHONSH_CONFIG.STORAGE_BUCKET = GAHONSH_STORAGE_BUCKET;
+    window.GAHONSH_CONFIG.R2_FILE_TRANSFER_URL = GAHONSH_R2_FILE_TRANSFER_URL;
 })();
 
 /**
