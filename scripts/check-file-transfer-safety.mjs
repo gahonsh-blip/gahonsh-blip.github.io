@@ -82,9 +82,10 @@ const website = await scan("website-source.zip", zip([
 ]));
 assert.equal(website.status, "clean", "normal website source ZIP should pass");
 
+const nestedZipBytes = zip([{ name: "theme/style.css", data: "body { color: #123; }" }]);
 const nestedArchive = await scan("project-files.zip", zip([
   { name: "website/index.html", data: "<!doctype html>" },
-  { name: "website/themes/theme-backup.zip", data: "PK\\x03\\x04nested" }
+  { name: "website/themes/theme-backup.zip", data: nestedZipBytes }
 ]));
 assert.equal(nestedArchive.status, "suspicious", "nested archives remain blocked by the safety policy");
 assert.match(nestedArchive.detail, /website\/themes\/theme-backup\.zip/, "the scanner identifies the exact nested archive path");
