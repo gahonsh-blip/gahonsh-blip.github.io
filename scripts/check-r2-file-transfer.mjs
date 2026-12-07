@@ -34,7 +34,7 @@ assert.match(ui, /Structural safety checks passed \(not antivirus\)/, "legacy fr
 assert.match(ui, /function canDownloadRecord\(record\)/, "download gating uses an explicit scanner allowlist");
 assert.match(ui, /gahonsh-r2-structure-v1/, "the currently deployed legacy R2 engine remains supported");
 assert.match(ui, /gahonsh-transfer-guard-v2/, "the prior transfer guard engine remains supported");
-assert.match(ui, /ClamAV antivirus scan passed/, "a true ClamAV verdict is identified separately when configured");
+assert.match(ui, /Server ClamAV verdict passed; browser structural re-check passed/, "a true ClamAV verdict is identified separately when configured");
 assert.match(ui, /ps1: 'text'/, "script extensions are treated as text, not malware");
 
 const wrangler = readFileSync("cloudflare/file-transfer-worker/wrangler.toml", "utf8");
