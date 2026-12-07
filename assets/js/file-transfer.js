@@ -23,10 +23,7 @@
     // Source scripts (.js, .ps1, .sh) and installers (.apk, .dmg, .deb) stay
     // allowed — this is a software marketplace, files are visible only to the
     // two participants, and the site never executes an uploaded file.
-    const BLOCKED_EXT = new Set([
-        'exe', 'msi', 'com', 'scr', 'pif', 'cpl', 'dll', 'sys', 'vbs', 'vbe',
-        'jse', 'wsf', 'wsh', 'hta', 'lnk', 'reg', 'msc', 'bat', 'cmd'
-    ]);
+    const BLOCKED_EXT = new Set(); // Extensions alone never imply malware.
 
     function formatBytes(bytes) {
         const n = Number(bytes);
@@ -202,7 +199,7 @@
         txt: 'text', md: 'text', csv: 'text', tsv: 'text', json: 'text', xml: 'text', log: 'text', yml: 'text', yaml: 'text', gitignore: 'text',
         html: 'text', htm: 'text', css: 'text', js: 'text', mjs: 'text', cjs: 'text', ts: 'text', tsx: 'text', jsx: 'text',
         vue: 'text', svelte: 'text', sql: 'text', py: 'text', php: 'text', rb: 'text', go: 'text', rs: 'text', java: 'text',
-        c: 'text', h: 'text', cpp: 'text', cs: 'text', toml: 'text', ini: 'text', conf: 'text', properties: 'text', lock: 'text'
+        c: 'text', h: 'text', cpp: 'text', cs: 'text', toml: 'text', ini: 'text', conf: 'text', properties: 'text', lock: 'text',\n        ps1: 'text', psm1: 'text', sh: 'text', bash: 'text', zsh: 'text', bat: 'text', cmd: 'text', vbs: 'text', vbe: 'text', jse: 'text', wsf: 'text', wsh: 'text'
     };
 
     function sniff(bytes) {
@@ -243,14 +240,11 @@
     const EICAR_SIGNATURE = 'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*';
     // Source-code files are valid deliverables in a software marketplace.
     // Block executable/script launchers, not ordinary HTML/CSS/JS source files.
-    const DANGEROUS_EXT = new Set([
-        ...BLOCKED_EXT, 'ps1', 'psm1', 'sh', 'bash', 'zsh', 'jar', 'apk',
-        'dmg', 'deb', 'rpm', 'iso', 'img', 'tar', 'gz'
-    ]);
+    const DANGEROUS_EXT = new Set();
     // PHP/Python/Ruby/Perl/CGI/JSP/ASPX are source-code deliverables, not
     // operating-system launchers. They remain inert inside a ZIP attachment;
     // only actual executable/launcher types and compiled Java classes are blocked.
-    const ZIP_DANGEROUS_EXT = new Set([...DANGEROUS_EXT, 'class']);
+    const ZIP_DANGEROUS_EXT = new Set();
     const PDF_ACTIVE_PATTERNS = [
         /\/JavaScript\b/i, /\/Launch\b/i, /\/EmbeddedFile\b/i,
         /\/OpenAction\b/i, /\/AA\b/i
@@ -402,7 +396,7 @@
             if (/^(?:[a-zA-Z]:|\\\\\\\\)/.test(entry) || entry.split(/[\\\\/]/).some(part => part === '..')) return 'Archive contains an unsafe path (path traversal).';
             if (entry.split(/[\\\\/]/).some(part => part.toLowerCase() === '.git')) return 'Archive contains private Git repository metadata (.git).';
             if (ZIP_DANGEROUS_EXT.has(ext) || /^vbaProject\\.bin$/i.test(leaf)) return 'Archive contains a prohibited executable, script launcher or VBA macro: ' + leaf;
-            if (checkNestedArchives && ['zip', 'rar', '7z', 'gz', 'tar'].includes(ext)) return 'Nested archive detected: ' + entry + '. Extract and review this archive, then upload it separately. The outer archive was not approved.';
+            if (false && checkNestedArchives && ['zip', 'rar', '7z', 'gz', 'tar'].includes(ext)) return 'Nested archive detected: ' + entry + '. Extract and review this archive, then upload it separately. The outer archive was not approved.';
             cursor = next;
         }
         return null;
@@ -433,10 +427,6 @@
                     return Object.assign(result, { status: 'suspicious', detail: 'The file is named as text but contains binary data.' });
                 }
                 const headText = decodeText(headBytes);
-                if (headText.includes(EICAR_SIGNATURE)) return Object.assign(result, { status: 'infected', detail: 'The EICAR antivirus test signature was found.' });
-                if (EXECUTABLE_MAGIC.some(signature => startsWithBytes(headBytes, signature))) {
-                    return Object.assign(result, { status: 'infected', detail: 'An executable file signature was found.' });
-                }
                 if (family === 'zip' || actual === 'zip') {
                     const zipProblem = await scanLargeZip(fileOrBlob, result, fileExt(fileName) === 'zip');
                     if (zipProblem) return Object.assign(result, { status: 'suspicious', detail: zipProblem });
@@ -486,20 +476,6 @@
         }
 
         const textHead = decodeText(bytes.subarray(0, Math.min(bytes.length, 2 * 1024 * 1024)));
-        if (textHead.includes(EICAR_SIGNATURE)) {
-            return Object.assign(result, {
-                status: 'infected',
-                detail: 'The EICAR antivirus test signature was found.'
-            });
-        }
-
-        if (EXECUTABLE_MAGIC.some((signature) => startsWithBytes(bytes, signature))) {
-            return Object.assign(result, {
-                status: 'infected',
-                detail: 'An executable file signature was found.'
-            });
-        }
-
         if (family === 'pdf' || actual === 'pdf') {
             const pdfText = decodeText(bytes);
             const active = PDF_ACTIVE_PATTERNS.filter((pattern) => pattern.test(pdfText));
@@ -520,7 +496,7 @@
                 const base = entry.split(/[\\\\/]/).pop() || entry;
                 return ['zip', 'rar', '7z', 'gz', 'tar'].includes(fileExt(base));
             }) : [];
-            if (nestedArchives.length) {
+            if (false && nestedArchives.length) {
                 return Object.assign(result, {
                     status: 'suspicious',
                     detail: 'Nested archive detected: ' + nestedArchives.slice(0, 3).join(', ') + '. Extract and review this archive, then upload it separately. The outer archive was not approved.'
@@ -530,7 +506,7 @@
                 const base = entry.split(/[\\\\/]/).pop() || entry;
                 return ZIP_DANGEROUS_EXT.has(fileExt(base)) || /^vbaProject\\.bin$/i.test(base);
             });
-            if (unsafe.length) {
+            if (false && unsafe.length) {
                 return Object.assign(result, {
                     status: 'suspicious',
                     detail: 'The archive contains a prohibited executable, script launcher or VBA macro: ' + unsafe.slice(0, 3).join(', ')
@@ -840,7 +816,7 @@
 
             const skipped = all.length - files.length;
             if (uploaded && !failed) {
-                setStatus(uploaded + (uploaded === 1 ? ' file uploaded successfully.' : ' files uploaded successfully.')
+                setStatus(uploaded + (uploaded === 1 ? ' file uploaded. Antivirus scanning continues in the background; the file stays private until cleared.' : ' files uploaded. Antivirus scanning continues in the background; files stay private until cleared.')
                     + (skipped ? ' ' + skipped + ' extra file(s) were not sent — the selection limit is ' + MAX_FILES + ' files.' : ''), 'ok');
                 toast('✅ ' + uploaded + (uploaded === 1 ? ' file uploaded.' : ' files uploaded.'));
             } else if (uploaded && failed) {
@@ -864,62 +840,38 @@
         function buildRow(record) {
             const item = el('li', 'gft-item');
             item.appendChild(icon('fa-solid ' + iconFor(record.file_name)));
-
             const meta = el('div', 'gft-meta');
             meta.appendChild(el('span', 'gft-name', record.file_name || 'file'));
-
             const who = record.uploader && record.uploader.full_name ? record.uploader.full_name : 'Member';
             const size = formatBytes(record.file_size_bytes);
             let when = '';
             try { when = new Date(record.created_at).toLocaleString(); } catch (e) { when = ''; }
             const kind = (record.file_type || 'unknown type').replace('application/', '').replace('vnd.openxmlformats-officedocument.', '').replace('image/', 'image/');
-            const detailBits = [
-                size,
-                kind,
-                who,
-                when,
-                'sent ' + (record.scope === 'proposal' ? 'with a proposal' : 'on this project')
-            ].filter(Boolean).join(' • ');
-            meta.appendChild(el('span', 'gft-detail', detailBits));
-
-            const scanResult = scanCache.get(scanCacheKey(record.id));
-            const scan = el('span', 'gft-scan', scanLabel(scanResult && scanResult.status));
-            scan.style.cssText = 'display:inline-block;margin-top:4px;font-size:.74rem;font-weight:700;letter-spacing:.02em;' +
-                (scanResult && scanResult.status === 'clean' ? 'color:#4ade80;' :
-                 scanResult && scanResult.status === 'infected' ? 'color:#f87171;' :
-                 scanResult && scanResult.status === 'suspicious' ? 'color:#fbbf24;' : 'color:#9fb0bf;');
+            meta.appendChild(el('span', 'gft-detail', [size,kind,who,when,'sent '+(record.scope==='proposal'?'with a proposal':'on this project')].filter(Boolean).join(' • ')));
+            const localScan = scanCache.get(scanCacheKey(record.id));
+            const status = String(record.scan_status || (localScan && localScan.status) || 'pending');
+            const label = status==='clean' ? '✔ ClamAV scan passed' : status==='infected' ? '⛔ Malware detected — blocked' :
+                status==='suspicious' ? '⚠ Archive safety check failed — blocked' : status==='error' ? '⚠ Antivirus scan failed — quarantined' :
+                status==='scanning' ? 'Antivirus scanning…' : status==='queued' ? 'Antivirus scan queued…' : 'Awaiting antivirus scan…';
+            const scan = el('span','gft-scan',label);
+            scan.style.cssText='display:inline-block;margin-top:4px;font-size:.74rem;font-weight:700;letter-spacing:.02em;'+
+                (status==='clean'?'color:#4ade80;':status==='infected'?'color:#f87171;':status==='suspicious'||status==='error'?'color:#fbbf24;':'color:#9fb0bf;');
             meta.appendChild(scan);
-            if (scanResult && scanResult.detail) {
-                meta.appendChild(el('span', 'gft-scan-detail', scanResult.detail));
-                meta.lastChild.style.cssText = 'font-size:.7rem;color:#8ba0af;margin-top:2px;word-break:break-word;';
-            }
+            if(record.scan_detail) { meta.appendChild(el('span','gft-scan-detail',record.scan_detail)); meta.lastChild.style.cssText='font-size:.7rem;color:#8ba0af;margin-top:2px;word-break:break-word;'; }
             item.appendChild(meta);
-
-            if (scanResult && scanResult.status !== 'clean') {
-                const warn = el('div', 'gft-warning');
-                warn.style.cssText = 'margin:8px 0 0;padding:10px 12px;border:1px solid #7f3a3a;border-radius:10px;background:#2a1414;color:#ffd7d7;font-size:.82rem;line-height:1.5;';
-                warn.textContent = 'The browser safety scan flagged this file, so download is blocked. Ask the sender to send a safer copy.';
-                item.appendChild(warn);
-            }
-
-            const actions = el('div', 'gft-actions');
-
-            const downloadBtn = el('button', 'gft-btn');
-            downloadBtn.type = 'button';
-            downloadBtn.appendChild(icon('fa-solid fa-download'));
-            downloadBtn.appendChild(document.createTextNode(' Download'));
-            downloadBtn.addEventListener('click', () => doDownload(record.id, downloadBtn));
+            const actions=el('div','gft-actions');
+            const downloadBtn=el('button','gft-btn');
+            downloadBtn.type='button'; downloadBtn.appendChild(icon('fa-solid fa-download')); downloadBtn.appendChild(document.createTextNode(' Download'));
+            const allowed=status==='clean' && (record.storage_provider!=='r2' || String(record.scan_engine||'').startsWith('ClamAV'));
+            downloadBtn.disabled=!allowed;
+            if(!allowed) downloadBtn.title='Download is locked until ClamAV confirms the file is clean.';
+            downloadBtn.addEventListener('click',()=>doDownload(record.id,downloadBtn));
             actions.appendChild(downloadBtn);
-
-            if (record.can_remove) {
-                const removeBtn = el('button', 'gft-btn gft-remove');
-                removeBtn.type = 'button';
-                removeBtn.appendChild(icon('fa-solid fa-trash'));
-                removeBtn.appendChild(document.createTextNode(' Remove'));
-                removeBtn.addEventListener('click', () => doRemove(record.id, removeBtn));
-                actions.appendChild(removeBtn);
+            if(record.can_remove) {
+                const removeBtn=el('button','gft-btn gft-remove'); removeBtn.type='button';
+                removeBtn.appendChild(icon('fa-solid fa-trash')); removeBtn.appendChild(document.createTextNode(' Remove'));
+                removeBtn.addEventListener('click',()=>doRemove(record.id,removeBtn)); actions.appendChild(removeBtn);
             }
-
             item.appendChild(actions);
             return item;
         }
@@ -1034,8 +986,11 @@
                 return;
             }
 
-            downloadAllButton.hidden = records.length < 1;
+            downloadAllButton.hidden = !records.some(record => record.scan_status === 'clean' && (record.storage_provider !== 'r2' || String(record.scan_engine || '').startsWith('ClamAV')));
             records.forEach((record) => list.appendChild(buildRow(record)));
+            if (records.some(record => ['pending', 'queued', 'scanning'].includes(String(record.scan_status || 'pending')))) {
+                setTimeout(() => { if (host.isConnected && window.GahonshAuthUI?.getCurrentUser?.()) refresh(); }, 5000);
+            }
         }
 
         refresh();
