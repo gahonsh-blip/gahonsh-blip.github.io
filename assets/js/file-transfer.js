@@ -805,9 +805,13 @@
         }
 
         function canDownloadRecord(record) {
-            if (String(record.scan_status || '') !== 'clean') return false;
-            const engine = String(record.scan_engine || '');
+            // Browser-local records may have no server scan_status/engine fields.
+            // Their upload-time result is kept in the in-memory scan cache.
+            const cached = scanCache.get(scanCacheKey(record.id));
+            const status = String(record.scan_status || (cached && cached.status) || '');
+            if (status !== 'clean') return false;
             if (record.storage_provider !== 'r2') return true;
+            const engine = String(record.scan_engine || (cached && cached.engine) || '');
             return /^ClamAV(?:$|[-/])/i.test(engine) ||
                 engine === 'gahonsh-r2-structure-v1' ||
                 engine === 'gahonsh-transfer-guard-v2';
@@ -858,31 +862,40 @@
 
         downloadAllButton.addEventListener('click', async () => {
             if (bulkBusy || !currentRecords.length) return;
+            const eligibleRecords = currentRecords.filter(canDownloadRecord);
+            const skippedCount = currentRecords.length - eligibleRecords.length;
+            if (!eligibleRecords.length) {
+                setStatus('No files are currently eligible for download. Pending or unverified files remain blocked.', 'err');
+                return;
+            }
             bulkBusy = true;
             downloadAllButton.disabled = true;
             downloadAllButton.textContent = 'Preparing ZIP…';
             try {
-                if (currentRecords.length === 1) {
-                    const only = await window.GahonshDB.Files.getDownload(currentRecords[0].id);
+                if (eligibleRecords.length === 1) {
+                    const onlyRecord = eligibleRecords[0];
+                    const only = await window.GahonshDB.Files.getDownload(onlyRecord.id);
                     const onlyScan = await scanFile(only.blob, only.fileName);
+                    scanCache.set(scanCacheKey(onlyRecord.id), onlyScan);
                     if (onlyScan.status !== 'clean') throw new Error(only.fileName + ' failed the safety scan: ' + onlyScan.detail);
                     triggerDownload(only.blob, only.fileName);
-                    setStatus('The only project file download has started.', 'ok');
+                    setStatus('The eligible file download has started.' + (skippedCount ? ' ' + skippedCount + ' ineligible file(s) were skipped.' : ''), 'ok');
                     return;
                 }
                 const entries = [];
-                for (let i = 0; i < currentRecords.length; i++) {
-                    setStatus('Preparing file ' + (i + 1) + ' of ' + currentRecords.length + '…', 'busy');
-                    const result = await window.GahonshDB.Files.getDownload(currentRecords[i].id);
+                for (let i = 0; i < eligibleRecords.length; i++) {
+                    const record = eligibleRecords[i];
+                    setStatus('Preparing eligible file ' + (i + 1) + ' of ' + eligibleRecords.length + '…', 'busy');
+                    const result = await window.GahonshDB.Files.getDownload(record.id);
                     const scan = await scanFile(result.blob, result.fileName);
-                    scanCache.set(scanCacheKey(currentRecords[i].id), scan);
+                    scanCache.set(scanCacheKey(record.id), scan);
                     if (scan.status !== 'clean') throw new Error(result.fileName + ' failed the safety scan: ' + scan.detail);
                     entries.push({ path: result.fileName, name: result.fileName, blob: result.blob });
                 }
                 const archive = await makeZip(uniqueZipEntries(entries), 250 * 1024 * 1024);
                 const jobLabel = String(options.jobId || 'project').replace(/[^a-zA-Z0-9_-]/g, '');
                 triggerDownload(archive, 'gahonsh-project-' + jobLabel + '-all-files.zip');
-                setStatus(currentRecords.length + ' files packaged. One ZIP download has started.', 'ok');
+                setStatus(entries.length + ' eligible files packaged. ' + (skippedCount ? skippedCount + ' ineligible file(s) skipped. ' : '') + 'One ZIP download has started.', 'ok');
             } catch (err) {
                 setStatus(err.message || 'Files could not be packaged.', 'err');
                 toast('❌ ' + (err.message || 'Bulk download failed.'));
