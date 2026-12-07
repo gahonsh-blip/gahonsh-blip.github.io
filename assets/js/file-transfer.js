@@ -817,7 +817,11 @@
             meta.appendChild(el('span', 'gft-detail', [size,kind,who,when,'sent '+(record.scope==='proposal'?'with a proposal':'on this project')].filter(Boolean).join(' • ')));
             const localScan = scanCache.get(scanCacheKey(record.id));
             const status = String(record.scan_status || (localScan && localScan.status) || 'pending');
-            const label = status==='clean' ? '✔ ClamAV scan passed' : status==='infected' ? '⛔ Malware detected — blocked' :
+            const engine = String(record.scan_engine || '');
+            // Only the server pipeline runs ClamAV; an offline record carries the
+            // browser verdict, so it must not borrow the ClamAV wording.
+            const cleanLabel = engine.startsWith('ClamAV') ? '✔ ClamAV scan passed' : '✔ Browser safety scan passed';
+            const label = status==='clean' ? cleanLabel : status==='infected' ? '⛔ Malware detected — blocked' :
                 status==='suspicious' ? '⚠ Archive safety check failed — blocked' : status==='error' ? '⚠ Antivirus scan failed — quarantined' :
                 status==='scanning' ? 'Antivirus scanning…' : status==='queued' ? 'Antivirus scan queued…' : 'Awaiting antivirus scan…';
             const scan = el('span','gft-scan',label);

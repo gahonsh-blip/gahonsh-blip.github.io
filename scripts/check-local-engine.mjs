@@ -560,6 +560,13 @@ async function refuse(fn) {
     file: namedText('Client brief contents\n', 'client-brief.txt')
   });
   check('client can upload a project brief', !!clientFile && clientFile.file_name === 'client-brief.txt');
+  // The shared file panel only enables Download for a row whose scan verdict is
+  // clean, and it prints the engine that produced it. An offline row without a
+  // verdict stayed locked behind a ClamAV scan that never runs, so a reloaded
+  // page could never download a file the member had just uploaded.
+  check('an offline upload records the browser scan verdict',
+    clientFile.scan_status === 'clean' && clientFile.scan_engine === 'Browser scan' &&
+    clientFile.storage_provider === 'local');
 
   await DB.Auth.signIn(freelancers[1]._email, password);
   check('a freelancer who was not hired cannot list the client file',
@@ -569,8 +576,11 @@ async function refuse(fn) {
 
   await DB.Auth.signIn(freelancers[0]._email, password);
   const workerFiles = await DB.Files.listForJob(fileJob.id);
-  check('the hired freelancer can list the client file',
-    workerFiles.some((row) => row.id === clientFile.id));
+  const listedClientFile = workerFiles.find((row) => row.id === clientFile.id);
+  check('the hired freelancer can list the client file', !!listedClientFile);
+  check('the listed row keeps the scan verdict the file panel reads',
+    !!listedClientFile && listedClientFile.scan_status === 'clean' &&
+    listedClientFile.scan_engine === 'Browser scan');
   const workerDownload = await DB.Files.getDownload(clientFile.id);
   check('the hired freelancer can download the client file',
     workerDownload.fileName === 'client-brief.txt' &&
