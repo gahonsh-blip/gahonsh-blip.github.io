@@ -15,8 +15,10 @@ Office Open XML files (DOCX, XLSX, PPTX) are ZIP-based document containers, not 
 4. Files remain quarantined unless the server-side check completes successfully.
 5. The portal uses the R2 multipart path only when configured; otherwise the legacy Supabase Storage path and its own configured limits apply.
 
-## Nested archive policy
-An ordinary `.zip` project archive containing another archive (`.zip`, `.rar`, `.7z`, `.tar`, or `.gz`) is blocked with the exact nested entry path. This avoids silently approving content the current scanner cannot inspect recursively. Extract and review the nested archive separately, then upload the reviewed deliverables in a clean outer ZIP. The scanner does not claim the nested archive is infected; it means automated inspection is incomplete.
+## Nested archive and folder upload policy
+Folder uploads no longer fail just because the selected folder contains ZIP/RAR/7Z/TAR/GZ files. The browser separates ordinary project files from archive deliverables: ordinary files are packaged into one folder ZIP, while each archive deliverable is queued as its own upload and scanned independently. This preserves intended ZIP deliverables without hiding them inside a newly generated outer ZIP.
+
+A standalone `.zip` project archive containing another archive (`.zip`, `.rar`, `.7z`, `.tar`, or `.gz`) is still blocked with the exact nested entry path by the browser scanner and Cloudflare Worker. A clean standalone ZIP can upload; a ZIP with a nested archive must be extracted and reviewed before it can be shared. Unsupported archive formats such as RAR/7Z/TAR/GZ remain rejected unless a dedicated parser is added; they are not silently treated as clean. If one archive is blocked, the other files in the folder upload batch can still proceed.
 
 DOCX/XLSX/PPTX are exempt from the *nested project archive* filename rule because their standard format is itself ZIP-based. They are still checked for dangerous content indicators. Do not rename a file extension to bypass checks.
 
@@ -32,7 +34,7 @@ Executable and script-launcher types, executable signatures, macro indicators, s
 The configured application maximum is 150 MiB. This is a configured limit, not proof of successful end-to-end transfer. A valid acceptance test must use an authenticated test account; upload a non-confidential file of at least 100 MiB through the portal; confirm the R2 object and database record; download it through the portal; compare source and downloaded SHA-256 hashes; and confirm a clean server scan status and exact size. Do not report 100 MiB production support as verified until every check passes.
 
 ## Troubleshooting
-- **Nested archive detected**: inspect the exact entry path, extract and review it, then create a clean ZIP.
+- **Folder contains archive deliverables**: ordinary files are packaged separately and each archive is scanned as an individual upload. A nested archive inside a ZIP is blocked; inspect/extract it and upload reviewed contents. RAR/7Z/TAR/GZ are not supported by the current scanner.
 - **Office document rejected**: verify it is a valid DOCX/XLSX/PPTX and not renamed content; inspect macro-enabled content.
 - **Security declaration required**: scan the files with current antivirus software, then tick the confirmation.
 - **Safety scan failed / pending**: the file remains unavailable until the server-side check completes. Do not retry repeatedly without checking the upload status.
