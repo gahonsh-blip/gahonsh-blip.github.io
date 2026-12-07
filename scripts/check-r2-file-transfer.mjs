@@ -41,3 +41,6 @@ const wrangler = readFileSync("cloudflare/file-transfer-worker/wrangler.toml", "
 assert.match(wrangler, /queue = "gahonsh-file-scan"/);
 assert.match(wrangler, /crons = \["\*\/5 \* \* \* \*"\]/);
 console.log("R2 asynchronous ClamAV transfer checks passed.");
+
+assert.match(ui, /const eligibleRecords = currentRecords\.filter\(canDownloadRecord\)/, "bulk download requests only records allowed by the individual download gate");
+assert.match(ui, /const cached = scanCache\.get\(scanCacheKey\(record\.id\)\)/, "browser-local records may use their upload-time cached structural result");
