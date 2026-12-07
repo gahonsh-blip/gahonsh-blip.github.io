@@ -1,6 +1,7 @@
 const MAX_FILE_BYTES = 150 * 1024 * 1024;
-const MAX_PART_BYTES = 10 * 1024 * 1024;\nconst MAX_PARTS = Math.ceil(MAX_FILE_BYTES / PART_BYTES);
+const MAX_PART_BYTES = 10 * 1024 * 1024;
 const PART_BYTES = 8 * 1024 * 1024;
+const MAX_PARTS = Math.ceil(MAX_FILE_BYTES / PART_BYTES);
 const MAX_ENTRIES = 500;
 const MAX_CENTRAL_BYTES = 2 * 1024 * 1024;
 const MAX_EXPANDED_BYTES = 250 * 1024 * 1024;
@@ -146,7 +147,8 @@ async function scanObject(bucket,key,name,size) {
     if(![0,8].includes(method)) return {status:"suspicious",detail:"ZIP uses an unsupported compression method."};
     if(compressed===0xffffffff || uncompressed===0xffffffff) return {status:"suspicious",detail:"ZIP64 entries are not supported."};
     if(uncompressed>100*1024*1024) return {status:"suspicious",detail:"An archive entry exceeds the 100 MiB limit."};
-    if(compressed===0 && uncompressed>0) return {status:"suspicious",detail:"ZIP entry has an invalid zero compressed size."};\n    if(compressed>0 && uncompressed/compressed>100) return {status:"suspicious",detail:"Archive compression ratio is too high (possible ZIP bomb)."};
+    if(compressed===0 && uncompressed>0) return {status:"suspicious",detail:"ZIP entry has an invalid zero compressed size."};
+    if(compressed>0 && uncompressed/compressed>100) return {status:"suspicious",detail:"Archive compression ratio is too high (possible ZIP bomb)."};
     expanded+=uncompressed;
     if(expanded>MAX_EXPANDED_BYTES) return {status:"suspicious",detail:"Archive expands beyond the 250 MiB safety limit."};
     if((mode&0xf000)===0xa000) return {status:"suspicious",detail:"Symbolic links are not accepted inside project archives."};
