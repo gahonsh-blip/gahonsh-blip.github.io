@@ -44,3 +44,6 @@ console.log("R2 asynchronous ClamAV transfer checks passed.");
 
 assert.match(ui, /const eligibleRecords = currentRecords\.filter\(canDownloadRecord\)/, "bulk download requests only records allowed by the individual download gate");
 assert.match(ui, /const cached = scanCache\.get\(scanCacheKey\(record\.id\)\)/, "browser-local records may use their upload-time cached structural result");
+
+assert.doesNotMatch(ui, /Antivirus scanning continues in the background/, "upload UI must not claim live antivirus scanning when only structural checks are configured");
+assert.match(ui, /Structural checks passed \(not antivirus\)/, "upload UI accurately labels structural-only checks");
