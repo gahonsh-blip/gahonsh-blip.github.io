@@ -82,6 +82,24 @@ The pre-PR-102 R2 Worker labelled results with `gahonsh-r2-structure-v1`. It ins
 
 Those are useful defense-in-depth controls, but they are not an antivirus signature engine. They do not provide comprehensive malware detection or behavioral analysis. A legacy `clean` status must therefore be described as “structural safety checks passed”, not “malware-free”.
 
+## Possible zero-cost host using an existing Windows PC
+
+A genuinely free route may exist if GAHONSH can dedicate an already-owned Windows PC as the scanner host:
+- Official ClamAV documentation recommends at least 3 GiB RAM (4 GiB preferred) and about 5 GiB free disk for the application/database; Docker deployments can need additional headroom.
+- ClamAV can run in Docker or via Windows builds, and its signature database must be kept current.
+- Cloudflare Tunnel supports Windows services and can publish a local HTTP scanner gateway without opening inbound firewall ports.
+- A stable published-application hostname requires a domain configured in the Cloudflare zone. The connected GAHONSH Cloudflare account was checked during this run and currently returns **zero DNS zones**, so no Cloudflare-managed domain is presently available in that account. A temporary Quick Tunnel is for development, not a stable production endpoint.
+- No prior conversation supplied the PC's RAM/CPU/free-disk details, Docker availability, or whether it can stay powered on and online 24/7. These must not be assumed.
+
+This is the only plausible ₹0 path found for genuine ClamAV: use existing owned hardware, not a paid cloud host. It is operationally fragile if the PC sleeps, shuts down, loses internet, or reboots. Before activating, verify at least 3 GiB RAM available for ClamAV (4 GiB preferred), 5 GiB free disk, Docker/native ClamAV usability, continuous uptime, domain/DNS availability, tunnel authentication and backup/recovery. Never expose the unauthenticated clamd TCP socket to the internet.
+
+Sources:
+- ClamAV Docker memory requirements: https://docs.clamav.net/manual/Installing/Docker.html
+- ClamAV recommended system requirements: https://docs.clamav.net/
+- Cloudflare Tunnel Windows service: https://developers.cloudflare.com/tunnel/features/locally-managed-tunnels/as-a-service/windows/
+- Cloudflare Tunnel setup and domain prerequisite: https://developers.cloudflare.com/tunnel/get-started/
+- Cloudflare published applications and Access-plan note: https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/routing-to-tunnel/
+
 ## Recommended implementation sequence
 
 1. Keep the legacy free scanner running and correct the UI label/download compatibility.
