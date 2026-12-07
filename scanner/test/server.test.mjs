@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import net from "node:net";
 import { once } from "node:events";
-import { createScannerServer } from "../scanner/server.mjs";
+import { createScannerServer } from "../server.mjs";
 
 const TOKEN = "test-token-with-more-than-32-bytes-123456";
 const EICAR = "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*";
