@@ -91,6 +91,13 @@ assert.equal(nestedArchive.status, "suspicious", "nested archives remain blocked
 assert.match(nestedArchive.detail, /website\/themes\/theme-backup\.zip/, "the scanner identifies the exact nested archive path");
 assert.match(nestedArchive.detail, /Extract and review this archive/, "the scanner explains the safe next step");
 
+const officeWithEmbeddedArchive = await scan("client-brief.docx", zip([
+  { name: "[Content_Types].xml", data: "<Types/>" },
+  { name: "word/document.xml", data: "<w:document/>" },
+  { name: "word/embeddings/reference.zip", data: nestedZipBytes }
+]));
+assert.equal(officeWithEmbeddedArchive.status, "clean", "Office Open XML documents are not rejected merely because their package contains ZIP-based embedded content");
+
 const executable = await scan("bad.zip", zip([{ name: "payload.exe", data: "MZ" }]));
 assert.equal(executable.status, "suspicious", "executable in ZIP should be blocked");
 
@@ -125,4 +132,4 @@ const jsFile = await scan("app.js", Buffer.from("console.log('project');"));
 assert.equal(jsFile.status, "clean", "standalone JavaScript source should pass the content scanner");
 const pythonFile = await scan("main.py", Buffer.from("print('project')"));
 assert.equal(pythonFile.status, "clean", "standalone Python source should pass the content scanner");
-console.log("file safety tests passed: 15/15 (website ZIP with PHP source and .gitignore accepted; private .git metadata, executable, traversal, encryption, zip-bomb and malformed archive blocked)");
+console.log("file safety tests passed: Office Open XML package with embedded archive accepted; ordinary nested project ZIP, private .git metadata, executable, traversal, encryption, zip-bomb and malformed archive blocked");
