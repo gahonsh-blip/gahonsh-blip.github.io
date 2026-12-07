@@ -555,3 +555,53 @@ No source-level defect was sufficiently verified to justify a speculative applic
 - Upwork client dashboard: https://support.upwork.com/hc/en-us/articles/360010153833-What-is-my-jobs-dashboard-on-Upwork
 - Fiverr client workflow: https://help.fiverr.com/hc/en-us/articles/360010558038-How-Fiverr-works-for-clients
 - Fiverr order states: https://help.fiverr.com/hc/en-us/articles/37332473202065-The-complete-guide-to-your-Fiverr-order-Statuses-and-process
+
+
+## Run 11 update — 7 December 2026, 08:00 IST
+
+### Phase 1 — fresh repository, source and production checks
+
+- PR #89 was re-fetched with its full diff and review threads. Both inline review threads are resolved. Its two-file documentation-only diff is mergeable; no application code or backend files are included.
+- Marketplace CI run #461 for head `818afbb69e1cc9adbba7b9681c6e4bc76f662b9d` completed successfully: dependency installation, lint, build and test suite all passed.
+- PR #89 was squash-merged as `20a42b18750e3399f5c0db3d86e4fbca77b21878`.
+- Production root, jobs, job-details and post-job URLs were retried with the public web inspection client; all four remain inaccessible to that client. This is not evidence of user-facing downtime. The 16 public content-fetch records from Run 9 remain valid content evidence, not visual proof.
+- Current source was re-read for `workspace.html` and `messages.html`. Messages composer is withheld until a contract context and authenticated conversation load; the source uses `aria-live` / `aria-busy`, disables send while pending and catches send errors.
+- Workspace source detail was clarified: guest KYC does **not** upload or persist the selected document bytes. It writes only metadata (generated ID, null `user_id`, file name, file size, timestamp and pending status) into browser localStorage. The selected file is not uploaded by this handler. Guest timesheet entries similarly use null `user_id` and are stored in localStorage. This is a local-browser data ownership/retention and UX-integrity concern, not evidence of server-side KYC exposure or a confirmed exploit.
+- For signed-out users, `renderKyc()` is still called. The guest form can display a success notice although no server-side verification submission occurs. A user may therefore believe identity verification was submitted when only local metadata was written. Treat this as a high-priority product-trust finding requiring a separately reviewed behavior decision.
+- No real customer KYC data, authenticated account, or production record was used.
+
+### Phase 2 — completed safe work and verification
+
+- Merged the documentation-only audit update PR #89 after resolved review threads, mergeability confirmation and successful CI #461.
+- No application HTML/CSS/JS, Supabase schema, RLS, auth, payments, secrets or production data changed.
+- No screenshot/viewport/keyboard interaction test was possible. Production visual verification remains zero.
+
+### Authoritative tracker after Run 11
+
+| Metric | Current value |
+|---|---:|
+| HTML files discovered / source paths inventoried | 82 / 82 |
+| Public pages content-fetched | 16 |
+| Noindex/role/alias surfaces content-fetched | 9 |
+| Other HTML files not content-fetched | 57 |
+| Core marketplace files source-reviewed | 7 |
+| Owner admin source-reviewed separately | 1 |
+| Screenshot/visual audits | 0 |
+| Browser-interaction audits | 0 |
+| Source-fixed pages | 1 (jobs.html, PR #86) |
+| Production visual-verified pages | 0 |
+| Open high findings | 2 (missing visual/interaction acceptance evidence; guest KYC success semantics/data ownership) |
+| Open medium findings | 3 (feed runtime states; job ID recovery; authenticated role/context workflows) |
+| Open low findings | 1 (cross-page motion/focus/typography consistency) |
+| PR #83 | Merged |
+| PR #86 | Merged |
+| PR #89 | Merged; CI #461 passed |
+| Latest production visual verification | Not completed |
+
+### Next priorities
+
+1. Decide and implement the intended guest Workspace behavior: require sign-in before KYC/timesheet actions, or explicitly label them as local drafts and never imply server submission. Review data ownership/retention and clear local drafts on account transitions as appropriate. Keep this as a separate application PR.
+2. Verify Job Details valid/missing/invalid ID recovery and Find Work empty/error/non-empty feed states in a free screenshot-capable browser.
+3. Test Post Job validation and Find Talent dialog keyboard/mobile behavior.
+4. Obtain isolated client/freelancer test sessions for dashboard, messages and workspace role states.
+5. Do not mark a page visually audited until screenshots and interaction evidence are recorded.
