@@ -93,6 +93,18 @@
         return new Blob([...locals,...centrals,end],{type:'application/zip'});
     }
     function uniqueZipEntries(entries) { const seen=new Set(); return entries.map(e=>{ let path=archivePath(e.path||e.name); if(seen.has(path)){ const dot=path.lastIndexOf('.'), slash=path.lastIndexOf('/'), base=dot>slash?path.slice(0,dot):path, ext=dot>slash?path.slice(dot):''; let n=2; while(seen.has(base+' ('+n+')'+ext)) n++; path=base+' ('+n+')'+ext; } seen.add(path); return {...e,path}; }); }
+    // Archive deliverables must not be hidden inside the ZIP generated for a
+    // folder upload. Keep them as independent upload candidates so the normal
+    // per-file scanner and the server-side Worker can inspect each archive.
+    const FOLDER_ARCHIVE_EXT = new Set(['zip', 'rar', '7z', 'tar', 'gz']);
+    function partitionFolderFiles(files) {
+        const regularFiles = [];
+        const archiveFiles = [];
+        for (const file of Array.from(files || [])) {
+            (FOLDER_ARCHIVE_EXT.has(fileExt(file.name)) ? archiveFiles : regularFiles).push(file);
+        }
+        return { regularFiles, archiveFiles };
+    }
     // ------------------------------------------------------------------
     // Styles (injected once, themed with the page's CSS custom properties)
     // ------------------------------------------------------------------
@@ -659,24 +671,36 @@
             folderInput.addEventListener('change', async () => {
                 const selected = Array.from(folderInput.files || []); folderInput.value = '';
                 if (!selected.length) return;
-                const nestedArchives = selected.filter((file) => ['zip', 'rar', '7z', 'tar', 'gz'].includes(fileExt(file.name)));
-                if (nestedArchives.length) {
-                    const names = nestedArchives.slice(0, 8).map((file) => file.webkitRelativePath || file.name);
-                    const extra = nestedArchives.length > names.length ? ' (and ' + (nestedArchives.length - names.length) + ' more)' : '';
-                    setStatus(
-                        'Folder upload paused: ' + nestedArchives.length + ' archive file(s) were found inside this folder: ' +
-                        names.join(', ') + extra + '. Extract and review these archives first, then choose the folder again. ' +
-                        'If an archive is an intended deliverable, upload it separately only after checking that it contains no further archives.',
-                        'err'
-                    );
-                    return;
-                }
                 try {
-                    setStatus('Preparing folder archive (' + selected.length + ' files)…', 'busy');
-                    const archive = await makeZip(selected.map(file => ({ path: file.webkitRelativePath || file.name, blob: file })), MAX_BYTES);
-                    const root = (selected[0].webkitRelativePath || selected[0].name).split('/')[0].replace(/[^a-zA-Z0-9._-]/g, '_') || 'project';
-                    await handleFiles([new File([archive], root + '-project-files.zip', { type: 'application/zip' })]);
-                } catch (err) { setStatus(err.message || 'Folder packaging failed.', 'err'); }
+                    const { regularFiles, archiveFiles } = partitionFolderFiles(selected);
+                    const uploadBatch = [];
+                    if (regularFiles.length) {
+                        setStatus('Preparing folder archive (' + regularFiles.length + ' regular files)…', 'busy');
+                        const archive = await makeZip(regularFiles.map(file => ({
+                            path: file.webkitRelativePath || file.name,
+                            blob: file
+                        })), MAX_BYTES);
+                        const root = (selected[0].webkitRelativePath || selected[0].name)
+                            .split('/')[0].replace(/[^a-zA-Z0-9._-]/g, '_') || 'project';
+                        uploadBatch.push(new File([archive], root + '-project-files.zip', { type: 'application/zip' }));
+                    }
+                    // Preserve intended archive deliverables as separate files.
+                    // The same scanner used for ordinary uploads checks each one;
+                    // nested archives remain blocked by the browser and Worker.
+                    uploadBatch.push(...archiveFiles);
+                    if (!uploadBatch.length) {
+                        setStatus('This folder does not contain any uploadable files.', 'err');
+                        return;
+                    }
+                    setStatus(
+                        'Folder prepared: ' + regularFiles.length + ' regular file(s) packaged and ' +
+                        archiveFiles.length + ' archive deliverable(s) queued for individual safety checks.',
+                        'busy'
+                    );
+                    await handleFiles(uploadBatch);
+                } catch (err) {
+                    setStatus(err.message || 'Folder packaging failed.', 'err');
+                }
             });
 
             panel.appendChild(drop);
@@ -1047,5 +1071,5 @@
         });
     }
 
-    window.GahonshFileTransfer = { mount, formatBytes, MAX_BYTES, scanFile, makeZip };
+    window.GahonshFileTransfer = { mount, formatBytes, MAX_BYTES, scanFile, makeZip, partitionFolderFiles };
 })();
