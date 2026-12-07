@@ -2546,7 +2546,9 @@
         doc: 'application/msword', xls: 'application/vnd.ms-excel', ppt: 'application/vnd.ms-powerpoint',
         txt: 'text/plain', md: 'text/markdown', csv: 'text/csv', tsv: 'text/tab-separated-values',
         json: 'application/json', xml: 'application/xml', log: 'text/plain',
-        yml: 'text/yaml', yaml: 'text/yaml',\n        ps1: 'text/plain', psm1: 'text/plain', sh: 'text/plain', bash: 'text/plain', zsh: 'text/plain',\n        bat: 'text/plain', cmd: 'text/plain', vbs: 'text/plain', vbe: 'text/plain', jse: 'text/plain', wsf: 'text/plain', wsh: 'text/plain'
+        yml: 'text/yaml', yaml: 'text/yaml',
+        ps1: 'text/plain', psm1: 'text/plain', sh: 'text/plain', bash: 'text/plain', zsh: 'text/plain',
+        bat: 'text/plain', cmd: 'text/plain', vbs: 'text/plain', vbe: 'text/plain', jse: 'text/plain', wsf: 'text/plain', wsh: 'text/plain'
     };
 
     const Files = {

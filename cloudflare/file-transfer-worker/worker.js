@@ -83,7 +83,7 @@ async function processScanMessage(message,env){
  const structural=await scanObject(env.FILES_BUCKET,record.storage_path,record.file_name,object.size);
  if(structural.status!=="clean"){await updateScan(env,record.id,{scan_status:"suspicious",scan_engine:"gahonsh-transfer-guard-v2",scan_detail:structural.detail,scanned_at:new Date().toISOString()});return;}
  if(!env.CLAMAV_SCANNER_URL||!env.CLAMAV_AUTH_TOKEN)throw new Error("ClamAV scanner endpoint or token is not configured.");
- const response=await fetch(String(env.CLAMAV_SCANNER_URL).replace(/\\/+$/,"")+"/scan",{method:"POST",headers:{"Authorization":"Bearer "+env.CLAMAV_AUTH_TOKEN,"Content-Type":record.file_type||"application/octet-stream","X-Expected-Size":String(object.size),"X-File-Name":encodeURIComponent(record.file_name||"file")},body:object.body}),verdict=await response.json().catch(()=>null);
+ const response=await fetch(String(env.CLAMAV_SCANNER_URL).replace(/\/+$/,"")+"/scan",{method:"POST",headers:{"Authorization":"Bearer "+env.CLAMAV_AUTH_TOKEN,"Content-Type":record.file_type||"application/octet-stream","X-Expected-Size":String(object.size),"X-File-Name":encodeURIComponent(record.file_name||"file")},body:object.body}),verdict=await response.json().catch(()=>null);
  if(!response.ok||!verdict||!["clean","infected"].includes(verdict.status))throw new Error((verdict&&verdict.detail)||("ClamAV HTTP "+response.status));
  await updateScan(env,record.id,{scan_status:verdict.status,scan_engine:String(verdict.engine||"ClamAV").slice(0,120),scan_detail:verdict.status==="infected"?String(verdict.signature||verdict.detail||"Malware detected.").slice(0,1000):null,scan_report_url:null,scanned_at:new Date().toISOString()});
 }

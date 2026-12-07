@@ -199,7 +199,8 @@
         txt: 'text', md: 'text', csv: 'text', tsv: 'text', json: 'text', xml: 'text', log: 'text', yml: 'text', yaml: 'text', gitignore: 'text',
         html: 'text', htm: 'text', css: 'text', js: 'text', mjs: 'text', cjs: 'text', ts: 'text', tsx: 'text', jsx: 'text',
         vue: 'text', svelte: 'text', sql: 'text', py: 'text', php: 'text', rb: 'text', go: 'text', rs: 'text', java: 'text',
-        c: 'text', h: 'text', cpp: 'text', cs: 'text', toml: 'text', ini: 'text', conf: 'text', properties: 'text', lock: 'text',\n        ps1: 'text', psm1: 'text', sh: 'text', bash: 'text', zsh: 'text', bat: 'text', cmd: 'text', vbs: 'text', vbe: 'text', jse: 'text', wsf: 'text', wsh: 'text'
+        c: 'text', h: 'text', cpp: 'text', cs: 'text', toml: 'text', ini: 'text', conf: 'text', properties: 'text', lock: 'text',
+        ps1: 'text', psm1: 'text', sh: 'text', bash: 'text', zsh: 'text', bat: 'text', cmd: 'text', vbs: 'text', vbe: 'text', jse: 'text', wsf: 'text', wsh: 'text'
     };
 
     function sniff(bytes) {

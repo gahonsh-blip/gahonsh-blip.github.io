@@ -27,7 +27,8 @@ async function scanRequest(req, { host, port, maxBytes, timeoutMs }) {
   let responseText = "";
   let responseResolve;
   let responseReject;
-  const responsePromise = new Promise((resolve, reject) => { responseResolve = resolve; responseReject = reject; });\n  responsePromise.catch(() => {}); // A size-limit abort can happen before the response is awaited.
+  const responsePromise = new Promise((resolve, reject) => { responseResolve = resolve; responseReject = reject; });
+  responsePromise.catch(() => {}); // A size-limit abort can happen before the response is awaited.
   socket.setTimeout(timeoutMs, () => socket.destroy(new Error("ClamAV scan timed out.")));
   socket.once("error", responseReject);
   socket.on("data", (data) => {
