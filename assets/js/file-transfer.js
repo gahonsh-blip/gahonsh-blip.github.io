@@ -922,8 +922,8 @@
                 }
 
                 triggerDownload(result.blob, result.fileName);
-                const serverRecord = currentRecords.find(record => String(record.id) === String(id));
-                const serverClamAv = /^ClamAV(?:$|[-/])/i.test(String(serverRecord && serverRecord.scan_engine || ''));
+                const serverClamAv = result.scanStatus === 'clean' &&
+                    /^ClamAV(?:$|[-/])/i.test(String(result.scanEngine || ''));
                 setStatus(serverClamAv
                     ? 'Server ClamAV verdict passed; browser structural re-check passed. Download started.'
                     : 'Structural safety checks passed (not antivirus). Download started.', 'ok');
