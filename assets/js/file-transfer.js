@@ -922,7 +922,11 @@
                 }
 
                 triggerDownload(result.blob, result.fileName);
-                setStatus(/^ClamAV(?:$|[-/])/i.test(String(scan.engine || '')) ? 'ClamAV antivirus scan passed. Download started.' : 'Structural safety checks passed (not antivirus). Download started.', 'ok');
+                const serverRecord = currentRecords.find(record => String(record.id) === String(id));
+                const serverClamAv = /^ClamAV(?:$|[-/])/i.test(String(serverRecord && serverRecord.scan_engine || ''));
+                setStatus(serverClamAv
+                    ? 'Server ClamAV verdict passed; browser structural re-check passed. Download started.'
+                    : 'Structural safety checks passed (not antivirus). Download started.', 'ok');
                 await refresh();
             } catch (err) {
                 console.warn('[file-transfer] download failed:', err);
