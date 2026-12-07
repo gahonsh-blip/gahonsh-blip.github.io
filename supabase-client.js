@@ -2584,6 +2584,15 @@
             const clearState = () => { try { localStorage.removeItem(storageKey); } catch (e) { /* storage may be blocked */ } };
             let state = null;
             try { state = JSON.parse(localStorage.getItem(storageKey) || 'null'); } catch (e) { state = null; }
+            if (state && state.fileTransferId && state.uploadId && state.createdAt &&
+                Date.now() - state.createdAt > 23 * 60 * 60 * 1000) {
+                try {
+                    await Files.r2Request(client, '/v1/uploads/cancel', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ fileTransferId: state.fileTransferId, uploadId: state.uploadId })
+                    });
+                } catch (cleanupError) { /* R2 lifecycle also aborts incomplete multipart uploads after 24 hours */ }
+            }
             if (!state || !state.fileTransferId || !state.uploadId || !Array.isArray(state.parts) ||
                 !state.createdAt || Date.now() - state.createdAt > 23 * 60 * 60 * 1000) {
                 clearState();
