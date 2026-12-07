@@ -1,33 +1,39 @@
 # Project File Transfer & Archive Safety
 
 ## Purpose
-Contract file transfers are safety-controlled; archive checks are not a guarantee that a file is malware-free.
+GAHONSH supports legitimate freelance deliverables while applying layered safety checks. A browser or structural archive check is **not** a full antivirus scan and cannot guarantee that a file is malware-free.
+
+## Supported deliverables
+Common business and creative formats (PDF, DOC/DOCX, XLS/XLSX, PPT/PPTX, ODT/ODS/ODP, images, text, CSV, and common source-code files) are accepted when their content matches the declared file type and they pass safety checks. ZIP project archives are accepted subject to the archive rules below. The application limit is 150 MiB per file; folder packaging is limited to 500 files, 150 MiB packaged size, and 250 MiB expanded size.
+
+Office Open XML files (DOCX, XLSX, PPTX) are ZIP-based document containers, not ordinary ZIP deliverables. They are inspected for unsafe paths, executable/script payloads, and VBA macro indicators, but their internal ZIP container alone is not grounds for rejecting them. Embedded ZIP/RAR/7Z content inside an Office document is not treated as a nested project archive by the current extension-based rule; it remains subject to the other checks and the recipient should only open expected attachments.
 
 ## Upload flow
-1. The browser validates selected files and checks folder contents before creating a folder ZIP.
-2. ZIP contents are inspected in the browser for unsafe paths, private Git metadata, prohibited executable/script/macro content, and nested archives.
-3. The Cloudflare file-transfer Worker performs a second server-side archive inspection before a file is available for download.
-4. The R2 multipart-transfer path is used only when R2_FILE_TRANSFER_URL is configured. Otherwise the legacy Supabase Storage path and its configured limit apply.
+1. The uploader selects files. The browser checks extension/content consistency and known risky signatures before transfer.
+2. ZIP archives are checked for malformed metadata, encrypted entries, ZIP64 limitations, excessive compression ratios, oversized expanded content, symbolic links, unsafe paths, private .git metadata, executable/script launchers, and VBA macro indicators.
+3. The Cloudflare Worker repeats structural and signature checks on the uploaded object before marking it clean and making it downloadable.
+4. Files remain quarantined unless the server-side check completes successfully.
+5. The portal uses the R2 multipart path only when configured; otherwise the legacy Supabase Storage path and its own configured limits apply.
 
 ## Nested archive policy
-Nested .zip, .rar, .7z, .tar, and .gz entries are intentionally blocked. This avoids hiding unreviewed content inside an outer archive and keeps browser and server checks aligned.
+An ordinary `.zip` project archive containing another archive (`.zip`, `.rar`, `.7z`, `.tar`, or `.gz`) is blocked with the exact nested entry path. This avoids silently approving content the current scanner cannot inspect recursively. Extract and review the nested archive separately, then upload the reviewed deliverables in a clean outer ZIP. The scanner does not claim the nested archive is infected; it means automated inspection is incomplete.
 
-When a folder upload contains archive files, the browser pauses before packaging and displays the relative paths found (up to eight, plus a count of additional files). Extract and review each archive separately. If an archive itself is a required deliverable, inspect it and upload it separately only after ensuring it contains no further archive. Do not rename an archive extension to bypass scanning.
+DOCX/XLSX/PPTX are exempt from the *nested project archive* filename rule because their standard format is itself ZIP-based. They are still checked for dangerous content indicators. Do not rename a file extension to bypass checks.
 
-A blocked archive is not proof that its contents are malicious; it means the archive contains another archive that requires separate review.
+## Uploader / freelancer security responsibility
+Every uploader must scan files with a current, reputable antivirus or endpoint-security product **before** uploading and must only share files they are authorized to distribute. Freelancers are specifically responsible for scanning project files and final deliverables before sending them to a client. Clients have the same responsibility for briefs, reference files, and attachments they send to freelancers.
+
+The upload control requires the uploader to confirm this declaration before transfer. This confirmation is a user attestation, not proof that an antivirus scan occurred. GAHONSH performs additional browser and server-side checks, but does not currently provide a full antivirus engine or guarantee malware-free files. Recipients should keep their device protection enabled and scan downloaded files before opening them.
+
+## Blocked / review conditions
+Executable and script-launcher types, executable signatures, macro indicators, suspicious PDF active-content markers, malformed/encrypted/unsupported archives, unsafe paths, symbolic links, private Git metadata, and ZIP-bomb indicators are blocked. Unsupported archive formats or encrypted archives must be extracted and reviewed locally; do not disguise them by renaming extensions.
 
 ## Size limits and 100 MiB verification
-The portal UI advertises a 150 MiB maximum packaged folder size and a 250 MiB expanded-content limit. These are application policy values, not evidence that a 100 MiB upload has succeeded. Cloudflare platform limits also apply to Worker requests.
-
-A valid end-to-end acceptance test must use an authenticated test account; upload a non-nested test file of at least 100 MiB through the portal; confirm the object and record in the configured R2 bucket; download it through the portal; compare source and downloaded SHA-256 hashes; and confirm the clean scan status and expected file size. Do not report 100 MiB support as production-verified until all checks pass. Do not use confidential client data.
+The configured application maximum is 150 MiB. This is a configured limit, not proof of successful end-to-end transfer. A valid acceptance test must use an authenticated test account; upload a non-confidential file of at least 100 MiB through the portal; confirm the R2 object and database record; download it through the portal; compare source and downloaded SHA-256 hashes; and confirm a clean server scan status and exact size. Do not report 100 MiB production support as verified until every check passes.
 
 ## Troubleshooting
-- **Nested archive detected**: inspect the listed path, extract and review that archive, then choose the folder again. Upload the reviewed archive separately only if required and it contains no nested archive.
-- **Folder upload pauses**: remove or extract archive files from the selected folder, or select only reviewed source files.
-- **Legacy size limit still appears**: verify R2_FILE_TRANSFER_URL in public frontend configuration and confirm the Worker is deployed and reachable.
-- **Upload succeeds but download fails**: check Worker deployment, R2 bucket binding, transfer record, Supabase authorization and matching worker-secret configuration. Never expose secret values in logs or frontend code.
-
-## Maintainer validation
-Run npm ci, npm test, and npm run build before merging. The file-safety regression suite must prove that a normal project ZIP is accepted, a ZIP containing another ZIP is blocked with the exact nested path, and prohibited executable content remains blocked.
-
-After merging, verify production deployment and perform the authenticated end-to-end transfer test above. CI passing alone does not prove Cloudflare R2 connectivity or 100 MiB upload/download functionality.
+- **Nested archive detected**: inspect the exact entry path, extract and review it, then create a clean ZIP.
+- **Office document rejected**: verify it is a valid DOCX/XLSX/PPTX and not renamed content; inspect macro-enabled content.
+- **Security declaration required**: scan the files with current antivirus software, then tick the confirmation.
+- **Safety scan failed / pending**: the file remains unavailable until the server-side check completes. Do not retry repeatedly without checking the upload status.
+- **100 MiB transfer failure**: record the upload error, object size, and transfer stage; do not claim successful large-file support without a hash comparison.
