@@ -7,6 +7,7 @@ const worker = readFileSync(workerPath, "utf8");
 execFileSync(process.execPath, ["--check", workerPath], { stdio: "pipe" });
 assert.match(worker, /MAX_FILE_BYTES = 150/);
 assert.match(worker, /createMultipartUpload/);
+assert.match(worker, /Access-Control-Allow-Methods.*GET, POST, PUT, OPTIONS/, "browser multipart uploads require PUT in CORS preflight");
 assert.ok(worker.includes('path==="/v1/uploads/resume"'), "worker exposes the authenticated resume route");
 assert.match(worker, /resumeMultipartUpload/);
 assert.match(worker, /finalize_r2_file_scan/);
