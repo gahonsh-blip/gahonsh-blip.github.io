@@ -1,81 +1,98 @@
-# Project File Transfer Safety — Free-tier operating mode
+# Zero-cost malware scanning options — research decision
 
-Last reviewed: 7 December 2026
+Research date: 7 December 2026  
+Decision constraint: GAHONSH must remain at ₹0 on existing free plans. No paid tier, trial conversion, metered credits or external file-sharing service.
 
-## Current decision
+## Executive decision
 
-GAHONSH is operating on existing free plans only (₹0). The ClamAV integration code from PR #102 is in GitHub `main`, but the live ClamAV gateway is **not deployed**. The Supabase migration is not applied, the Cloudflare scan queue is not provisioned, and the deployed Cloudflare Worker was previously verified to lack the new queue consumer and scanner bindings.
+**Do not integrate VirusTotal Public API. Do not attempt to run native ClamAV inside Cloudflare Workers or Supabase Edge Functions.** Keep the existing R2 structural-safety checks as the temporary free-tier fallback, label them honestly as non-antivirus, and preserve the currently deployed Worker until a real scanner can be hosted and tested.
 
-Therefore, do not describe production files as ClamAV-scanned or antivirus-clean.
+ClamAV itself is free/open-source. The missing component is not a licence; it is a persistent, adequately resourced, secure host for the daemon and signature database. No already-owned always-on free host is confirmed in the GAHONSH account.
 
-## What the existing free scanner actually does
+## Option comparison
 
-The previous R2 Worker scanner (`gahonsh-r2-structure-v1`) and browser checks are lightweight safety/structure checks, not a full antivirus engine. They can reject:
-- malformed, encrypted, ZIP64/unsupported or suspiciously compressed ZIP packages;
-- path traversal, symbolic links and private `.git` metadata;
-- selected executable signatures/extensions and a literal EICAR test string in the browser path;
-- files that exceed configured size/entry limits.
+| Option | Free status | Commercial use | Fit for GAHONSH |
+|---|---|---|---|
+| Existing R2 structural scanner | Uses existing Cloudflare free allowances | No third-party scanning terms | Temporary compatibility/safety layer only; not antivirus |
+| ClamAV on an existing always-on self-managed host | Software is free; host must also already be free | Open-source software can be used commercially subject to its licence | Best genuine AV candidate if a safe persistent host exists |
+| ClamAV on Cloudflare Workers Free | Workers Free exists, but CPU/memory limits are too small for native daemon | N/A | Not suitable |
+| ClamAV in Supabase Edge Functions Free | Free invocations exist, but Edge runtime limits and unsupported native daemon model prevent reliable clamd hosting | N/A | Not suitable as the daemon host |
+| VirusTotal Public API | Free key with tight quotas | Explicitly prohibited for commercial products/services and business workflows | Must not integrate |
+| Cloudflare Queues + R2 | Free allowances exist | Existing Cloudflare service terms | Useful transport/storage only; not scanner compute |
 
-These checks do **not** inspect every byte with an antivirus signature database, do not provide behavioral analysis, and cannot prove a file is malware-free. A clean result from the legacy engine means only that the configured structural checks passed.
+## Verified free-tier constraints
 
-## UI behavior
+### Cloudflare Workers Free
+Official Workers limits list:
+- 100,000 requests/day;
+- 10 ms CPU per HTTP request or cron invocation;
+- 128 MB memory per isolate;
+- 15-minute wall-clock ceiling for queue consumers, but CPU time remains constrained.
 
-- A clean result from an engine whose name starts with `ClamAV` is labelled as a ClamAV antivirus verdict.
-- A clean result from the legacy GAHONSH/browser/structural scanner is labelled **Structural safety checks passed (not antivirus)**.
-- Legacy clean records remain downloadable for compatibility with the existing deployed free Worker. The browser safety check is still run again before a download is handed to the user.
-- Pending, queued, scanning, infected, suspicious and error records remain blocked.
-- The server-side Worker remains the authorization boundary. UI labels are not security enforcement.
+A native ClamAV daemon with signature databases and full file scanning is not a suitable Worker workload. A Worker can orchestrate network requests, but it cannot replace a real scanning host merely by calling its code “scanner”.
 
-## Status meanings
+Source: https://developers.cloudflare.com/workers/platform/limits/
 
-| Status | Meaning | Download |
-|---|---|---|
-| pending / queued / scanning | No completed safety verdict yet | Blocked |
-| clean + ClamAV engine marker | ClamAV returned OK | Allowed |
-| clean + legacy engine marker | Structural checks passed only; not antivirus | Allowed with browser re-check |
-| infected | A real configured scanner returned an infection verdict | Blocked |
-| suspicious | Structure or policy check rejected the file | Blocked |
-| error | Scanner/check failed or returned an indeterminate result | Blocked |
+### Cloudflare Queues Free
+Cloudflare's official free-plan announcement states 10,000 standard operations/day and 24-hour maximum message retention on Free. The queue can safely carry file IDs/object keys, but it does not execute ClamAV itself.
 
-## Zero-cost research conclusion
+Sources:
+- https://developers.cloudflare.com/changelog/post/2026-02-04-queues-free-plan/
+- https://developers.cloudflare.com/queues/platform/limits/
+- https://developers.cloudflare.com/queues/platform/pricing/
 
-- ClamAV is free/open-source software, but production use still needs an always-on host with enough memory/storage for signatures and scan workloads. The GAHONSH account has no such free persistent compute host confirmed.
-- Cloudflare Workers Free has 10 ms CPU per invocation and 128 MB memory; it is not a suitable place to run native `clamd`.
-- Cloudflare Queues are available on Workers Free (10,000 standard operations/day, 24-hour message retention), and R2 has a free tier (10 GB-month storage, 1 million Class A and 10 million Class B operations/month). These provide queue/storage, not an antivirus compute host.
-- Supabase Edge Functions Free includes 500,000 invocations, but each worker has 256 MB memory, 2 seconds CPU and 150 seconds wall-clock duration. This is not a supported native ClamAV daemon host.
-- VirusTotal Public API is not an option for this commercial marketplace: its official policy limits it to 4 requests/minute and 500/day and expressly prohibits commercial products/services and business workflows. It must not be used to upload clients' or freelancers' private project files.
+### Cloudflare R2 Free
+Official R2 pricing lists 10 GB-month storage, 1 million Class A requests/month, and 10 million Class B requests/month in the free tier; standard storage egress is free. This supports private object storage but not antivirus compute.
 
-## ClamAV reactivation prerequisites (not available in current ₹0 setup)
+Source: https://developers.cloudflare.com/r2/pricing/
 
-A genuine ClamAV deployment can be reconsidered only if an already-owned, always-on free host is available and its resource limits are validated. The service must:
-1. run ClamAV with regularly updated signatures;
-2. keep the clamd TCP socket private and expose only an authenticated HTTPS gateway;
-3. be health-checked and load-tested with isolated test samples;
-4. have a documented availability/retention and failure policy;
-5. pass isolated EICAR, clean-file, infected archive, timeout and authorization acceptance tests.
+### Supabase Edge Functions Free
+Official limits list 256 MB memory, 2 seconds CPU time, and 150 seconds wall-clock duration on Free. The free invocation quota is 500,000. Edge Functions are useful for authentication and orchestration, not for hosting a persistent native ClamAV daemon.
 
-Do not apply `20261207010000_add_clamav_async_quarantine.sql`, create a queue, deploy the new Worker, or change live secrets until all prerequisites are present. Applying the migration prematurely can reset legacy R2 clean rows to pending and lock existing downloads.
+Sources:
+- https://supabase.com/docs/guides/functions/limits
+- https://supabase.com/docs/guides/functions/pricing
+- https://supabase.com/pricing
 
-## Safe operations
+### VirusTotal Public API
+Official VirusTotal documentation states:
+- 4 requests/minute;
+- 500 requests/day;
+- Public API must not be used in commercial products or services;
+- it must not be used in business workflows that do not contribute new files;
+- the Public API is not a substitute for antivirus products.
 
-- Keep R2 objects private.
-- Keep authorization checks in the Worker and Supabase policies.
-- Do not expose raw storage object URLs.
-- Do not treat extensions or a browser scan as antivirus.
-- Do not send private project files to third-party scanning services without a documented lawful basis and explicit owner approval.
-- Never paste service-role keys or scanner tokens into GitHub or chat.
-- Preserve the currently deployed Worker until the replacement path has been validated end-to-end.
+This is a decisive terms-of-use blocker for a commercial freelancer marketplace. It would also disclose private uploaded documents to a third party. Do not send GAHONSH client/freelancer files to it.
 
-## References
+Sources:
+- https://docs.virustotal.com/reference/public-vs-premium-api
+- https://docs.virustotal.com/docs/api-overview
+- https://docs.virustotal.com/reference/intro/getting-started
 
-- ClamAV scanning and clamd: https://docs.clamav.net/manual/Usage/Scanning.html
-- ClamAV daemon protocol: https://docs.clamav.net/manual/Usage/ClamdProtocol.html
-- VirusTotal Public vs Premium API: https://docs.virustotal.com/reference/public-vs-premium-api
-- VirusTotal API overview and restrictions: https://docs.virustotal.com/docs/api-overview
-- Cloudflare Workers limits: https://developers.cloudflare.com/workers/platform/limits/
-- Cloudflare Queues free plan: https://developers.cloudflare.com/changelog/post/2026-02-04-queues-free-plan/
-- Cloudflare Queues limits: https://developers.cloudflare.com/queues/platform/limits/
-- Cloudflare R2 pricing/free tier: https://developers.cloudflare.com/r2/pricing/
-- Supabase Edge Function limits: https://supabase.com/docs/guides/functions/limits
-- Supabase Edge Function free quota: https://supabase.com/docs/guides/functions/pricing
-- Supabase free plan pricing: https://supabase.com/pricing
+### ClamAV
+ClamAV provides `clamd`, a multi-threaded daemon that uses libclamav and requires current signatures (normally maintained with `freshclam`). The official docs explicitly warn that clamd TCP does not authenticate connections; keep it on a private network and put authentication at a separate HTTPS gateway.
+
+Sources:
+- https://docs.clamav.net/manual/Usage/Scanning.html
+- https://docs.clamav.net/manual/Usage/ClamdProtocol.html
+
+## What the old scanner really did
+
+The pre-PR-102 R2 Worker labelled results with `gahonsh-r2-structure-v1`. It inspected archive structure, entry paths, extensions, selected executable magic bytes, EICAR literal text, ZIP encryption and expansion limits. The browser-side code also performed limited static checks.
+
+Those are useful defense-in-depth controls, but they are not an antivirus signature engine. They do not provide comprehensive malware detection or behavioral analysis. A legacy `clean` status must therefore be described as “structural safety checks passed”, not “malware-free”.
+
+## Recommended implementation sequence
+
+1. Keep the legacy free scanner running and correct the UI label/download compatibility.
+2. Keep R2 private and preserve the server-side authorization boundary.
+3. Keep new ClamAV source code inactive until a persistent free host is actually proven.
+4. Do not apply the PR #102 migration early: it re-quarantines old structural-only R2 clean records and could block existing downloads.
+5. If a host becomes available, deploy ClamAV privately, configure freshclam, test isolated EICAR/clean/infected-archive/timeout cases, then provision Queue/Worker bindings and migrate in a controlled release.
+6. Never use VirusTotal Public API for this commercial workflow.
+
+## Evidence and limitations
+
+This report verifies public official product limits and terms. It does not claim that the current production file set was scanned. No live malware sample was uploaded, no scanner endpoint was provisioned, no customer data was inspected, and no paid service was used.
+
+The live account configuration was previously inspected: the R2 bucket and Worker existed, but the Queue and ClamAV bindings/secrets were absent; the Supabase migration was unapplied. Re-check live configuration before any future activation.
