@@ -817,9 +817,13 @@
             meta.appendChild(el('span', 'gft-detail', [size,kind,who,when,'sent '+(record.scope==='proposal'?'with a proposal':'on this project')].filter(Boolean).join(' • ')));
             const localScan = scanCache.get(scanCacheKey(record.id));
             const status = String(record.scan_status || (localScan && localScan.status) || 'pending');
-            const label = status==='clean' ? '✔ ClamAV scan passed' : status==='infected' ? '⛔ Malware detected — blocked' :
-                status==='suspicious' ? '⚠ Archive safety check failed — blocked' : status==='error' ? '⚠ Antivirus scan failed — quarantined' :
-                status==='scanning' ? 'Antivirus scanning…' : status==='queued' ? 'Antivirus scan queued…' : 'Awaiting antivirus scan…';
+            const engine = String(record.scan_engine || (localScan && localScan.engine) || '');
+            const clamAvClean = status === 'clean' && /^ClamAV(?:$|[-/])/i.test(engine);
+            const label = status === 'clean' ? (clamAvClean ? '✔ ClamAV antivirus scan passed' : '✔ Structural safety checks passed (not antivirus)') :
+                status === 'infected' ? '⛔ Malware detected — blocked' :
+                status === 'suspicious' ? '⚠ Archive safety check failed — blocked' :
+                status === 'error' ? '⚠ Scanner failed — quarantined' :
+                status === 'scanning' ? 'Safety scanning…' : status === 'queued' ? 'Safety scan queued…' : 'Awaiting safety checks…';
             const scan = el('span','gft-scan',label);
             scan.style.cssText='display:inline-block;margin-top:4px;font-size:.74rem;font-weight:700;letter-spacing:.02em;'+
                 (status==='clean'?'color:#4ade80;':status==='infected'?'color:#f87171;':status==='suspicious'||status==='error'?'color:#fbbf24;':'color:#9fb0bf;');
@@ -829,9 +833,9 @@
             const actions=el('div','gft-actions');
             const downloadBtn=el('button','gft-btn');
             downloadBtn.type='button'; downloadBtn.appendChild(icon('fa-solid fa-download')); downloadBtn.appendChild(document.createTextNode(' Download'));
-            const allowed=status==='clean' && (record.storage_provider!=='r2' || String(record.scan_engine||'').startsWith('ClamAV'));
-            downloadBtn.disabled=!allowed;
-            if(!allowed) downloadBtn.title='Download is locked until ClamAV confirms the file is clean.';
+            const allowed = status === 'clean';
+            downloadBtn.disabled = !allowed;
+            if (!allowed) downloadBtn.title = 'Download is locked until the configured safety checks complete.';
             downloadBtn.addEventListener('click',()=>doDownload(record.id,downloadBtn));
             actions.appendChild(downloadBtn);
             if(record.can_remove) {
@@ -953,7 +957,7 @@
                 return;
             }
 
-            downloadAllButton.hidden = !records.some(record => record.scan_status === 'clean' && (record.storage_provider !== 'r2' || String(record.scan_engine || '').startsWith('ClamAV')));
+            downloadAllButton.hidden = !records.some(record => record.scan_status === 'clean');
             records.forEach((record) => list.appendChild(buildRow(record)));
             if (records.some(record => ['pending', 'queued', 'scanning'].includes(String(record.scan_status || 'pending')))) {
                 setTimeout(() => { if (host.isConnected && window.GahonshAuthUI?.getCurrentUser?.()) refresh(); }, 5000);
