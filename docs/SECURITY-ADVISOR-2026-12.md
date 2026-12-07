@@ -119,3 +119,36 @@ a real PostgreSQL and asserts:
 A live finding that contradicts one of those is a deployment gap: apply
 `docs/marketplace-schema.sql` and re-run `npm run check:live` and
 `npm run check:live-security`.
+
+
+## Live deployment recheck — 7 December 2026 (08:00 IST)
+
+This dated snapshot supersedes the older counts above where they differ. It is based on the live Supabase Security Advisor and read-only PostgreSQL catalog queries; it does not change any privileges or policies.
+
+| Live check | Observed result |
+| --- | --- |
+| Anonymous-executable public SECURITY DEFINER functions | 3: `get_client_record(uuid)`, `get_worker_record(uuid)`, `is_admin()` |
+| Authenticated-executable public SECURITY DEFINER functions | 25 |
+| RLS-enabled public tables without policies | 3: `email_outbox`, `payment_events`, `payment_orders` (default deny; service-role workflow must be verified) |
+| Leaked password protection | Disabled; owner action required |
+| Unused-index notices | 38 (informational; do not drop without workload evidence) |
+| pg_cron extension | Not installed; no cron schedule can be assumed active |
+
+The three anonymous-callable functions were inspected individually. `get_client_record` reads the public profile view and aggregate job/contract counts; `get_worker_record` reads public profile, rating and portfolio/work-summary information; `is_admin()` returns whether the current Auth user is an admin and evaluates false for a null anonymous identity. These appear intended as public profile helpers, but keep their response fields public-only and retain regression tests. The Advisor warning is still real and should be documented as an explicit public API exception, not described as a confirmed private-data leak.
+
+### Additional live Storage finding — owner review required
+
+The live `storage.objects` policy named `Authenticated users can read resumes` has predicate only `bucket_id = 'resumes'` and applies to the `authenticated` role. It does not restrict SELECT to the resume owner, an employer viewing a specific applicant, or an admin. The bucket is private, but this policy grants every signed-in account the policy-level ability to read objects in that bucket if the object path is known or discovered. Treat this as a **high-priority resume confidentiality / IDOR risk** until the intended access model is confirmed and a two-account test proves otherwise.
+
+Do not change the policy in this documentation PR. The owner must approve a separate migration defining exactly who may read a resume (owner, relevant job applicant/recruiter relationship, and admin if appropriate), with least privilege and tests for anonymous, unrelated authenticated, owner, and authorized recruiter identities.
+
+### Current Edge Function boundary review
+
+- `scan-file-transfer`: active, JWT verification enabled; server-side ZIP checks include entry count/expanded size, blocked launchers, path traversal, symlink, nested archive, encrypted ZIP, and .git metadata checks.
+- `payment-webhook`: active, platform JWT verification disabled as expected for a provider callback; handler rejects missing secret, verifies HMAC-SHA256 over the raw body before parsing, requires event id/type, and writes via an idempotent service-role RPC. Provider-specific live secret configuration and signed provider delivery were not tested.
+- `send-email`: active, platform JWT verification disabled but requires a separate `EMAIL_DRAIN_SECRET` header before claiming mail; actual secret presence and cron invocation were not tested.
+- `create-payment-order`: active, JWT verification enabled; verifies the supplied bearer token, loads amount from the contract server-side, checks the caller is the contract client and reserves one pending order. No live payment was attempted.
+
+### Corrections to the earlier baseline counts
+
+The previous table's counts (18 anonymous / 36 authenticated definer functions) are stale for the current deployment. Current observed counts are 3 / 25. The five-function allow-list mentioned above describes the repository's broader intended policy, not the current live anonymous-executable set; only the three listed functions currently have anonymous EXECUTE. Current unused-index count is 38, not the older count of 5 shown in the baseline table. Always re-query the live Advisor before acting.
