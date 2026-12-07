@@ -1,0 +1,253 @@
+const MAX_FILE_BYTES = 150 * 1024 * 1024;
+const MAX_PART_BYTES = 10 * 1024 * 1024;
+const PART_BYTES = 8 * 1024 * 1024;
+const MAX_ENTRIES = 500;
+const MAX_CENTRAL_BYTES = 2 * 1024 * 1024;
+const MAX_EXPANDED_BYTES = 250 * 1024 * 1024;
+const BLOCKED = new Set(["exe","msi","com","scr","pif","cpl","dll","sys","vbs","vbe","jse","wsf","wsh","hta","lnk","reg","msc","bat","cmd","ps1","psm1","sh","bash","zsh","jar","apk","dmg","deb","rpm","iso","img"]);
+const EICAR = "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*";
+
+function response(status, body, origin) {
+  return new Response(JSON.stringify(body), { status, headers: cors(origin) });
+}
+function cors(origin) {
+  const allowed = new Set(["https://gahonsh-blip.github.io","https://gahonsh.com","https://www.gahonsh.com","http://localhost:3000","http://localhost:5173","http://127.0.0.1:5500"]);
+  const headers = new Headers({
+    "Content-Type":"application/json",
+    "Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info",
+    "Access-Control-Allow-Methods":"GET, POST, OPTIONS",
+    "Access-Control-Max-Age":"86400",
+    "Vary":"Origin"
+  });
+  if (origin && allowed.has(origin)) headers.set("Access-Control-Allow-Origin", origin);
+  return headers;
+}
+function fileExt(name) {
+  const leaf = String(name || "").split(/[\\/]/).pop() || "";
+  const i = leaf.lastIndexOf(".");
+  return i < 0 ? "" : leaf.slice(i + 1).toLowerCase();
+}
+function safeName(name) {
+  return String(name || "file").split(/[\\/]/).pop().replace(/[\\/:*?"<>|\u0000-\u001f]/g,"_").replace(/\.{2,}/g,".").slice(0,120) || "file";
+}
+function bearer(req) {
+  const value = req.headers.get("Authorization") || "";
+  return /^Bearer\s+\S+$/i.test(value) ? value.replace(/^Bearer\s+/i,"") : "";
+}
+async function sbFetch(env, path, token, init={}) {
+  const headers = new Headers(init.headers || {});
+  headers.set("apikey", env.SUPABASE_ANON_KEY);
+  headers.set("Authorization", "Bearer " + token);
+  if (init.body && !headers.has("Content-Type")) headers.set("Content-Type","application/json");
+  const res = await fetch(env.SUPABASE_URL + path, {...init, headers});
+  const text = await res.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+  if (!res.ok) throw new Error((data && (data.message || data.error_description || data.details)) || ("Supabase request failed (" + res.status + ")."));
+  return data;
+}
+async function userFor(env, token) {
+  if (!token) throw new Error("Sign in to use project file transfer.");
+  const user = await sbFetch(env, "/auth/v1/user", token);
+  if (!user || !user.id) throw new Error("Your session is invalid. Sign in again.");
+  return user;
+}
+async function recordFor(env, token, id) {
+  const rows = await sbFetch(env, "/rest/v1/file_transfers?id=eq."+encodeURIComponent(id)+"&select=*", token);
+  return Array.isArray(rows) ? rows[0] : null;
+}
+async function removeRecord(env, token, id) {
+  await sbFetch(env, "/rest/v1/file_transfers?id=eq."+encodeURIComponent(id), token, {method:"DELETE"});
+}
+async function finalizeScan(env, token, id, status, detail) {
+  const engine = "gahonsh-r2-structure-v1";
+  const scannedAt = new Date().toISOString();
+  const message = [id,status,engine,detail || "",scannedAt].join("\n");
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.FILE_SCAN_HMAC_SECRET), {name:"HMAC",hash:"SHA-256"}, false, ["sign"]);
+  const signature = Array.from(new Uint8Array(await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(message)))).map(x=>x.toString(16).padStart(2,"0")).join("");
+  await sbFetch(env, "/rest/v1/rpc/finalize_r2_file_scan", token, {
+    method:"POST",
+    body:JSON.stringify({p_file_transfer_id:id,p_status:status,p_engine:engine,p_detail:detail,p_scanned_at:scannedAt,p_signature:signature})
+  });
+  return {status,engine,detail};
+}
+async function readRange(bucket,key,offset,length) {
+  const obj = await bucket.get(key,{range:{offset,length}});
+  if (!obj) throw new Error("Uploaded object is missing.");
+  return new Uint8Array(await obj.arrayBuffer());
+}
+function scanZipDirectory(bytes, fileSize) {
+  if (bytes.length < 22) return "ZIP archive is truncated.";
+  const view = new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  let eocd=-1;
+  const start=Math.max(0,bytes.length-65557);
+  for(let i=bytes.length-22;i>=start;i--) {
+    if(view.getUint32(i,true)===0x06054b50){eocd=i;break;}
+  }
+  if(eocd<0 || eocd+22>bytes.length) return "ZIP central directory is missing or malformed.";
+  const disk=view.getUint16(eocd+4,true), centralDisk=view.getUint16(eocd+6,true);
+  const diskCount=view.getUint16(eocd+8,true), count=view.getUint16(eocd+10,true);
+  const size=view.getUint32(eocd+12,true), offset=view.getUint32(eocd+16,true);
+  if(disk || centralDisk || diskCount!==count) return "Multi-disk ZIP archives are not accepted.";
+  if(count===0xffff || size===0xffffffff || offset===0xffffffff) return "ZIP64 archives are not supported by the free safety scanner.";
+  if(count>MAX_ENTRIES || size>MAX_CENTRAL_BYTES || offset+size>fileSize) return "Archive has too many entries or an invalid/oversized central directory.";
+  return {count,size,offset,eocd};
+}
+async function scanObject(bucket,key,name,size) {
+  if(size<=0 || size>MAX_FILE_BYTES) return {status:"suspicious",detail:"File exceeds the 150 MiB safety limit."};
+  const ext=fileExt(name);
+  if(BLOCKED.has(ext)) return {status:"suspicious",detail:"Executable or script-launcher file types are not accepted."};
+  const head=await readRange(bucket,key,0,Math.min(size,2*1024*1024));
+  const text=new TextDecoder().decode(head);
+  if(text.includes(EICAR)) return {status:"suspicious",detail:"EICAR antivirus test signature found."};
+  if((head[0]===0x4d && head[1]===0x5a) || (head[0]===0x7f && head[1]===0x45 && head[2]===0x4c && head[3]===0x46) ||
+     (head[0]===0xcf && head[1]===0xfa && head[2]===0xed && head[3]===0xfe) ||
+     (head[0]===0xca && head[1]===0xfe && head[2]===0xba && head[3]===0xbe)) {
+    return {status:"suspicious",detail:"Executable file signature detected."};
+  }
+  const isZip=ext==="zip" || (head[0]===0x50 && head[1]===0x4b && [0x03,0x05].includes(head[2]));
+  if(!isZip) return {status:"clean",detail:null};
+  if(!(head[0]===0x50 && head[1]===0x4b)) return {status:"suspicious",detail:"ZIP extension does not match archive signature."};
+  const tail=await readRange(bucket,key,Math.max(0,size-65557),Math.min(size,65557));
+  const info=scanZipDirectory(tail,size);
+  if(typeof info==="string") return {status:"suspicious",detail:info};
+  const central=await readRange(bucket,key,info.offset,info.size);
+  const view=new DataView(central.buffer,central.byteOffset,central.byteLength);
+  const decoder=new TextDecoder();
+  let cursor=0,expanded=0;
+  for(let i=0;i<info.count;i++) {
+    if(cursor+46>central.length || view.getUint32(cursor,true)!==0x02014b50) return {status:"suspicious",detail:"ZIP entry metadata is malformed."};
+    const flags=view.getUint16(cursor+8,true), method=view.getUint16(cursor+10,true);
+    const compressed=view.getUint32(cursor+20,true), uncompressed=view.getUint32(cursor+24,true);
+    const nameLength=view.getUint16(cursor+28,true), extraLength=view.getUint16(cursor+30,true), commentLength=view.getUint16(cursor+32,true);
+    const external=view.getUint32(cursor+38,true), nameStart=cursor+46, next=nameStart+nameLength+extraLength+commentLength;
+    if(next>central.length) return {status:"suspicious",detail:"ZIP entry name is truncated."};
+    const entry=decoder.decode(central.subarray(nameStart,nameStart+nameLength));
+    const mode=external>>>16;
+    if(flags&1) return {status:"suspicious",detail:"Encrypted ZIP entries are not accepted."};
+    if(![0,8].includes(method)) return {status:"suspicious",detail:"ZIP uses an unsupported compression method."};
+    if(compressed===0xffffffff || uncompressed===0xffffffff) return {status:"suspicious",detail:"ZIP64 entries are not supported."};
+    if(uncompressed>100*1024*1024) return {status:"suspicious",detail:"An archive entry exceeds the 100 MiB limit."};
+    if(compressed>0 && uncompressed/compressed>100) return {status:"suspicious",detail:"Archive compression ratio is too high (possible ZIP bomb)."};
+    expanded+=uncompressed;
+    if(expanded>MAX_EXPANDED_BYTES) return {status:"suspicious",detail:"Archive expands beyond the 250 MiB safety limit."};
+    if((mode&0xf000)===0xa000) return {status:"suspicious",detail:"Symbolic links are not accepted inside project archives."};
+    if(/^(?:[a-zA-Z]:|\\\\)/.test(entry) || entry.split(/[\\/]/).some(p=>p==="..")) return {status:"suspicious",detail:"Archive contains an unsafe path (path traversal)."};
+    if(entry.split(/[\\/]/).some(p=>p.toLowerCase()===".git")) return {status:"suspicious",detail:"Archive contains private Git repository metadata (.git)."};
+    const leaf=entry.split(/[\\/]/).pop() || entry, entryExt=fileExt(leaf);
+    if(BLOCKED.has(entryExt) || /^vbaProject\.bin$/i.test(leaf)) return {status:"suspicious",detail:"Archive contains a prohibited executable, script launcher or VBA macro: "+leaf};
+    if(["zip","rar","7z","gz","tar"].includes(entryExt)) return {status:"suspicious",detail:"Nested archives must be reviewed separately before sharing."};
+    cursor=next;
+  }
+  return {status:"clean",detail:null};
+}
+async function authorizedRecord(env,token,id,userId) {
+  const record=await recordFor(env,token,id);
+  if(!record) throw new Error("File record not found or you do not have project access.");
+  if(record.storage_provider!=="r2") throw new Error("This file is not stored in the R2 transfer service.");
+  if(userId && record.uploaded_by!==userId) throw new Error("Only the uploader can continue this upload.");
+  return record;
+}
+async function handle(request,env) {
+  const origin=request.headers.get("Origin") || "";
+  if(request.method==="OPTIONS") return new Response(null,{status:204,headers:cors(origin)});
+  const url=new URL(request.url), path=url.pathname.replace(/\/+$/,"") || "/";
+  if(request.method==="GET" && path==="/health") return response(200,{ok:true,service:"gahonsh-r2-file-transfer",maxFileBytes:MAX_FILE_BYTES,partBytes:PART_BYTES},origin);
+  const token=bearer(request);
+  let user;
+  try { user=await userFor(env,token); }
+  catch(e) { return response(401,{error:e.message},origin); }
+  try {
+    if(request.method==="POST" && path==="/v1/uploads/start") {
+      const body=await request.json();
+      const jobId=String(body.jobId || ""), name=safeName(body.fileName), size=Number(body.fileSize), contentType=String(body.contentType || "application/octet-stream");
+      if(!/^[0-9a-f-]{36}$/i.test(jobId)) return response(400,{error:"Invalid project reference."},origin);
+      if(!Number.isSafeInteger(size) || size<1 || size>MAX_FILE_BYTES) return response(413,{error:"Maximum file size is 150 MiB."},origin);
+      if(BLOCKED.has(fileExt(name))) return response(415,{error:"Executable or script-launcher file types are not accepted."},origin);
+      const key=jobId+"/"+crypto.randomUUID()+"-"+name;
+      const inserted=await sbFetch(env,"/rest/v1/file_transfers?select=*",token,{
+        method:"POST",headers:{"Prefer":"return=representation"},
+        body:JSON.stringify({job_id:jobId,proposal_id:body.proposalId || null,uploaded_by:user.id,file_name:name,storage_path:key,file_type:contentType,file_size_bytes:size,scope:body.scope==="proposal"?"proposal":"job",storage_provider:"r2",scan_status:"pending",scan_engine:"gahonsh-r2-structure-v1"})
+      });
+      const record=Array.isArray(inserted)?inserted[0]:null;
+      if(!record?.id) throw new Error("Could not create the secure file record.");
+      try {
+        const upload=await env.FILES_BUCKET.createMultipartUpload(key,{httpMetadata:{contentType}});
+        return response(200,{fileTransferId:record.id,uploadId:upload.uploadId,key,partBytes:PART_BYTES,maxFileBytes:MAX_FILE_BYTES},origin);
+      } catch(e) {
+        await removeRecord(env,token,record.id).catch(()=>{});
+        throw e;
+      }
+    }
+    if(request.method==="PUT" && path==="/v1/uploads/part") {
+      const id=url.searchParams.get("id") || "", uploadId=url.searchParams.get("uploadId") || "", partNumber=Number(url.searchParams.get("partNumber"));
+      if(!/^[0-9a-f-]{36}$/i.test(id) || !uploadId || !Number.isInteger(partNumber) || partNumber<1 || partNumber>10000) return response(400,{error:"Invalid multipart upload details."},origin);
+      const record=await authorizedRecord(env,token,id,user.id);
+      const length=Number(request.headers.get("Content-Length") || 0);
+      if(length>MAX_PART_BYTES) return response(413,{error:"Upload part exceeds 10 MiB."},origin);
+      const upload=env.FILES_BUCKET.resumeMultipartUpload(record.storage_path,uploadId);
+      const part=await upload.uploadPart(partNumber,request.body);
+      return response(200,{partNumber,etag:part.etag},origin);
+    }
+    if(request.method==="POST" && path==="/v1/uploads/complete") {
+      const body=await request.json(), id=String(body.fileTransferId || ""), uploadId=String(body.uploadId || "");
+      if(!/^[0-9a-f-]{36}$/i.test(id) || !uploadId || !Array.isArray(body.parts) || !body.parts.length || body.parts.length>10000) return response(400,{error:"Invalid upload completion request."},origin);
+      const record=await authorizedRecord(env,token,id,user.id);
+      const parts=body.parts.map(p=>({partNumber:Number(p.partNumber),etag:String(p.etag || "")})).sort((a,b)=>a.partNumber-b.partNumber);
+      if(parts.some((p,i)=>!Number.isInteger(p.partNumber) || p.partNumber!==i+1 || !p.etag)) return response(400,{error:"Multipart part list is invalid."},origin);
+      const upload=env.FILES_BUCKET.resumeMultipartUpload(record.storage_path,uploadId);
+      const completed=await upload.complete(parts);
+      if(completed.size!==Number(record.file_size_bytes)) {
+        await env.FILES_BUCKET.delete(record.storage_path);
+        const verdict=await finalizeScan(env,token,id,"suspicious","Uploaded object size does not match the declared file size.");
+        return response(422,{...verdict,error:verdict.detail},origin);
+      }
+      const verdict=await scanObject(env.FILES_BUCKET,record.storage_path,record.file_name,completed.size);
+      const saved=await finalizeScan(env,token,id,verdict.status,verdict.detail);
+      return response(verdict.status==="clean"?200:422,{...saved,fileTransferId:id},origin);
+    }
+    if(request.method==="POST" && path==="/v1/uploads/cancel") {
+      const body=await request.json(), id=String(body.fileTransferId || ""), uploadId=String(body.uploadId || "");
+      const record=await authorizedRecord(env,token,id,user.id);
+      if(uploadId) {
+        try { await env.FILES_BUCKET.resumeMultipartUpload(record.storage_path,uploadId).abort(); } catch(e) {}
+      }
+      await env.FILES_BUCKET.delete(record.storage_path);
+      await removeRecord(env,token,id);
+      return response(200,{ok:true},origin);
+    }
+    const downloadMatch=path.match(/^\/v1\/files\/([0-9a-f-]{36})$/i);
+    if(request.method==="GET" && downloadMatch) {
+      const record=await recordFor(env,token,downloadMatch[1]);
+      if(!record || record.storage_provider!=="r2") return response(404,{error:"File not found."},origin);
+      if(record.scan_status!=="clean") return response(423,{error:"This file is quarantined until the server safety scan passes."},origin);
+      const object=await env.FILES_BUCKET.get(record.storage_path);
+      if(!object) return response(404,{error:"Stored file is missing."},origin);
+      const headers=cors(origin);
+      headers.set("Content-Type",record.file_type || "application/octet-stream");
+      headers.set("Content-Length",String(object.size));
+      headers.set("Content-Disposition","attachment; filename*=UTF-8''"+encodeURIComponent(record.file_name || "download"));
+      headers.set("Cache-Control","private, no-store");
+      headers.set("X-Content-Type-Options","nosniff");
+      return new Response(object.body,{status:200,headers});
+    }
+    const deleteMatch=path.match(/^\/v1\/files\/([0-9a-f-]{36})\/delete$/i);
+    if(request.method==="POST" && deleteMatch) {
+      const id=deleteMatch[1], record=await recordFor(env,token,id);
+      if(!record || record.storage_provider!=="r2") return response(404,{error:"File not found."},origin);
+      let canDelete=record.uploaded_by===user.id;
+      if(!canDelete) {
+        const profiles=await sbFetch(env,"/rest/v1/profiles?id=eq."+encodeURIComponent(user.id)+"&select=role",token);
+        canDelete=Array.isArray(profiles) && profiles[0]?.role==="admin";
+      }
+      if(!canDelete) return response(403,{error:"You cannot remove this file."},origin);
+      await removeRecord(env,token,id);
+      await env.FILES_BUCKET.delete(record.storage_path);
+      return response(200,{ok:true},origin);
+    }
+    return response(404,{error:"Route not found."},origin);
+  } catch(e) {
+    return response(400,{error:e instanceof Error?e.message:"File transfer failed."},origin);
+  }
+}
+export default { async fetch(request,env) { return handle(request,env); } };
