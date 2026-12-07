@@ -17,8 +17,8 @@ const folderSelection = window.GahonshFileTransfer.partitionFolderFiles([
   { name: "GAHONSH-PRESCHOOL-COMPLETE-PROJECT.zip" },
   { name: "notes.txt" }
 ]);
-assert.deepEqual(folderSelection.regularFiles.map(file => file.name), ["index.html", "assets/site.css", "notes.txt"]);
-assert.deepEqual(folderSelection.archiveFiles.map(file => file.name), [
+assert.deepEqual(Array.from(folderSelection.regularFiles, file => file.name), ["index.html", "assets/site.css", "notes.txt"]);
+assert.deepEqual(Array.from(folderSelection.archiveFiles, file => file.name), [
   "gahonsh-play-school-project-files.zip",
   "GAHONSH-PRESCHOOL-COMPLETE-PROJECT.zip"
 ], "intended ZIP deliverables are kept separate from the generated folder archive");
