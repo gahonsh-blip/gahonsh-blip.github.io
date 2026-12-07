@@ -111,4 +111,4 @@ const jsFile = await scan("app.js", Buffer.from("console.log('project');"));
 assert.equal(jsFile.status, "clean", "standalone JavaScript source should pass the content scanner");
 const pythonFile = await scan("main.py", Buffer.from("print('project')"));
 assert.equal(pythonFile.status, "clean", "standalone Python source should pass the content scanner");
-console.log("file safety tests passed: 12/12 (website ZIP with PHP source and .gitignore accepted; private .git metadata, executable, traversal, encryption, zip-bomb and malformed archive blocked)");
+console.log("file safety tests passed: 13/13 (website ZIP with PHP source and .gitignore accepted; private .git metadata, executable, traversal, encryption, zip-bomb and malformed archive blocked)");
