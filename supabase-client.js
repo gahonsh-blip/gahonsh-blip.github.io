@@ -81,21 +81,34 @@
         if (window.supabase && typeof window.supabase.createClient === 'function') return true;
         if (Date.now() - _sdkFailedAt < SDK_RETRY_MS) return false;
 
-        try {
-            await new Promise((resolve, reject) => {
-                const script = document.createElement('script');
-                script.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';
-                script.onload = resolve;
-                script.onerror = () => reject(new Error('Failed to load Supabase JS SDK'));
-                document.head.appendChild(script);
-            });
-        } catch (err) {
-            _sdkFailedAt = Date.now();
-            console.warn('[Gahonsh Marketplace] Supabase JS SDK unavailable — using the local marketplace engine.', err && err.message);
-            return false;
+        const cdnUrls = [
+            'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js',
+            'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.min.js'
+        ];
+
+        for (const url of cdnUrls) {
+            try {
+                await new Promise((resolve, reject) => {
+                    const script = document.createElement('script');
+                    script.src = url;
+                    script.async = true;
+                    script.onload = () => {
+                        if (window.supabase && typeof window.supabase.createClient === 'function') resolve();
+                        else reject(new Error('Supabase SDK loaded without createClient'));
+                    };
+                    script.onerror = () => reject(new Error('Supabase SDK CDN request failed'));
+                    document.head.appendChild(script);
+                });
+                _sdkFailedAt = 0;
+                return true;
+            } catch (err) {
+                console.warn('[Gahonsh Marketplace] Supabase SDK CDN failed:', new URL(url).hostname);
+            }
         }
 
-        return !!(window.supabase && typeof window.supabase.createClient === 'function');
+        _sdkFailedAt = Date.now();
+        console.error('[Gahonsh Marketplace] Supabase JS SDK could not be loaded from either CDN.');
+        return false;
     }
 
     /**
