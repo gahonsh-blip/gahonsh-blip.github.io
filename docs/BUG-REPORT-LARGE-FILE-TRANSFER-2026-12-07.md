@@ -13,6 +13,9 @@ A freelancer had a completed deliverable of approximately 100 MB, but the projec
 | FILE-104 | High | Metadata and download code assumed every file lived in Supabase Storage. | Add storage_provider; legacy rows default to Supabase, new rows use R2 and authenticated Worker download/delete routes. |
 | FILE-105 | High | A simple increase to the Supabase bucket setting would not allow 100 MB on the Free plan. | Avoid paid-plan dependency and use the newly created R2 bucket. |
 
+
+| FILE-106 | Blocker | Cloudflare Worker CORS preflight allowed GET/POST/OPTIONS but omitted PUT, while browser multipart part uploads use PUT. Browsers would reject the part upload before it reached R2. | Added PUT to Access-Control-Allow-Methods and a regression assertion in check-r2-file-transfer.mjs. |
+
 ## Security controls retained
 - Supabase Auth and participant RLS remain authoritative for identity and metadata.
 - R2 bucket stays private; no public bucket domain is enabled.
