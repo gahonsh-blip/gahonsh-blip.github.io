@@ -35,7 +35,7 @@ The recursive Git tree contains **82 HTML files** across marketplace/company, fi
 | Open low findings | 1 | Cross-page motion/focus/typography consistency still needs visual review |
 | PR #83 | Merged | Master inventory/audit baseline |
 | PR #86 | Merged | Find Work keyboard CSS source fix |
-| PR #89 | Open | Documentation-only Run 9 update; latest CI pending |
+| PR #89 | Open | Documentation-only Run 9 update; Marketplace CI #460 passed on head `b8917e5`; review follow-ups being addressed |
 | Latest PR #89 CI | Pending at last check | Run #457 started for head dfce892; do not claim pass yet |
 | Production visual verification | Not completed | Content fetch is not screenshot/browser proof |
 
@@ -531,3 +531,27 @@ Run 9 coverage: **16 public/indexable pages + 9 noindex/role/alias surfaces = 25
 - These source checks do not expose any credentials or private records and do not change auth/RLS behavior.
 
 No source-level defect was sufficiently verified to justify a speculative application patch in this run. Continue with screenshots and test-role walkthrough before changing these surfaces.
+
+
+## Run 10 review and evidence update — 7 December 2026, 06:27 IST
+
+### Phase 1 — fresh evidence and review
+
+- Rechecked PR #89 head, changed files, review threads and Actions. The PR remains open and mergeable; its two-file documentation-only diff is unchanged. Marketplace CI run #460 completed successfully for head `b8917e5560c03e60a46b7f888e597173411f8dbf`.
+- Review identified two still-actionable documentation corrections: label the earlier Run 9 coverage table as interim, and do not describe the guest workspace KYC path as covered by the sign-in gate.
+- The guest KYC finding is a source-level observation, not a confirmed exploit or production incident. It needs a separately scoped privacy/security review before any application change. Do not infer server exposure from localStorage use, and do not change KYC behavior in this documentation PR.
+- Fresh official marketplace guidance rechecked: Upwork supports saved searches/jobs, organized proposal review states and a client jobs dashboard; Fiverr documents package choice, request-to-order, delivery acceptance and revision actions.
+
+### Phase 2 — safe development decision
+
+- No application code changed. Correct persistent documentation only and rerun CI.
+- PR #89 remains unmerged while review threads are open. No production deployment or visual verification is claimed.
+
+### Fresh research sources — 7 December 2026
+
+- Upwork job search: https://support.upwork.com/hc/en-us/articles/211063078-How-to-search-for-jobs-on-Upwork
+- Upwork proposal review: https://support.upwork.com/hc/en-us/articles/18010402882195--Review-job-proposals
+- Upwork saved talent: https://support.upwork.com/hc/en-us/articles/211063548-How-to-save-or-unsave-a-freelancer-profile
+- Upwork client dashboard: https://support.upwork.com/hc/en-us/articles/360010153833-What-is-my-jobs-dashboard-on-Upwork
+- Fiverr client workflow: https://help.fiverr.com/hc/en-us/articles/360010558038-How-Fiverr-works-for-clients
+- Fiverr order states: https://help.fiverr.com/hc/en-us/articles/37332473202065-The-complete-guide-to-your-Fiverr-order-Statuses-and-process
