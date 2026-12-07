@@ -914,5 +914,5 @@
         });
     }
 
-    window.GahonshFileTransfer = { mount, formatBytes, MAX_BYTES, scanFile };
+    window.GahonshFileTransfer = { mount, formatBytes, MAX_BYTES, scanFile, makeZip };
 })();
