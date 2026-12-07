@@ -87,7 +87,7 @@ const nestedArchive = await scan("project-files.zip", zip([
   { name: "website/themes/theme-backup.zip", data: "PK\\x03\\x04nested" }
 ]));
 assert.equal(nestedArchive.status, "suspicious", "nested archives remain blocked by the safety policy");
-assert.match(nestedArchive.detail, /website\\/themes\\/theme-backup\\.zip/, "the scanner identifies the exact nested archive path");
+assert.match(nestedArchive.detail, /website\/themes\/theme-backup\.zip/, "the scanner identifies the exact nested archive path");
 assert.match(nestedArchive.detail, /Extract and review this archive/, "the scanner explains the safe next step");
 
 const executable = await scan("bad.zip", zip([{ name: "payload.exe", data: "MZ" }]));
