@@ -144,3 +144,30 @@ The live account configuration was previously inspected: the R2 bucket and Worke
 - ClamAV official resource guidance: https://docs.clamav.net/
 
 No customer content was submitted to any scanner. The Threatless candidate remains unapproved and no API key/account was created. Google Drive remains unsuitable as an application-level malware-verdict API. The chosen current architecture remains private R2 + authenticated authorization boundary + clearly labelled structural checks, pending a verified private ClamAV host.
+
+
+## Live Supabase scanner re-verification — 8 December 2026
+
+A read-only inspection of the connected Supabase project confirmed that Edge Function `scan-file-transfer` is ACTIVE at version 4 with JWT verification enabled. Its deployed source was inspected directly. This is an additional live structural-safety path and must be included in the live architecture inventory; it is not ClamAV or a full antivirus engine.
+
+Verified behavior in the deployed function:
+- Requires a valid authenticated Supabase user and a valid `fileTransferId`.
+- Reads the corresponding `file_transfers` row using the service-role client, then checks that the authenticated user is the uploader and that the storage path begins with the record's job ID.
+- Downloads the object from the private `job-attachments` Supabase Storage bucket for inspection.
+- Enforces a 25 MiB file-size ceiling, at most 500 ZIP entries and at most 100 MiB aggregate expanded size.
+- Rejects malformed, encrypted, ZIP64/unsupported, path-traversing, symlink, nested-archive and configured executable/script/macro entries.
+- Checks selected executable magic bytes and an EICAR literal string, then records `clean` or `suspicious` with engine marker `gahonsh-archive-structure-v1`.
+
+Interpretation:
+- The EICAR literal check is a narrow string match, not a signature-engine scan. It can detect that exact test string in inspected bytes but does not establish comprehensive malware detection.
+- A `clean` result from this function means only that its configured structural/pattern checks did not reject the file. It is not an antivirus-clean verdict.
+- The 25 MiB Supabase function limit is distinct from the Cloudflare R2 Worker’s 150 MiB large-file transfer limit. Do not imply that the Supabase function scans all 150 MiB R2 uploads.
+- The function’s uploader-only initial-scan authorization is part of its current behavior; do not weaken it. Any change to the scan/download authorization model requires a separate security review.
+
+Live verification evidence:
+- Supabase project status: `ACTIVE_HEALTHY`.
+- Function: `scan-file-transfer`, status `ACTIVE`, version `4`, `verify_jwt=true`.
+- The connected production migration list does not contain `20261207010000_add_clamav_async_quarantine`.
+- Cloudflare account read-only inspection returned zero DNS zones and zero Queues. The existing `gahonsh-freelancing-file-transfer` Worker is present and its deployed source still uses the legacy `gahonsh-r2-structure-v1` structural engine; no queue-based ClamAV consumer was found in the live account.
+
+This inspection did not read or disclose secrets, change production configuration, download customer files, or execute a scan against customer content.
