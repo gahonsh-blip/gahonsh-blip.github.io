@@ -205,11 +205,13 @@ async function handle(request,env) {
       const body=await request.json(), id=String(body.fileTransferId || ""), uploadId=String(body.uploadId || "");
       if(!/^[0-9a-f-]{36}$/i.test(id) || !uploadId) return response(400,{error:"Invalid resume request."},origin);
       const record=await authorizedRecord(env,token,id,user.id);
-      if(record.scan_status!=="pending" || Number(record.file_size_bytes)!==Number(body.fileSize) || record.file_name!==safeName(body.fileName)) {
+      if(Number(record.file_size_bytes)!==Number(body.fileSize) || record.file_name!==safeName(body.fileName)) {
         return response(409,{error:"This upload cannot be resumed with the selected file."},origin);
       }
+      if(record.scan_status==="clean") return response(200,{ok:true,complete:true,fileTransferId:id},origin);
+      if(record.scan_status!=="pending") return response(409,{error:"This upload is no longer pending."},origin);
       env.FILES_BUCKET.resumeMultipartUpload(record.storage_path,uploadId);
-      return response(200,{ok:true,fileTransferId:id,uploadId,partBytes:PART_BYTES,maxFileBytes:MAX_FILE_BYTES},origin);
+      return response(200,{ok:true,complete:false,fileTransferId:id,uploadId,partBytes:PART_BYTES,maxFileBytes:MAX_FILE_BYTES},origin);
     }
     if(request.method==="PUT" && path==="/v1/uploads/part") {
       const id=url.searchParams.get("id") || "", uploadId=url.searchParams.get("uploadId") || "", partNumber=Number(url.searchParams.get("partNumber"));
