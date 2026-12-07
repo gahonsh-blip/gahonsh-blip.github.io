@@ -1512,8 +1512,8 @@ async function refuse(fn) {
   check('a blocked SDK does not throw out of getClient()', threw === null, threw || '');
   check('a blocked SDK resolves to the local engine (null client)',
     firstClient === null && secondClient === null);
-  check('a blocked SDK is reported once, not silently swallowed',
-    warnings.filter((w) => /SDK unavailable/.test(w)).length === 1,
+  check('a blocked SDK reports the final CDN failure once',
+    warnings.filter((w) => /could not be loaded from either CDN/.test(w)).length === 1,
     warnings.join(' | '));
 
   if (failures.length) {
