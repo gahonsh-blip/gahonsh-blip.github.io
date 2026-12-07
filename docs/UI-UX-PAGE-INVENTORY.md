@@ -1,28 +1,39 @@
 # GAHONSH UI/UX Page & Route Inventory
 
-**Snapshot:** 6 December 2026  
+**Snapshot:** 7 December 2026, 05:02 IST  
 **Repository:** `gahonsh-blip/gahonsh-blip.github.io`  
-**Branch:** `docs/sitewide-uiux-audit-tracker-2026-12-06`  
-**Source:** recursive Git tree on `main` at `56f67c91e070802270d251f44d1143a00b023529`
+**Branch:** `docs/uiux-sprint8-status-2026-12-07`  
+**Source:** recursive Git tree on `main`, not truncated
 
 ## Coverage rules
 
-- This is a **repository HTML-file inventory**, not a claim that every URL is a working public route. Query-string routes, redirects, SPA states and JavaScript-generated panels need runtime discovery.
-- `Source inventoried` means the file path was enumerated. `Visual audit pending` means no authenticated browser or viewport screenshot was available in this run.
-- Finance and school sub-sites are included because they are discoverable HTML pages in this repository; they are not assumed to be part of the core freelancing marketplace.
-- A page is not marked fixed merely because a shared style or related feature was changed.
+- This is a repository HTML-file inventory, not a claim that every URL is a working public route.
+- Public content fetch means page text, metadata and links were retrieved; it is not a screenshot, visual viewport audit or keyboard/pointer interaction test.
+- Finance and school sub-sites are included in the 82-file repository count but are not assumed to be part of the core freelancing marketplace.
+- Authenticated dashboards, contract conversations and workspace data are not audited without isolated test sessions.
+- Earlier inspection-client failures for the public URLs listed below are superseded by successful content fetches in Run 9; do not keep those URLs marked as currently blocked.
+- Guessed root URLs signin.html, signup.html and reset-password.html returned 404 and are not registered standalone routes; authentication currently uses a modal entry.
 
-## Snapshot totals
+## Current snapshot totals
 
 | Measure | Count |
 |---|---:|
 | HTML files discovered | 82 |
 | Source paths inventoried | 82 |
-| Public live pages visually audited in this run | 0 |
-| Authenticated/private routes visually audited in this run | 0 |
-| Pages with prior documented UI/UX work to re-check | 1 (Find Work) |
-| Pages visually fixed/verified in this run | 0 |
-| Visual audit pending or blocked | 82 |
+| Public pages content-fetched | 16 |
+| Noindex contract pages fetched | 2 |
+| Marketplace dashboard public shell fetched | 1 |
+| Core marketplace files source-reviewed | 7 |
+| Screenshot/visual audits | 0 |
+| Keyboard/pointer interaction audits | 0 |
+| Source-fixed pages | 1 (jobs.html, PR #86) |
+| Visually pending pages | 82 |
+| Current confirmed route-blocked public pages | 0 |
+| Other HTML files not content-fetched | 57 |
+| Authenticated states pending | Dashboard, workspace, messages |
+| PR #83 | Merged |
+| PR #86 | Merged |
+| PR #89 | Open; latest CI pending at last check |
 
 ## Core marketplace and company pages
 
@@ -46,7 +57,7 @@
 
 | File / route | Main experience | Current audit status |
 |---|---|---|
-| `jobs.html` | Freelancer job feed, search and filters | Source re-reviewed 6 Dec 2026; Services submenu hover-only in `main`; keyboard-focus fix proposed in PR #86 (CI passed, not merged); production visual re-check pending |
+| `jobs.html` | Freelancer job feed, search and filters | Source-reviewed; PR #86 merged and `:focus-within` rule confirmed in default-branch source; live keyboard, visual and responsive verification pending |
 | `job-details.html` | Job detail and proposal entry | Source inventoried; visual pending |
 | `post-job.html` | Client job-post form | Source inventoried; visual pending |
 | `find-talent.html` | Client talent search / matching | Source inventoried; visual pending |
@@ -169,3 +180,77 @@ The following five core marketplace pages were source-inspected from `main` duri
 - `job-details.html`, `post-job.html`, `find-talent.html`, and `marketplace-dashboard.html` are source-reviewed only, not visually audited.
 - A source scan found no page-local `prefers-reduced-motion` or explicit `:focus-visible` rule in the five sampled pages. Shared runtime style coverage and actual browser focus rendering are still to be traced; no confirmed global defect is asserted.
 - CI: Marketplace CI run #447 and GitHub Pages publish run #26 succeeded for merge commit `9f59a1ce7ec3dd34681830f26e008b7fdefe7b99`. PR #83 head CI run #448 succeeded; its two CodeRabbit minor threads are resolved/outdated. Supabase Preview remains skipped/disabled.
+
+
+## Run 9 live content audit — 7 December 2026, 05:02 IST
+
+A free public content-fetch route successfully retrieved 16 public pages and nine noindex/role-specific pages. This replaces earlier failed inspection-client attempts for the same URLs; those failures are not current production-blocked evidence. This is content/metadata/link inspection only, not visual or browser-interaction verification.
+
+### Public pages fetched (15)
+`/`, `jobs.html`, `job-details.html`, `post-job.html`, `find-talent.html`, `about.html`, `services.html`, `portfolio.html`, `pricing.html`, `fees.html`, `contact.html`, `catalog.html`, `privacy-policy.html`, `terms.html`, `dispute-policy.html`.
+
+### Noindex/role-context pages fetched
+- `messages.html`: noindex; tells users to open a conversation from a contract card; no private conversation content fetched.
+- `workspace.html`: noindex; public shell describes milestones, billable hours and verification, and points users to sign in or the portal.
+- `marketplace-dashboard.html`: public shell fetched; initial loading placeholder observed in extracted markup. Source confirms a guest sign-in prompt replaces the placeholder. No authenticated role data was accessed.
+
+### Route discovery from public navigation
+The main navigation exposes homepage, jobs, find talent, post job, marketplace dashboard, about, services and anchors (`#excel`, `#pdf`, `#web`), portfolio, pricing, fees, contact, catalog, privacy, terms and dispute policy. Dashboard links to workspace; messages links to marketplace dashboard.
+
+Guessed standalone root routes `signin.html`, `signup.html`, and `reset-password.html` returned 404. Do not list them as broken features: current auth entry is modal-based from the homepage. Dynamic query/hash states still need mapping.
+
+### Page-level observations
+- `jobs.html`: initial count is 0 in fetched markup; this is not proof that the live database has zero jobs. Source has distinct empty, saved-shortlist-empty and error/retry states.
+- `job-details.html`: static markup contains Loading placeholders; verify valid job ID, missing ID, nonexistent record and network failure to ensure a recoverable final state.
+- `post-job.html`: fixed/hourly pricing and brief-writing guidance present; form validation and submission remain untested.
+- `find-talent.html`: categories, profile verification and resume-access guidance present; dialog focus/Escape/mobile behavior remains untested.
+- `marketplace-dashboard.html`: guest sign-in branch and retry/error logic exist in source; client/freelancer role journeys remain untested.
+- Marketing/legal pages expose title/description/canonical/viewport metadata in returned metadata. Visual typography, spacing, responsive tables, calculators and form states remain pending.
+
+### Coverage snapshot
+| Metric | Value |
+|---|---:|
+| HTML source files in repository | 82 |
+| Inventoried source paths | 82 |
+| Public pages content-fetched | 15 |
+| Noindex pages fetched | 2 |
+| Portal shell fetched | 1 |
+| Screenshot/visual audits | 0 |
+| Browser-interaction audits | 0 |
+| Core marketplace files source-reviewed | 5 |
+| Source-fixed pages | 1 (`jobs.html`, PR #86) |
+| Guessed auth root URLs returning 404 | 3 (not registered routes) |
+| Other HTML files not content-fetched | 64 |
+| PR #83 | Merged |
+| PR #86 | Merged |
+| PR #89 | Open; documentation-only; CI required for latest commit |
+
+**Important:** the earlier five public URL inspection failures are superseded by the successful content fetches in this run. Do not continue to count those routes as currently blocked. Keep visual audit count at zero because content extraction is not a screenshot or rendered viewport review.
+
+
+### Additional Run 9 pages and aliases
+
+- `admin.html` — noindex owner dashboard; sign-in gate and owner-management navigation visible; no owner data accessed.
+- `dashboard.html` — noindex GAHONSH Studio visual editor; controls for choosing/uploading assets and editing pages; no write action taken.
+- `dasbord.html` — noindex redirect alias to `dashboard.html`, not a separate marketplace dashboard.
+- `super-agent.html` — noindex command console; read-only commands execute, destructive/write commands require typed confirmation; no command executed.
+- `thank-you.html` — noindex enquiry success/confirmation page.
+- `home.html` — noindex redirect alias to `index.html`.
+- `lead-automation/` — public adjacent lead-to-sales pipeline with Discover, Audit, Score and Draft stages; displayed sample state says `sent: false` and `requiresApproval: true`; not counted as a core marketplace workflow.
+
+Run 9 total content-fetch coverage: 16 public/indexable pages plus nine noindex/role/alias surfaces = 25 fetched URLs. The remaining 57 HTML files have not been content-fetched. No screenshot, viewport or interaction audit has been completed.
+
+
+### Additional source review — Run 9
+
+- `messages.html`: contract query context is required; guest and error states hide the composer; the composer appears only after the authorized conversation loads. `aria-live` / `aria-busy` are used for the thread.
+- `workspace.html`: for signed-out users, the sign-in gate precedes contract, milestone and timesheet loading. The guest path still calls `renderKyc()`, which reads KYC records from local storage, and the KYC form accepts guest submissions; the timesheet save path also needs a guest-state check. Milestone actions have disabled/error recovery behavior. This is a source-level privacy/security review item, not a confirmed exploit; assess separately before changing application behavior.
+- `admin.html`: noindex owner console checks session and admin-gated profile RPC before rendering private data.
+- Seven core marketplace files are cumulatively source-reviewed: jobs, job-details, post-job, find-talent, marketplace-dashboard, messages and workspace. Owner admin is tracked separately.
+
+
+## Run 10 review correction — 7 December 2026, 06:27 IST
+
+- The historical Coverage snapshot above is explicitly labelled interim; authoritative current totals remain in “Current snapshot totals” and the final Run 9 coverage table.
+- Workspace guest-state review: test KYC rendering/submission and timesheet save as a signed-out visitor in an isolated environment. Confirm intended ownership, retention and whether guest drafts are local-only. Do not test with real customer KYC data.
+- PR #89 CI run #460 passed for the prior head; this correction requires a fresh CI run. PR #89 remains open pending CI and review-thread resolution.
