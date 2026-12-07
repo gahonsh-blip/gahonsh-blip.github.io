@@ -114,3 +114,33 @@ Sources:
 This report verifies public official product limits and terms. It does not claim that the current production file set was scanned. No live malware sample was uploaded, no scanner endpoint was provisioned, no customer data was inspected, and no paid service was used.
 
 The live account configuration was previously inspected: the R2 bucket and Worker existed, but the Queue and ClamAV bindings/secrets were absent; the Supabase migration was unapplied. Re-check live configuration before any future activation.
+
+
+## Additional hosted-service and storage matrix — 7 December 2026
+
+| Option | Free allowance / type | API and limits | Commercial/privacy assessment | Decision |
+|---|---|---|---|---|
+| Google Drive user-facing malware checks | Included product behavior; not a separate scanner plan | Google documents a 100 MB scanning limit and file types that cannot be scanned; a scan may fail. Drive API exposes upload/download/metadata methods, not a guaranteed application malware-verdict endpoint or scan webhook. | Google account storage is user-owned and private unless shared, but would move marketplace files out of the existing R2 access model. No dependable API contract for verdict, scan completion or error states. | Not a GAHONSH scanner. Do not migrate customer objects to personal Drive. |
+| Google Drive API | API access, subject to OAuth/scopes and quota policies; storage quota is tied to account/Workspace | Upload and download endpoints exist; resumable uploads support larger files. No documented malware-verdict method. | Requires user/Workspace ownership, OAuth consent and careful data governance; API availability does not grant antivirus verdicts. | Optional user-controlled backup research only. |
+| Google Cloud Storage | Always Free storage/operations only in eligible US regions; overage can be billed | Object API supports storage, not malware verdicts. | Data location is region-dependent; quota eligibility and billing account must be checked. Any over-quota use can incur charges. | Not selected; no antivirus compute and region/billing mismatch. |
+| Threatless hosted ClamAV API | Advertised $0 Free plan, 5 scans/hour, 10 MB maximum per file | REST upload API, API key, JSON verdict; hourly quota and 429 response. | Vendor says bytes are scanned in memory and discarded but scan metadata is retained. Terms prohibit resale and do not clearly settle internal marketplace embedding. No public production SLA found. | Not approved; written commercial-use, privacy and no-billing confirmation plus owner approval required. |
+| ClamAV on owner-owned Windows PC | Software is free/open source; host has no incremental hosting bill only if already owned and always on | Native Windows build or Docker; recommended 3 GiB+ RAM (4 GiB preferred), about 5 GiB free disk, regular FreshClam updates. | Files stay under owner control. PC uptime, power/internet, physical security, patching, backup and stable DNS/tunnel are operational risks. | Preferred genuine AV candidate only after hardware and secure endpoint prerequisites are verified. |
+| GitHub Actions public runner | Standard hosted runners free/unlimited for public repositories | CI workloads can run tests and isolated sample scans; ephemeral runner, not persistent service. | Do not upload customer files or retain artifacts; workflow logs/artifacts may persist. | CI testing only, not production scanning host. |
+
+### Additional primary sources checked
+
+- Google Drive malware/phishing behavior and 100 MB limit: https://support.google.com/drive/answer/141702
+- Drive API method catalog: https://developers.google.com/workspace/drive/api/reference/rest/v3
+- Drive upload guide: https://developers.google.com/workspace/drive/api/guides/manage-uploads
+- Drive download guide: https://developers.google.com/workspace/drive/api/guides/manage-downloads
+- Cloudflare R2 free tier and billing examples: https://developers.cloudflare.com/r2/pricing/
+- Cloudflare Workers Free limits: https://developers.cloudflare.com/workers/platform/limits/
+- Cloudflare Queues limits and Free retention: https://developers.cloudflare.com/queues/platform/limits/
+- Supabase Edge Function runtime limits: https://supabase.com/docs/guides/functions/limits
+- Supabase Storage quota and overage model: https://supabase.com/docs/guides/storage/pricing
+- Supabase billing and overage behavior: https://supabase.com/docs/guides/platform/billing-on-supabase
+- GitHub Actions public runner billing: https://docs.github.com/en/actions/how-tos/write-workflows/choose-where-workflows-run/choose-the-runner-for-a-job
+- ClamAV official Windows downloads: https://www.clamav.net/downloads
+- ClamAV official resource guidance: https://docs.clamav.net/
+
+No customer content was submitted to any scanner. The Threatless candidate remains unapproved and no API key/account was created. Google Drive remains unsuitable as an application-level malware-verdict API. The chosen current architecture remains private R2 + authenticated authorization boundary + clearly labelled structural checks, pending a verified private ClamAV host.
