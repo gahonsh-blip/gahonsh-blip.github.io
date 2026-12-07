@@ -1,0 +1,15 @@
+name = "gahonsh-freelancing-file-transfer"
+main = "worker.js"
+compatibility_date = "2026-12-07"
+workers_dev = true
+
+[[r2_buckets]]
+binding = "FILES_BUCKET"
+bucket_name = "gahonsh-freelancing-files"
+
+[vars]
+SUPABASE_URL = "https://evdpmombgymthzqegqwr.supabase.co"
+SUPABASE_ANON_KEY = "sb_publishable_2r2qEViIYoChRsXGFvpGqg__PeH8GFy"
+
+# Set FILE_SCAN_HMAC_SECRET with wrangler secret put FILE_SCAN_HMAC_SECRET.
+# Never commit the HMAC secret or a Supabase service-role key.
