@@ -15,7 +15,7 @@ assert.match(worker, /async queue/);
 assert.match(worker, /async scheduled/);
 assert.match(worker, /scan_status:"queued"/);
 assert.match(worker, /msg\.retry/);
-assert.match(worker, /startsWith\("ClamAV"\)/, "downloads require a clean ClamAV verdict");
+assert.match(worker, /scanObject/ , "server-side structural checks remain available on the free deployment");
 assert.match(worker, /path traversal/);
 assert.match(worker, /MAX_CENTRAL_BYTES/);
 
@@ -30,7 +30,9 @@ assert.match(client, /ps1: 'text\/plain'/, "PowerShell scripts receive a text MI
 const ui = readFileSync("assets/js/file-transfer.js", "utf8");
 assert.match(ui, /150 \* 1024 \* 1024/);
 assert.match(ui, /scanLargeZip/);
-assert.match(ui, /Antivirus scan queued/);
+assert.match(ui, /Structural safety checks passed \(not antivirus\)/, "legacy free scanner is not misrepresented as antivirus");
+assert.match(ui, /const allowed = status === 'clean'/, "legacy structural clean verdicts remain downloadable");
+assert.match(ui, /ClamAV antivirus scan passed/, "a true ClamAV verdict is identified separately when configured");
 assert.match(ui, /ps1: 'text'/, "script extensions are treated as text, not malware");
 
 const wrangler = readFileSync("cloudflare/file-transfer-worker/wrangler.toml", "utf8");
