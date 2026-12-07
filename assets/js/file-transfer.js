@@ -504,6 +504,16 @@
             if (archive.error) {
                 return Object.assign(result, { status: 'suspicious', detail: archive.error });
             }
+            const nestedArchives = archive.entries.map((entry) => entry.name).filter((entry) => {
+                const base = entry.split(/[\\\\/]/).pop() || entry;
+                return ['zip', 'rar', '7z', 'gz', 'tar'].includes(fileExt(base));
+            });
+            if (nestedArchives.length) {
+                return Object.assign(result, {
+                    status: 'suspicious',
+                    detail: 'Nested archive detected: ' + nestedArchives.slice(0, 3).join(', ') + '. Extract and review this archive, then upload it separately. The outer archive was not approved.'
+                });
+            }
             const unsafe = archive.entries.map((entry) => entry.name).filter((entry) => {
                 const base = entry.split(/[\\\\/]/).pop() || entry;
                 return ZIP_DANGEROUS_EXT.has(fileExt(base)) || /^vbaProject\\.bin$/i.test(base);
