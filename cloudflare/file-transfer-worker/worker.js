@@ -114,10 +114,15 @@ async function scanObject(bucket,key,name,size) {
   if(["jpg","jpeg"].includes(ext) && !(head[0]===0xff && head[1]===0xd8 && head[2]===0xff)) return {status:"suspicious",detail:"JPEG extension does not match file signature."};
   if(ext==="gif" && !(text.startsWith("GIF87a") || text.startsWith("GIF89a"))) return {status:"suspicious",detail:"GIF extension does not match file signature."};
   if(ext==="webp" && !(text.slice(0,4)==="RIFF" && text.slice(8,12)==="WEBP")) return {status:"suspicious",detail:"WebP extension does not match file signature."};
+  if(["doc","xls","ppt"].includes(ext) && !(head[0]===0xd0 && head[1]===0xcf && head[2]===0x11 && head[3]===0xe0 && head[4]===0xa1 && head[5]===0xb1 && head[6]===0x1a && head[7]===0xe1)) return {status:"suspicious",detail:"Legacy Office document extension does not match OLE content."};
   if(["txt","md","csv","tsv","json","xml","log","yml","yaml","gitignore","html","htm","css","js","mjs","cjs","ts","tsx","jsx","vue","svelte","sql","py","php","rb","go","rs","java","c","h","cpp","cs","toml","ini","conf","properties","lock"].includes(ext) && head.subarray(0,512).includes(0)) return {status:"suspicious",detail:"Text file contains binary data."};
   const isZip=ZIP_FAMILY.has(ext) || zipSignature;
   if(!isZip) {
-    if(ext==="pdf" && ["/JavaScript","/JS","/Launch","/EmbeddedFile","/OpenAction"].some(marker=>text.includes(marker))) return {status:"suspicious",detail:"PDF contains active content markers."};
+    if(ext==="pdf") {
+      const tailBytes=await readRange(bucket,key,Math.max(0,size-2*1024*1024),Math.min(size,2*1024*1024));
+      const sample=text+new TextDecoder().decode(tailBytes);
+      if(["/JavaScript","/JS","/Launch","/EmbeddedFile","/OpenAction"].some(marker=>sample.includes(marker))) return {status:"suspicious",detail:"PDF contains active content markers."};
+    }
     return {status:"clean",detail:null};
   }
   if(!zipSignature) return {status:"suspicious",detail:"ZIP extension does not match archive signature."};
