@@ -4,7 +4,9 @@ const PART_BYTES = 8 * 1024 * 1024;
 const MAX_ENTRIES = 500;
 const MAX_CENTRAL_BYTES = 2 * 1024 * 1024;
 const MAX_EXPANDED_BYTES = 250 * 1024 * 1024;
-const BLOCKED = new Set(["exe","msi","com","scr","pif","cpl","dll","sys","vbs","vbe","jse","wsf","wsh","hta","lnk","reg","msc","bat","cmd","ps1","psm1","sh","bash","zsh","jar","apk","dmg","deb","rpm","iso","img"]);\nconst ALLOWED = new Set(["pdf","png","jpg","jpeg","gif","webp","zip","docx","xlsx","pptx","odt","ods","odp","doc","xls","ppt","txt","md","csv","tsv","json","xml","log","yml","yaml","gitignore","html","htm","css","js","mjs","cjs","ts","tsx","jsx","vue","svelte","sql","py","php","rb","go","rs","java","c","h","cpp","cs","toml","ini","conf","properties","lock"]);\nconst ZIP_FAMILY = new Set(["zip","docx","xlsx","pptx","odt","ods","odp"]);
+const BLOCKED = new Set(["exe","msi","com","scr","pif","cpl","dll","sys","vbs","vbe","jse","wsf","wsh","hta","lnk","reg","msc","bat","cmd","ps1","psm1","sh","bash","zsh","jar","apk","dmg","deb","rpm","iso","img"]);
+const ALLOWED = new Set(["pdf","png","jpg","jpeg","gif","webp","zip","docx","xlsx","pptx","odt","ods","odp","doc","xls","ppt","txt","md","csv","tsv","json","xml","log","yml","yaml","gitignore","html","htm","css","js","mjs","cjs","ts","tsx","jsx","vue","svelte","sql","py","php","rb","go","rs","java","c","h","cpp","cs","toml","ini","conf","properties","lock"]);
+const ZIP_FAMILY = new Set(["zip","docx","xlsx","pptx","odt","ods","odp"]);
 const EICAR = "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*";
 
 function response(status, body, origin) {
