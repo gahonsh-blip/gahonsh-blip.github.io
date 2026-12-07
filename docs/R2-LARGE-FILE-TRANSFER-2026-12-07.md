@@ -22,7 +22,7 @@ The new bucket uses Standard storage. Cloudflare R2's published free tier includ
 - Existing records default to storage_provider = supabase and continue using the old private bucket.
 - New records explicitly use storage_provider = r2.
 - Cloudflare Worker gahonsh-freelancing-file-transfer uses the dedicated private R2 bucket gahonsh-freelancing-files.
-- Uploads use 8 MiB multipart chunks, with up to three retries per part.
+- Uploads use 8 MiB multipart chunks, with up to three retries per part. Part ETags and the upload ID are saved in the browser so the same selected file can resume after refresh for up to 23 hours.
 - Downloads are streamed through the authenticated Worker; R2 is never public.
 - The Worker verifies the Supabase access token, and Supabase RLS controls metadata insertion and reads.
 - The Worker scans uploaded object signatures and ZIP central-directory metadata before a signed database RPC can mark the row clean.
