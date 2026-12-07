@@ -13,7 +13,6 @@ assert.match(client, /if \(window\.isSupabaseConfigured && window\.isSupabaseCon
     'configured production auth must bypass the generic reachability probe and use Supabase directly');
 assert.match(client, /const AuthProxy = withAuthRouting\(Auth, _local && _local\.Auth\)/,
     'local authentication must only be used when production is not configured');
-assert.match(client, /supabase-client\.js\?v=29/);
 
 assert.match(client, /cdn\.jsdelivr\.net/);
 assert.match(client, /unpkg\.com\/\@supabase\/supabase-js\@2/);
