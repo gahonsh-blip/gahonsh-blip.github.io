@@ -2760,8 +2760,10 @@
                 file_size_bytes: file.size || 0,
                 scope: scope === 'proposal' ? 'proposal' : 'job',
                 storage_provider: 'supabase',
-                // No antivirus verdict exists at insert time. Never inherit the legacy DB default label.
-                scan_engine: 'not_scanned'
+                // The insert policy requires scan_engine IS NULL so only the scanner can
+                // write a verdict, and the scanner only claims rows where it is NULL.
+                // An explicit null also overrides the legacy DB default ('not_scanned').
+                scan_engine: null
             };
 
             const { data, error } = await client.from('file_transfers').insert(payload).select().single();

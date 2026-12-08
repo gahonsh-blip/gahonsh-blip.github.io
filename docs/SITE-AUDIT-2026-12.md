@@ -443,3 +443,68 @@ was moved to `?v=15` with the panel edit; `marketplace-local.js` moved to
 | Live `media_library` is missing (`PGRST205`) | Same class of gap; needs the committed schema applied by the owner. |
 | The scan label's inline colours (`#4ade80`, `#fbbf24`) have no light-mode variant | They are written as inline `style` by `file-transfer.js`, so `theme.css` cannot override them and a light-mode card shows low-contrast text. Moving them to classes in `theme.css` is a contained follow-up, not part of this fix. |
 | Direct push to `main` — `798048a2` (*"Record merged and deployed file upload fix status"*, docs only) | Reported, not reverted: it adds `docs/FILE-UPLOAD-SECURITY-BENCHMARK-2026-12-06.md` and deleting the owner's own audit record would lose content. Needs the branch ruleset (Settings → Rules → require a pull request, include administrators). |
+
+---
+
+# Daily run — 2026-12-08
+
+Scope: `npm test`, `npm run lint`, `npm run build`, `npm run audit:live`, a
+read-only `npm run check:live`, a PGlite load of `docs/marketplace-schema.sql`,
+and a jsdom pass over `jobs.html`, `find-talent.html`, `catalog.html` and
+`marketplace-dashboard.html` with every CDN host blocked and the Supabase
+project unreachable. The production database was **not** touched: no migration,
+no `sql:apply`, no `check:live-security` sign-in.
+
+## 1. What was broken
+
+| # | Finding | Why it mattered | Fix |
+| --- | --- | --- | --- |
+| 1 | `Files.upload()` in `supabase-client.js` inserted `scan_engine: 'not_scanned'`, but the `Participants can upload project files` policy on `file_transfers` requires `scan_engine IS NULL` | The insert is refused, so **every** in-site file upload on a live project fails with `new row violates row-level security policy for table "file_transfers"`. The browser pre-scan passes, the Storage object is uploaded, then the metadata row is rejected and the object is deleted — the client and the freelancer never exchange a file. Introduced by #137 (2026-12-08). | The payload now sends an explicit `scan_engine: null`. A null still overrides the legacy `not_scanned` column default, so the row carries no false engine label, and the scanner can still claim it (`scan_engine IS NULL`). |
+| 2 | `docs/marketplace-schema.sql` defines `file_transfers` **without** `storage_provider`, yet the client inserts that column | A fresh install or a repair run from the committed schema answers `column "storage_provider" of relation "file_transfers" does not exist`, so the same upload fails one step earlier. Only `supabase/migrations/20261207000000_add_r2_large_file_transfer.sql` adds it. | **Not fixed today** — see *Still open*. |
+
+### Reproduction (finding 1)
+
+`docs/marketplace-schema.sql` loaded into PGlite, a job owned by a client, then
+the exact payload the client sends, once as it was and once with the fix:
+
+```
+current client payload (scan_engine: 'not_scanned'):
+  REJECTED: new row violates row-level security policy for table "file_transfers"
+fixed payload (scan_engine: null):
+  INSERTED {"scan_status":"pending","scan_engine":null}
+```
+
+### Guard
+
+`scripts/check-supabase-upload-scan-engine.mjs` used to assert the literal
+`scan_engine: 'not_scanned'` that caused the failure. It now asserts that the
+payload sends `scan_engine: null`, that it names no engine at all, that the
+insert policy still requires `scan_engine IS NULL`, and that the column carries
+no default the policy would reject. The new assertions fail against the previous
+`supabase-client.js` and pass against the fix.
+
+The `supabase-client.js?v=` token moved 29 → 30 on all 21 pages that load it,
+and the three suites that pin that token (`check-zip-mime-compat.mjs`,
+`check-job-feed.mjs`, `check-auth-routing.mjs`) were moved with it.
+
+## 2. Verified, not assumed
+
+- `npm test` — exit 0. `test:local` 287 cases, `test:content` 25 pages,
+  `test:chat` 101 cases, `test:voice` 190 cases, `test:email` 27 cases,
+  `test:jobs` 8 cases, `test:social` 13 cases, plus a11y, security, schema,
+  file-safety, payments, razorpay, R2 and scanner suites.
+- `npm run lint` — 0 errors (2 standing warnings on the Google verification
+  file). `npm run build` — pages, sitemap and SQL verified.
+- `npm run audit:live` — 16 pages, 0 structural problems.
+- jsdom, CDN blocked and Supabase unreachable: `jobs.html`, `find-talent.html`,
+  `catalog.html`, `marketplace-dashboard.html` render with 0 uncaught errors —
+  the offline engine still serves the pages.
+
+## 3. Still open
+
+| Item | Why it is open |
+| --- | --- |
+| `docs/marketplace-schema.sql` is missing `file_transfers.storage_provider` | Needs a one-line `storage_provider TEXT NOT NULL DEFAULT 'supabase'` in the table definition (plus a `test:schema` column check). Today's merge gate forbids a `.sql` file in the diff, so it is written up instead of half-fixed. |
+| `supabase/migrations/20261208223000_neutral_file_scan_engine_default.sql` sets `scan_engine DEFAULT 'not_scanned'` | A default is applied *before* the insert policy runs, so on a project that applied it the policy's `scan_engine IS NULL` can never hold. The explicit `null` from the client overrides it, so uploads work, but the default should be dropped by the owner. |
+| Live project state (`check:live`) | The production database is paused, so the read-only probe cannot confirm which migrations the deployed project has applied. |
+| Direct pushes to `main` on 2026-12-08 | `080df55`, `3d0a015`, `e28e41f`, `6f144ea` (committer `Gopinath Patar`, not a merged-PR head) landed without a suite run. Not reverted: they are documentation and test-hardening edits the current suite depends on. The branch ruleset is the durable fix. |
