@@ -2700,8 +2700,8 @@
                     body: JSON.stringify({ fileTransferId: started.fileTransferId, uploadId: started.uploadId, parts })
                 });
                 clearState();
-                if (!verdict || !['queued', 'scanning', 'clean'].includes(verdict.status)) {
-                    throw new Error((verdict && verdict.detail) || 'The antivirus scan could not be queued. The file remains quarantined.');
+                if (!verdict || verdict.status !== 'clean') {
+                    throw new Error((verdict && verdict.detail) || 'The server-side structural safety check did not pass. The file remains quarantined.');
                 }
                 const { data, error } = await client.from('file_transfers').select('*').eq('id', started.fileTransferId).single();
                 if (error) throw error;
