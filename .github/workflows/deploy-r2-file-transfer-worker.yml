@@ -56,7 +56,7 @@ jobs:
           echo "$settings" | jq -e '.result.bindings | any(.name == "FILE_SCAN_HMAC_SECRET" and .type == "secret_text")' >/dev/null
           echo "$settings" | jq -e '.result.bindings | any(.name == "SUPABASE_URL" and .type == "plain_text")' >/dev/null
           echo "$settings" | jq -e '.result.bindings | any(.name == "SUPABASE_PUBLISHABLE_KEY" and .type == "plain_text")' >/dev/null || {
-            echo "::error::Missing SUPABASE_LEGACY_ANON_KEY Worker secret. Configure the Supabase legacy anon/public key as a Worker secret before deployment."
+            echo "::error::Missing SUPABASE_PUBLISHABLE_KEY Worker variable. Check Wrangler configuration."
             exit 1
           }
           if echo "$settings" | jq -e '.result.bindings | any(.name == "SUPABASE_SERVICE_ROLE_KEY")' >/dev/null; then
@@ -84,7 +84,7 @@ jobs:
           echo "$settings" | jq -e '.result.bindings | any(.name == "FILES_BUCKET" and .type == "r2_bucket")' >/dev/null
           echo "$settings" | jq -e '.result.bindings | any(.name == "FILE_SCAN_HMAC_SECRET" and .type == "secret_text")' >/dev/null
           echo "$settings" | jq -e '.result.bindings | any(.name == "SUPABASE_URL" and .type == "plain_text")' >/dev/null
-          echo "$settings" | jq -e '.result.bindings | any(.name == "SUPABASE_LEGACY_ANON_KEY" and .type == "secret_text")' >/dev/null
+          echo "$settings" | jq -e '.result.bindings | any(.name == "SUPABASE_PUBLISHABLE_KEY" and .type == "plain_text")' >/dev/null
           if echo "$settings" | jq -e '.result.bindings | any(.name == "SUPABASE_SERVICE_ROLE_KEY")' >/dev/null; then
             echo "::error::A service-role key must never be bound to this Worker."
             exit 1
