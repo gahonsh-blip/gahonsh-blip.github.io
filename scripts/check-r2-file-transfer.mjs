@@ -21,7 +21,7 @@ assert.match(worker, /finalize_r2_file_scan/);
 assert.match(worker, /HMAC/);
 assert.match(worker, /createMultipartUpload/);
 assert.match(worker, /scanObject/);
-assert.match(worker, /EICAR/);
+assert.doesNotMatch(worker, /EICAR|antivirus test signature/i, "structural scanner must not claim antivirus signature detection");
 assert.match(worker, /Executable file signature detected/);
 assert.match(worker, /path traversal/);
 assert.match(worker, /Cache-Control.*private, no-store/);

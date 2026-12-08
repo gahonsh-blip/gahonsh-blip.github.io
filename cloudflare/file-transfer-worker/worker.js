@@ -9,7 +9,6 @@ const MAX_EXPANDED_BYTES = 250 * 1024 * 1024;
 const BLOCKED = new Set(["exe","msi","com","scr","pif","cpl","dll","sys","vbs","vbe","jse","wsf","wsh","hta","lnk","reg","msc","bat","cmd","sh","bash","zsh","jar","apk","dmg","deb","rpm","iso","img"]);
 const ALLOWED = new Set(["pdf","png","jpg","jpeg","gif","webp","zip","docx","xlsx","pptx","odt","ods","odp","doc","xls","ppt","txt","md","csv","tsv","json","xml","log","yml","yaml","gitignore","html","htm","css","js","mjs","cjs","ts","tsx","jsx","vue","svelte","sql","py","php","rb","go","rs","java","c","h","cpp","cs","toml","ini","conf","properties" ,"lock","ps1","psm1"]);
 const ZIP_FAMILY = new Set(["zip","docx","xlsx","pptx","odt","ods","odp"]);
-const EICAR = "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*";
 
 function response(status, body, origin) {
   return new Response(JSON.stringify(body), { status, headers: cors(origin) });
@@ -106,7 +105,6 @@ async function scanObject(bucket,key,name,size) {
   if(BLOCKED.has(ext)) return {status:"suspicious",detail:"Executable or script-launcher file types are not accepted."};
   const head=await readRange(bucket,key,0,Math.min(size,2*1024*1024));
   const text=new TextDecoder().decode(head);
-  if(text.includes(EICAR)) return {status:"suspicious",detail:"EICAR antivirus test signature found."};
   if((head[0]===0x4d && head[1]===0x5a) || (head[0]===0x7f && head[1]===0x45 && head[2]===0x4c && head[3]===0x46) ||
      (head[0]===0xcf && head[1]===0xfa && head[2]===0xed && head[3]===0xfe) ||
      (head[0]===0xca && head[1]===0xfe && head[2]===0xba && head[3]===0xbe)) {
