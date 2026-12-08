@@ -2,8 +2,8 @@ const MAX_FILE_BYTES = 150 * 1024 * 1024;
 const MAX_PART_BYTES = 10 * 1024 * 1024;
 const PART_BYTES = 8 * 1024 * 1024;
 const MAX_PARTS = Math.ceil(MAX_FILE_BYTES / PART_BYTES);
-const MAX_ENTRIES = 500;
-const MAX_CENTRAL_BYTES = 2 * 1024 * 1024;
+const MAX_ENTRIES = 50000;
+const MAX_CENTRAL_BYTES = 8 * 1024 * 1024;
 const MAX_EXPANDED_BYTES = 250 * 1024 * 1024;
 const BLOCKED = new Set(); // ClamAV decides malware verdicts, not extensions.
 const ALLOWED = new Set(["pdf","png","jpg","jpeg","gif","webp","zip","docx","xlsx","pptx","odt","ods","odp","doc","xls","ppt","txt","md","csv","tsv","json","xml","log","yml","yaml","gitignore","html","htm","css","js","mjs","cjs","ts","tsx","jsx","vue","svelte","sql","py","php","rb","go","rs","java","c","h","cpp","cs","toml","ini","conf","properties","lock","ps1","psm1","sh","bash","zsh","bat","cmd","vbs","vbe","jse","wsf","wsh"]);
@@ -122,19 +122,19 @@ async function scanObject(bucket,key,name,size) {
  const tail=await readRange(bucket,key,Math.max(0,size-65557),Math.min(size,65557)),info=scanZipDirectory(tail,size);
  if(typeof info==="string")return {status:"suspicious",detail:info};
  const central=info.size?await readRange(bucket,key,info.offset,info.size):new Uint8Array(),view=new DataView(central.buffer,central.byteOffset,central.byteLength),decoder=new TextDecoder();
- let cursor=0,expanded=0;
+ let cursor=0,expanded=0,fileCount=0;
  for(let i=0;i<info.count;i++){
   if(cursor+46>central.length||view.getUint32(cursor,true)!==0x02014b50)return {status:"suspicious",detail:"ZIP entry metadata is malformed."};
   const flags=view.getUint16(cursor+8,true),method=view.getUint16(cursor+10,true),compressed=view.getUint32(cursor+20,true),uncompressed=view.getUint32(cursor+24,true),nl=view.getUint16(cursor+28,true),el=view.getUint16(cursor+30,true),cl=view.getUint16(cursor+32,true),external=view.getUint32(cursor+38,true),ns=cursor+46,next=ns+nl+el+cl;
   if(next>central.length)return {status:"suspicious",detail:"ZIP entry name is truncated."};
-  const entry=decoder.decode(central.subarray(ns,ns+nl)),mode=external>>>16;
+  const entry=decoder.decode(central.subarray(ns,ns+nl)),mode=external>>>16,isDirectory=entry.endsWith('/')||(mode&0xf000)===0x4000;
   if(flags&1)return {status:"suspicious",detail:"Encrypted ZIP entries cannot be inspected safely."};
   if(![0,8].includes(method))return {status:"suspicious",detail:"ZIP uses an unsupported compression method."};
   if(compressed===0xffffffff||uncompressed===0xffffffff)return {status:"suspicious",detail:"ZIP64 entries are not supported by the archive safety guard."};
-  if(uncompressed>100*1024*1024)return {status:"suspicious",detail:"An archive entry exceeds the 100 MiB safety limit."};
-  if(compressed===0&&uncompressed>0)return {status:"suspicious",detail:"ZIP entry has an invalid zero compressed size."};
-  if(compressed>0&&uncompressed/compressed>100)return {status:"suspicious",detail:"Archive compression ratio exceeds the ZIP-bomb safety limit."};
-  expanded+=uncompressed;if(expanded>MAX_EXPANDED_BYTES)return {status:"suspicious",detail:"Archive expands beyond the 250 MiB safety limit."};
+  if(!isDirectory&&uncompressed>100*1024*1024)return {status:"suspicious",detail:"An archive entry exceeds the 100 MiB safety limit."};
+  if(!isDirectory&&compressed===0&&uncompressed>0)return {status:"suspicious",detail:"ZIP entry has an invalid zero compressed size."};
+  if(!isDirectory&&compressed>0&&uncompressed/compressed>100)return {status:"suspicious",detail:"Archive compression ratio exceeds the ZIP-bomb safety limit."};
+  if(!isDirectory){fileCount++;if(fileCount>20000)return {status:"suspicious",detail:"Archive contains more than 20,000 files."};expanded+=uncompressed;if(expanded>MAX_EXPANDED_BYTES)return {status:"suspicious",detail:"Archive expands beyond the 250 MiB safety limit."};}
   if((mode&0xf000)===0xa000)return {status:"suspicious",detail:"Symbolic links are not accepted inside project archives."};
   if(/^(?:[a-zA-Z]:|\\\\)/.test(entry)||entry.split(/[\\\\/]/).some(p=>p===".."))return {status:"suspicious",detail:"Archive contains an unsafe path (path traversal)."};
   cursor=next;
