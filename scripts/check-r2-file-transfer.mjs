@@ -1,3 +1,4 @@
+assert.match(worker, /health\\/supabase/);
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
@@ -13,10 +14,10 @@ assert.match(worker, /fileCount>20000/);
 assert.match(worker, /isDirectory/);
 assert.match(worker, /EXTENSIONLESS_TEXT_FILES/);
 assert.match(worker, /LICENSE/);
-assert.match(worker, /const apiKey = env\.SUPABASE_LEGACY_ANON_KEY \|\| env\.SUPABASE_ANON_KEY/);
+assert.match(worker, /const apiKey = env\\.SUPABASE_PUBLISHABLE_KEY \\|\\| env\\.SUPABASE_ANON_KEY/);
 assert.match(worker, /if \(!apiKey\) throw new Error\("Supabase public API key is not configured/);
 assert.match(worker, /headers\.set\("apikey", apiKey\)/);
-assert.doesNotMatch(worker, /SUPABASE_PUBLIC_API_KEY_FALLBACK|SUPABASE_LEGACY_ANON_KEY/);\nassert.match(worker, /health\\/supabase/);
+assert.doesNotMatch(worker, /SUPABASE_PUBLIC_API_KEY_FALLBACK|SUPABASE_LEGACY_ANON_KEY/);
 assert.match(worker, /finalize_r2_file_scan/);
 assert.match(worker, /HMAC/);
 assert.match(worker, /createMultipartUpload/);
