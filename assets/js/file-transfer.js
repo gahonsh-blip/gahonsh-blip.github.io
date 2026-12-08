@@ -355,6 +355,7 @@
             if (isSymlink) return { error: 'Symbolic links are not accepted inside project archives.' };
             if (/^(?:[a-zA-Z]:|\/\/)/.test(name) || name.split(/[\\/]/).some((part) => part === '..')) {
                 return { error: 'Archive contains an unsafe path (path traversal).' };
+            if (name.split(/[\\/]/).some((part) => part.toLowerCase() === '.git')) return { error: 'Archive contains private Git repository metadata.' };
             }
             entries.push({ name, uncompressed, compressed });
             cursor = next;
