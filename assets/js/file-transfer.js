@@ -834,7 +834,7 @@
 
             const skipped = all.length - files.length;
             if (uploaded && !failed) {
-                setStatus(uploaded + (uploaded === 1 ? ' file uploaded. Antivirus scanning continues in the background; the file stays private until cleared.' : ' files uploaded. Antivirus scanning continues in the background; files stay private until cleared.')
+                setStatus(uploaded + (uploaded === 1 ? ' file uploaded. Structural checks passed (not antivirus); the file remains private.' : ' files uploaded. Structural checks passed (not antivirus); files remain private.')
                     + (skipped ? ' ' + skipped + ' extra file(s) were not sent — the selection limit is ' + MAX_FILES + ' files.' : ''), 'ok');
                 toast('✅ ' + uploaded + (uploaded === 1 ? ' file uploaded.' : ' files uploaded.'));
             } else if (uploaded && failed) {
@@ -862,6 +862,19 @@
             await refresh();
         }
 
+        function canDownloadRecord(record) {
+            // Browser-local records may have no server scan_status/engine fields.
+            // Their upload-time result is kept in the in-memory scan cache.
+            const cached = scanCache.get(scanCacheKey(record.id));
+            const status = String(record.scan_status || (cached && cached.status) || '');
+            if (status !== 'clean') return false;
+            if (record.storage_provider !== 'r2') return true;
+            const engine = String(record.scan_engine || (cached && cached.engine) || '');
+            return /^ClamAV(?:$|[-/])/i.test(engine) ||
+                engine === 'gahonsh-r2-structure-v1' ||
+                engine === 'gahonsh-transfer-guard-v2';
+        }
+
         function buildRow(record) {
             const item = el('li', 'gft-item');
             item.appendChild(icon('fa-solid ' + iconFor(record.file_name)));
@@ -875,13 +888,13 @@
             meta.appendChild(el('span', 'gft-detail', [size,kind,who,when,'sent '+(record.scope==='proposal'?'with a proposal':'on this project')].filter(Boolean).join(' • ')));
             const localScan = scanCache.get(scanCacheKey(record.id));
             const status = String(record.scan_status || (localScan && localScan.status) || 'pending');
-            const engine = String(record.scan_engine || '');
-            // Only the server pipeline runs ClamAV; an offline record carries the
-            // browser verdict, so it must not borrow the ClamAV wording.
-            const cleanLabel = engine.startsWith('ClamAV') ? '✔ ClamAV scan passed' : '✔ Browser safety scan passed';
-            const label = status==='clean' ? cleanLabel : status==='infected' ? '⛔ Malware detected — blocked' :
-                status==='suspicious' ? '⚠ Archive safety check failed — blocked' : status==='error' ? '⚠ Antivirus scan failed — quarantined' :
-                status==='scanning' ? 'Antivirus scanning…' : status==='queued' ? 'Antivirus scan queued…' : 'Awaiting antivirus scan…';
+            const engine = String(record.scan_engine || (localScan && localScan.engine) || '');
+            const clamAvClean = status === 'clean' && /^ClamAV(?:$|[-/])/i.test(engine);
+            const label = status === 'clean' ? (clamAvClean ? '✔ ClamAV antivirus scan passed' : '✔ Structural safety checks passed (not antivirus)') :
+                status === 'infected' ? '⛔ Malware detected — blocked' :
+                status === 'suspicious' ? '⚠ Archive safety check failed — blocked' :
+                status === 'error' ? '⚠ Scanner failed — quarantined' :
+                status === 'scanning' ? 'Safety scanning…' : status === 'queued' ? 'Safety scan queued…' : 'Awaiting safety checks…';
             const scan = el('span','gft-scan',label);
             scan.style.cssText='display:inline-block;margin-top:4px;font-size:.74rem;font-weight:700;letter-spacing:.02em;'+
                 (status==='clean'?'color:#4ade80;':status==='infected'?'color:#f87171;':status==='suspicious'||status==='error'?'color:#fbbf24;':'color:#9fb0bf;');
@@ -891,9 +904,9 @@
             const actions=el('div','gft-actions');
             const downloadBtn=el('button','gft-btn');
             downloadBtn.type='button'; downloadBtn.appendChild(icon('fa-solid fa-download')); downloadBtn.appendChild(document.createTextNode(' Download'));
-            const allowed=status==='clean' && (record.storage_provider!=='r2' || String(record.scan_engine||'').startsWith('ClamAV'));
-            downloadBtn.disabled=!allowed;
-            if(!allowed) downloadBtn.title='Download is locked until ClamAV confirms the file is clean.';
+            const allowed = canDownloadRecord(record);
+            downloadBtn.disabled = !allowed;
+            if (!allowed) downloadBtn.title = 'Download is locked until the configured safety checks complete.';
             downloadBtn.addEventListener('click',()=>doDownload(record.id,downloadBtn));
             actions.appendChild(downloadBtn);
             if(record.can_remove) {
@@ -907,31 +920,40 @@
 
         downloadAllButton.addEventListener('click', async () => {
             if (bulkBusy || !currentRecords.length) return;
+            const eligibleRecords = currentRecords.filter(canDownloadRecord);
+            const skippedCount = currentRecords.length - eligibleRecords.length;
+            if (!eligibleRecords.length) {
+                setStatus('No files are currently eligible for download. Pending or unverified files remain blocked.', 'err');
+                return;
+            }
             bulkBusy = true;
             downloadAllButton.disabled = true;
             downloadAllButton.textContent = 'Preparing ZIP…';
             try {
-                if (currentRecords.length === 1) {
-                    const only = await window.GahonshDB.Files.getDownload(currentRecords[0].id);
+                if (eligibleRecords.length === 1) {
+                    const onlyRecord = eligibleRecords[0];
+                    const only = await window.GahonshDB.Files.getDownload(onlyRecord.id);
                     const onlyScan = await scanFile(only.blob, only.fileName);
+                    scanCache.set(scanCacheKey(onlyRecord.id), onlyScan);
                     if (onlyScan.status !== 'clean') throw new Error(only.fileName + ' failed the safety scan: ' + onlyScan.detail);
                     triggerDownload(only.blob, only.fileName);
-                    setStatus('The only project file download has started.', 'ok');
+                    setStatus('The eligible file download has started.' + (skippedCount ? ' ' + skippedCount + ' ineligible file(s) were skipped.' : ''), 'ok');
                     return;
                 }
                 const entries = [];
-                for (let i = 0; i < currentRecords.length; i++) {
-                    setStatus('Preparing file ' + (i + 1) + ' of ' + currentRecords.length + '…', 'busy');
-                    const result = await window.GahonshDB.Files.getDownload(currentRecords[i].id);
+                for (let i = 0; i < eligibleRecords.length; i++) {
+                    const record = eligibleRecords[i];
+                    setStatus('Preparing eligible file ' + (i + 1) + ' of ' + eligibleRecords.length + '…', 'busy');
+                    const result = await window.GahonshDB.Files.getDownload(record.id);
                     const scan = await scanFile(result.blob, result.fileName);
-                    scanCache.set(scanCacheKey(currentRecords[i].id), scan);
+                    scanCache.set(scanCacheKey(record.id), scan);
                     if (scan.status !== 'clean') throw new Error(result.fileName + ' failed the safety scan: ' + scan.detail);
                     entries.push({ path: result.fileName, name: result.fileName, blob: result.blob });
                 }
                 const archive = await makeZip(uniqueZipEntries(entries), 250 * 1024 * 1024);
                 const jobLabel = String(options.jobId || 'project').replace(/[^a-zA-Z0-9_-]/g, '');
                 triggerDownload(archive, 'gahonsh-project-' + jobLabel + '-all-files.zip');
-                setStatus(currentRecords.length + ' files packaged. One ZIP download has started.', 'ok');
+                setStatus(entries.length + ' eligible files packaged. ' + (skippedCount ? skippedCount + ' ineligible file(s) skipped. ' : '') + 'One ZIP download has started.', 'ok');
             } catch (err) {
                 setStatus(err.message || 'Files could not be packaged.', 'err');
                 toast('❌ ' + (err.message || 'Bulk download failed.'));
@@ -958,7 +980,11 @@
                 }
 
                 triggerDownload(result.blob, result.fileName);
-                setStatus('Safety scan passed. Download started.', 'ok');
+                const serverClamAv = result.scanStatus === 'clean' &&
+                    /^ClamAV(?:$|[-/])/i.test(String(result.scanEngine || ''));
+                setStatus(serverClamAv
+                    ? 'Server ClamAV verdict passed; browser structural re-check passed. Download started.'
+                    : 'Structural safety checks passed (not antivirus). Download started.', 'ok');
                 await refresh();
             } catch (err) {
                 console.warn('[file-transfer] download failed:', err);
