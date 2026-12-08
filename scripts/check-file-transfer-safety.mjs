@@ -135,8 +135,11 @@ assert.equal(eicarText.status, "clean", "browser structural checks do not make a
 const gitignoreFile = await scan(".gitignore", Buffer.from("node_modules/"));
 assert.equal(gitignoreFile.status, "clean", "standalone .gitignore dotfile should pass");
 
+const gitMetadataCaseVariant = await scan("repo.zip", zip([{ name: "vendor/.GIT/config", data: "[remote]" }]));
+assert.equal(gitMetadataCaseVariant.status, "suspicious", "case-insensitive private Git metadata paths must be blocked");
+
 const gitMetadata = await scan("repo.zip", zip([{ name: ".git/config", data: "[remote]" }]));
-assert.equal(gitMetadata.status, "clean", "repository metadata is inert project content and is not executed");
+assert.equal(gitMetadata.status, "suspicious", "private .git metadata must be blocked from project archives");
 
 const packagedScript = await scan("project.zip", zip([
   { name: "package-delivery.ps1", data: 'Write-Output "prepare project"' },
