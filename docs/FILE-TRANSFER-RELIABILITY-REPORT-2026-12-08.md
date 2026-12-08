@@ -48,4 +48,4 @@ After the approved Worker deployment, test with authenticated marketplace accoun
 
 ## Status
 
-Code/config/client/test/report changes are on a review branch. The first CI run exposed an obsolete test that still asserted the unprovisioned Queue/ClamAV architecture; the test is being updated to match the verified live structural-scan path. The new CI run and Worker release have not yet been verified. Authenticated two-account acceptance tests remain outstanding. Do not label production fully fixed.
+PR #115 was merged to main after Marketplace CI passed (lint, build, and tests). GitHub Pages deployment is separate from Worker deployment. The live Worker remained at Version 10 after the merge because the repository had no Worker deployment workflow. A guarded GitHub Actions deployment workflow is now proposed separately; it requires the GitHub Actions secret `CLOUDFLARE_API_TOKEN` and verifies the R2/HMAC bindings plus the public health endpoint. The Worker has not yet been redeployed. Authenticated two-account acceptance tests remain outstanding. Do not label production fully fixed.
