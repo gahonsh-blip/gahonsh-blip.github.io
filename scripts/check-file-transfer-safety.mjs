@@ -101,7 +101,7 @@ const nestedArchive = await scan("project-files.zip", zip([
   { name: "website/index.html", data: "<!doctype html>" },
   { name: "website/themes/theme-backup.zip", data: nestedZipBytes }
 ]));
-assert.equal(nestedArchive.status, "clean", "nested archives are scanned recursively by ClamAV rather than blocked by extension");
+assert.equal(nestedArchive.status, "clean", "nested archives are accepted by this browser structural pre-check; this does not establish antivirus coverage");
 
 const officeWithEmbeddedArchive = await scan("client-brief.docx", zip([
   { name: "[Content_Types].xml", data: "<Types/>" },
