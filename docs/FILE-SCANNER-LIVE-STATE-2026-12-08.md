@@ -122,3 +122,26 @@ Google Drive's user-facing malware/phishing handling is documented as a Drive pr
 Cloudflare R2/Queues and Supabase quotas are transport/storage/function allowances, not ClamAV compute. Cloudflare Workers Free has 100,000 requests/day but only 10 ms CPU and 128 MB memory; Queues Free includes 10,000 operations/day and 24-hour retention. Supabase Free includes 1 GB storage and 500,000 Edge Function invocations, with Free projects subject to inactivity pausing. These quotas are shared/conditional and can restrict service when exceeded; they are not a promise of unbounded production capacity.
 
 No third-party hosted malware API was approved: a service must explicitly permit commercial production embedding, document retention/deletion and data handling for private files, expose a stable API, and guarantee a genuinely $0 ongoing plan without a trial or billing trap. The candidates found did not establish all those terms. VirusTotal Public API remains explicitly prohibited for commercial products/services and is not to receive private marketplace uploads.
+
+
+### Hosted scanning API eligibility — terms recheck
+
+- **Threatless hosted ClamAV API:** public Free plan is 5 scans/hour, 10 MB maximum, HTTPS API-key endpoint, and states file bytes are streamed in memory and discarded while scan metadata (including filename/verdict/timestamp) is retained. However its Terms prohibit reselling the service without a written agreement; its Privacy Policy/DPA governs personal data submitted on behalf of users. A commercial marketplace integration is not approved without a written permission/contract and DPA review. It also cannot scan GAHONSH's 150 MiB R2 maximum; therefore it is not selected even before the legal gate.
+- **OPSWAT MetaDefender Cloud:** its official public API documentation limits the free community account to prototyping/demo and personal use; commercial production requires a commercial license. Standard public submissions may share results and executable samples with security partners. Its private scanning/private processing protections are paid commercial features. Rejected.
+- **VirusTotal Public API:** explicitly not permitted in commercial products/services/business workflows. Rejected; do not submit private user files.
+- **Google Drive:** user-facing scan behavior is documented with a 100 MB cap and unscannable file types. Drive API has file CRUD/download methods but no supported malware-verdict method or guarantee. Rejected as a scanner.
+- **Google Cloud Storage:** Always Free applies only to eligible US regions and small monthly quotas; overages/other regions are billable. The separate trial credit is prohibited by GAHONSH's ₹0 rule. Not selected.
+- **ClamAV:** GPL v2 open-source engine. Commercial use is possible subject to GPL obligations; this does not provide free compute, hosting, signature operations, uptime or support. A self-hosted gateway on the already-owned Windows PC remains the only plausible ₹0 engine option, conditional on hardware, disk, power, OS/runtime, update and private HTTPS tunnel readiness. Never expose clamd TCP 3310.
+- **GitHub Actions:** public-repository standard hosted runners can run CI without a per-minute bill, but this is not a production file-scanning endpoint. Only synthetic fixtures belong in CI; customer files must never be uploaded to Actions artifacts or logs.
+
+Primary references for these decisions:
+- Threatless Terms: https://trythreatless.com/terms
+- Threatless pricing: https://trythreatless.com/pricing
+- Threatless privacy: https://trythreatless.com/docs/core-features/privacy
+- Threatless DPA/privacy policy: https://trythreatless.com/privacy
+- OPSWAT public API restrictions: https://opswat.developerhub.io/docs/mdcloud/integrations/public-apis
+- OPSWAT private scanning: https://opswat.developerhub.io/docs/mdcloud/operation/private-scanning-with-metadefender-cloud-apis
+- ClamAV license/platform docs: https://docs.clamav.net/
+- GitHub Actions billing: https://docs.github.com/en/actions/concepts/billing-and-usage
+- Google Drive API resource methods: https://developers.google.com/workspace/drive/api/reference/rest/v3
+- Google Drive security behavior: https://support.google.com/drive/answer/141702
