@@ -74,6 +74,9 @@ function inspectZip(bytes: Uint8Array): string | null {
     if (/^(?:[a-zA-Z]:|\\\\)/.test(name) || name.split(/[\\/]/).some((part) => part === "..")) {
       return "Archive contains an unsafe path (path traversal).";
     }
+    if (name.split(/[\\/]/).some((part) => part.toLowerCase() === '.git')) {
+      return "Archive contains private Git repository metadata.";
+    }
     if (!isDirectory) {
       fileCount++;
       if (fileCount > MAX_FILES) return "Archive contains more than 20,000 files.";

@@ -1,65 +1,39 @@
-# File Safety and Virus Scanning
+# File Safety and Malware Scanning
 
-GAHONSH accepts ordinary project deliverables and website source-code archives while keeping project files private. The upload flow uses a browser pre-check and a **server-side structural scan** before a new file can be downloaded.
-
-## ZIP MIME compatibility
-
-Windows Chrome/Edge commonly report `.zip` uploads as `application/x-zip-compressed`, while the registered/common canonical type is `application/zip`. The private Storage bucket accepts both MIME labels to avoid rejecting older cached browser bundles. Current frontend code explicitly normalizes `.zip` uploads to `application/zip`. The MIME label is not treated as a malware verdict; archive structure checks still run.
-
-## Accepted source-code ZIPs
-
-A ZIP containing normal website source files such as `.html`, `.htm`, `.css`, `.js`, `.mjs`, `.php`, `.py`, `.rb`, `.json`, images, `.gitignore` and documentation is not rejected merely because those files are present. PHP/Python/Ruby source is inert inside a ZIP download; actual executable/launcher types and compiled Java `.class` files remain blocked. `.gitignore` is accepted as a known safe dotfile, while `.git/` repository metadata is blocked to avoid accidentally sharing repository internals. This is required for website development hand-offs.
+GAHONSH keeps marketplace attachments in private storage. The browser and server perform structural checks; those checks are **not antivirus** and do not prove that a file is malware-free.
 
 ## Browser pre-check
 
-The browser checks file signatures, EICAR test signature, common executable signatures and active PDF markers. For ZIP/Office archives it validates the central directory and rejects:
+The browser validates supported file signatures and ZIP central-directory metadata. It rejects malformed, encrypted, multi-disk and unsupported ZIP64 archives; unsafe paths (including path traversal); symbolic links; private `.git/` repository metadata; excessive entry counts, expanded sizes and compression ratios; and active PDF content detected by the implemented marker checks.
 
-- executable and script-launcher extensions (EXE, MSI, BAT, CMD, VBS, PowerShell, etc.);
-- VBA macro payloads;
-- encrypted, multi-disk and ZIP64 archives (not supported by this scanner);
-- malformed central directories, symbolic links and path traversal;
-- more than 500 entries, any entry over 25 MB, aggregate expanded size over 100 MB, or compression ratio over 100:1;
-- nested archives, which require separate review.
+The browser does not provide a trusted malware verdict. A browser result of `clean` means only that the implemented structural checks did not reject the file. Extension or filename heuristics must not be described as antivirus, and EICAR text is not a substitute for a real engine verdict.
 
-## Server-side gate
+## Server-side scanner
 
-After a file is uploaded to the private `job-attachments` bucket and its `file_transfers` row is created with `scan_status = pending`, the client invokes the authenticated `scan-file-transfer` Edge Function. The function:
+The authenticated `scan-file-transfer` Supabase Edge Function verifies the caller JWT, checks that the caller uploaded the referenced record, verifies project-folder ownership, downloads the private object using the server-only service key, and repeats size and ZIP structural checks.
 
-1. verifies the caller's JWT and confirms the caller uploaded the referenced file;
-2. rejects a metadata row whose `storage_path` is outside its own `job_id` folder;
-3. downloads the object using the server-only Supabase service key;
-4. repeats file-size and ZIP central-directory checks on the stored bytes;
-5. writes `clean` or `suspicious`, engine name, detail and timestamp to the metadata row.
+For objects stored in Supabase Storage, the function requires `CLAMAV_SCANNER_URL` and `CLAMAV_AUTH_TOKEN`, then calls the scanner over HTTPS with bearer authentication. Only an explicit `clean` or `infected` response is accepted. Missing configuration, network errors, malformed responses, or unsupported verdicts return an error; the file must remain quarantined. R2 objects use the asynchronous Cloudflare Queue path and must not be treated as scanned merely because the browser check passed.
 
-Only the service-role scanner may write those verdict columns; `authenticated` has no `UPDATE` on `file_transfers`, and a new row must be `pending` with a path inside its own project folder. The Storage SELECT policy permits download only when a matching `file_transfers.scan_status = 'clean'` row exists, the path's first segment equals its `job_id`, and the requester is an authorized project participant/uploader/admin. A missing scanner response or a suspicious result leaves the object quarantined; the client removes failed uploads on a normal upload flow.
+A scanner result is an engine verdict at a point in time, not an absolute guarantee. Keep engine name, timestamp and status with the transfer record.
 
-## Security boundary — important
+## Download gate and privacy
 
-This is a **free structural safety scanner, not a full antivirus engine**. It does not call VirusTotal, ClamAV or a paid scanning API, and it cannot prove that an archive's compressed file contents are malware-free. The current server scanner inspects ZIP structure, names, paths, compression metadata, executable/script-launcher extensions and macro markers; it does not decompress and behaviorally analyze every HTML/JavaScript source file. The browser checks common signatures and known markers as an additional layer.
+- The `job-attachments` bucket remains private.
+- Download authorization continues to require the existing project-participant/uploader/admin policy and an eligible server-side scan status.
+- `pending`, `unknown`, `error`, `suspicious` and `infected` are not downloadable as clean.
+- Never make `clamd` TCP port 3310 public. Use an authenticated HTTPS gateway and restrict network reachability.
+- Do not upload private customer files to public multi-engine scanning services.
+- VirusTotal Public API is not approved for this commercial marketplace.
+- Structural validation is not an antivirus verdict.
 
-A 0/63 VirusTotal result is a useful signal but is not a guarantee. Do not label a file "antivirus clean"; the UI should say "Safety scan passed" and explain that the check is heuristic.
+## Current limitations and deployment status
 
-## Storage and access
+The source code contains the scanner integration, but this repository inspection does not establish that a genuine ClamAV HTTPS endpoint, queue consumer, or production scanner configuration is active. Do not claim production antivirus coverage without a successful staging end-to-end scan and direct production evidence.
 
-- `job-attachments` remains private.
-- Maximum object size remains 25 MB.
-- Only the project owner, authorized freelancer/proposer and admins may upload according to existing Storage RLS policies.
-- Downloads require a clean server verdict and the existing participant authorization.
-- Existing rows that were still `pending` at migration time are retained as `legacy-pending-review` and remain unavailable for download until reviewed/rescanned. They are not silently marked safe.
+No production migration, Worker deployment, RLS change, secret update or DNS/tunnel change is authorized by this document. PR #102 migration remains blocked until scanner endpoint, queue consumer, staging tests, rollback and impact on existing records are verified.
 
-## Test cases
+## Regression fixtures
 
-`npm run test:file-safety` builds small ZIP fixtures in memory and checks:
+`npm run test:file-safety` uses synthetic in-memory fixtures. It covers normal project archives, private `.git/` metadata, path traversal, encrypted entries, excessive compression ratios and malformed ZIP data. This test suite verifies structural behavior only; it does not emulate a ClamAV verdict or scan customer data.
 
-| Fixture | Expected |
-| --- | --- |
-| Website ZIP with HTML, CSS, JS, PHP source and `.gitignore` | Clean |
-| Standalone `.gitignore` | Clean |
-| ZIP containing `.git/config` | Suspicious |
-| ZIP containing payload.exe | Suspicious |
-| ZIP with a ../ path | Suspicious |
-| ZIP with encrypted entry flag | Suspicious |
-| ZIP with an excessive compression ratio | Suspicious |
-| ZIP with a malformed central directory | Suspicious |
-
-The live end-to-end check still requires two authenticated marketplace accounts and a real project: client uploads, hired freelancer downloads, freelancer uploads, client downloads. A browser-only static test is not a substitute for that authenticated live test.
+The authenticated live end-to-end test still requires two authorized marketplace accounts and an isolated staging project.
