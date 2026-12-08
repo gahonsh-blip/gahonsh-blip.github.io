@@ -155,4 +155,4 @@ const jsFile = await scan("app.js", Buffer.from("console.log('project');"));
 assert.equal(jsFile.status, "clean", "standalone JavaScript source should pass the content scanner");
 const pythonFile = await scan("main.py", Buffer.from("print('project')"));
 assert.equal(pythonFile.status, "clean", "standalone Python source should pass the content scanner");
-console.log("file safety tests passed: folder uploads separate intended archive deliverables; Office Open XML package with embedded archive accepted; ordinary nested project ZIP, PowerShell source and .git metadata accepted as inert files; traversal, encryption, zip-bomb and malformed archive blocked");
+console.log("file safety tests passed: folder uploads separate intended archive deliverables; Office Open XML package with embedded archive accepted; ordinary nested project ZIP and PowerShell source accepted; private .git metadata blocked; traversal, encryption, zip-bomb and malformed archive blocked");
