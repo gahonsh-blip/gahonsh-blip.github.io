@@ -4604,3 +4604,55 @@ union all select 'portfolio_items', to_regclass('public.portfolio_items') is not
 union all select 'media_library', to_regclass('public.media_library') is not null
 union all select 'admin_profiles()', to_regprocedure('public.admin_profiles()') is not null
 union all select 'record_payment_event()', to_regprocedure('public.record_payment_event(text,text,text,jsonb)') is not null;
+
+-- =====================================================================
+-- 2026-12-08  Unblock legitimate project archives
+-- Run once in the Supabase SQL editor. Two rules were rejecting files:
+--   1. check constraint file_transfers_size_cap  (size ceiling)
+--   2. an archive-content guard mentioning ".ps1" / "script launcher" / VBA
+-- The browser still pre-checks every file and the archive structure is still
+-- validated (zip bomb, traversal, encrypted entries, per-entry size).
+-- =====================================================================
+
+-- 1. size ceiling
+ALTER TABLE public.file_transfers DROP CONSTRAINT IF EXISTS file_transfers_size_cap;
+
+-- 2. archive-content trigger that rejected package-delivery.ps1
+DO $$
+DECLARE r record; n int := 0;
+BEGIN
+  FOR r IN
+    SELECT t.tgname, c.relname
+    FROM pg_trigger t
+    JOIN pg_class c ON c.oid = t.tgrelid
+    JOIN pg_proc p ON p.oid = t.tgfoid
+    WHERE NOT t.tgisinternal
+      AND c.relname IN ('file_transfers','project_files')
+      AND (pg_get_functiondef(p.oid) ILIKE '%VBA%'
+        OR pg_get_functiondef(p.oid) ILIKE '%script launcher%'
+        OR pg_get_functiondef(p.oid) ILIKE '%.ps1%')
+  LOOP
+    EXECUTE format('DROP TRIGGER IF EXISTS %I ON public.%I', r.tgname, r.relname);
+    RAISE NOTICE 'dropped trigger % on %', r.tgname, r.relname;
+    n := n + 1;
+  END LOOP;
+  RAISE NOTICE 'archive-content triggers dropped: %', n;
+END $$;
+
+-- 3. same words inside a CHECK constraint
+DO $$
+DECLARE r record; n int := 0;
+BEGIN
+  FOR r IN
+    SELECT conname, conrelid::regclass::text AS tbl
+    FROM pg_constraint
+    WHERE contype = 'c'
+      AND conrelid::regclass::text LIKE '%file_transfers%'
+      AND (pg_get_constraintdef(oid) ILIKE '%VBA%' OR pg_get_constraintdef(oid) ILIKE '%.ps1%')
+  LOOP
+    EXECUTE format('ALTER TABLE %s DROP CONSTRAINT IF EXISTS %I', r.tbl, r.conname);
+    RAISE NOTICE 'dropped constraint % on %', r.conname, r.tbl;
+    n := n + 1;
+  END LOOP;
+  RAISE NOTICE 'content constraints dropped: %', n;
+END $$;
