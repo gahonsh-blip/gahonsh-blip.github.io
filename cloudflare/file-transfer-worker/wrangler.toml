@@ -9,6 +9,6 @@ bucket_name = "gahonsh-freelancing-files"
 
 [vars]
 SUPABASE_URL = "https://evdpmombgymthzqegqwr.supabase.co"
-SUPABASE_ANON_KEY = "sb_publishable_2r2qEViIYoChRsXGFvpGgq__PeH8GFy"
+SUPABASE_PUBLISHABLE_KEY = "sb_publishable_2r2qEViIYoChRsXGFvpGgq__PeH8GFy"
 
 # Set FILE_SCAN_HMAC_SECRET as a Worker secret; never commit secret values.

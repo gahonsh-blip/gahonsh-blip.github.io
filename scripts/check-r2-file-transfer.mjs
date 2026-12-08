@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 
 const workerPath = "cloudflare/file-transfer-worker/worker.js";
 const worker = readFileSync(workerPath, "utf8");
+assert.ok(worker.includes("/health/supabase"), "Supabase publishable-key health probe exists");
 execFileSync(process.execPath, ["--check", workerPath], { stdio: "pipe" });
 
 assert.match(worker, /MAX_FILE_BYTES = 150/);
@@ -13,10 +14,10 @@ assert.match(worker, /fileCount>20000/);
 assert.match(worker, /isDirectory/);
 assert.match(worker, /EXTENSIONLESS_TEXT_FILES/);
 assert.match(worker, /LICENSE/);
-assert.match(worker, /const apiKey = env\.SUPABASE_LEGACY_ANON_KEY \|\| env\.SUPABASE_ANON_KEY/);
+assert.ok(worker.includes("const apiKey = env.SUPABASE_PUBLISHABLE_KEY || env.SUPABASE_ANON_KEY"));
 assert.match(worker, /if \(!apiKey\) throw new Error\("Supabase public API key is not configured/);
 assert.match(worker, /headers\.set\("apikey", apiKey\)/);
-assert.doesNotMatch(worker, /SUPABASE_PUBLIC_API_KEY_FALLBACK/);
+assert.doesNotMatch(worker, /SUPABASE_PUBLIC_API_KEY_FALLBACK|SUPABASE_LEGACY_ANON_KEY/);
 assert.match(worker, /finalize_r2_file_scan/);
 assert.match(worker, /HMAC/);
 assert.match(worker, /createMultipartUpload/);
@@ -53,6 +54,8 @@ assert.match(ui, /result\.scanEngine/);
 const wrangler = readFileSync("cloudflare/file-transfer-worker/wrangler.toml", "utf8");
 assert.match(wrangler, /binding = "FILES_BUCKET"/);
 assert.match(wrangler, /bucket_name = "gahonsh-freelancing-files"/);
+assert.match(wrangler, /SUPABASE_PUBLISHABLE_KEY = "sb_publishable_/);
+assert.doesNotMatch(wrangler, /SUPABASE_LEGACY_ANON_KEY/);
 assert.doesNotMatch(wrangler, /queues|crons|SCAN_QUEUE/);
 
 console.log("R2 synchronous structural-safety transfer checks passed.");
