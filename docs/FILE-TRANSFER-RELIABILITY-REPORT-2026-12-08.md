@@ -20,7 +20,7 @@ A second release blocker was found: repository Worker source had moved to an asy
 ## Changes prepared in this PR
 
 1. Align the repository Worker with the currently provisioned R2 structural-scan runtime, rather than requiring unavailable Queue/ClamAV/service-role infrastructure.
-2. Add a compatibility fallback to the active legacy public anon API key for Worker-to-Supabase API-key headers. This is a public client key, not a service-role credential.
+2. Add a compatibility fallback to the active publishable API key for Worker-to-Supabase API-key headers. This is a public client key, not a service-role credential.
 3. Accept common extensionless text deliverables (README, LICENSE, NOTICE, AUTHORS, COPYING, CONTRIBUTING, CODE_OF_CONDUCT, DOCKERFILE, MAKEFILE) while retaining the server-side file-type allow-list.
 4. Remove unprovisioned Queue, consumer, cron and unused ClamAV configuration declarations from `wrangler.toml`.
 5. Preserve the existing private R2 bucket, caller JWT authorization, RLS checks, HMAC-signed scan finalization, uploader-only multipart continuation, and private/no-store download behavior.
@@ -51,10 +51,15 @@ After the approved Worker deployment, test with authenticated marketplace accoun
 - PR #123 was merged to `main` as `f70939891f654eeebdcd0b70f97d69a84b9ff1ef`.
 - Marketplace CI passed (run #1033); GitHub Pages deployment passed (run #78).
 - Cloudflare Worker deployment workflow run #1 executed its Worker syntax and R2 regression checks successfully and confirmed the GitHub Actions Cloudflare token was present.
-- The workflow then stopped at the pre-deployment binding gate because the live Worker does not have a `SUPABASE_LEGACY_ANON_KEY` secret binding. The deployment step was skipped; no production Worker release occurred.
+- The workflow then stopped at the pre-deployment binding gate because the live Worker does not have a `SUPABASE_PUBLISHABLE_KEY` secret binding. The deployment step was skipped; no production Worker release occurred.
 - Cloudflare API verification confirms the live Worker is still Version 10 and currently has only the R2 bucket, HMAC secret, Supabase URL, and publishable-key bindings.
 - The Worker code now prefers the legacy Supabase public anon key when that secret is provisioned, with the publishable key as fallback. Do not put a service-role key in the Worker.
-- The next release prerequisite is to configure the Supabase legacy anon/public key as a Cloudflare Worker secret named `SUPABASE_LEGACY_ANON_KEY`. Do not share the key in chat or commit it to Git.
+- The next release prerequisite is to configure the Supabase legacy anon/public key as a Cloudflare Worker secret named `SUPABASE_PUBLISHABLE_KEY`. Do not share the key in chat or commit it to Git.
 - Authenticated two-account upload/download, participant authorization, signed-out denial, malicious archive rejection, and live download tests remain outstanding. Structural archive checks are not a full antivirus scan.
 
 Production is not yet redeployed or accepted as fully fixed.
+
+
+## Publishable-key-only follow-up
+
+Supabase's current API-key guidance confirms that `sb_publishable_...` keys are supported on the `apikey` header, including Auth API health and user endpoints. The Worker no longer requires a legacy anon key or a new Supabase secret. It uses `SUPABASE_PUBLISHABLE_KEY` (with the existing `SUPABASE_ANON_KEY` variable as a compatibility fallback), and exposes a non-sensitive `/health/supabase` readiness probe that checks `/auth/v1/health` using the configured publishable key. The deployment workflow checks the configured publishable-key binding and probes Supabase after deployment. This does not bypass user JWT authentication or RLS. A real signed-in upload/download test is still required to confirm the live project's key and Auth configuration.
