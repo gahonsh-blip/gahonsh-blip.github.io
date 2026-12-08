@@ -48,4 +48,13 @@ After the approved Worker deployment, test with authenticated marketplace accoun
 
 ## Status
 
-Code/config/client/test/report changes are on a review branch. The first CI run exposed an obsolete test that still asserted the unprovisioned Queue/ClamAV architecture; the test is being updated to match the verified live structural-scan path. The new CI run and Worker release have not yet been verified. Authenticated two-account acceptance tests remain outstanding. Do not label production fully fixed.
+- PR #123 was merged to `main` as `f70939891f654eeebdcd0b70f97d69a84b9ff1ef`.
+- Marketplace CI passed (run #1033); GitHub Pages deployment passed (run #78).
+- Cloudflare Worker deployment workflow run #1 executed its Worker syntax and R2 regression checks successfully and confirmed the GitHub Actions Cloudflare token was present.
+- The workflow then stopped at the pre-deployment binding gate because the live Worker does not have a `SUPABASE_LEGACY_ANON_KEY` secret binding. The deployment step was skipped; no production Worker release occurred.
+- Cloudflare API verification confirms the live Worker is still Version 10 and currently has only the R2 bucket, HMAC secret, Supabase URL, and publishable-key bindings.
+- The Worker code now prefers the legacy Supabase public anon key when that secret is provisioned, with the publishable key as fallback. Do not put a service-role key in the Worker.
+- The next release prerequisite is to configure the Supabase legacy anon/public key as a Cloudflare Worker secret named `SUPABASE_LEGACY_ANON_KEY`. Do not share the key in chat or commit it to Git.
+- Authenticated two-account upload/download, participant authorization, signed-out denial, malicious archive rejection, and live download tests remain outstanding. Structural archive checks are not a full antivirus scan.
+
+Production is not yet redeployed or accepted as fully fixed.
