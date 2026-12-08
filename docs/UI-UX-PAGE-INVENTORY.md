@@ -271,3 +271,44 @@ Run 9 total content-fetch coverage: 16 public/indexable pages plus nine noindex/
 - `workspace.html` stores KYC metadata in localStorage for both signed-in and guest users; the selected document bytes are not uploaded by this handler. The same success notice (“Submitted for review”) is misleading in both states. This is not evidence of server-side KYC exposure.
 - Application code remains unchanged. KYC behavior requires a separate reviewed implementation decision for both account states.
 - Screenshot/visual audits: 0. Browser interaction audits: 0. Production visual verification: 0.
+
+
+## Run 12 inventory and audit status — 7 December 2026, 16:58 IST
+
+### Repository tree refresh
+
+- Current `main` recursive tree: 430 entries, not truncated; 82 HTML files.
+- Existing 82-path inventory remains unchanged in count. It includes 26 marketplace/company-root and nested HTML files, 52 Finance HTML files and four Play School HTML files. This is a source-tree classification, not proof that every file is deployed at the same host or is a core marketplace journey.
+- Historical content-fetch coverage remains 16 public/indexable pages plus nine noindex/role-specific surfaces. Do not count these as screenshot audits.
+- Public production URL attempts in this run: `/`, `jobs.html`, `job-details.html`, `post-job.html`, `find-talent.html`; the inspection path returned inaccessible responses for all five. Mark them **live visual check pending / inspection unavailable**, not confirmed downtime.
+- Current verified visual audit count: **0**. Browser keyboard/pointer interaction audit count: **0**. Authenticated client/freelancer/admin data was not accessed.
+
+### PR #95 release status
+
+- PR: https://github.com/gahonsh-blip/gahonsh-blip.github.io/pull/95
+- Head: `c13ee40aea14cd62eba1f40c6a5ca353981276ba`; CI run `47770519172` succeeded.
+- Comparison `main...PR head`: diverged; PR is 4 commits ahead and 6 commits behind current main.
+- Three inline findings remain open: tablet regex false-positive, stylesheet cache token not bumped across 18 loading pages, and policy-page content-box overflow risk.
+- Keep PR #95 **blocked from merge** until it is reconciled with current main, findings are fixed, fresh CI passes, and visual browser QA is recorded. The six main-only commits include file-transfer worker/client, Supabase client/config and migration changes; do not overwrite or drop them.
+
+### Current page-state labels
+
+| Page group | Count | State |
+|---|---:|---|
+| Core marketplace/company HTML routes and aliases | 26 | Source inventory; content evidence varies by page; visual pending |
+| Finance public/information HTML | 33 | Inventoried; not part of the core marketplace visual count |
+| Finance authenticated/operational HTML | 19 | Inventoried; role access and visual review pending |
+| Play School HTML | 4 | Inventoried; separate site surface; visual pending |
+| Technical verification endpoint | Included in repository 82 | Not a UX page |
+| Total repository HTML | 82 | Tree verified |
+
+### Research references added 7 December 2026
+
+- Upwork job search, saved jobs and saved searches: https://support.upwork.com/hc/en-us/articles/211063078-How-to-search-for-jobs-on-Upwork
+- Upwork talent search and location/time-zone filters: https://support.upwork.com/hc/en-us/articles/211063528-How-to-search-for-freelancers-on-Upwork
+- Upwork client proposal review states: https://support.upwork.com/hc/en-us/articles/211063268-Where-can-I-see-the-proposals-submitted-for-my-job
+- Freelancer.com browse tabs, saved search, filter panel and sorting: https://www.freelancer.com/support/freelancer/general/browse-freelancers-projects-and-contests-pages
+- Freelancer.com project search and budget/skill filters: https://www.freelancer.com/jobs/search
+- Freelancer.com bidding and milestone structure: https://www.freelancer.com/support/Project/how-to-bid-1633
+
+These are public help/search pages only. Authenticated proposal, messaging and dashboard screens were not inspected.

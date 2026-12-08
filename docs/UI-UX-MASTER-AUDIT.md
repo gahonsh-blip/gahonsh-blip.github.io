@@ -613,3 +613,71 @@ No source-level defect was sufficiently verified to justify a speculative applic
 - Re-read `workspace.html` on `main`: the KYC handler writes metadata-only records to localStorage for **both** signed-in users (`state.user.id`) and guests (`null` user ID), and then displays “Submitted for review”. The selected document bytes are not uploaded by this handler. This is a product-trust/data-integrity concern, not evidence of a backend KYC leak.
 - The follow-up now explicitly covers both signed-in and guest KYC paths. No runtime behavior or user data was changed.
 - Live production visual inspection was not achieved in this run; screenshot, viewport, keyboard and pointer audit counts remain zero.
+
+
+## Run 12 — fresh review and release gate (7 December 2026, 16:58 IST)
+
+### Phase 1 refresh — verified repository and release state
+
+- Re-fetched the complete recursive `main` tree: 430 tree entries, not truncated, including **82 HTML files**. The existing inventory remains the authoritative page/path catalogue; the count includes Finance and Play School surfaces and is not a count of core marketplace routes.
+- Re-read PR #95, its four-file patch, all three inline CodeRabbit comments, its review submission, and its latest GitHub Actions workflow run.
+- PR #95 head: `c13ee40aea14cd62eba1f40c6a5ca353981276ba`; CI run `47770519172` (Marketplace CI) completed **successfully**. This is static CI evidence only.
+- Compared current `main` with the PR head: **main is 6 commits ahead; PR head is 4 commits ahead** (diverged). The six main-only commits touch 36 paths, including `assets/js/file-transfer.js`, the Cloudflare file-transfer worker/config, `supabase-client.js`, `supabase-config.js`, package scripts/tests, and a Supabase migration. Do not overwrite, reset, or force-update these unrelated backend/security changes to make the PR merge.
+- The PR patch itself changes four files: `theme.css`, `package.json`, `scripts/check-responsive-layout.mjs`, and `docs/RESPONSIVE-LAYOUT-BUGFIX-2026-12-07.md`.
+
+### PR #95 verified review findings
+
+1. **Regression assertion is too permissive (low severity, release-blocking test-quality issue).** Its 1000px regex can accept a two-track `.details-container` declaration because it matches only the first track; if that rule disappears it can match a later marketplace declaration. Scope the assertion to the `.details-container` rule inside the 1000px media block, anchor the complete single-track value, and add negative tests for a two-track mutation and a removed details rule.
+2. **Shared stylesheet cache invalidation is incomplete (medium severity).** Review evidence identifies 18 pages loading `theme.css?v=10`; the PR changes CSS but leaves those references unchanged. Update all 18 actual references to a new token and make the test require the exact new token, rather than accepting any numeric token. Re-count references on the current branch before editing; main has advanced and may already have changed some page references.
+3. **Policy-page box sizing can cause mobile overflow (medium severity).** `.container` on `privacy-policy.html`, `terms.html`, and `dispute-policy.html` has content-box padding/borders. A constrained width plus the existing 40px side padding and borders can exceed the parent. Apply `box-sizing:border-box` to the affected shared container rule or exclude the legacy padded container from the width override; add a regression assertion for all three pages.
+
+### Development decision
+
+- **PR #95 is not merge-ready despite passing CI.** It is divergent from current main and has three unresolved inline review findings. The merge must remain blocked until the work is rebased/recreated on current main without losing the six main-only commits, the three fixes land, fresh CI passes, and rendered desktop/tablet/mobile evidence is available.
+- No CSS, auth, Supabase, payment, upload, migration, or production-data change was made in this run. This avoids mixing the PR's responsive presentation scope with recent file-transfer backend work.
+- A documentation-only audit update is being prepared on a branch from current main. No merge or deployment is authorized by this run.
+
+### Live and competitor research — 7 December 2026
+
+- Attempted public production fetch of `/`, `/jobs.html`, `/job-details.html`, `/post-job.html`, and `/find-talent.html` through the available web inspection path. All five returned an inspection-tool inaccessible response. This is **not** evidence of production downtime. Historical public content retrieval remains the only content evidence; no screenshot or browser interaction audit is claimed.
+- Upwork's official help currently documents job keyword search, advanced filters, saved jobs and saved searches: https://support.upwork.com/hc/en-us/articles/211063078-How-to-search-for-jobs-on-Upwork
+- Upwork's public talent-search guidance documents keyword/name search, advanced search and location/time-zone filters: https://support.upwork.com/hc/en-us/articles/211063528-How-to-search-for-freelancers-on-Upwork
+- Upwork's public proposal review guidance describes shortlist, message, hire, decline and archive decisions: https://support.upwork.com/hc/en-us/articles/211063268-Where-can-I-see-the-proposals-submitted-for-my-job
+- Freelancer.com support describes a browse/search pattern with tabs, saved searches, filter rail, result sorting and alerts: https://www.freelancer.com/support/freelancer/general/browse-freelancers-projects-and-contests-pages
+- Freelancer.com job search publicly exposes keyword/location search and filters for budget, duration, project type, skills, languages and job state: https://www.freelancer.com/jobs/search
+- Freelancer.com bidding guidance makes the project details, bid amount, delivery time, proposal and milestone terms explicit: https://www.freelancer.com/support/Project/how-to-bid-1633
+- Fiverr public category/service pages were not reliably fetched in this run; retain the previously documented high-level taxonomy principle as a research note, not as a current authenticated-flow observation. No login, paywall or bot protection was bypassed.
+
+### Updated priority queue
+
+| Priority | Surface | Evidence / user impact | Acceptance criteria | Status |
+|---|---|---|---|---|
+| P0 | PR #95 responsive stylesheet release | Stale cache can hide fixes; test can false-pass; policy pages may overflow | Three findings fixed, main synchronized, CI passes, 360/768/1024/1440 viewport screenshots and no horizontal overflow | Blocked |
+| P1 | Find Work search/feed | Existing source supports search, filters, saved jobs and empty/error states; no live runtime/visual evidence | Verify populated, empty, saved and retry states; all controls keyboard operable; saved state persists correctly | Not visually audited |
+| P1 | Job detail + proposal | Dynamic loading and form are source-reviewed, not interacted with | Valid/missing/invalid job IDs resolve to explicit states; proposal validation preserves input and reports confirmed submit result | Not interaction-audited |
+| P1 | Post Job + Find Talent | Form/dialog source evidence only | Inline validation, focus return/Escape, narrow viewport fit, async success/error behavior verified | Not interaction-audited |
+| P1 | Workspace KYC messaging | Prior source review found metadata-only localStorage handling with a success notice implying server review; not a proven server upload | Separate product/security review; UI must state accurately whether file bytes were uploaded and whether submission is local draft or server receipt | Open high |
+| P2 | Role dashboards/messages | Authenticated states unavailable | Disposable client/freelancer accounts; role-specific empty/loading/error/action-needed states verified without production data | Blocked pending safe test accounts |
+| P2 | Shared typography, focus, motion | No screenshot/keyboard audit | Visible focus, contrast, reduced-motion behavior and consistent scale tested across representative pages | Not audited |
+
+### Run 12 tracker
+
+| Metric | Verified current value |
+|---|---:|
+| HTML files in complete main tree | 82 |
+| Total recursive tree entries | 430 |
+| Historical public pages content-fetched | 16 |
+| Historical noindex/role shells fetched | 9 |
+| Core marketplace source-reviewed | 7 (cumulative baseline) |
+| Screenshot/visual audits | 0 |
+| Browser interaction audits | 0 |
+| Production visual acceptance | 0 |
+| Source-fixed pages | 1 confirmed historical page: `jobs.html` (PR #86) |
+| Open high findings | 2 (visual/interaction acceptance gap; KYC success semantics) |
+| Open medium findings | 3 (dynamic feed/job-detail/role states; PR #95 cache/overflow release issue) |
+| Open low findings | 2 (test false-positive and cross-site focus/motion consistency) |
+| PR #95 | Open; CI success; 4 commits ahead / 6 behind; 3 review findings unresolved |
+| New code commits | 0 |
+| Production verification | Not completed |
+
+**Deadline assessment:** a complete page-by-page rendered and authenticated audit of all 82 repository HTML files is not achievable on the evidence and access available by the 7 December evening target. Preserve the honest 0 visual / 0 interaction count; do not convert source review or fetched markup into visual acceptance.
