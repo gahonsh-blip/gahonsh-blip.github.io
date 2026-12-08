@@ -12,7 +12,7 @@ assert.ok(client.includes("const contentType = Files.contentTypeFor(file)"), "up
 assert.ok(migration.includes("application/zip"), "bucket accepts canonical ZIP MIME");
 assert.ok(migration.includes("application/x-zip-compressed"), "bucket accepts Windows ZIP MIME alias");
 assert.ok(jobPage.includes("supabase-client.js?v=29"), "job page loads the shared Supabase client");
-assert.ok(jobPage.includes("assets/js/file-transfer.js?v=15"), "job page cache-busts file-transfer UI");
+assert.ok(jobPage.includes("assets/js/file-transfer.js?v=17"), "job page cache-busts file-transfer UI");
 assert.ok(transfer.includes("TEXT_SOURCE_EXT = new Set"), "common project source extensions are explicitly recognized");
 assert.ok(transfer.includes("new File([file], file.name, { type: 'text/plain'"), "source files are uploaded as safe text/plain content");
 assert.ok(transfer.includes("failureDetails.forEach"), "upload summary preserves per-file failure reasons");
