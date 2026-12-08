@@ -63,3 +63,26 @@ A 0/63 VirusTotal result is a useful signal but is not a guarantee. Do not label
 | ZIP with a malformed central directory | Suspicious |
 
 The live end-to-end check still requires two authenticated marketplace accounts and a real project: client uploads, hired freelancer downloads, freelancer uploads, client downloads. A browser-only static test is not a substitute for that authenticated live test.
+
+
+---
+
+## Repository reconciliation — 8 December 2026
+
+**This section supersedes conflicting limits and extension statements above where they describe the current implementation.** The earlier sections are retained as historical notes; they must not be used as current operational configuration.
+
+Current main-branch source inspection found:
+
+- The browser transfer module declares a 150 MiB per-file ceiling (assets/js/file-transfer.js).
+- The current Cloudflare Worker declares the same 150 MiB ceiling and accepts a configured extension set that includes .ps1 and .psm1 as inert project-file data. The Worker rejects a separate set of actual launcher/executable formats and checks file signatures where implemented.
+- ZIP entries named with .ps1 are not in the Worker BLOCKED set. ZIP structural checks still reject configured dangerous launchers, VBA payloads, nested archives, unsafe paths, symlinks and configured archive-limit violations.
+- The browser and Worker perform safety/structure checks; neither is a verified ClamAV deployment or a full antivirus verdict.
+- The current source-level limit does not prove the live Supabase bucket, database constraint, R2 binding or deployed Worker is configured identically. Verify those independently before publishing a capacity promise.
+- The Worker currently has an explicit ALLOWED extension set. It includes many development formats and PowerShell source files, but it is not yet the broad content-neutral policy requested for all audio, video, design and dataset formats. Do not describe every file type as supported.
+- Storage downloads must remain attachment-only with X-Content-Type-Options: nosniff; untrusted HTML and scripts must never be served as active website content.
+
+### Acceptance gap
+
+A follow-up implementation is still required to reconcile the Worker extension policy, browser content-family checks, Supabase bucket MIME constraints and SQL constraints for legitimate audio/video/design/dataset formats. It must add positive and negative fixtures for each new family, retain path/ZIP protections, and prove the same authorization gate for individual and bulk downloads. Do not widen the server allow-list without matching validation and tests.
+
+Last source review: 8 December 2026. This is a repository-source reconciliation, not a live account, bucket or deployed-Worker verification.
