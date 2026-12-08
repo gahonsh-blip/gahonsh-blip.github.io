@@ -151,6 +151,8 @@ const largeText = await scan("large-project.txt", Buffer.alloc(17 * 1024 * 1024,
 assert.equal(largeText.status, "clean", "large text files use bounded browser range pre-checks");
 const largeZip = await scan("large-project.zip", zip([{ name: "index.html", data: Buffer.alloc(17 * 1024 * 1024, 0x61) }]));
 assert.equal(largeZip.status, "clean", "large ZIP files use bounded central-directory range checks");
+const largeGitZip = await scan("large-project.zip", zip([{ name: "vendor/.git/config", data: Buffer.alloc(17 * 1024 * 1024, 0x61) }]));
+assert.equal(largeGitZip.status, "suspicious", "large range-checked ZIPs must also reject private Git metadata");
 
 const htmlFile = await scan("index.html", Buffer.from("<!doctype html><html><body>Project brief</body></html>"));
 assert.equal(htmlFile.status, "clean", "standalone HTML source should pass the content scanner");
