@@ -3014,13 +3014,20 @@
                 // trust that probe here, the feed silently reads this browser's
                 // private localStorage store and cannot see jobs posted by clients
                 // in another browser. Other services retain the normal fallback.
-                const liveJobsFeed = label === 'Jobs' && name === 'getOpenJobs' &&
-                    window.isSupabaseConfigured && window.isSupabaseConfigured();
-                if (liveJobsFeed || await remoteReachable()) {
+                const supabaseConfigured = window.isSupabaseConfigured && window.isSupabaseConfigured();
+                const liveJobsFeed = label === 'Jobs' && name === 'getOpenJobs' && supabaseConfigured;
+                // File bytes and metadata must never silently fall back to this
+                // browser's IndexedDB/localStorage when a production Supabase
+                // project is configured. A local "success" is invisible to the
+                // other contract participant and can mislead users into believing
+                // a deliverable was shared. Keep local mode only for intentionally
+                // unconfigured/demo deployments.
+                const liveFileTransfer = label === 'Files' && supabaseConfigured;
+                if (liveJobsFeed || liveFileTransfer || await remoteReachable()) {
                     try {
                         return await remoteService[name].apply(remoteService, args);
                     } catch (err) {
-                        if (!isNetworkError(err) || liveJobsFeed) throw err;
+                        if (!isNetworkError(err) || liveJobsFeed || liveFileTransfer) throw err;
                         console.warn('[GahonshDB] ' + label + '.' + name + ' network failure — falling back locally:', err && err.message);
                     }
                 }
