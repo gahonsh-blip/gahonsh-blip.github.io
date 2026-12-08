@@ -135,7 +135,8 @@
             .gft-detail { display: block; font-size: 0.78rem; color: var(--text-slate, #94a3b8); margin-top: 3px; }
             .gft-actions { display: flex; gap: 8px; flex-shrink: 0; }
             .gft-bulk-actions { display:flex; justify-content:flex-end; margin:14px 0 0; }
-            .gft-folder-input { display:none; }
+            .gft-folder-input { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+            .gft-folder-input:focus-visible + .gft-btn { outline:3px solid var(--accent-cyan, #00ffcc); outline-offset:3px; }
             .gft-btn { min-height: 44px; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--border-color, #1e293b); background: none; color: var(--text-main, #e2e8f0); font-weight: 700; font-size: 0.85rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
             .gft-btn:hover { border-color: var(--accent-cyan, #00ffcc); color: var(--accent-cyan, #00ffcc); }
             .gft-btn.gft-remove:hover { border-color: #f87171; color: #f87171; }
