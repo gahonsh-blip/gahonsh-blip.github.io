@@ -1,5 +1,4 @@
 const MAX_FILE_BYTES = 150 * 1024 * 1024;
-const SUPABASE_PUBLIC_API_KEY_FALLBACK = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV2ZHBtb21iZ3ltdGh6cWVncXdyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkyODA0MzEsImV4cCI6MjEwNDg1NjQzMX0.L1J-kUXqZoIua2YKq4IbpK5K_sm7tZ67U6pE3UmhvPY";
 const EXTENSIONLESS_TEXT_FILES = new Set(["README","LICENSE","NOTICE","AUTHORS","COPYING","CONTRIBUTING","CODE_OF_CONDUCT","DOCKERFILE","MAKEFILE"]);
 const MAX_PART_BYTES = 10 * 1024 * 1024;
 const PART_BYTES = 8 * 1024 * 1024;
@@ -41,7 +40,9 @@ function bearer(req) {
 }
 async function sbFetch(env, path, token, init={}) {
   const headers = new Headers(init.headers || {});
-  headers.set("apikey", env.SUPABASE_LEGACY_ANON_KEY || SUPABASE_PUBLIC_API_KEY_FALLBACK || env.SUPABASE_ANON_KEY);
+  const apiKey = env.SUPABASE_ANON_KEY || env.SUPABASE_LEGACY_ANON_KEY;
+  if (!apiKey) throw new Error("Supabase public API key is not configured on the file-transfer Worker.");
+  headers.set("apikey", apiKey);
   headers.set("Authorization", "Bearer " + token);
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type","application/json");
   const res = await fetch(env.SUPABASE_URL + path, {...init, headers});
