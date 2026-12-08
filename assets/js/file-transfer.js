@@ -545,6 +545,26 @@
         downloadAllButton.hidden = true;
         bulkActions.appendChild(downloadAllButton);
 
+        // Bulk delete sits next to bulk download. It appears only when there is
+        // more than one removable file, and it always asks with a typed phrase
+        // before touching anything, because deletion cannot be undone.
+        const removeAllButton = el('button', 'gft-btn gft-remove', 'Remove all files');
+        removeAllButton.type = 'button';
+        removeAllButton.hidden = true;
+        bulkActions.appendChild(removeAllButton);
+
+        // Duplicate guard: a file already on this project (same name and size)
+        // is skipped by default instead of being stored a second time.
+        const dupWrap = el('label', 'gft-dup');
+        dupWrap.style.cssText = 'display:flex;align-items:center;gap:8px;margin:12px 0 0;font-size:.82rem;color:var(--text-slate,#94a3b8);cursor:pointer;line-height:1.4;';
+        const dupToggle = el('input');
+        dupToggle.type = 'checkbox';
+        dupToggle.checked = true;
+        dupToggle.style.cssText = 'width:16px;height:16px;accent-color:#00ffcc;cursor:pointer;flex-shrink:0;';
+        dupWrap.appendChild(dupToggle);
+        dupWrap.appendChild(document.createTextNode(' Skip files that are already uploaded (same name and size)'));
+        host.appendChild(dupWrap);
+
         const list = el('ul', 'gft-list');
         list.setAttribute('aria-label', title + ' list');
 
@@ -723,17 +743,43 @@
             if (busy) return;
             const all = Array.prototype.slice.call(fileList);
             if (!all.length) return;
-            const files = all.slice(0, MAX_FILES);
+            const picked = all.slice(0, MAX_FILES);
             if (!options.jobId) {
                 setStatus('This project is still loading. Please try again in a moment.', 'err');
                 return;
             }
+
+            // A file that is already on the project, or the same file picked
+            // twice, is not sent again. Without this a retry after a partial
+            // failure stored every earlier file a second time.
+            const existing = new Map();
+            (currentRecords || []).forEach((record) => {
+                existing.set(String(record.file_name || '').toLowerCase() + '|' + String(record.file_size_bytes || 0), true);
+            });
+            const skipDuplicates = dupToggle.checked;
+            const seen = new Set();
+            const duplicates = [];
+            const files = [];
+            picked.forEach((file) => {
+                const key = String(file.name || '').toLowerCase() + '|' + String(file.size || 0);
+                if (seen.has(key)) {
+                    duplicates.push(file.name + ': picked twice in this selection, sent once');
+                    return;
+                }
+                seen.add(key);
+                if (skipDuplicates && existing.has(key)) {
+                    duplicates.push(file.name + ': already uploaded, skipped');
+                    return;
+                }
+                files.push(file);
+            });
 
             busy = true;
             let uploaded = 0;
             let failed = 0;
             const failureDetails = [];
 
+            try {
             for (let i = 0; i < files.length; i++) {
                 const file = files[i];
                 const problem = await validate(file);
@@ -779,7 +825,12 @@
                 }
             }
 
-            busy = false;
+            } finally {
+                // busy must always clear. An exception anywhere above used to
+                // leave the uploader permanently stuck, so every later click was
+                // ignored and the page looked like it had stopped uploading.
+                busy = false;
+            }
 
             const skipped = all.length - files.length;
             if (uploaded && !failed) {
@@ -792,6 +843,13 @@
                 setStatus(failed + ' file(s) could not be uploaded. Details are listed below.', 'err');
             } else if (!uploaded && skipped) {
                 setStatus('Nothing was sent. Up to ' + MAX_FILES + ' files can be sent at a time.', 'err');
+            }
+
+            if (duplicates.length) {
+                const dup = el('ul', 'gft-dup-details');
+                dup.style.cssText = 'margin:8px 0 0;padding-left:20px;font-size:.82rem;line-height:1.55;color:#fbbf24;';
+                duplicates.forEach((detail) => dup.appendChild(el('li', '', detail)));
+                status.appendChild(dup);
             }
 
             if (failureDetails.length) {
@@ -932,6 +990,7 @@
             list.textContent = '';
             currentRecords = [];
             downloadAllButton.hidden = true;
+            removeAllButton.hidden = true;
             if (!options.jobId) return;
 
             let records = [];
@@ -958,11 +1017,43 @@
             }
 
             downloadAllButton.hidden = !records.some(record => record.scan_status === 'clean' && (record.storage_provider !== 'r2' || String(record.scan_engine || '').startsWith('ClamAV')));
+            // One file already has its own Remove button; the bulk one is only
+            // useful from two upward.
+            removeAllButton.hidden = records.filter(record => record.can_remove).length < 2;
             records.forEach((record) => list.appendChild(buildRow(record)));
             if (records.some(record => ['pending', 'queued', 'scanning'].includes(String(record.scan_status || 'pending')))) {
                 setTimeout(() => { if (host.isConnected && window.GahonshAuthUI?.getCurrentUser?.()) refresh(); }, 5000);
             }
         }
+
+        removeAllButton.addEventListener('click', async () => {
+            const removable = (currentRecords || []).filter((record) => record.can_remove);
+            if (!removable.length) {
+                setStatus('There is nothing here you are allowed to remove.', 'err');
+                return;
+            }
+            const typed = window.prompt('This permanently removes ' + removable.length + ' file(s) from this project for everyone. Type REMOVE ALL to confirm.');
+            if (typed === null) return;
+            if (String(typed).trim().toUpperCase() !== 'REMOVE ALL') {
+                setStatus('Nothing was removed. Type REMOVE ALL exactly to confirm.', 'err');
+                return;
+            }
+            removeAllButton.disabled = true;
+            let gone = 0;
+            const failedRemovals = [];
+            for (const record of removable) {
+                try {
+                    await window.GahonshDB.Files.remove(record.id);
+                    gone += 1;
+                } catch (err) {
+                    console.warn('[file-transfer] bulk remove failed:', err);
+                    failedRemovals.push((record.file_name || 'file') + ': ' + (err.message || 'unknown error'));
+                }
+            }
+            removeAllButton.disabled = false;
+            setStatus(gone + ' file(s) removed.' + (failedRemovals.length ? ' ' + failedRemovals.length + ' could not be removed: ' + failedRemovals.slice(0, 3).join('; ') : ''), failedRemovals.length ? 'err' : 'ok');
+            await refresh();
+        });
 
         refresh();
 
@@ -980,5 +1071,26 @@
         });
     }
 
-    window.GahonshFileTransfer = { mount, formatBytes, MAX_BYTES, scanFile, makeZip, partitionFolderFiles };
+    // Pure helper, exported so the duplicate rule can be tested without a
+    // browser. Same rule the uploader uses: a pick is dropped when the same
+    // name+size is already on the project, or when it was picked twice.
+    function dedupePicks(picked, existingRecords, skipExisting) {
+        const existing = new Set();
+        (existingRecords || []).forEach((record) => {
+            existing.add(String(record.file_name || '').toLowerCase() + '|' + String(record.file_size_bytes || 0));
+        });
+        const seen = new Set();
+        const keep = [];
+        const skipped = [];
+        (picked || []).forEach((file) => {
+            const key = String(file.name || '').toLowerCase() + '|' + String(file.size || 0);
+            if (seen.has(key)) { skipped.push({ name: file.name, reason: 'picked-twice' }); return; }
+            seen.add(key);
+            if (skipExisting && existing.has(key)) { skipped.push({ name: file.name, reason: 'already-uploaded' }); return; }
+            keep.push(file);
+        });
+        return { keep, skipped };
+    }
+
+    window.GahonshFileTransfer = { mount, formatBytes, MAX_BYTES, scanFile, makeZip, partitionFolderFiles, dedupePicks };
 })();
