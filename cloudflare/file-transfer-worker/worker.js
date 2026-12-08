@@ -8,6 +8,7 @@ const MAX_EXPANDED_BYTES = 250 * 1024 * 1024;
 const BLOCKED = new Set(); // ClamAV decides malware verdicts, not extensions.
 const ALLOWED = new Set(["pdf","png","jpg","jpeg","gif","webp","zip","docx","xlsx","pptx","odt","ods","odp","doc","xls","ppt","txt","md","csv","tsv","json","xml","log","yml","yaml","gitignore","html","htm","css","js","mjs","cjs","ts","tsx","jsx","vue","svelte","sql","py","php","rb","go","rs","java","c","h","cpp","cs","toml","ini","conf","properties","lock","ps1","psm1","sh","bash","zsh","bat","cmd","vbs","vbe","jse","wsf","wsh"]);
 const ZIP_FAMILY = new Set(["zip","docx","xlsx","pptx","odt","ods","odp"]);
+const SUPABASE_PUBLIC_API_KEY_FALLBACK = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV2ZHBtb21iZ3ltdGh6cWVncXdyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkyODA0MzEsImV4cCI6MjEwNDg1NjQzMX0.L1J-kUXqZoIua2YKq4IbpK5K_sm7tZ67U6pE3UmhvPY";
 const EICAR = "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*";
 
 function response(status, body, origin) {
@@ -39,7 +40,7 @@ function bearer(req) {
 }
 async function sbFetch(env, path, token, init={}) {
   const headers = new Headers(init.headers || {});
-  headers.set("apikey", env.SUPABASE_LEGACY_ANON_KEY || env.SUPABASE_ANON_KEY);
+  headers.set("apikey", env.SUPABASE_LEGACY_ANON_KEY || env.SUPABASE_ANON_KEY || SUPABASE_PUBLIC_API_KEY_FALLBACK);
   headers.set("Authorization", "Bearer " + token);
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type","application/json");
   const res = await fetch(env.SUPABASE_URL + path, {...init, headers});
