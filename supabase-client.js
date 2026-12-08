@@ -2866,13 +2866,13 @@
                     try { const body = await res.json(); message = body.error || message; } catch (e) {}
                     throw new Error(message);
                 }
-                return { blob: await res.blob(), fileName: record.file_name, mimeType: record.file_type };
+                return { blob: await res.blob(), fileName: record.file_name, mimeType: record.file_type, scanStatus: record.scan_status, scanEngine: record.scan_engine };
             }
             const { data: blob, error: dlError } = await client.storage
                 .from(Files.bucket())
                 .download(record.storage_path);
             if (dlError) throw dlError;
-            return { blob, fileName: record.file_name, mimeType: record.file_type };
+            return { blob, fileName: record.file_name, mimeType: record.file_type, scanStatus: record.scan_status, scanEngine: record.scan_engine };
         },
 
         async remove(id) {
