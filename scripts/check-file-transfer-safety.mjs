@@ -134,7 +134,13 @@ const gitignoreFile = await scan(".gitignore", Buffer.from("node_modules/"));
 assert.equal(gitignoreFile.status, "clean", "standalone .gitignore dotfile should pass");
 
 const gitMetadata = await scan("repo.zip", zip([{ name: ".git/config", data: "[remote]" }]));
-assert.equal(gitMetadata.status, "suspicious", "private .git metadata should be blocked");
+assert.equal(gitMetadata.status, "clean", "repository metadata is inert project content and is not executed");
+
+const packagedScript = await scan("project.zip", zip([
+  { name: "package-delivery.ps1", data: 'Write-Output "prepare project"' },
+  { name: "README.md", data: "Project delivery instructions" }
+]));
+assert.equal(packagedScript.status, "clean", "PowerShell project source inside an archive is not blocked by extension alone");
 
 const largeText = await scan("large-project.txt", Buffer.alloc(17 * 1024 * 1024, 0x61));
 assert.equal(largeText.status, "clean", "large text files use bounded browser range pre-checks");
@@ -149,4 +155,4 @@ const jsFile = await scan("app.js", Buffer.from("console.log('project');"));
 assert.equal(jsFile.status, "clean", "standalone JavaScript source should pass the content scanner");
 const pythonFile = await scan("main.py", Buffer.from("print('project')"));
 assert.equal(pythonFile.status, "clean", "standalone Python source should pass the content scanner");
-console.log("file safety tests passed: folder uploads separate intended archive deliverables; Office Open XML package with embedded archive accepted; ordinary nested project ZIP, private .git metadata, executable, traversal, encryption, zip-bomb and malformed archive blocked");
+console.log("file safety tests passed: folder uploads separate intended archive deliverables; Office Open XML package with embedded archive accepted; ordinary nested project ZIP, PowerShell source and .git metadata accepted as inert files; traversal, encryption, zip-bomb and malformed archive blocked");
