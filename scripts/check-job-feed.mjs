@@ -18,8 +18,11 @@ const fallbackEnd = client.indexOf('// Support tickets and the payment record', 
 assert.ok(fallbackStart >= 0 && fallbackEnd > fallbackStart, 'withFallback must exist');
 const fallback = client.slice(fallbackStart, fallbackEnd);
 assert.match(fallback, /label === 'Jobs' && name === 'getOpenJobs'/);
-assert.match(fallback, /liveJobsFeed \|\| await remoteReachable\(\)/);
-assert.match(fallback, /!isNetworkError\(err\) \|\| liveJobsFeed/);
+// Files now deliberately join Jobs in bypassing the generic reachability
+// preflight when Supabase is configured; both must retain their remote-only
+// behavior rather than silently falling back to browser-local storage.
+assert.match(fallback, /liveJobsFeed \|\| liveFileTransfer \|\| await remoteReachable\(\)/);
+assert.match(fallback, /!isNetworkError\(err\) \|\| liveJobsFeed \|\| liveFileTransfer/);
 
 assert.match(jobsPage, /let jobsLoadSequence = 0/);
 assert.match(jobsPage, /const savedIdsPromise = marketplaceReady/);
