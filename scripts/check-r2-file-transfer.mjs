@@ -1,4 +1,4 @@
-assert.match(worker, /health\\/supabase/);
+assert.ok(worker.includes("/health/supabase"), "Supabase publishable-key health probe exists");
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
@@ -53,7 +53,9 @@ assert.match(ui, /result\.scanEngine/);
 
 const wrangler = readFileSync("cloudflare/file-transfer-worker/wrangler.toml", "utf8");
 assert.match(wrangler, /binding = "FILES_BUCKET"/);
-assert.match(wrangler, /bucket_name = "gahonsh-freelancing-files"/);\nassert.match(wrangler, /SUPABASE_PUBLISHABLE_KEY = "sb_publishable_/);\nassert.doesNotMatch(wrangler, /SUPABASE_LEGACY_ANON_KEY/);
+assert.match(wrangler, /bucket_name = "gahonsh-freelancing-files"/);
+assert.match(wrangler, /SUPABASE_PUBLISHABLE_KEY = "sb_publishable_/);
+assert.doesNotMatch(wrangler, /SUPABASE_LEGACY_ANON_KEY/);
 assert.doesNotMatch(wrangler, /queues|crons|SCAN_QUEUE/);
 
 console.log("R2 synchronous structural-safety transfer checks passed.");
