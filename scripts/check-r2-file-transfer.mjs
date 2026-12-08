@@ -1,10 +1,10 @@
-assert.ok(worker.includes("/health/supabase"), "Supabase publishable-key health probe exists");
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 
 const workerPath = "cloudflare/file-transfer-worker/worker.js";
 const worker = readFileSync(workerPath, "utf8");
+assert.ok(worker.includes("/health/supabase"), "Supabase publishable-key health probe exists");
 execFileSync(process.execPath, ["--check", workerPath], { stdio: "pipe" });
 
 assert.match(worker, /MAX_FILE_BYTES = 150/);
