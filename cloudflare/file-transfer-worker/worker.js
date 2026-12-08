@@ -39,7 +39,7 @@ function bearer(req) {
 }
 async function sbFetch(env, path, token, init={}) {
   const headers = new Headers(init.headers || {});
-  headers.set("apikey", env.SUPABASE_ANON_KEY);
+  headers.set("apikey", env.SUPABASE_LEGACY_ANON_KEY || env.SUPABASE_ANON_KEY);
   headers.set("Authorization", "Bearer " + token);
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type","application/json");
   const res = await fetch(env.SUPABASE_URL + path, {...init, headers});
