@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const source = await readFile(new URL('../supabase-client.js', import.meta.url), 'utf8');
+
+test('configured file transfers always attempt Supabase even when reachability probe is false', () => {
+    assert.match(source, /const liveFileTransfer = label === 'Files' && supabaseConfigured;/);
+    assert.match(source, /if \(liveJobsFeed \|\| liveFileTransfer \|\| await remoteReachable\(\)\)/);
+});
+
+test('configured file-transfer network errors are surfaced instead of written to browser-local storage', () => {
+    assert.match(source, /if \(!isNetworkError\(err\) \|\| liveJobsFeed \|\| liveFileTransfer\) throw err;/);
+    assert.match(source, /local mode only for intentionally\s*unconfigured\/demo deployments/);
+});
