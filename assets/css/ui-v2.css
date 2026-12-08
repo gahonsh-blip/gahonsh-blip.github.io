@@ -1,0 +1,23 @@
+:root{--ui-space:clamp(16px,3vw,32px);--ui-radius:14px;--ui-shadow:0 10px 30px rgba(2,6,23,.10);--ui-line:rgba(148,163,184,.28)}
+*{scroll-margin-top:84px}
+:focus-visible{outline:2px solid #0ea5e9;outline-offset:3px;border-radius:6px}
+html{-webkit-text-size-adjust:100%}
+body{line-height:1.65;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4{line-height:1.2;letter-spacing:-.015em;text-wrap:balance}
+p,li{text-wrap:pretty}
+img,video,svg{max-width:100%;height:auto}
+a{text-underline-offset:3px}
+.container,.wrapper,.wrap{width:min(1200px,100% - 2*var(--ui-space));margin-inline:auto}
+section{padding-block:clamp(28px,5vw,64px)}
+.card,.job-card,.talent-card,.plan,.pricing-card{border-radius:var(--ui-radius);border:1px solid var(--ui-line);transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
+.card:hover,.job-card:hover,.talent-card:hover{transform:translateY(-3px);box-shadow:var(--ui-shadow)}
+button,.btn,[type=submit]{border-radius:10px;transition:transform .15s ease,filter .15s ease}
+button:active,.btn:active{transform:translateY(1px)}
+input,select,textarea{min-height:44px;border-radius:10px;font:inherit}
+textarea{min-height:120px}
+table{width:100%;border-collapse:collapse}
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+body.light-mode{--ui-line:rgba(15,23,42,.14)}
+body.light-mode .card,body.light-mode .job-card{box-shadow:0 6px 20px rgba(15,23,42,.06)}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+@media (max-width:640px){h1{font-size:clamp(26px,7vw,34px)}section{padding-block:24px}}
