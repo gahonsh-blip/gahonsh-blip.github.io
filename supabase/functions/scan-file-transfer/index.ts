@@ -73,9 +73,9 @@ function inspectZip(bytes: Uint8Array): string | null {
     if ((mode & 0xf000) === 0xa000) return "Symbolic links are not accepted inside project archives.";
     if (/^(?:[a-zA-Z]:|\\\\)/.test(name) || name.split(/[\\/]/).some((part) => part === "..")) {
       return "Archive contains an unsafe path (path traversal).";
+    }
     if (name.split(/[\\/]/).some((part) => part.toLowerCase() === '.git')) {
       return "Archive contains private Git repository metadata.";
-    }
     }
     if (!isDirectory) {
       fileCount++;
