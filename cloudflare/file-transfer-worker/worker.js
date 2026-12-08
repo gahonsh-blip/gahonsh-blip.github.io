@@ -1,14 +1,15 @@
 const MAX_FILE_BYTES = 150 * 1024 * 1024;
+const SUPABASE_PUBLIC_API_KEY_FALLBACK = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV2ZHBtb21iZ3ltdGh6cWVncXdyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkyODA0MzEsImV4cCI6MjEwNDg1NjQzMX0.L1J-kUXqZoIua2YKq4IbpK5K_sm7tZ67U6pE3UmhvPY";
+const EXTENSIONLESS_TEXT_FILES = new Set(["README","LICENSE","NOTICE","AUTHORS","COPYING","CONTRIBUTING","CODE_OF_CONDUCT","DOCKERFILE","MAKEFILE"]);
 const MAX_PART_BYTES = 10 * 1024 * 1024;
 const PART_BYTES = 8 * 1024 * 1024;
 const MAX_PARTS = Math.ceil(MAX_FILE_BYTES / PART_BYTES);
 const MAX_ENTRIES = 50000;
 const MAX_CENTRAL_BYTES = 8 * 1024 * 1024;
 const MAX_EXPANDED_BYTES = 250 * 1024 * 1024;
-const BLOCKED = new Set(); // ClamAV decides malware verdicts, not extensions.
-const ALLOWED = new Set(["pdf","png","jpg","jpeg","gif","webp","zip","docx","xlsx","pptx","odt","ods","odp","doc","xls","ppt","txt","md","csv","tsv","json","xml","log","yml","yaml","gitignore","html","htm","css","js","mjs","cjs","ts","tsx","jsx","vue","svelte","sql","py","php","rb","go","rs","java","c","h","cpp","cs","toml","ini","conf","properties","lock","ps1","psm1","sh","bash","zsh","bat","cmd","vbs","vbe","jse","wsf","wsh"]);
+const BLOCKED = new Set(["exe","msi","com","scr","pif","cpl","dll","sys","vbs","vbe","jse","wsf","wsh","hta","lnk","reg","msc","bat","cmd","sh","bash","zsh","jar","apk","dmg","deb","rpm","iso","img"]);
+const ALLOWED = new Set(["pdf","png","jpg","jpeg","gif","webp","zip","docx","xlsx","pptx","odt","ods","odp","doc","xls","ppt","txt","md","csv","tsv","json","xml","log","yml","yaml","gitignore","html","htm","css","js","mjs","cjs","ts","tsx","jsx","vue","svelte","sql","py","php","rb","go","rs","java","c","h","cpp","cs","toml","ini","conf","properties" ,"lock","ps1","psm1"]);
 const ZIP_FAMILY = new Set(["zip","docx","xlsx","pptx","odt","ods","odp"]);
-const SUPABASE_PUBLIC_API_KEY_FALLBACK = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV2ZHBtb21iZ3ltdGh6cWVncXdyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkyODA0MzEsImV4cCI6MjEwNDg1NjQzMX0.L1J-kUXqZoIua2YKq4IbpK5K_sm7tZ67U6pE3UmhvPY";
 const EICAR = "X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*";
 
 function response(status, body, origin) {
@@ -40,7 +41,7 @@ function bearer(req) {
 }
 async function sbFetch(env, path, token, init={}) {
   const headers = new Headers(init.headers || {});
-  headers.set("apikey", env.SUPABASE_LEGACY_ANON_KEY || env.SUPABASE_ANON_KEY || SUPABASE_PUBLIC_API_KEY_FALLBACK);
+  headers.set("apikey", env.SUPABASE_LEGACY_ANON_KEY || SUPABASE_PUBLIC_API_KEY_FALLBACK || env.SUPABASE_ANON_KEY);
   headers.set("Authorization", "Bearer " + token);
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type","application/json");
   const res = await fetch(env.SUPABASE_URL + path, {...init, headers});
@@ -63,34 +64,17 @@ async function recordFor(env, token, id) {
 async function removeRecord(env, token, id) {
   await sbFetch(env, "/rest/v1/file_transfers?id=eq."+encodeURIComponent(id), token, {method:"DELETE"});
 }
-async function adminFetch(env,path,init={}) {
- const key=env.SUPABASE_SERVICE_ROLE_KEY;if(!key)throw new Error("Private Supabase service credential is not configured.");
- const headers=new Headers(init.headers||{});headers.set("apikey",key);headers.set("Authorization","Bearer "+key);
- if(init.body&&!headers.has("Content-Type"))headers.set("Content-Type","application/json");
- const res=await fetch(env.SUPABASE_URL+path,{...init,headers}),raw=await res.text();let data=null;try{data=raw?JSON.parse(raw):null;}catch{data=raw;}
- if(!res.ok)throw new Error((data&&(data.message||data.details||data.error))||("Private database request failed ("+res.status+")."));return data;
-}
-async function updateScan(env,id,patch){
- const rows=await adminFetch(env,"/rest/v1/file_transfers?id=eq."+encodeURIComponent(id)+"&storage_provider=eq.r2",{method:"PATCH",headers:{"Prefer":"return=representation"},body:JSON.stringify(patch)});
- if(!Array.isArray(rows)||!rows.length)throw new Error("File scan status update failed.");return rows[0];
-}
-async function processScanMessage(message,env){
- const rows=await adminFetch(env,"/rest/v1/file_transfers?id=eq."+encodeURIComponent(message.fileTransferId)+"&storage_provider=eq.r2&select=id,job_id,storage_path,file_name,file_type,file_size_bytes,scan_status"),record=Array.isArray(rows)?rows[0]:null;
- if(!record||["clean","infected","suspicious"].includes(record.scan_status))return;
- if(record.storage_path!==message.key||record.storage_path.split("/")[0]!==String(record.job_id)){await updateScan(env,record.id,{scan_status:"suspicious",scan_engine:"gahonsh-transfer-guard-v2",scan_detail:"Queued object path does not match file metadata.",scanned_at:new Date().toISOString()});return;}
- const object=await env.FILES_BUCKET.get(record.storage_path);if(!object)throw new Error("Quarantined R2 object is missing.");
- if(Number(object.size)!==Number(record.file_size_bytes)){await updateScan(env,record.id,{scan_status:"suspicious",scan_engine:"gahonsh-transfer-guard-v2",scan_detail:"Stored object size does not match metadata.",scanned_at:new Date().toISOString()});return;}
- await updateScan(env,record.id,{scan_status:"scanning",scan_engine:"ClamAV-pending",scan_detail:null,scan_started_at:new Date().toISOString(),scanned_at:null});
- const structural=await scanObject(env.FILES_BUCKET,record.storage_path,record.file_name,object.size);
- if(structural.status!=="clean"){await updateScan(env,record.id,{scan_status:"suspicious",scan_engine:"gahonsh-transfer-guard-v2",scan_detail:structural.detail,scanned_at:new Date().toISOString()});return;}
- if(!env.CLAMAV_SCANNER_URL||!env.CLAMAV_AUTH_TOKEN)throw new Error("ClamAV scanner endpoint or token is not configured.");
- const response=await fetch(String(env.CLAMAV_SCANNER_URL).replace(/\/+$/,"")+"/scan",{method:"POST",headers:{"Authorization":"Bearer "+env.CLAMAV_AUTH_TOKEN,"Content-Type":record.file_type||"application/octet-stream","X-Expected-Size":String(object.size),"X-File-Name":encodeURIComponent(record.file_name||"file")},body:object.body}),verdict=await response.json().catch(()=>null);
- if(!response.ok||!verdict||!["clean","infected"].includes(verdict.status))throw new Error((verdict&&verdict.detail)||("ClamAV HTTP "+response.status));
- await updateScan(env,record.id,{scan_status:verdict.status,scan_engine:String(verdict.engine||"ClamAV").slice(0,120),scan_detail:verdict.status==="infected"?String(verdict.signature||verdict.detail||"Malware detected.").slice(0,1000):null,scan_report_url:null,scanned_at:new Date().toISOString()});
-}
-async function requeuePending(env){
- const cutoff=new Date(Date.now()-10*60*1000).toISOString(),rows=await adminFetch(env,"/rest/v1/file_transfers?storage_provider=eq.r2&scan_status=eq.pending&created_at=lt."+encodeURIComponent(cutoff)+"&select=id,storage_path&order=created_at.asc&limit=50");
- for(const row of Array.isArray(rows)?rows:[]){const obj=await env.FILES_BUCKET.head(row.storage_path);if(!obj)continue;await updateScan(env,row.id,{scan_status:"queued",scan_engine:"ClamAV-queued",scan_queued_at:new Date().toISOString(),scan_detail:null});try{await env.SCAN_QUEUE.send({fileTransferId:row.id,key:row.storage_path},{delaySeconds:5});}catch(error){await updateScan(env,row.id,{scan_status:"pending",scan_engine:null,scan_detail:"Queue retry is pending; file remains private."});throw error;}}
+async function finalizeScan(env, token, id, status, detail) {
+  const engine = "gahonsh-r2-structure-v1";
+  const scannedAt = new Date().toISOString();
+  const message = [id,status,engine,detail || "",scannedAt].join("\n");
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.FILE_SCAN_HMAC_SECRET), {name:"HMAC",hash:"SHA-256"}, false, ["sign"]);
+  const signature = Array.from(new Uint8Array(await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(message)))).map(x=>x.toString(16).padStart(2,"0")).join("");
+  await sbFetch(env, "/rest/v1/rpc/finalize_r2_file_scan", token, {
+    method:"POST",
+    body:JSON.stringify({p_file_transfer_id:id,p_status:status,p_engine:engine,p_detail:detail,p_scanned_at:scannedAt,p_signature:signature})
+  });
+  return {status,engine,detail};
 }
 async function readRange(bucket,key,offset,length) {
   const obj = await bucket.get(key,{range:{offset,length}});
@@ -116,31 +100,72 @@ function scanZipDirectory(bytes, fileSize) {
   return {count,size,offset,eocd};
 }
 async function scanObject(bucket,key,name,size) {
- if(size<=0||size>MAX_FILE_BYTES)return {status:"suspicious",detail:"File exceeds the 150 MiB transfer limit."};
- const ext=fileExt(name),head=await readRange(bucket,key,0,Math.min(size,512)),zip=head[0]===0x50&&head[1]===0x4b&&[0x03,0x05].includes(head[2]);
- if(ZIP_FAMILY.has(ext)&&!zip)return {status:"suspicious",detail:"Archive-based document extension does not match ZIP content."};
- if(!(ZIP_FAMILY.has(ext)||zip))return {status:"clean",detail:null};
- const tail=await readRange(bucket,key,Math.max(0,size-65557),Math.min(size,65557)),info=scanZipDirectory(tail,size);
- if(typeof info==="string")return {status:"suspicious",detail:info};
- const central=info.size?await readRange(bucket,key,info.offset,info.size):new Uint8Array(),view=new DataView(central.buffer,central.byteOffset,central.byteLength),decoder=new TextDecoder();
- let cursor=0,expanded=0,fileCount=0;
- for(let i=0;i<info.count;i++){
-  if(cursor+46>central.length||view.getUint32(cursor,true)!==0x02014b50)return {status:"suspicious",detail:"ZIP entry metadata is malformed."};
-  const flags=view.getUint16(cursor+8,true),method=view.getUint16(cursor+10,true),compressed=view.getUint32(cursor+20,true),uncompressed=view.getUint32(cursor+24,true),nl=view.getUint16(cursor+28,true),el=view.getUint16(cursor+30,true),cl=view.getUint16(cursor+32,true),external=view.getUint32(cursor+38,true),ns=cursor+46,next=ns+nl+el+cl;
-  if(next>central.length)return {status:"suspicious",detail:"ZIP entry name is truncated."};
-  const entry=decoder.decode(central.subarray(ns,ns+nl)),mode=external>>>16,isDirectory=entry.endsWith('/')||(mode&0xf000)===0x4000;
-  if(flags&1)return {status:"suspicious",detail:"Encrypted ZIP entries cannot be inspected safely."};
-  if(![0,8].includes(method))return {status:"suspicious",detail:"ZIP uses an unsupported compression method."};
-  if(compressed===0xffffffff||uncompressed===0xffffffff)return {status:"suspicious",detail:"ZIP64 entries are not supported by the archive safety guard."};
-  if(!isDirectory&&uncompressed>100*1024*1024)return {status:"suspicious",detail:"An archive entry exceeds the 100 MiB safety limit."};
-  if(!isDirectory&&compressed===0&&uncompressed>0)return {status:"suspicious",detail:"ZIP entry has an invalid zero compressed size."};
-  if(!isDirectory&&compressed>0&&uncompressed/compressed>100)return {status:"suspicious",detail:"Archive compression ratio exceeds the ZIP-bomb safety limit."};
-  if(!isDirectory){fileCount++;if(fileCount>20000)return {status:"suspicious",detail:"Archive contains more than 20,000 files."};expanded+=uncompressed;if(expanded>MAX_EXPANDED_BYTES)return {status:"suspicious",detail:"Archive expands beyond the 250 MiB safety limit."};}
-  if((mode&0xf000)===0xa000)return {status:"suspicious",detail:"Symbolic links are not accepted inside project archives."};
-  if(/^(?:[a-zA-Z]:|\\\\)/.test(entry)||entry.split(/[\\\\/]/).some(p=>p===".."))return {status:"suspicious",detail:"Archive contains an unsafe path (path traversal)."};
-  cursor=next;
- }
- return {status:"clean",detail:null};
+  if(size<=0 || size>MAX_FILE_BYTES) return {status:"suspicious",detail:"File exceeds the 150 MiB safety limit."};
+  const ext=fileExt(name);
+  if(BLOCKED.has(ext)) return {status:"suspicious",detail:"Executable or script-launcher file types are not accepted."};
+  const head=await readRange(bucket,key,0,Math.min(size,2*1024*1024));
+  const text=new TextDecoder().decode(head);
+  if(text.includes(EICAR)) return {status:"suspicious",detail:"EICAR antivirus test signature found."};
+  if((head[0]===0x4d && head[1]===0x5a) || (head[0]===0x7f && head[1]===0x45 && head[2]===0x4c && head[3]===0x46) ||
+     (head[0]===0xcf && head[1]===0xfa && head[2]===0xed && head[3]===0xfe) ||
+     (head[0]===0xca && head[1]===0xfe && head[2]===0xba && head[3]===0xbe)) {
+    return {status:"suspicious",detail:"Executable file signature detected."};
+  }
+  const zipSignature=head[0]===0x50 && head[1]===0x4b && [0x03,0x05].includes(head[2]);
+  if(ZIP_FAMILY.has(ext) && !zipSignature) return {status:"suspicious",detail:"Office/archive extension does not match ZIP content."};
+  if(ext==="pdf" && !(head[0]===0x25 && head[1]===0x50 && head[2]===0x44 && head[3]===0x46)) return {status:"suspicious",detail:"PDF extension does not match file signature."};
+  if(ext==="png" && !(head[0]===0x89 && head[1]===0x50 && head[2]===0x4e && head[3]===0x47)) return {status:"suspicious",detail:"PNG extension does not match file signature."};
+  if(["jpg","jpeg"].includes(ext) && !(head[0]===0xff && head[1]===0xd8 && head[2]===0xff)) return {status:"suspicious",detail:"JPEG extension does not match file signature."};
+  if(ext==="gif" && !(text.startsWith("GIF87a") || text.startsWith("GIF89a"))) return {status:"suspicious",detail:"GIF extension does not match file signature."};
+  if(ext==="webp" && !(text.slice(0,4)==="RIFF" && text.slice(8,12)==="WEBP")) return {status:"suspicious",detail:"WebP extension does not match file signature."};
+  if(["doc","xls","ppt"].includes(ext) && !(head[0]===0xd0 && head[1]===0xcf && head[2]===0x11 && head[3]===0xe0 && head[4]===0xa1 && head[5]===0xb1 && head[6]===0x1a && head[7]===0xe1)) return {status:"suspicious",detail:"Legacy Office document extension does not match OLE content."};
+  if(["txt","md","csv","tsv","json","xml","log","yml","yaml","gitignore","html","htm","css","js","mjs","cjs","ts","tsx","jsx","vue","svelte","sql","py","php","rb","go","rs","java","c","h","cpp","cs","toml","ini","conf","properties","lock"].includes(ext) && head.subarray(0,512).includes(0)) return {status:"suspicious",detail:"Text file contains binary data."};
+  const isZip=ZIP_FAMILY.has(ext) || zipSignature;
+  if(!isZip) {
+    if(ext==="pdf") {
+      const tailBytes=await readRange(bucket,key,Math.max(0,size-2*1024*1024),Math.min(size,2*1024*1024));
+      const sample=text+new TextDecoder().decode(tailBytes);
+      if(["/JavaScript","/JS","/Launch","/EmbeddedFile","/OpenAction"].some(marker=>sample.includes(marker))) return {status:"suspicious",detail:"PDF contains active content markers."};
+    }
+    return {status:"clean",detail:null};
+  }
+  if(!zipSignature) return {status:"suspicious",detail:"ZIP extension does not match archive signature."};
+  const tail=await readRange(bucket,key,Math.max(0,size-65557),Math.min(size,65557));
+  const info=scanZipDirectory(tail,size);
+  if(typeof info==="string") return {status:"suspicious",detail:info};
+  const central=info.size ? await readRange(bucket,key,info.offset,info.size) : new Uint8Array();
+  const view=new DataView(central.buffer,central.byteOffset,central.byteLength);
+  const decoder=new TextDecoder();
+  let cursor=0,expanded=0,fileCount=0;
+  for(let i=0;i<info.count;i++) {
+    if(cursor+46>central.length || view.getUint32(cursor,true)!==0x02014b50) return {status:"suspicious",detail:"ZIP entry metadata is malformed."};
+    const flags=view.getUint16(cursor+8,true), method=view.getUint16(cursor+10,true);
+    const compressed=view.getUint32(cursor+20,true), uncompressed=view.getUint32(cursor+24,true);
+    const nameLength=view.getUint16(cursor+28,true), extraLength=view.getUint16(cursor+30,true), commentLength=view.getUint16(cursor+32,true);
+    const external=view.getUint32(cursor+38,true), nameStart=cursor+46, next=nameStart+nameLength+extraLength+commentLength;
+    if(next>central.length) return {status:"suspicious",detail:"ZIP entry name is truncated."};
+    const entry=decoder.decode(central.subarray(nameStart,nameStart+nameLength));
+    const mode=external>>>16, isDirectory=entry.endsWith("/") || (mode&0xf000)===0x4000;
+    if(flags&1) return {status:"suspicious",detail:"Encrypted ZIP entries are not accepted."};
+    if(![0,8].includes(method)) return {status:"suspicious",detail:"ZIP uses an unsupported compression method."};
+    if(compressed===0xffffffff || uncompressed===0xffffffff) return {status:"suspicious",detail:"ZIP64 entries are not supported."};
+    if(!isDirectory && uncompressed>100*1024*1024) return {status:"suspicious",detail:"An archive entry exceeds the 100 MiB limit."};
+    if(!isDirectory && compressed===0 && uncompressed>0) return {status:"suspicious",detail:"ZIP entry has an invalid zero compressed size."};
+    if(!isDirectory && compressed>0 && uncompressed/compressed>100) return {status:"suspicious",detail:"Archive compression ratio is too high (possible ZIP bomb)."};
+    if(!isDirectory) {
+      fileCount++;
+      if(fileCount>20000) return {status:"suspicious",detail:"Archive contains more than 20,000 files."};
+      expanded+=uncompressed;
+      if(expanded>MAX_EXPANDED_BYTES) return {status:"suspicious",detail:"Archive expands beyond the 250 MiB safety limit."};
+    }
+    if((mode&0xf000)===0xa000) return {status:"suspicious",detail:"Symbolic links are not accepted inside project archives."};
+    if(/^(?:[a-zA-Z]:|\\\\)/.test(entry) || entry.split(/[\\/]/).some(p=>p==="..")) return {status:"suspicious",detail:"Archive contains an unsafe path (path traversal)."};
+    const leaf=entry.split(/[\\/]/).pop() || entry, entryExt=fileExt(leaf);
+    if(BLOCKED.has(entryExt) || /^vbaProject\.bin$/i.test(leaf)) return {status:"suspicious",detail:"Archive contains a prohibited executable, script launcher or VBA macro: "+leaf};
+    if(ext==="zip" && ["zip","rar","7z","gz","tar"].includes(entryExt)) return {status:"suspicious",detail:"Nested archive detected: "+entry+". Extract and review this archive, then upload it separately. The outer archive was not approved."};
+    cursor=next;
+  }
+  return {status:"clean",detail:null};
 }
 async function authorizedRecord(env,token,id,userId) {
   const record=await recordFor(env,token,id);
@@ -165,11 +190,11 @@ async function handle(request,env) {
       if(!/^[0-9a-f-]{36}$/i.test(jobId)) return response(400,{error:"Invalid project reference."},origin);
       if(!Number.isSafeInteger(size) || size<1 || size>MAX_FILE_BYTES) return response(413,{error:"Maximum file size is 150 MiB."},origin);
       if(BLOCKED.has(fileExt(name))) return response(415,{error:"Executable or script-launcher file types are not accepted."},origin);
-      // Any file type is accepted: a client needs design files, archives, fonts, data dumps and builds, not a fixed list. Content is never executed here; unknown types are served as application/octet-stream.
+      if(!ALLOWED.has(fileExt(name)) && !EXTENSIONLESS_TEXT_FILES.has(name.toUpperCase())) return response(415,{error:"This file type is not supported by project file transfer."},origin);
       const key=jobId+"/"+crypto.randomUUID()+"-"+name;
       const inserted=await sbFetch(env,"/rest/v1/file_transfers?select=*",token,{
         method:"POST",headers:{"Prefer":"return=representation"},
-        body:JSON.stringify({job_id:jobId,proposal_id:body.proposalId || null,uploaded_by:user.id,file_name:name,storage_path:key,file_type:contentType,file_size_bytes:size,scope:body.scope==="proposal"?"proposal":"job",storage_provider:"r2",scan_status:"pending",scan_engine:null})
+        body:JSON.stringify({job_id:jobId,proposal_id:body.proposalId || null,uploaded_by:user.id,file_name:name,storage_path:key,file_type:contentType,file_size_bytes:size,scope:body.scope==="proposal"?"proposal":"job",storage_provider:"r2",scan_status:"pending",scan_engine:"gahonsh-r2-structure-v1"})
       });
       const record=Array.isArray(inserted)?inserted[0]:null;
       if(!record?.id) throw new Error("Could not create the secure file record.");
@@ -188,10 +213,8 @@ async function handle(request,env) {
       if(Number(record.file_size_bytes)!==Number(body.fileSize) || record.file_name!==safeName(body.fileName)) {
         return response(409,{error:"This upload cannot be resumed with the selected file."},origin);
       }
-      if(record.scan_status!=="pending") return response(200,{ok:true,complete:true,status:record.scan_status,fileTransferId:id},origin);
+      if(record.scan_status==="clean") return response(200,{ok:true,complete:true,fileTransferId:id},origin);
       if(record.scan_status!=="pending") return response(409,{error:"This upload is no longer pending."},origin);
-      const completedObject=await env.FILES_BUCKET.head(record.storage_path);
-      if(completedObject) return response(200,{ok:true,complete:true,status:"pending",fileTransferId:id},origin);
       env.FILES_BUCKET.resumeMultipartUpload(record.storage_path,uploadId);
       return response(200,{ok:true,complete:false,fileTransferId:id,uploadId,partBytes:PART_BYTES,maxFileBytes:MAX_FILE_BYTES},origin);
     }
@@ -221,12 +244,9 @@ async function handle(request,env) {
         const verdict=await finalizeScan(env,token,id,"suspicious","Uploaded object size does not match the declared file size.");
         return response(422,{...verdict,error:verdict.detail},origin);
       }
-      const structural=await scanObject(env.FILES_BUCKET,record.storage_path,record.file_name,completed.size);
-      if(structural.status!=="clean"){await updateScan(env,id,{scan_status:"suspicious",scan_engine:"gahonsh-transfer-guard-v2",scan_detail:structural.detail,scanned_at:new Date().toISOString()});return response(422,{status:"suspicious",detail:structural.detail,fileTransferId:id},origin);}
-      await updateScan(env,id,{scan_status:"queued",scan_engine:"ClamAV-queued",scan_detail:null,scan_queued_at:new Date().toISOString(),scan_started_at:null,scanned_at:null});
-      try{await env.SCAN_QUEUE.send({fileTransferId:id,key:record.storage_path},{delaySeconds:5});}
-      catch(error){await updateScan(env,id,{scan_status:"pending",scan_engine:null,scan_detail:"Upload stored privately; scheduled recovery will enqueue its antivirus scan."});throw error;}
-      return response(202,{status:"queued",engine:"ClamAV",detail:"Upload complete. Antivirus scanning is running; the file remains private until a clean verdict.",fileTransferId:id},origin);
+      const verdict=await scanObject(env.FILES_BUCKET,record.storage_path,record.file_name,completed.size);
+      const saved=await finalizeScan(env,token,id,verdict.status,verdict.detail);
+      return response(verdict.status==="clean"?200:422,{...saved,fileTransferId:id},origin);
     }
     if(request.method==="POST" && path==="/v1/uploads/cancel") {
       const body=await request.json(), id=String(body.fileTransferId || ""), uploadId=String(body.uploadId || "");
@@ -242,7 +262,7 @@ async function handle(request,env) {
     if(request.method==="GET" && downloadMatch) {
       const record=await recordFor(env,token,downloadMatch[1]);
       if(!record || record.storage_provider!=="r2") return response(404,{error:"File not found."},origin);
-      if(record.scan_status!=="clean" || !String(record.scan_engine||"").startsWith("ClamAV")) return response(423,{error:"This file is quarantined until ClamAV confirms it is clean."},origin);
+      if(record.scan_status!=="clean") return response(423,{error:"This file is quarantined until the server safety scan passes."},origin);
       const object=await env.FILES_BUCKET.get(record.storage_path);
       if(!object) return response(404,{error:"Stored file is missing."},origin);
       const headers=cors(origin);
@@ -272,8 +292,4 @@ async function handle(request,env) {
     return response(400,{error:e instanceof Error?e.message:"File transfer failed."},origin);
   }
 }
-export default {
- async fetch(request,env){return handle(request,env);},
- async queue(batch,env){for(const msg of batch.messages){try{await processScanMessage(msg.body,env);msg.ack();}catch(error){console.error("[clamav-queue]",error instanceof Error?error.message:"scan failed");if(Number(msg.attempts||1)>=5){try{await updateScan(env,msg.body.fileTransferId,{scan_status:"error",scan_engine:"ClamAV-unavailable",scan_detail:"Antivirus scan did not complete after retries. File remains quarantined; administrator retry required."});msg.ack();}catch{msg.retry({delaySeconds:300});}}else msg.retry({delaySeconds:Math.min(300,15*Math.max(1,msg.attempts||1))});}}},
- async scheduled(controller,env,ctx){ctx.waitUntil(requeuePending(env).catch(error=>console.error("[clamav-recovery]",error instanceof Error?error.message:"recovery failed")));}
-};
+export default { async fetch(request,env) { return handle(request,env); } };
