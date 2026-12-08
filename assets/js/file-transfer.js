@@ -415,6 +415,7 @@
             }
             if ((mode & 0xf000) === 0xa000) return 'Symbolic links are not accepted inside project archives.';
             if (/^(?:[a-zA-Z]:|\\\\\\\\)/.test(entry) || entry.split(/[\\\\/]/).some(part => part === '..')) return 'Archive contains an unsafe path (path traversal).';
+            if (entry.split(/[\\/]/).some((part) => part.toLowerCase() === '.git')) return 'Archive contains private Git repository metadata.';
             cursor = next;
         }
         return null;
