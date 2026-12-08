@@ -305,13 +305,19 @@
         if (count === 0xffff || size === 0xffffffff || offset === 0xffffffff) {
             return { error: 'ZIP64 archives are not supported by the safety scanner.' };
         }
-        if (count > 500 || offset + size > eocd || offset + size > bytes.length) {
-            return { error: 'Archive has too many entries or an invalid central directory.' };
+        // A real project archive holds thousands of entries (node_modules,
+        // assets, build output). The old 500-entry ceiling rejected normal zips.
+        if (count > 50000) {
+            return { error: 'This archive lists ' + count + ' entries, above the 50,000 safety limit. Remove build folders such as node_modules and re-zip.' };
+        }
+        if (offset + size > eocd || offset + size > bytes.length) {
+            return { error: 'The ZIP looks damaged: its central directory points outside the file. Re-zip and try again.' };
         }
 
         const entries = [];
         let cursor = offset;
         let totalUncompressed = 0;
+        let fileEntries = 0;
         for (let i = 0; i < count; i += 1) {
             if (cursor + 46 > offset + size || view.getUint32(cursor, true) !== 0x02014b50) {
                 return { error: 'ZIP entry metadata is malformed.' };
@@ -330,13 +336,20 @@
             const name = new TextDecoder().decode(bytes.subarray(nameStart, nameStart + nameLength));
             const unixMode = externalAttrs >>> 16;
             const isSymlink = ((unixMode & 0xf000) === 0xa000);
+            // A folder entry carries no content. Counting folders against the
+            // file ceiling is what rejected normal project archives.
+            const isDirectory = name.endsWith('/') || (unixMode & 0xf000) === 0x4000;
             if (flags & 1) return { error: 'Encrypted ZIP entries are not accepted.' };
             if (![0, 8].includes(method)) return { error: 'ZIP uses an unsupported compression method.' };
             if (compressed === 0xffffffff || uncompressed === 0xffffffff) return { error: 'ZIP64 entries are not supported.' };
-            if (uncompressed > 100 * 1024 * 1024) return { error: 'An archive entry exceeds the 100 MiB safety limit.' };
-            if (compressed > 0 && uncompressed / compressed > 100) return { error: 'Archive compression ratio is too high (possible ZIP bomb).' };
-            totalUncompressed += uncompressed;
-            if (totalUncompressed > 250 * 1024 * 1024) return { error: 'Archive expands beyond the 250 MiB safety limit.' };
+            if (!isDirectory && uncompressed > 100 * 1024 * 1024) return { error: 'An archive entry exceeds the 100 MiB safety limit.' };
+            if (!isDirectory && compressed > 0 && uncompressed / compressed > 100) return { error: 'Archive compression ratio is too high (possible ZIP bomb).' };
+            if (!isDirectory) {
+                totalUncompressed += uncompressed;
+                fileEntries += 1;
+                if (fileEntries > 20000) return { error: 'This archive holds more than 20,000 files. Remove build folders such as node_modules and re-zip.' };
+                if (totalUncompressed > 250 * 1024 * 1024) return { error: 'Archive expands beyond the 250 MiB safety limit.' };
+            }
             if (isSymlink) return { error: 'Symbolic links are not accepted inside project archives.' };
             if (/^(?:[a-zA-Z]:|\/\/)/.test(name) || name.split(/[\\/]/).some((part) => part === '..')) {
                 return { error: 'Archive contains an unsafe path (path traversal).' };
@@ -370,10 +383,12 @@
         const centralSize = tv.getUint32(eocd + 12, true), centralOffset = tv.getUint32(eocd + 16, true);
         if (disk || centralDisk || diskCount !== count) return 'Multi-disk ZIP archives are not supported.';
         if (count === 0xffff || centralSize === 0xffffffff || centralOffset === 0xffffffff) return 'ZIP64 archives are not supported by the safety scanner.';
-        if (count > 500 || centralSize > 2 * 1024 * 1024 || centralOffset + centralSize > size) return 'Archive has too many entries or an invalid/oversized central directory.';
+        if (count > 50000) return 'This archive lists ' + count + ' entries, above the 50,000 safety limit. Remove build folders such as node_modules and re-zip.';
+        if (centralSize > 8 * 1024 * 1024) return 'The ZIP central directory is ' + formatBytes(centralSize) + ', above the 8 MiB safety limit. Re-zip with fewer entries.';
+        if (centralOffset + centralSize > size) return 'The ZIP looks damaged: its central directory points outside the file. Re-zip and try again.';
         const central = new Uint8Array(await file.slice(centralOffset, centralOffset + centralSize).arrayBuffer());
         const view = new DataView(central.buffer, central.byteOffset, central.byteLength);
-        let cursor = 0, expanded = 0;
+        let cursor = 0, expanded = 0, fileEntries = 0;
         const decoder = new TextDecoder();
         for (let i = 0; i < count; i += 1) {
             if (cursor + 46 > central.length || view.getUint32(cursor, true) !== 0x02014b50) return 'ZIP entry metadata is malformed.';
@@ -386,13 +401,18 @@
             const entry = decoder.decode(central.subarray(nameStart, nameStart + nameLength));
             const mode = external >>> 16, leaf = entry.split(/[\\\\/]/).pop() || entry;
             const ext = fileExt(leaf);
+            const isDirectory = entry.endsWith('/') || (mode & 0xf000) === 0x4000;
             if (flags & 1) return 'Encrypted ZIP entries are not accepted.';
             if (![0, 8].includes(method)) return 'ZIP uses an unsupported compression method.';
             if (compressed === 0xffffffff || uncompressed === 0xffffffff) return 'ZIP64 entries are not supported.';
             if (uncompressed > 100 * 1024 * 1024) return 'An archive entry exceeds the 100 MiB safety limit.';
             if (compressed > 0 && uncompressed / compressed > 100) return 'Archive compression ratio is too high (possible ZIP bomb).';
-            expanded += uncompressed;
-            if (expanded > 250 * 1024 * 1024) return 'Archive expands beyond the 250 MiB safety limit.';
+            if (!isDirectory) {
+                expanded += uncompressed;
+                fileEntries += 1;
+                if (fileEntries > 20000) return 'This archive holds more than 20,000 files. Remove build folders such as node_modules and re-zip.';
+                if (expanded > 250 * 1024 * 1024) return 'Archive expands beyond the 250 MiB safety limit.';
+            }
             if ((mode & 0xf000) === 0xa000) return 'Symbolic links are not accepted inside project archives.';
             if (/^(?:[a-zA-Z]:|\\\\\\\\)/.test(entry) || entry.split(/[\\\\/]/).some(part => part === '..')) return 'Archive contains an unsafe path (path traversal).';
             if (entry.split(/[\\\\/]/).some(part => part.toLowerCase() === '.git')) return 'Archive contains private Git repository metadata (.git).';
