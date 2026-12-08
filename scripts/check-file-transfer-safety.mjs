@@ -128,7 +128,7 @@ assert.equal(malformed.status, "suspicious", "malformed ZIP should be blocked");
 const scriptSource = await scan("setup.ps1", Buffer.from('Write-Output "project setup"'));
 assert.equal(scriptSource.status, "clean", "ordinary script source is not blocked by its extension");
 const eicarText = await scan("eicar.txt", Buffer.from("X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*"));
-assert.equal(eicarText.status, "clean", "the browser does not decide malware verdicts; the server ClamAV scan detects EICAR");
+assert.equal(eicarText.status, "clean", "browser structural checks do not produce an antivirus verdict, including for the EICAR test string");
 
 const gitignoreFile = await scan(".gitignore", Buffer.from("node_modules/"));
 assert.equal(gitignoreFile.status, "clean", "standalone .gitignore dotfile should pass");
