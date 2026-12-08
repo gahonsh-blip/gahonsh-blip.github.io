@@ -190,6 +190,8 @@
 
     const SETUP_MESSAGE = 'File transfer is not enabled on this deployment yet. The site owner needs to apply the latest database migration (docs/marketplace-schema.sql) to switch it on.';
 
+    const EXTENSIONLESS_TEXT_FILES = new Set(['LICENSE', 'NOTICE', 'AUTHORS', 'COPYING', 'CONTRIBUTING', 'CODE_OF_CONDUCT', 'DOCKERFILE', 'MAKEFILE']);
+
     const EXT_FAMILY = {
         pdf: 'pdf',
         png: 'png', jpg: 'jpg', jpeg: 'jpg',
@@ -728,7 +730,8 @@
     // cannot be skipped by calling the API directly.
     // ------------------------------------------------------------------
     async function contentTypeProblem(file) {
-        const family = EXT_FAMILY[fileExt(file.name)];
+        const normalizedName = String(file.name || '').split(/[\\\\/]/).pop().toUpperCase();
+        const family = EXT_FAMILY[fileExt(file.name)] || (EXTENSIONLESS_TEXT_FILES.has(normalizedName) ? 'text' : undefined);
         if (!family) return '“' + file.name + '” has a file type this marketplace does not accept.';
         let head;
         try {
