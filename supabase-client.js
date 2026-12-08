@@ -2759,7 +2759,10 @@
                 file_type: contentType,
                 file_size_bytes: file.size || 0,
                 scope: scope === 'proposal' ? 'proposal' : 'job',
-                storage_provider: 'supabase'
+                storage_provider: 'supabase',
+                // Preserve the INSERT policy while the DB default is `not_scanned`.
+                // Null means no scanner engine has recorded a verdict yet.
+                scan_engine: null
             };
 
             const { data, error } = await client.from('file_transfers').insert(payload).select().single();
