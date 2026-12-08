@@ -1,18 +1,29 @@
-# Why project ZIPs with .git were rejected
+# Project archive upload: root cause and remediation
 
 Date: 8 December 2026
 
-## What the owner hit
+## Reported failures
 
-1. gahonsh-play-school-project-files.zip - "Archive contains private Git repository metadata (.git)"
-2. same file and GAHONSH-PRESCHOOL-COMPLETE-PROJECT.zip - "Archive contains a prohibited executable, script launcher or VBA macro: package-delivery.ps1"
+- Project ZIPs containing `.git` metadata were rejected by an earlier browser scanner.
+- ZIPs containing `package-delivery.ps1` were rejected with: "Archive contains a prohibited executable, script launcher or VBA macro".
 
-## Finding 1: the .git rule was ours and it was wrong
+## Confirmed root cause
 
-.git inside an archive is repository metadata, not an executable. The uploader never runs an uploaded file, so the rule protected nothing while blocking ordinary project archives. Removed from assets/js/file-transfer.js (both scanners) and cloudflare/file-transfer-worker/worker.js.
+The second message came from the deployed Supabase Edge Function `scan-file-transfer`, not a PostgreSQL trigger or check constraint. The live function was version 4 and contained `BLOCKED_ENTRY_EXT` entries for `ps1`, `psm1`, shell scripts and other launchers, plus a VBA macro check. That deployed code was older than the current repository implementation. The same database also had a 25 MiB `file_transfers_size_cap` and a MIME check that did not accept `application/octet-stream`, which can be emitted when a browser does not identify a file MIME type.
 
-Every real guard stays: encrypted entries, symlinks, path traversal, ZIP bombs (100:1, 250 MiB), 100 MiB per entry, 20,000 files, damaged central directories.
+The browser scanner already had empty extension deny-lists for ordinary source deliverables. Its archive checks continue to reject unsafe paths, encrypted entries, symlinks, ZIP bombs, oversized entries, malformed directories and excessive entry counts.
 
-## Finding 2: the .ps1 message does not exist in this repository
+## Changes applied
 
-Searched the repo and the live site for "prohibited executable, script launcher or VBA macro": 0 matches. DANGEROUS_EXT and ZIP_DANGEROUS_EXT are empty sets and ps1 is on the worker allow-list. The page that showed it is running a build that is not this repo.
+1. Supabase Edge Function `scan-file-transfer` deployed as version 5. Script extensions are no longer rejected solely by extension. ZIP structural checks remain server-side: up to 50,000 total entries, 20,000 files, 8 MiB central directory, 100 MiB per entry, 100:1 compression ratio, 250 MiB total expansion, encrypted entries and symlinks rejected, and path traversal rejected.
+2. The Edge Function still requires a definitive ClamAV verdict before marking a Supabase Storage file clean. If ClamAV is unavailable or returns an indeterminate result, the file remains quarantined.
+3. Live `file_transfers_size_cap` is now 150 MiB (157,286,400 bytes), matching the R2 Worker upload maximum; it was not removed.
+4. `file_transfers_type_allowed` now also accepts `application/octet-stream`. This does not make a file executable: downloads are served as attachments with `X-Content-Type-Options: nosniff`.
+5. Added regression coverage for a ZIP containing `package-delivery.ps1` and for inert `.git` metadata, while preserving traversal/encryption/ZIP-bomb rejection.
+
+## Important boundaries
+
+- Supabase Storage bucket uploads remain limited to 25 MiB. Files above that must use the R2 multipart path (150 MiB maximum).
+- R2 scanning is a separate Cloudflare Worker/Queue deployment and must be verified independently. The Cloudflare Worker deployment currently has older bindings than the latest repository Worker source; this remediation does not claim that the newer Queue/ClamAV Worker has been deployed.
+- Accepting source scripts as files does not execute them. Users should still inspect downloaded scripts before running them.
+- Structural archive checks are not antivirus. A clean status requires the configured ClamAV scanner to return a definitive clean verdict.
