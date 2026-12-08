@@ -12,7 +12,7 @@ The browser does not provide a trusted malware verdict. A browser result of `cle
 
 The authenticated `scan-file-transfer` Supabase Edge Function verifies the caller JWT, checks that the caller uploaded the referenced record, verifies project-folder ownership, downloads the private object using the server-only service key, and repeats size and ZIP structural checks.
 
-For objects stored in Supabase Storage, the function requires `CLAMAV_SCANNER_URL` and `CLAMAV_AUTH_TOKEN`, then calls the scanner over HTTPS with bearer authentication. Only an explicit `clean` or `infected` response is accepted. Missing configuration, network errors, malformed responses, or unsupported verdicts return an error; the file must remain quarantined. R2 objects use the asynchronous Cloudflare Queue path and must not be treated as scanned merely because the browser check passed.
+For objects stored in Supabase Storage, the function requires `CLAMAV_SCANNER_URL` and `CLAMAV_AUTH_TOKEN`, then calls the scanner over HTTPS with bearer authentication. Only an explicit `clean` or `infected` response is accepted. Missing configuration, network errors, malformed responses, or unsupported verdicts return an error; the file must remain quarantined. R2 asynchronous Queue scanning is a proposed architecture, not a currently provisioned production path: the connected Cloudflare account currently reports zero Queues. The deployed Worker currently performs synchronous structural checks only.
 
 A scanner result is an engine verdict at a point in time, not an absolute guarantee. Keep engine name, timestamp and status with the transfer record.
 
@@ -28,7 +28,7 @@ A scanner result is an engine verdict at a point in time, not an absolute guaran
 
 ## Current limitations and deployment status
 
-The source code contains the scanner integration, but this repository inspection does not establish that a genuine ClamAV HTTPS endpoint, queue consumer, or production scanner configuration is active. Do not claim production antivirus coverage without a successful staging end-to-end scan and direct production evidence.
+The Supabase Edge Function source contains an optional ClamAV HTTPS call, but live configuration values were not read. The live Cloudflare account has zero Queues and the deployed Worker source uses `gahonsh-r2-structure-v1`; it contains a literal EICAR marker check and executable-magic heuristic, neither of which is antivirus. Current repository `main` no longer includes the literal EICAR Worker check, so production Worker and source are out of sync. A genuine ClamAV HTTPS endpoint, queue consumer, or production scanner configuration is not established. Do not claim production antivirus coverage without a successful staging end-to-end scan and direct production evidence.
 
 No production migration, Worker deployment, RLS change, secret update or DNS/tunnel change is authorized by this document. PR #102 migration remains blocked until scanner endpoint, queue consumer, staging tests, rollback and impact on existing records are verified.
 
