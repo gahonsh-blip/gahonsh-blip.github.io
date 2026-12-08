@@ -3480,8 +3480,31 @@
         }
     };
 
+    // Authentication must not depend on the generic reachability preflight.
+    // A false-negative /auth/v1/health probe used to route real production
+    // members into browser-local demo accounts, where their Supabase password
+    // could never authenticate. When production is configured, send Auth calls
+    // directly to Supabase; use local auth only in an intentionally unconfigured
+    // development/demo environment.
+    function withAuthRouting(remoteService, localService) {
+        const wrapped = {};
+        Object.keys(remoteService).forEach(function (name) {
+            wrapped[name] = async function () {
+                const args = Array.prototype.slice.call(arguments);
+                if (window.isSupabaseConfigured && window.isSupabaseConfigured()) {
+                    return remoteService[name].apply(remoteService, args);
+                }
+                if (localService && typeof localService[name] === 'function') {
+                    return localService[name].apply(localService, args);
+                }
+                return remoteService[name].apply(remoteService, args);
+            };
+        });
+        return wrapped;
+    }
+
     const _local = localEngine();
-    const AuthProxy = withFallback(Auth, _local && _local.Auth, 'Auth');
+    const AuthProxy = withAuthRouting(Auth, _local && _local.Auth);
     const ProfilesProxy = withFallback(Profiles, _local && _local.Profiles, 'Profiles');
     const PortfolioProxy = withFallback(Portfolio, _local && _local.Portfolio, 'Portfolio');
     const JobsProxy = withFallback(Jobs, _local && _local.Jobs, 'Jobs');

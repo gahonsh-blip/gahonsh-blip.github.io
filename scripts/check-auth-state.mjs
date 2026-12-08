@@ -7,6 +7,13 @@ const transfer = fs.readFileSync(new URL('../assets/js/file-transfer.js', import
 const config = fs.readFileSync(new URL('../supabase-config.js', import.meta.url), 'utf8');
 
 assert.match(client, /client\.auth\.onAuthStateChange\(\(event, session\) =>/);
+assert.match(client, /function withAuthRouting\(remoteService, localService\)/,
+    'production auth must have a dedicated routing path');
+assert.match(client, /if \(window\.isSupabaseConfigured && window\.isSupabaseConfigured\(\)\) \{\s*return remoteService\[name\]\.apply\(remoteService, args\);/s,
+    'configured production auth must bypass the generic reachability probe and use Supabase directly');
+assert.match(client, /const AuthProxy = withAuthRouting\(Auth, _local && _local\.Auth\)/,
+    'local authentication must only be used when production is not configured');
+
 assert.match(client, /cdn\.jsdelivr\.net/);
 assert.match(client, /unpkg\.com\/\@supabase\/supabase-js\@2/);
 assert.match(config, /isLocalDevelopment && gahonshValidKey\(lsKey\)/);
