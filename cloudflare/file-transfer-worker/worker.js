@@ -39,7 +39,7 @@ function bearer(req) {
 }
 async function sbFetch(env, path, token, init={}) {
   const headers = new Headers(init.headers || {});
-  const apiKey = env.SUPABASE_ANON_KEY || env.SUPABASE_LEGACY_ANON_KEY;
+  const apiKey = env.SUPABASE_LEGACY_ANON_KEY || env.SUPABASE_ANON_KEY;
   if (!apiKey) throw new Error("Supabase public API key is not configured on the file-transfer Worker.");
   headers.set("apikey", apiKey);
   headers.set("Authorization", "Bearer " + token);
