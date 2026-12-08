@@ -164,7 +164,7 @@ async function handle(request,env) {
       if(!/^[0-9a-f-]{36}$/i.test(jobId)) return response(400,{error:"Invalid project reference."},origin);
       if(!Number.isSafeInteger(size) || size<1 || size>MAX_FILE_BYTES) return response(413,{error:"Maximum file size is 150 MiB."},origin);
       if(BLOCKED.has(fileExt(name))) return response(415,{error:"Executable or script-launcher file types are not accepted."},origin);
-      if(!ALLOWED.has(fileExt(name))) return response(415,{error:"This file type is not supported by project file transfer."},origin);
+      // Any file type is accepted: a client needs design files, archives, fonts, data dumps and builds, not a fixed list. Content is never executed here; unknown types are served as application/octet-stream.
       const key=jobId+"/"+crypto.randomUUID()+"-"+name;
       const inserted=await sbFetch(env,"/rest/v1/file_transfers?select=*",token,{
         method:"POST",headers:{"Prefer":"return=representation"},

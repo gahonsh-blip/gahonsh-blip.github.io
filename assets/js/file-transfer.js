@@ -579,7 +579,7 @@
         dupToggle.style.cssText = 'width:16px;height:16px;accent-color:#00ffcc;cursor:pointer;flex-shrink:0;';
         dupWrap.appendChild(dupToggle);
         dupWrap.appendChild(document.createTextNode(' Skip files that are already uploaded (same name and size)'));
-        host.appendChild(dupWrap);
+        panel.appendChild(dupWrap);
 
         const list = el('ul', 'gft-list');
         list.setAttribute('aria-label', title + ' list');
