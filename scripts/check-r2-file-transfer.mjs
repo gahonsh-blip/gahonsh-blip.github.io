@@ -54,7 +54,7 @@ assert.match(ui, /result\.scanEngine/);
 const wrangler = readFileSync("cloudflare/file-transfer-worker/wrangler.toml", "utf8");
 assert.match(wrangler, /binding = "FILES_BUCKET"/);
 assert.match(wrangler, /bucket_name = "gahonsh-freelancing-files"/);
-assert.match(wrangler, /SUPABASE_PUBLISHABLE_KEY = "sb_publishable_/);
+assert.match(wrangler, /SUPABASE_PUBLISHABLE_KEY = "sb_publishable_[A-Za-z0-9_-]{32,}"/, "Worker uses a configured Supabase publishable key");
 assert.doesNotMatch(wrangler, /SUPABASE_LEGACY_ANON_KEY/);
 assert.doesNotMatch(wrangler, /queues|crons|SCAN_QUEUE/);
 
