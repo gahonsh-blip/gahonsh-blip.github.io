@@ -24,6 +24,8 @@ A second release blocker was found: repository Worker source had moved to an asy
 3. Accept common extensionless text deliverables (README, LICENSE, NOTICE, AUTHORS, COPYING, CONTRIBUTING, CODE_OF_CONDUCT, DOCKERFILE, MAKEFILE) while retaining the server-side file-type allow-list.
 4. Remove unprovisioned Queue, consumer, cron and unused ClamAV configuration declarations from `wrangler.toml`.
 5. Preserve the existing private R2 bucket, caller JWT authorization, RLS checks, HMAC-signed scan finalization, uploader-only multipart continuation, and private/no-store download behavior.
+6. Align the browser client with the synchronous Worker response: it now treats only a definitive server-side `clean` verdict as upload success, rather than waiting for Queue states that do not exist in production.
+7. Update the R2 regression test to validate the provisioned structural-scan path, key precedence, extensionless files, quarantine checks, private downloads, and absence of unconfigured Queue/ClamAV dependencies.
 
 ## Security boundary
 
@@ -46,4 +48,4 @@ After the approved Worker deployment, test with authenticated marketplace accoun
 
 ## Status
 
-Code/config/report changes are on a review branch. GitHub CI and the Worker release have not yet been verified. Authenticated two-account acceptance tests remain outstanding. Do not label production fully fixed.
+Code/config/client/test/report changes are on a review branch. The first CI run exposed an obsolete test that still asserted the unprovisioned Queue/ClamAV architecture; the test is being updated to match the verified live structural-scan path. The new CI run and Worker release have not yet been verified. Authenticated two-account acceptance tests remain outstanding. Do not label production fully fixed.
