@@ -234,13 +234,11 @@
     // the downloaded bytes, so a file that was safe at upload time is checked
     // again before it is handed to the other party.
     //
-    // It catches the common delivery risks: executable signatures, double
-    // extensions, EICAR test files, PDFs with active content, and Office/ZIP
+    // It checks supported file signatures, PDFs with active content, and Office/ZIP
     // archives containing executables or VBA macros. It cannot prove that a
     // file is malware-free; a real antivirus engine belongs on a server. See
     // docs/FILE-SAFETY.md for that boundary.
     // ------------------------------------------------------------------
-    const EICAR_SIGNATURE = 'X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*';
     // Source-code files are valid deliverables in a software marketplace.
     // Block executable/script launchers, not ordinary HTML/CSS/JS source files.
     const DANGEROUS_EXT = new Set();
