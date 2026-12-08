@@ -145,3 +145,42 @@ Primary references for these decisions:
 - GitHub Actions billing: https://docs.github.com/en/actions/concepts/billing-and-usage
 - Google Drive API resource methods: https://developers.google.com/workspace/drive/api/reference/rest/v3
 - Google Drive security behavior: https://support.google.com/drive/answer/141702
+
+
+## Live revalidation — 8 December 2026, 21:04 IST
+
+This section supersedes earlier timestamps, deployed-source EICAR statements and inventory counts above. It is based on a fresh read-only Cloudflare and Supabase API pass, current GitHub `main`, and GitHub Actions run inspection.
+
+### Cloudflare production state (read-only)
+
+- The existing R2 bucket `gahonsh-freelancing-files` exists as Standard storage in the APAC location (default jurisdiction). This is not an India-only residency guarantee.
+- The deployed Worker `gahonsh-freelancing-file-transfer` exists. Its latest deployment was created at 2026-12-08 13:20:50 UTC (100% traffic); deployed Worker settings expose the bindings `FILES_BUCKET`, `FILE_SCAN_HMAC_SECRET`, `SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_URL`. Secret values were not read.
+- Cloudflare inventory currently returns **0 Queues** and **0 DNS zones**. No ClamAV Queue consumer is provisioned.
+- The deployed Worker source uses `gahonsh-r2-structure-v1`; the inspected live source has no EICAR literal, no ClamAV endpoint reference and no Queue handler. It performs structural checks only. Do not call this antivirus.
+- The live Worker has no binding for a scanner URL, Queue or service-role key. No production configuration was changed.
+
+### Supabase production state (read-only)
+
+- Project is `ACTIVE_HEALTHY`, region `ap-southeast-2`.
+- `scan-file-transfer` is ACTIVE version 5 with `verify_jwt=true`. Its code requires ClamAV endpoint/token configuration for a genuine AV verdict and rejects R2 records because it expects Queue processing for them. No endpoint availability or secret values were inspected.
+- Applied migration history still does **not** contain `20261207010000_add_clamav_async_quarantine`; the PR #102 migration remains unapplied.
+- `job-attachments` and `resumes` remain private. The live `job-attachments` limit is 26,214,400 bytes (25 MiB).
+- Current aggregate metadata: 13 rows marked clean by structural engines (1 `gahonsh-archive-structure-v1`, 12 `gahonsh-r2-structure-v1`) and 7 pending with `legacy-pending-review`. No filenames, file contents or customer objects were accessed.
+- **Confirmed schema hygiene blocker:** `file_transfers.scan_status` defaults to `pending`, but nullable `scan_engine` still defaults to the literal `virustotal`. No current aggregate row uses that engine marker. This is a misleading default, not evidence VirusTotal scanned anything. Do not change it directly; a dedicated owner-approved, staged migration should replace it with a neutral marker and tests should prove no path can label a structural pass as VirusTotal/ClamAV.
+- Live Storage SELECT policy requires a matching `file_transfers` row with `scan_status='clean'` and uploader/project participant/admin authorization. The existing private authorization boundary remains in place.
+
+### GitHub source and CI/deployment state
+
+- Current `main` is `143383817f93e95e4841299753d778cca7018db3` (PR #132 merged). Main Worker source has no EICAR literal and no ClamAV/Queue path; it still uses the structural engine and executable-format rejection. The current live Worker also has no EICAR literal, so the earlier note claiming a live EICAR literal is superseded.
+- PR #103 remains closed unmerged; PR #111 merged and carries its compatibility corrections. PR #132 merged and prevents silent browser-local fallback when Supabase is configured.
+- Main's Lint/build/test job for commit `1433838` passed. The separate GitHub Pages deployment job failed after artifact upload succeeded: `actions/deploy-pages` reported that it found zero `github-pages` artifacts. This looks like an Actions artifact-visibility/deployment failure, not a test failure. **Production Pages deployment is not confirmed**; the live site could not be independently fetched in this inspection.
+- PR #133's Marketplace CI run `48088172415` passed for its docs-only change; PR #133 remains open and unmerged at this revalidation.
+
+### Current blockers and safe next steps
+
+1. Resolve the stale `scan_engine='virustotal'` database default through a separately reviewed and owner-approved migration; do not touch production schema in this run.
+2. Verify Windows host hardware/runtime, disk, continuous uptime and secure network prerequisites. Cloudflare has no DNS zone in the connected account, so a stable owner-controlled hostname/tunnel path is not ready.
+3. Keep PR #102's migration unapplied until a genuine private HTTPS ClamAV gateway, Queue consumer, staged end-to-end tests, rollback and existing-file impact are all verified and separately approved.
+4. Recheck the GitHub Pages deployment after the artifact metadata failure; do not assume the failed run published the current commit.
+
+No customer data was scanned or downloaded. No migration, RLS/policy, secret, Worker, Queue, DNS, tunnel or deployment was changed. No paid plan, trial, paid API, credit or metered scanner was used. Incremental cost: **₹0**.
