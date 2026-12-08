@@ -23,8 +23,8 @@ check. Authentication must not be routed based on a separate health preflight.
   probe or silently switching to local demo accounts.
 - Browser-local authentication remains available only when production is
   intentionally unconfigured (development/demo mode).
-- Bumped the Supabase client cache token on the homepage and marketplace
-  dashboard so browsers fetch the corrected wrapper.
+- Bumped the Supabase client cache token consistently across every marketplace
+  page so browsers fetch the corrected wrapper.
 
 ## Security and data impact
 - No schema, RLS, user, password, session, key, secret, payment, or storage
