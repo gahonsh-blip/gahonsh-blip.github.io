@@ -135,8 +135,11 @@ assert.equal(eicarText.status, "clean", "browser structural checks do not make a
 const gitignoreFile = await scan(".gitignore", Buffer.from("node_modules/"));
 assert.equal(gitignoreFile.status, "clean", "standalone .gitignore dotfile should pass");
 
+const gitMetadataCaseVariant = await scan("repo.zip", zip([{ name: "vendor/.GIT/config", data: "[remote]" }]));
+assert.equal(gitMetadataCaseVariant.status, "suspicious", "case-insensitive private Git metadata paths must be blocked");
+
 const gitMetadata = await scan("repo.zip", zip([{ name: ".git/config", data: "[remote]" }]));
-assert.equal(gitMetadata.status, "clean", "repository metadata is inert project content and is not executed");
+assert.equal(gitMetadata.status, "suspicious", "private .git metadata must be blocked from project archives");
 
 const packagedScript = await scan("project.zip", zip([
   { name: "package-delivery.ps1", data: 'Write-Output "prepare project"' },
@@ -148,6 +151,8 @@ const largeText = await scan("large-project.txt", Buffer.alloc(17 * 1024 * 1024,
 assert.equal(largeText.status, "clean", "large text files use bounded browser range pre-checks");
 const largeZip = await scan("large-project.zip", zip([{ name: "index.html", data: Buffer.alloc(17 * 1024 * 1024, 0x61) }]));
 assert.equal(largeZip.status, "clean", "large ZIP files use bounded central-directory range checks");
+const largeGitZip = await scan("large-project.zip", zip([{ name: "vendor/.git/config", data: Buffer.alloc(17 * 1024 * 1024, 0x61) }]));
+assert.equal(largeGitZip.status, "suspicious", "large range-checked ZIPs must also reject private Git metadata");
 
 const htmlFile = await scan("index.html", Buffer.from("<!doctype html><html><body>Project brief</body></html>"));
 assert.equal(htmlFile.status, "clean", "standalone HTML source should pass the content scanner");
