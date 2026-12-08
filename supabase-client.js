@@ -2759,7 +2759,9 @@
                 file_type: contentType,
                 file_size_bytes: file.size || 0,
                 scope: scope === 'proposal' ? 'proposal' : 'job',
-                storage_provider: 'supabase'
+                storage_provider: 'supabase',
+                // No antivirus verdict exists at insert time. Never inherit the legacy DB default label.
+                scan_engine: 'not_scanned'
             };
 
             const { data, error } = await client.from('file_transfers').insert(payload).select().single();
