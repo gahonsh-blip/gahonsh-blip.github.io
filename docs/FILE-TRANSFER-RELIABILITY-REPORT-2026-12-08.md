@@ -63,3 +63,14 @@ Production is not yet redeployed or accepted as fully fixed.
 ## Publishable-key-only follow-up
 
 Supabase's current API-key guidance confirms that `sb_publishable_...` keys are supported on the `apikey` header, including Auth API health and user endpoints. The Worker no longer requires a legacy anon key or a new Supabase secret. It uses `SUPABASE_PUBLISHABLE_KEY` (with the existing `SUPABASE_ANON_KEY` variable as a compatibility fallback), and exposes a non-sensitive `/health/supabase` readiness probe that checks `/auth/v1/health` using the configured publishable key. The deployment workflow checks the configured publishable-key binding and probes Supabase after deployment. This does not bypass user JWT authentication or RLS. A real signed-in upload/download test is still required to confirm the live project's key and Auth configuration.
+
+
+## Follow-up production diagnosis — 8 December 2026
+
+The Supabase project itself is `ACTIVE_HEALTHY`. Supabase Auth logs identify the exact cause of the Worker readiness failure: requests from the deployed Worker using the configured publishable key were rejected with HTTP 401 and gateway reason `bad_checksum`. The key configured in `wrangler.toml` had the correct prefix and length but did not exactly match the active, enabled publishable key returned by the Supabase project API. This was a configuration-value mismatch, not a Supabase outage and not an unsupported Auth health endpoint.
+
+The configuration was corrected on branch `fix/valid-supabase-publishable-key` using the active project publishable key. The key remains public-client scope; no service-role key was added. This correction still requires the reviewed merge-triggered Worker deployment and a successful post-deploy health check before it can be considered live.
+
+Current Supabase security review also reports two anonymous-executable SECURITY DEFINER functions (`get_client_record(uuid)` and `get_worker_record(uuid)`), plus broader authenticated SECURITY DEFINER advisories. These require function-by-function authorization review; no blanket privilege revocation was applied because marketplace RPCs may be required by legitimate application flows.
+
+The live `scan-file-transfer` Edge Function is version 5 and explicitly rejects R2 records because R2 scanning is performed by the Worker. The Worker scanner is structural/archive validation only, not ClamAV or antivirus. No full antivirus gateway was verified. Real authenticated multi-account upload/download acceptance tests remain outstanding.
