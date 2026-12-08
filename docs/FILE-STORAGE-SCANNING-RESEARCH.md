@@ -101,3 +101,10 @@ This section supersedes the earlier statement that Cloudflare resources and live
 The proposed Queue + ClamAV path is **not deployed**: Cloudflare has zero Queues and zero zones, and the live Worker has no Queue/ClamAV binding. The current R2 upload pipeline uses structural validation only. Supabase's active Edge Function has ClamAV integration code, but live scanning is not proven; scanner endpoint/token readiness was not verified and must not be inferred from function ACTIVE status. No real customer files were submitted to a scanner and no malware verdict was produced by this audit.
 
 All checks above were read-only. No production migrations, Worker deployments, Edge Function deployments, RLS/storage policy edits, DNS/tunnel changes, secrets, or customer file contents were touched.
+
+
+### Additional schema-drift finding — scan_engine default/policy
+
+- Live `public.file_transfers.scan_engine` column metadata reports a legacy default of `'virustotal'`.
+- Live `pg_policies` output for `file_transfers_insert` does not include a `scan_engine IS NULL` predicate, despite current repository comments and the schema checker describing that condition. The current browser Supabase upload explicitly sends `scan_engine: null`, and the R2 Worker explicitly labels its structural check, so observed current paths avoid relying on the legacy default.
+- This is production-vs-repository schema drift. Do not alter it directly in this audit. Before any future insert path is added, it must explicitly set a neutral engine state. A reviewed migration should remove the legacy `virustotal` default and reconcile the actual insert policy with the intended schema, but this requires owner approval and regression/rollback planning.
