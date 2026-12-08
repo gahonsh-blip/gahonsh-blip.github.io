@@ -1525,3 +1525,122 @@ body.light-mode .status-badge.status-rejected {
     color: #b91c1c;
     border-color: rgba(185, 28, 28, 0.45);
 }
+
+
+/* ============================================
+   RESPONSIVE HORIZONTAL LAYOUT SYSTEM
+   Shared page-width and desktop grid corrections.
+   Keep this block last: theme.css is loaded after each page's inline styles.
+   ============================================ */
+:root {
+    --gs-page-max: 1560px;
+    --gs-page-gutter: clamp(16px, 3vw, 48px);
+}
+.details-container,
+.dashboard-container,
+.marketplace-container,
+.talent-container,
+.form-container,
+.page-info,
+.container {
+    box-sizing: border-box;
+    width: min(calc(100% - (var(--gs-page-gutter) * 2)), var(--gs-page-max));
+    max-width: var(--gs-page-max);
+    margin-left: auto;
+    margin-right: auto;
+}
+.details-container,
+.dashboard-container,
+.marketplace-container,
+.talent-container,
+.form-container {
+    min-width: 0;
+}
+.details-container {
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+    gap: clamp(18px, 2.2vw, 36px);
+    padding-left: 0;
+    padding-right: 0;
+}
+.details-container > *,
+.dashboard-container > *,
+.marketplace-container > *,
+.talent-container > *,
+.form-container > * {
+    min-width: 0;
+}
+.main-card,
+.side-card,
+.portal-card,
+.filters-sidebar,
+.jobs-feed,
+.post-card {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.dashboard-container {
+    padding-left: 0;
+    padding-right: 0;
+}
+.marketplace-container {
+    grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+    gap: clamp(18px, 2vw, 32px);
+}
+.talent-container {
+    padding-left: 0;
+    padding-right: 0;
+}
+.form-container {
+    max-width: 1120px;
+    padding-left: 0;
+    padding-right: 0;
+}
+.page-info {
+    padding-left: 0;
+    padding-right: 0;
+}
+@media (min-width: 1500px) {
+    .details-container,
+    .dashboard-container,
+    .marketplace-container,
+    .talent-container {
+        --gs-page-max: 1680px;
+    }
+}
+@media (max-width: 1000px) {
+    .details-container {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .marketplace-container {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (max-width: 768px) {
+    :root { --gs-page-gutter: 16px; }
+    .details-container,
+    .dashboard-container,
+    .marketplace-container,
+    .talent-container,
+    .form-container,
+    .page-info,
+    .container {
+        width: calc(100% - 32px);
+    }
+    .form-container { max-width: none; }
+    .main-card,
+    .side-card,
+    .post-card { padding: clamp(16px, 4vw, 26px); }
+}
+@media (max-width: 480px) {
+    :root { --gs-page-gutter: 12px; }
+    .details-container,
+    .dashboard-container,
+    .marketplace-container,
+    .talent-container,
+    .form-container,
+    .page-info,
+    .container {
+        width: calc(100% - 24px);
+    }
+    .details-container { margin-top: 24px; }
+}
