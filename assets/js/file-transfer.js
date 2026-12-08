@@ -338,6 +338,10 @@
             const name = new TextDecoder().decode(bytes.subarray(nameStart, nameStart + nameLength));
             const unixMode = externalAttrs >>> 16;
             const isSymlink = ((unixMode & 0xf000) === 0xa000);
+            // Do not package private repository metadata in project deliverables.
+            if (name.split(/[\\/]/).some((part) => part.toLowerCase() === '.git')) {
+                return { error: 'Archive contains private Git repository metadata (.git).' };
+            }
             // A folder entry carries no content. Counting folders against the
             // file ceiling is what rejected normal project archives.
             const isDirectory = name.endsWith('/') || (unixMode & 0xf000) === 0x4000;
@@ -401,6 +405,7 @@
             const mode = external >>> 16, leaf = entry.split(/[\\\\/]/).pop() || entry;
             const ext = fileExt(leaf);
             const isDirectory = entry.endsWith('/') || (mode & 0xf000) === 0x4000;
+            if (entry.split(/[\\/]/).some((part) => part.toLowerCase() === '.git')) return 'Archive contains private Git repository metadata (.git).';
             if (flags & 1) return 'Encrypted ZIP entries are not accepted.';
             if (![0, 8].includes(method)) return 'ZIP uses an unsupported compression method.';
             if (compressed === 0xffffffff || uncompressed === 0xffffffff) return 'ZIP64 entries are not supported.';
