@@ -4,6 +4,11 @@
 
 BEGIN;
 
+-- This helper is used by authenticated-only policies and privileged RPCs.
+-- Remove the inherited PUBLIC/anon execution path; authenticated callers retain it.
+REVOKE EXECUTE ON FUNCTION public.is_admin() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated;
+
 DROP POLICY IF EXISTS "Authenticated users can read resumes" ON storage.objects;
 DROP POLICY IF EXISTS "Resume owners and hiring parties can read resumes" ON storage.objects;
 
