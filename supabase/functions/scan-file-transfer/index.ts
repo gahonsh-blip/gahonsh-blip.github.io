@@ -102,9 +102,9 @@ Deno.serve(async (req: Request) => {
   const url = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const scannerUrl = Deno.env.get("CLAMAV_SCANNER_URL")?.replace(/\\/+$/, "");
+  const scannerUrl = Deno.env.get("CLAMAV_SCANNER_URL")?.replace(/\/+$/, "");
   const scannerToken = Deno.env.get("CLAMAV_AUTH_TOKEN");
-  const token = (req.headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "");
+  const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   if (!url || !anonKey || !serviceKey || !token) {
     return json(401, { status: "error", detail: "Authentication or server configuration missing." });
   }
