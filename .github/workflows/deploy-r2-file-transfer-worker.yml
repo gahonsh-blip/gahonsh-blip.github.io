@@ -55,10 +55,7 @@ jobs:
           echo "$settings" | jq -e '.result.bindings | any(.name == "FILES_BUCKET" and .type == "r2_bucket")' >/dev/null
           echo "$settings" | jq -e '.result.bindings | any(.name == "FILE_SCAN_HMAC_SECRET" and .type == "secret_text")' >/dev/null
           echo "$settings" | jq -e '.result.bindings | any(.name == "SUPABASE_URL" and .type == "plain_text")' >/dev/null
-          echo "$settings" | jq -e '.result.bindings | any((.name == "SUPABASE_PUBLISHABLE_KEY" or .name == "SUPABASE_ANON_KEY") and .type == "plain_text")' >/dev/null || {
-            echo "::error::Missing public Supabase key Worker variable (SUPABASE_PUBLISHABLE_KEY or legacy SUPABASE_ANON_KEY)."; exit 1;
-            exit 1
-          }
+          echo "$settings" | jq -e '.result.bindings | any(.name == "SUPABASE_PUBLISHABLE_KEY" and .type == "plain_text")' >/dev/null
           if echo "$settings" | jq -e '.result.bindings | any(.name == "SUPABASE_SERVICE_ROLE_KEY")' >/dev/null; then
             echo "::error::A service-role key must never be bound to this Worker."
             exit 1
