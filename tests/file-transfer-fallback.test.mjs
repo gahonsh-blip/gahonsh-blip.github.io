@@ -11,5 +11,7 @@ test('configured file transfers always attempt Supabase even when reachability p
 
 test('configured file-transfer network errors are surfaced instead of written to browser-local storage', () => {
     assert.match(source, /if \(!isNetworkError\(err\) \|\| liveJobsFeed \|\| liveFileTransfer\) throw err;/);
-    assert.match(source, /local mode only for intentionally\s*unconfigured\/demo deployments/);
+    // The source comment is line-commented across a wrapped line; allow the
+    // comment marker between "intentionally" and "unconfigured/demo".
+    assert.match(source, /local mode only for intentionally\s*(?:\/\/\s*)?unconfigured\/demo deployments/);
 });
