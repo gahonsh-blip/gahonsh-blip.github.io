@@ -84,3 +84,29 @@ Do not apply `20261207010000_add_clamav_async_quarantine.sql`, create a queue, d
 ## Release verification — 8 December 2026
 
 The current deployed Cloudflare R2 Worker is still on the legacy structural-safety engine. The UI therefore accepts only the explicit legacy engine markers or a verified ClamAV marker, blocks unknown and non-clean states, and labels structural checks as not antivirus. The browser re-check is retained before download. The downloaded record's server scan status and engine are returned with the download result so the success message reflects the verdict actually checked, not a refreshed UI row. This does not activate ClamAV; a live queue consumer and private scanner endpoint are still absent.
+
+
+## Marketplace benchmark — 8 December 2026
+
+Official help pages reviewed on 8 December 2026 (limits can vary by product area and account):
+
+| Product | Verified official behavior | GAHONSH application |
+|---|---|---|
+| Upwork Messages | Attach files up to 1 GB; Dropbox sharing; room-level Files & Links panel supports search, image preview and download. | Keep project-scoped file history and search; add external cloud links only with explicit access-warning text. Do not promise 1 GB until infrastructure supports it. |
+| Upwork work submission | Fixed-price work is submitted through the contract Submit work flow; previously shared files need not be uploaded again to start review. Direct files/messages remain limited to 1 GB. | Keep contract milestone delivery separate from ordinary file sharing; preserve delivery audit trail and review state. |
+| Fiverr Inbox | Up to 1 GB; larger files can be shared by cloud link with recipient-only permissions. Attachments may be archived after two years and deleted after three years. | Offer private cloud-link guidance only for oversized files; disclose link permissions and retention. Do not silently expire GAHONSH project files. |
+| Freelancer.com | Project delivery supports uploads through project Files and Inbox/chat attachments; official support states 256 MB for Inbox/Chat. Portfolio upload limits vary by media type (images 10 MB, code/articles 20 MB, video 100 MB, audio 20 MB). | Prefer contract/project file area as canonical delivery; keep chat attachments linked to the same project record and show per-type limits only where verified. |
+
+Sources:
+- Upwork Messages: https://support.upwork.com/hc/en-us/articles/17943213453715--Use-messages
+- Upwork file sharing: https://support.upwork.com/hc/en-us/articles/360049608113-How-to-share-documents-files-and-more-on-Upwork
+- Upwork milestone submission: https://support.upwork.com/hc/en-us/articles/211068368-How-to-submit-work-and-milestones-to-your-client
+- Fiverr Inbox: https://help.fiverr.com/hc/en-us/articles/12792535052561-Using-your-inbox-effectively
+- Freelancer project delivery: https://www.tr.freelancer.com/support/freelancer/Project/how-do-i-deliver-a-project
+- Freelancer portfolio limits: https://www.freelancer.com/support/Profile/how-to-add-a-portfolio?w=f
+
+Benchmark conclusion: competitor 1 GB limits are product-specific, not a safe default for GAHONSH's current 150 MiB R2 configuration. Preserve the configured limit, resumable multipart transfer, private project authorization, and documented cloud-link fallback until a higher-capacity path is provisioned and load-tested.
+
+## Worker API-key configuration regression — 8 December 2026
+
+The Worker previously preferred a hard-coded legacy JWT fallback ahead of the configured SUPABASE_ANON_KEY. If the legacy key was rotated or revoked, this could cause Invalid API key even while the current publishable key was correctly configured. The Worker now prefers the configured public key, accepts the legacy key only as an explicit compatibility fallback, and fails with a clear configuration error when neither exists. No secret is embedded in source. Regression assertions enforce this precedence. This source change requires the guarded Cloudflare Worker deployment workflow before it affects production.
