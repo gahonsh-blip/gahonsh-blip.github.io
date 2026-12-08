@@ -24,6 +24,7 @@ The browser scanner already had empty extension deny-lists for ordinary source d
 ## Important boundaries
 
 - Supabase Storage bucket uploads remain limited to 25 MiB. Files above that must use the R2 multipart path (150 MiB maximum).
-- R2 scanning is a separate Cloudflare Worker/Queue deployment and must be verified independently. The Cloudflare Worker deployment currently has older bindings than the latest repository Worker source; this remediation does not claim that the newer Queue/ClamAV Worker has been deployed.
-- Accepting source scripts as files does not execute them. Users should still inspect downloaded scripts before running them.
-- Structural archive checks are not antivirus. A clean status requires the configured ClamAV scanner to return a definitive clean verdict.
+- The live Cloudflare R2 Worker was also updated to version 10. It now allows `.ps1` and `.psm1` both as standalone deliverables and ZIP entries, removes the obsolete `.git` archive rejection, and aligns archive limits to 50,000 total entries, 20,000 files, 8 MiB central directory, 100 MiB per entry and 250 MiB expanded size. Folder entries do not consume the file-count or expansion budget.
+- The deployed R2 Worker is still the legacy HMAC-signed structural scanner; it does not have the newer Queue/ClamAV bindings. Its clean verdict is structural-only, not antivirus. The UI labels it accordingly. The separate Supabase Storage Edge Function v5 requires ClamAV and leaves files quarantined if no definitive verdict is available.
+- Accepting source scripts as files does not execute them. They are served as downloads/attachments; users should inspect downloaded scripts before running them.
+- The Supabase Storage bucket remains capped at 25 MiB; the 150 MiB database metadata cap is for the R2 transfer path.
