@@ -9,6 +9,8 @@ vm.runInNewContext(source, context, { filename: "assets/js/file-transfer.js" });
 assert.equal(typeof window.GahonshFileTransfer?.scanFile, "function", "scanner API is exposed");
 assert.equal(typeof window.GahonshFileTransfer?.makeZip, "function", "folder ZIP builder is exposed");
 assert.equal(typeof window.GahonshFileTransfer?.partitionFolderFiles, "function", "folder archive partitioner is exposed");
+assert.match(source, /\.gft-folder-input\s*\{[^}]*clip:\s*rect\(0,0,0,0\)/, "folder picker must be visually hidden without display:none so its associated label opens the native picker");
+assert.match(source, /\.gft-folder-input:focus-visible\s*\+\s*\.gft-btn/, "folder picker must expose a visible keyboard focus indicator on its label");
 
 const folderSelection = window.GahonshFileTransfer.partitionFolderFiles([
   { name: "index.html" },
