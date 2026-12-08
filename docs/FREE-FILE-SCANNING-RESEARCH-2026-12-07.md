@@ -148,7 +148,7 @@ No customer content was submitted to any scanner. The Threatless candidate remai
 
 ## Live Supabase scanner re-verification — 8 December 2026
 
-A read-only inspection of the connected Supabase project confirmed that Edge Function `scan-file-transfer` is ACTIVE at version 4 with JWT verification enabled. Its deployed source was inspected directly. This is an additional live structural-safety path and must be included in the live architecture inventory; it is not ClamAV or a full antivirus engine.
+A read-only inspection of the connected Supabase project confirmed that Edge Function `scan-file-transfer` was ACTIVE at version 4 during the earlier inspection; the latest connected read-only check on 8 December confirms it is ACTIVE at version 5 with JWT verification enabled. Its deployed source was inspected directly. This is an additional live structural-safety path and must be included in the live architecture inventory; it is not ClamAV or a full antivirus engine.
 
 Verified behavior in the deployed function:
 - Requires a valid authenticated Supabase user and a valid `fileTransferId`.
@@ -171,3 +171,36 @@ Live verification evidence:
 - Cloudflare account read-only inspection returned zero DNS zones and zero Queues. The existing `gahonsh-freelancing-file-transfer` Worker is present and its deployed source still uses the legacy `gahonsh-r2-structure-v1` structural engine; no queue-based ClamAV consumer was found in the live account.
 
 This inspection did not read or disclose secrets, change production configuration, download customer files, or execute a scan against customer content.
+
+
+## Connected production re-check — 8 December 2026, 18:56 IST
+
+This addendum supersedes earlier live-state observations above where versions or counts differ. Read-only checks were performed against the connected GitHub, Cloudflare and Supabase accounts. No secrets were read.
+
+### GitHub source and CI
+- Repository default branch: `main`; verified head before this addendum: `9e34620c362017e8a2231bcdcf30cb3c9251e420`.
+- PR #130 fixed the missing case-insensitive `.git` archive path rejection in both browser ZIP inspection paths and the authenticated Supabase structural parser. It also corrected the regression assertion and added normal, case-variant and large ZIP fixtures.
+- Marketplace CI push run #1078 and pull-request run #1079 both completed successfully. Supabase Preview was skipped because preview database creation is disabled; this PR contains no migration.
+- PR #130 was merged as `9e34620c362017e8a2231bcdcf30cb3c9251e420`. The post-merge Marketplace CI and GitHub Pages workflows were still running/queued at the time of this addendum; do not claim a completed post-merge deployment from the merge alone.
+
+### Cloudflare live state
+- R2 bucket `gahonsh-freelancing-files` exists.
+- Worker `gahonsh-freelancing-file-transfer` exists. Its latest deployment was created at 2026-12-08 13:20:50 UTC (18:50:50 IST), source `wrangler`, 100% traffic on one version.
+- Current Worker bindings are `FILES_BUCKET`, `FILE_SCAN_HMAC_SECRET`, `SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_URL`. No Queue binding, ClamAV endpoint or ClamAV auth-token binding was present in the settings metadata.
+- The account has **zero Queues** and **zero DNS zones**. Thus the asynchronous ClamAV R2 consumer is not provisioned and the owned-PC Tunnel hostname cannot yet be configured in this Cloudflare account.
+- This deployment is still the structural R2 path. A deployment timestamp does not establish an antivirus verdict or a live scanner.
+
+### Supabase live state
+- Project `evdpmombgymthzqegqwr` is `ACTIVE_HEALTHY`, region `ap-southeast-2`.
+- Edge Function `scan-file-transfer` is ACTIVE version 5 with JWT verification enabled. Its source requires the authenticated uploader, private object access and configured ClamAV HTTPS endpoint for the Supabase Storage path; missing endpoint/configuration returns an error and leaves the object quarantined. R2 requests are rejected from this synchronous function because the intended R2 path is asynchronous.
+- Migration list does **not** contain `20261207010000_add_clamav_async_quarantine`; it remains unapplied.
+- Live `file_transfers.scan_engine` column default is still `'virustotal'`. This is a schema-integrity defect: inserts omitting the field may acquire a misleading engine label. It must be corrected with a separately reviewed migration setting a neutral structural/pending marker, never a VirusTotal claim. Do not apply it without owner approval.
+- Aggregate-only query found 12 R2 rows with `scan_status='clean'` and 0 R2 rows with `scan_status='pending'`. These are legacy structural-clean rows, not ClamAV-clean verdicts. The PR #102 migration would re-quarantine such R2 clean rows, so its effect on existing downloads is material and must be planned.
+- The private `job-attachments` Storage SELECT policy still requires `scan_status='clean'` plus uploader/project participant/admin authorization. No customer object bytes or filenames were queried.
+
+### Security-linter interpretation
+The Supabase linter reports `finalize_r2_file_scan` as SECURITY DEFINER and executable by `authenticated`. The inspected function also verifies a server-held HMAC signature, restricts status/engine to the structural marker, requires `auth.uid()` to equal the uploader, and only updates pending R2 rows. The warning is not proof of an exploitable bypass, but the grant and function contract deserve explicit security review; do not change grants or function privileges in production without a dedicated migration and staged validation. Other Supabase security warnings remain outside this scanner-only change.
+
+### Current decision
+Keep R2 private, preserve the existing participant/uploader authorization, and keep the structural scanner labelled honestly. No qualifying hosted commercial malware-scanning service has been approved. The only plausible genuinely free antivirus host remains an already-owned PC with sufficient RAM/disk, persistent uptime, current ClamAV signatures and a private authenticated HTTPS gateway; hardware readiness is not yet verified. Do not create a Queue, configure a Tunnel/DNS, deploy a scanner, or apply the migration until staged validation and explicit owner approval.
+
