@@ -178,6 +178,12 @@ async function handle(request,env) {
   if(request.method==="OPTIONS") return new Response(null,{status:204,headers:cors(origin)});
   const url=new URL(request.url), path=url.pathname.replace(/\/+$/,"") || "/";
   if(request.method==="GET" && path==="/health") return response(200,{ok:true,service:"gahonsh-r2-file-transfer",maxFileBytes:MAX_FILE_BYTES,partBytes:PART_BYTES},origin);
+  if(request.method==="GET" && path==="/health/supabase") {
+    const apiKey=env.SUPABASE_PUBLISHABLE_KEY || env.SUPABASE_ANON_KEY;
+    if(!apiKey || !env.SUPABASE_URL) return response(503,{ok:false,service:"supabase-auth"},origin);
+    const check=await fetch(env.SUPABASE_URL+"/auth/v1/health",{headers:{"apikey":apiKey}});
+    return check.ok ? response(200,{ok:true,service:"supabase-auth"},origin) : response(503,{ok:false,service:"supabase-auth",status:check.status},origin);
+  }
   const token=bearer(request);
   let user;
   try { user=await userFor(env,token); }
