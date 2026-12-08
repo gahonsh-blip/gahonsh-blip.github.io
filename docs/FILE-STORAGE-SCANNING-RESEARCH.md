@@ -71,3 +71,33 @@ Keep existing private storage and participant authorization. Browser/Edge/Worker
 ## Conclusion
 
 No qualifying hosted free malware-scanning API was established. The defensible ₹0 route is private storage plus ClamAV on existing owner-owned hardware, if the host and secure network path are suitable. Until prerequisites and staging acceptance pass, describe checks as structural safety validation and do not claim full antivirus protection.
+
+
+## Live account and Supabase verification — 2026-12-09 05:00 IST
+
+This section supersedes the earlier statement that Cloudflare resources and live Supabase configuration were not queried.
+
+### Cloudflare account (read-only API)
+
+- Authenticated Cloudflare profile matches the connected GAHONSH account.
+- Account zone listing returned **0 DNS zones**. No zone or DNS change was made.
+- Queue listing returned **0 Queues**. The proposed asynchronous ClamAV Queue is not provisioned.
+- R2 bucket listing confirms `gahonsh-freelancing-files` exists (created 2026-12-07). Bucket privacy and object-level access were not changed.
+- Worker listing confirms `gahonsh-freelancing-file-transfer` exists. Its live settings show the R2 binding `FILES_BUCKET`, Supabase URL/public key, and a secret binding named `FILE_SCAN_HMAC_SECRET`; no ClamAV scanner URL/token or Queue producer/consumer binding is present. Secret values were not retrieved.
+- The latest observed Worker deployment is 2026-12-08 13:20:50 UTC, 100% on its deployed version. Read-only source inspection shows it uses `gahonsh-r2-structure-v1` and does not call ClamAV. This is live deployed source evidence, not an end-to-end download test.
+- Worker settings and deployment metadata were read only. No Worker, binding, secret, Queue, tunnel or DNS change was made.
+
+### Supabase production project (read-only API)
+
+- Project is `ACTIVE_HEALTHY`, region `ap-southeast-2` (Sydney). Do not describe it as India-resident.
+- The private `job-attachments` bucket has a 25 MiB object limit; `resumes` is also private. No bucket settings changed.
+- The deployed `scan-file-transfer` Edge Function is ACTIVE, version 5, with JWT verification enabled. Its source requires `CLAMAV_SCANNER_URL` and `CLAMAV_AUTH_TOKEN`; absent configuration returns 503 and says the file remains quarantined. The secret values/configuration were not read.
+- Production migration history contains `gate_file_downloads_on_server_scan`, but no migration matching the proposed asynchronous ClamAV quarantine migration. Do not apply it without staged impact/rollback verification and explicit owner approval.
+- Live file metadata aggregate (counts only; no names or object contents): R2 has 12 rows with `scan_status=clean` and engine `gahonsh-r2-structure-v1`; Supabase has 1 row with `clean` and `gahonsh-archive-structure-v1`; Supabase has 7 rows `pending` with engine `legacy-pending-review`. These are structural status labels, not antivirus verdicts. The download policy gates on `scan_status='clean'`, so these 13 files are eligible subject to participant authorization, but they must be described as structurally safety-checked, not ClamAV-clean. Pending rows remain blocked.
+- Live RLS policies inspected: file metadata is participant/uploader/admin scoped; Storage SELECT for job attachments requires matching `clean` row plus uploader/job participant/admin authorization. No policy changed.
+
+### Current production conclusion
+
+The proposed Queue + ClamAV path is **not deployed**: Cloudflare has zero Queues and zero zones, and the live Worker has no Queue/ClamAV binding. The current R2 upload pipeline uses structural validation only. Supabase's active Edge Function has ClamAV integration code, but live scanning is not proven; scanner endpoint/token readiness was not verified and must not be inferred from function ACTIVE status. No real customer files were submitted to a scanner and no malware verdict was produced by this audit.
+
+All checks above were read-only. No production migrations, Worker deployments, Edge Function deployments, RLS/storage policy edits, DNS/tunnel changes, secrets, or customer file contents were touched.
