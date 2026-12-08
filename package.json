@@ -39,7 +39,8 @@
     "test:clamav": "node --test scanner/test/*.test.mjs",
     "test:auth-routing": "node scripts/check-auth-routing.mjs",
     "test:responsive-layout": "node scripts/check-responsive-layout.mjs",
-    "test:scan-engine": "node scripts/check-scan-engine-default.mjs"
+    "test:scan-engine": "node scripts/check-scan-engine-default.mjs",
+    "test:supabase-upload-metadata": "node scripts/check-supabase-upload-metadata.mjs"
   },
   "dependencies": {
     "express": "^4.19.2"
