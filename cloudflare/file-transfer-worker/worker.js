@@ -137,7 +137,6 @@ async function scanObject(bucket,key,name,size) {
   expanded+=uncompressed;if(expanded>MAX_EXPANDED_BYTES)return {status:"suspicious",detail:"Archive expands beyond the 250 MiB safety limit."};
   if((mode&0xf000)===0xa000)return {status:"suspicious",detail:"Symbolic links are not accepted inside project archives."};
   if(/^(?:[a-zA-Z]:|\\\\)/.test(entry)||entry.split(/[\\\\/]/).some(p=>p===".."))return {status:"suspicious",detail:"Archive contains an unsafe path (path traversal)."};
-  if(entry.split(/[\\\\/]/).some(p=>p.toLowerCase()===".git"))return {status:"suspicious",detail:"Archive contains private Git repository metadata (.git)."};
   cursor=next;
  }
  return {status:"clean",detail:null};

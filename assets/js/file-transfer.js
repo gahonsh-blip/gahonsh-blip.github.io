@@ -354,9 +354,6 @@
             if (/^(?:[a-zA-Z]:|\/\/)/.test(name) || name.split(/[\\/]/).some((part) => part === '..')) {
                 return { error: 'Archive contains an unsafe path (path traversal).' };
             }
-            if (name.split(/[\\/]/).some((part) => part.toLowerCase() === '.git')) {
-                return { error: 'Archive contains private Git repository metadata (.git).' };
-            }
             entries.push({ name, uncompressed, compressed });
             cursor = next;
         }
@@ -415,7 +412,6 @@
             }
             if ((mode & 0xf000) === 0xa000) return 'Symbolic links are not accepted inside project archives.';
             if (/^(?:[a-zA-Z]:|\\\\\\\\)/.test(entry) || entry.split(/[\\\\/]/).some(part => part === '..')) return 'Archive contains an unsafe path (path traversal).';
-            if (entry.split(/[\\\\/]/).some(part => part.toLowerCase() === '.git')) return 'Archive contains private Git repository metadata (.git).';
             cursor = next;
         }
         return null;
