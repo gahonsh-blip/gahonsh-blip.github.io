@@ -134,7 +134,7 @@ const gitignoreFile = await scan(".gitignore", Buffer.from("node_modules/"));
 assert.equal(gitignoreFile.status, "clean", "standalone .gitignore dotfile should pass");
 
 const gitMetadata = await scan("repo.zip", zip([{ name: ".git/config", data: "[remote]" }]));
-assert.equal(gitMetadata.status, "clean", "repository metadata is inert project content and is not executed");
+assert.equal(gitMetadata.status, "suspicious", "private .git metadata must be blocked from project archives");
 
 const packagedScript = await scan("project.zip", zip([
   { name: "package-delivery.ps1", data: 'Write-Output "prepare project"' },
