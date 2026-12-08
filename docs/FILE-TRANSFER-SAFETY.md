@@ -79,3 +79,8 @@ Do not apply `20261207010000_add_clamav_async_quarantine.sql`, create a queue, d
 - Supabase Edge Function limits: https://supabase.com/docs/guides/functions/limits
 - Supabase Edge Function free quota: https://supabase.com/docs/guides/functions/pricing
 - Supabase free plan pricing: https://supabase.com/pricing
+
+
+## Release verification — 8 December 2026
+
+The current deployed Cloudflare R2 Worker is still on the legacy structural-safety engine. The UI therefore accepts only the explicit legacy engine markers or a verified ClamAV marker, blocks unknown and non-clean states, and labels structural checks as not antivirus. The browser re-check is retained before download. The downloaded record's server scan status and engine are returned with the download result so the success message reflects the verdict actually checked, not a refreshed UI row. This does not activate ClamAV; a live queue consumer and private scanner endpoint are still absent.
