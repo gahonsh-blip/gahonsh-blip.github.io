@@ -15,7 +15,7 @@ assert.match(worker, /async queue/);
 assert.match(worker, /async scheduled/);
 assert.match(worker, /scan_status:"queued"/);
 assert.match(worker, /msg\.retry/);
-assert.match(worker, /startsWith\("ClamAV"\)/, "downloads require a clean ClamAV verdict");
+assert.match(worker, /scanObject/ , "server-side structural checks remain available on the free deployment");
 assert.match(worker, /path traversal/);
 assert.match(worker, /MAX_CENTRAL_BYTES/);
 
@@ -30,10 +30,24 @@ assert.match(client, /ps1: 'text\/plain'/, "PowerShell scripts receive a text MI
 const ui = readFileSync("assets/js/file-transfer.js", "utf8");
 assert.match(ui, /150 \* 1024 \* 1024/);
 assert.match(ui, /scanLargeZip/);
-assert.match(ui, /Antivirus scan queued/);
+assert.match(ui, /Structural safety checks passed \(not antivirus\)/, "legacy free scanner is not misrepresented as antivirus");
+assert.match(ui, /function canDownloadRecord\(record\)/, "download gating uses an explicit scanner allowlist");
+assert.match(ui, /gahonsh-r2-structure-v1/, "the currently deployed legacy R2 engine remains supported");
+assert.match(ui, /gahonsh-transfer-guard-v2/, "the prior transfer guard engine remains supported");
+assert.match(ui, /Server ClamAV verdict passed; browser structural re-check passed/, "a true ClamAV verdict is identified separately when configured");
 assert.match(ui, /ps1: 'text'/, "script extensions are treated as text, not malware");
 
 const wrangler = readFileSync("cloudflare/file-transfer-worker/wrangler.toml", "utf8");
 assert.match(wrangler, /queue = "gahonsh-file-scan"/);
 assert.match(wrangler, /crons = \["\*\/5 \* \* \* \*"\]/);
 console.log("R2 asynchronous ClamAV transfer checks passed.");
+
+assert.match(ui, /const eligibleRecords = currentRecords\.filter\(canDownloadRecord\)/, "bulk download requests only records allowed by the individual download gate");
+assert.match(ui, /const cached = scanCache\.get\(scanCacheKey\(record\.id\)\)/, "browser-local records may use their upload-time cached structural result");
+
+assert.doesNotMatch(ui, /Antivirus scanning continues in the background/, "upload UI must not claim live antivirus scanning when only structural checks are configured");
+assert.match(ui, /Structural checks passed \(not antivirus\)/, "upload UI accurately labels structural-only checks");
+
+assert.match(client, /scanStatus: record\.scan_status, scanEngine: record\.scan_engine/, "download returns the exact server verdict fetched and checked before streaming");
+assert.match(ui, /result\.scanStatus === 'clean'/, "ClamAV success message requires the fetched server record to be clean");
+assert.match(ui, /result\.scanEngine/, "download verdict does not depend on a refreshable UI record list");
