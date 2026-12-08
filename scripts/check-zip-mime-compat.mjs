@@ -5,6 +5,7 @@ const client = readFileSync("supabase-client.js", "utf8");
 const transfer = readFileSync("assets/js/file-transfer.js", "utf8");
 const migration = readFileSync("supabase/migrations/20261219000000_allow_windows_zip_mime.sql", "utf8");
 const jobPage = readFileSync("job-details.html", "utf8");
+const dashboardPage = readFileSync("marketplace-dashboard.html", "utf8");
 
 assert.ok(client.includes("contentTypeFor(file)"), "Files exposes a shared MIME resolver");
 assert.ok(client.includes("if (ext === 'zip') return 'application/zip'"), "ZIPs are normalized to canonical MIME");
