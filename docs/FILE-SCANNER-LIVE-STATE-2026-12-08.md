@@ -82,3 +82,43 @@ Read-only checks on 8 December 2026:
 This run used read-only GitHub, Cloudflare and Supabase inspection plus public documentation. No customer file was accessed or sent to any scanner. No migration, secret, binding, Queue, DNS, tunnel, Worker or Edge Function was changed. No paid plan, trial, metered API or credit was used. Incremental cost: ₹0.
 
 This report does not claim that any production upload has received a ClamAV verdict.
+
+
+## Revalidation — 8 December 2026, 17:03 IST
+
+A second read-only pass used the connected Cloudflare and Supabase APIs and current GitHub main/PR heads.
+
+### Cloudflare account and deployed Worker
+
+- Account inventory: 4 Workers scripts, 4 R2 buckets, **0 Queues**, **0 DNS zones**.
+- \`gahonsh-freelancing-files\` is present as R2 Standard in **APAC** with default jurisdiction. This does not establish an India-only residency guarantee.
+- \`gahonsh-freelancing-file-transfer\` is deployed with tag \`a45ecd00516e4a23aa3cd4d78531c9da\`; modified 8 December 2026 01:46:17 UTC.
+- Read-only Worker settings expose only binding names in this report: \`FILES_BUCKET\`, \`FILE_SCAN_HMAC_SECRET\`, \`SUPABASE_ANON_KEY\`, \`SUPABASE_URL\`. No Queue binding or ClamAV URL binding is present. Secret values were not read.
+- Downloaded deployed source uses \`gahonsh-r2-structure-v1\`, contains a literal EICAR-string comparison and executable-magic-byte heuristic, and has no ClamAV or Queue consumer. These checks are not an antivirus engine.
+- Current GitHub main's Worker source no longer contains the EICAR literal check but still has executable-magic rejection. This is a live/source drift; do not claim the source change is live.
+
+### Supabase state and download boundary
+
+- Project is \`ACTIVE_HEALTHY\`, region \`ap-southeast-2\`.
+- \`scan-file-transfer\` is ACTIVE version 5. Its source returns 503 when ClamAV URL/token are absent and returns 409 for R2 records because it expects Queue processing for R2.
+- Migration \`20261207010000_add_clamav_async_quarantine\` is absent from applied migration history.
+- Both \`job-attachments\` and \`resumes\` buckets are private. The live \`job-attachments\` object limit is 26,214,400 bytes (25 MiB).
+- Storage SELECT for \`job-attachments\` requires a matching \`file_transfers.scan_status = 'clean'\` row plus uploader/project-participant/admin authorization. RLS is enabled on \`file_transfers\`.
+- Aggregate metadata only (no filenames or file contents): 1 row is \`clean\` with engine \`gahonsh-archive-structure-v1\`; 7 rows remain \`pending\` with \`legacy-pending-review\`. No customer objects were downloaded.
+- **Schema hygiene finding:** the live column default for \`file_transfers.scan_engine\` is still \`'virustotal'\`, although the aggregate rows currently use structural or legacy markers. This stale default can mislabel future rows if an insert omits \`scan_engine\`. Do not change production schema without an owner-approved migration and staged validation; a dedicated corrective migration should set a neutral structural/pending marker, never imply VirusTotal was used.
+
+### PR and CI state
+
+- PR #102 is merged, but its async ClamAV migration remains unapplied.
+- PR #103 is closed unmerged (not a live release).
+- PR #112 is open and contains the first browser-only \`.git\` rejection. Its CI run failed in the test suite after lint/build passed; do not merge.
+- PR #121 now includes reachable \`.git\` guards in the browser normal/large ZIP paths and Supabase structural parser, corrected the fixture, removed the stale EICAR assertion, and clarified live Queue status. Its latest Marketplace CI run #1012 is pending at this revalidation; GitHub currently reports the PR not mergeable. Do not merge until CI passes and mergeability is restored.
+- PR #120 carries this documentation update.
+
+### Additional free-service decision
+
+Google Drive's user-facing malware/phishing handling is documented as a Drive product behavior with a 100 MB limit and unsupported file types; the Drive API exposes file create/download/metadata methods but no supported upload-scan verdict resource. It is not a dependable malware-scanning API.
+
+Cloudflare R2/Queues and Supabase quotas are transport/storage/function allowances, not ClamAV compute. Cloudflare Workers Free has 100,000 requests/day but only 10 ms CPU and 128 MB memory; Queues Free includes 10,000 operations/day and 24-hour retention. Supabase Free includes 1 GB storage and 500,000 Edge Function invocations, with Free projects subject to inactivity pausing. These quotas are shared/conditional and can restrict service when exceeded; they are not a promise of unbounded production capacity.
+
+No third-party hosted malware API was approved: a service must explicitly permit commercial production embedding, document retention/deletion and data handling for private files, expose a stable API, and guarantee a genuinely $0 ongoing plan without a trial or billing trap. The candidates found did not establish all those terms. VirusTotal Public API remains explicitly prohibited for commercial products/services and is not to receive private marketplace uploads.
