@@ -1,0 +1,78 @@
+name: Deploy R2 File Transfer Worker
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "cloudflare/file-transfer-worker/**"
+      - ".github/workflows/deploy-r2-file-transfer-worker.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: r2-file-transfer-worker-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy and verify R2 Worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check Cloudflare deployment credential
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        shell: bash
+        run: |
+          if [[ -z "${CLOUDFLARE_API_TOKEN:-}" ]]; then
+            echo "::error::Add the repository Actions secret CLOUDFLARE_API_TOKEN before enabling Worker deployment."
+            exit 1
+          fi
+
+      - name: Deploy Worker from reviewed source
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "7dac35aaf15babe44983781e510e5be0"
+        run: npx --yes wrangler@4.171.1 deploy --config cloudflare/file-transfer-worker/wrangler.toml
+
+      - name: Verify production bindings
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "7dac35aaf15babe44983781e510e5be0"
+        shell: bash
+        run: |
+          settings="$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/gahonsh-freelancing-file-transfer/settings")"
+          echo "$settings" | jq -e '.success == true' >/dev/null
+          echo "$settings" | jq -e '.result.bindings | any(.name == "FILES_BUCKET" and .type == "r2_bucket")' >/dev/null
+          echo "$settings" | jq -e '.result.bindings | any(.name == "FILE_SCAN_HMAC_SECRET" and .type == "secret_text")' >/dev/null
+          echo "$settings" | jq -e '.result.bindings | any(.name == "SUPABASE_URL" and .type == "plain_text")' >/dev/null
+          if echo "$settings" | jq -e '.result.bindings | any(.name == "SUPABASE_SERVICE_ROLE_KEY")' >/dev/null; then
+            echo "::error::A service-role key must not be bound to this Worker."
+            exit 1
+          fi
+          echo "Required private R2 and HMAC bindings verified."
+
+      - name: Verify public Worker health
+        shell: bash
+        run: |
+          for attempt in {1..10}; do
+            if curl --fail --silent --show-error \
+              "https://gahonsh-freelancing-file-transfer.gahonsh.workers.dev/health"; then
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "::error::Worker health endpoint did not become ready after deployment."
+          exit 1
