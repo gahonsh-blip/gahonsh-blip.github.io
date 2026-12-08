@@ -55,7 +55,7 @@ jobs:
           echo "$settings" | jq -e '.result.bindings | any(.name == "FILES_BUCKET" and .type == "r2_bucket")' >/dev/null
           echo "$settings" | jq -e '.result.bindings | any(.name == "FILE_SCAN_HMAC_SECRET" and .type == "secret_text")' >/dev/null
           echo "$settings" | jq -e '.result.bindings | any(.name == "SUPABASE_URL" and .type == "plain_text")' >/dev/null
-          echo "$settings" | jq -e '.result.bindings | any(.name == "SUPABASE_LEGACY_ANON_KEY" and .type == "secret_text")' >/dev/null || {
+          echo "$settings" | jq -e '.result.bindings | any(.name == "SUPABASE_PUBLISHABLE_KEY" and .type == "plain_text")' >/dev/null || {
             echo "::error::Missing SUPABASE_LEGACY_ANON_KEY Worker secret. Configure the Supabase legacy anon/public key as a Worker secret before deployment."
             exit 1
           }
@@ -63,7 +63,7 @@ jobs:
             echo "::error::A service-role key must never be bound to this Worker."
             exit 1
           fi
-          echo "Preflight passed: private R2, HMAC, Supabase URL and legacy public key bindings exist; no service-role key is bound."
+          echo "Preflight passed: private R2, HMAC, Supabase URL and publishable key bindings exist; no service-role key is bound."
 
       - name: Deploy Worker from reviewed main source
         env:
@@ -90,6 +90,8 @@ jobs:
             exit 1
           fi
           echo "Post-deploy binding verification passed."
+          curl --fail --silent --show-error "https://gahonsh-freelancing-file-transfer.gahonsh.workers.dev/health/supabase" | jq -e '.ok == true and .service == "supabase-auth"'
+
 
       - name: Verify public Worker health
         shell: bash
