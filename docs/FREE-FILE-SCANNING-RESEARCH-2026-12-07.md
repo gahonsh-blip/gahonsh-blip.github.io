@@ -171,3 +171,32 @@ Live verification evidence:
 - Cloudflare account read-only inspection returned zero DNS zones and zero Queues. The existing `gahonsh-freelancing-file-transfer` Worker is present and its deployed source still uses the legacy `gahonsh-r2-structure-v1` structural engine; no queue-based ClamAV consumer was found in the live account.
 
 This inspection did not read or disclose secrets, change production configuration, download customer files, or execute a scan against customer content.
+
+
+## Live release re-verification — 9 December 2026, 11:04 IST
+
+This addendum supersedes earlier statements in this document about the metadata-policy repair and Worker compatibility. It records read-only checks after PR #146 merged.
+
+### Repository and CI evidence
+- PR #146 merged into main: https://github.com/gahonsh-blip/gahonsh-blip.github.io/pull/146
+- Merge commit: `0c771abef14ea29db042094e08afc2e3284a5eed`.
+- Marketplace CI run `48232897625`: completed successfully; lint, build and test-suite steps all succeeded.
+- GitHub Pages run `48232897483`: completed successfully; artifact upload and Pages deployment steps succeeded.
+- R2 Worker deploy run `48232897586`: completed successfully; syntax/regression preflight, production-binding preflight, deploy, post-deploy binding verification and public Worker health steps succeeded.
+- PR #103 is closed unmerged and explicitly superseded by PR #111. PR #111 is merged; it preserves legacy structural-result compatibility, browser-local results and the shared individual/bulk download eligibility gate. This is not antivirus.
+
+### Live Cloudflare evidence
+- Read-only GET of the deployed Worker module confirms the upload-start metadata payload now writes `scan_status: "pending"` and `scan_engine: null`, matching the live Supabase INSERT policy.
+- Worker settings show the existing R2 bucket binding and HMAC secret binding; no Queue consumer or ClamAV scanner binding is configured.
+- Queue list for the account returned zero queues.
+- R2 bucket list includes `gahonsh-freelancing-files`.
+- Zone list returned zero DNS zones.
+- No secret values were read or exposed.
+
+### Current live-vs-code conclusion
+The PR #146 RLS/metadata compatibility issue is resolved in main and the Worker deployment workflow reports success. The live Worker source and settings were independently read after deployment. This establishes compatibility of the metadata field shape, not an end-to-end customer upload test. Do not claim an R2 upload, browser workflow, or malware verdict was exercised.
+
+The active production architecture remains private R2 + authenticated Worker + Supabase authorization/verdict boundary + structural archive/content checks. The Worker structural status must not be described as antivirus. Queue-based ClamAV is not deployed. No qualifying third-party hosted malware scanner has been approved. The Windows-PC ClamAV option remains blocked on verified hardware, Docker/ClamAV readiness, stable domain/tunnel prerequisites and owner-authorized setup.
+
+### Cost and safety
+No paid service, trial, metered credits, customer file, or public scanning API was used. No production migration, RLS/grant, Worker binding, Queue, secret, DNS, or customer object was changed during this verification run. The automatic Worker deployment above was the repository's existing release workflow following the merged reviewed PR; it was not manually triggered here.
