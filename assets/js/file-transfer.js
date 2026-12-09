@@ -23,7 +23,13 @@
     // Source scripts (.js, .ps1, .sh) and installers (.apk, .dmg, .deb) stay
     // allowed — this is a software marketplace, files are visible only to the
     // two participants, and the site never executes an uploaded file.
-    const BLOCKED_EXT = new Set(); // Extensions alone never imply malware.
+    const BLOCKED_EXT = new Set([
+        // Keep this list in parity with cloudflare/file-transfer-worker/worker.js.
+        // These formats are blocked by the authoritative upload endpoint; reject
+        // them here so users receive an immediate, actionable result.
+        'exe','msi','com','scr','pif','cpl','dll','sys','vbs','vbe','jse','wsf','wsh',
+        'hta','lnk','reg','msc','bat','cmd','sh','bash','zsh','jar','apk','dmg','deb','rpm','iso','img'
+    ]);
 
     function formatBytes(bytes) {
         const n = Number(bytes);
