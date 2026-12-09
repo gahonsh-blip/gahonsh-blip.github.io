@@ -11,4 +11,13 @@ assert.match(source, /folderButton\.addEventListener\('click', \(\) => \{\s*if \
 assert.match(source, /folderInput\.setAttribute\('webkitdirectory', ''\)/);
 assert.match(source, /input\.addEventListener\('change'/);
 assert.match(source, /folderInput\.addEventListener\('change'/);
-console.log('File and folder picker activation regression checks passed.');
+const worker = readFileSync('cloudflare/file-transfer-worker/worker.js', 'utf8');
+const browserBlocked = source.match(/const BLOCKED_EXT = new Set\\(\\[([\\s\\S]*?)\\]\\);/);
+const workerBlocked = worker.match(/const BLOCKED = new Set\\(\\[([\\s\\S]*?)\\]\\);/);
+assert.ok(browserBlocked, 'browser blocked-extension policy must be explicit');
+assert.ok(workerBlocked, 'Worker blocked-extension policy must be explicit');
+const parseExtensions = (body) => new Set(Array.from(body.matchAll(/['"]([a-z0-9]+)['"]/gi), (m) => m[1].toLowerCase()));
+assert.deepEqual([...parseExtensions(browserBlocked[1])].sort(), [...parseExtensions(workerBlocked[1])].sort(), 'browser and Worker must reject exactly the same blocked extensions');
+assert.match(source, /ps1:\s*'text'/, '.ps1 remains classified as inert text data');
+assert.doesNotMatch(browserBlocked[1], /['"]ps1['"]/, '.ps1 must not be blocked by extension alone');
+console.log('File picker activation and browser/Worker blocked-extension parity checks passed.');
