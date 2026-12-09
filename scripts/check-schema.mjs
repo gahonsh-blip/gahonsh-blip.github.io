@@ -42,7 +42,17 @@ for (const m of schema.matchAll(/CREATE\s+(?:OR\s+REPLACE\s+)?(?:VIEW|FUNCTION)\
 }
 
 const CALL_RE = /\.from\(\s*['"`]([a-z_]+)['"`]\s*\)|\.rpc\(\s*['"`]([a-z_]+)['"`]/g;
-const REST_RE = /\/rest\/v1\/([a-z_]+)/g;
+const REST_RE = /\/rest\/v1\/(?!rpc(?:\/|$|\?))([a-z_][a-z0-9_]*)/g;
+
+// Regression guard: a raw PostgREST RPC URL names a function, not a table.
+// It used to be captured as a table called `rpc` and skipped by name.
+{
+  const fixture = 'fetch(url + "/rest/v1/rpc/finalize_r2_file_scan")';
+  if ([...fixture.matchAll(REST_RE)].length) {
+    console.error('check:schema FAILED — /rest/v1/rpc/ was parsed as a table reference');
+    process.exit(1);
+  }
+}
 
 const problems = [];
 let refs = 0;
