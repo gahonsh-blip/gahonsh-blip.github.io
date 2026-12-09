@@ -48,4 +48,18 @@ for (const rule of [
   /REVOKE UPDATE ON public\.file_transfers FROM authenticated/
 ]) assert.match(migration, rule, `migration must enforce ${rule}`);
 
+
+// The R2 Worker creates only pending metadata. The structural engine is recorded
+// later by the signed finalize RPC, after the object has been inspected.
+const worker = readFileSync("cloudflare/file-transfer-worker/worker.js", "utf8");
+const r2Start = worker.indexOf('storage_provider:"r2"');
+assert.notEqual(r2Start, -1, "R2 upload metadata payload must exist");
+const r2End = worker.indexOf("})", r2Start);
+const r2Payload = worker.slice(r2Start, r2End);
+assert.match(r2Payload, /scan_status:"pending"/);
+assert.match(r2Payload, /scan_engine:null/,
+  "R2 uploads must not claim an engine before the signed finalize RPC runs");
+assert.doesNotMatch(r2Payload, /scan_engine:"/,
+  "R2 uploads must not submit a forged scan engine at metadata insertion");
+
 console.log("Supabase upload scan-engine and metadata RLS checks passed.");
