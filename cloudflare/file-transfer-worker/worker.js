@@ -199,7 +199,7 @@ async function handle(request,env) {
       const key=jobId+"/"+crypto.randomUUID()+"-"+name;
       const inserted=await sbFetch(env,"/rest/v1/file_transfers?select=*",token,{
         method:"POST",headers:{"Prefer":"return=representation"},
-        body:JSON.stringify({job_id:jobId,proposal_id:body.proposalId || null,uploaded_by:user.id,file_name:name,storage_path:key,file_type:contentType,file_size_bytes:size,scope:body.scope==="proposal"?"proposal":"job",storage_provider:"r2",scan_status:"pending",scan_engine:"gahonsh-r2-structure-v1"})
+        body:JSON.stringify({job_id:jobId,proposal_id:body.proposalId || null,uploaded_by:user.id,file_name:name,storage_path:key,file_type:contentType,file_size_bytes:size,scope:body.scope==="proposal"?"proposal":"job",storage_provider:"r2",scan_status:"pending",scan_engine:null})
       });
       const record=Array.isArray(inserted)?inserted[0]:null;
       if(!record?.id) throw new Error("Could not create the secure file record.");
