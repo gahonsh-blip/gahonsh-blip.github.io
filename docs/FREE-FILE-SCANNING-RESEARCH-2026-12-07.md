@@ -200,3 +200,50 @@ The active production architecture remains private R2 + authenticated Worker + S
 
 ### Cost and safety
 No paid service, trial, metered credits, customer file, or public scanning API was used. No production migration, RLS/grant, Worker binding, Queue, secret, DNS, or customer object was changed during this verification run. The automatic Worker deployment above was the repository's existing release workflow following the merged reviewed PR; it was not manually triggered here.
+
+
+## Hosted API re-check — 9 December 2026, 11:55 IST
+
+A fresh review of Threatless' own current legal and pricing pages changes its classification from “terms/privacy unclear” to **conditional candidate, not approved for production**. This is a vendor-hosted ClamAV service, not a GAHONSH-controlled scanner.
+
+### Threatless hosted API — verified public claims
+
+- Public Free plan: 5 scans per clock hour, $0/month, no credit card advertised; 10 MB maximum payload for every plan. The quota is account-wide across API keys and dashboard use; over-quota returns HTTP 429 and the pricing page encourages an upgrade. Do not upgrade.
+- API authentication: `X-API-KEY` on the scan endpoint.
+- Terms (last updated 6 September 2026) say authorized file scanning is expected use; prohibit reselling the service without a written agreement; do not provide an uptime/SLA guarantee; service is “as is”.
+- Terms say file bytes are scanned in memory and not stored as a product feature. The privacy policy says file bytes are discarded after scan completion/failure, while scan metadata (filename, verdict/signature, size, duration, status and timestamps) remains while the account exists.
+- Privacy policy and DPA identify Threatless as processor for submitted file bytes, state no unrelated model training or advertising use, and say ClamAV runs in its API environment rather than sending file bytes to a separate consumer antivirus cloud. It does use infrastructure/email subprocessors; the current subprocessor list is available only on request.
+- Service may be hosted/accessed from multiple countries; international safeguards are described, but India-specific data residency is not guaranteed.
+- Operator legal entity registration details were not completed in the privacy policy at review time. The service offers no uptime commitment and may change limits/terms.
+
+Sources:
+- Terms: https://trythreatless.com/terms
+- Privacy: https://trythreatless.com/privacy
+- DPA: https://trythreatless.com/dpa
+- Pricing: https://trythreatless.com/pricing
+
+### Decision
+
+**Do not integrate yet.** The published terms do not clearly state whether embedding the free hosted API inside a commercial freelance marketplace is considered permitted use versus prohibited resale/redistribution. Five scans/hour and 10 MB are also far below GAHONSH's 150 MiB R2 transfer ceiling. The no-SLA commitment, cross-border hosting, subprocessor list on request, and incomplete operator legal details are additional concerns.
+
+Before considering even a limited pilot, require written vendor confirmation that (1) GAHONSH may submit authorized marketplace client/freelancer files as part of a commercial product without reselling the scanner, (2) the free plan may be used in commercial production (not only evaluation), (3) all data locations and subprocessors are disclosed, (4) retention/deletion and breach-notification commitments apply to this use, and (5) no automatic paid conversion or overage charge occurs. Owner approval and lawful basis/appropriate user notice are separately required. Do not create an account, API key, or upload any customer/test file to the hosted service during this research.
+
+| Hosted candidate | Commercial production terms | File limit / free quota | Privacy / residency | Outcome |
+|---|---|---|---|---|
+| Threatless | Authorized scans expected; “resell” restriction leaves product-embedding ambiguity | 10 MB; 5 scans/hour | Bytes discarded after scan; metadata retained; subprocessors and multi-country hosting | Conditional only; written clarification required |
+| VirusTotal Public | Explicitly prohibited in commercial products/services | 4/min, 500/day | Community sharing model is unsuitable for private uploads | Rejected |
+| OPSWAT MetaDefender community API | Demo/personal use only; commercial requires licence | Limited daily calls | Community reports/usage restrictions | Rejected |
+| Cloudmersive free API | Evaluation tier, not production | 3.5 MB / 600 monthly calls reported by vendor comparison; re-verify before any future use | Stateless claim does not override evaluation-only terms | Rejected |
+| MalwareBazaar | Hash intelligence/sample contribution, not a private file-scanning service | Fair-use API; commercial use may require agreement | Submitted samples are shared | Rejected |
+
+### Fresh production schema/function observation
+
+Read-only Supabase inspection after PR #147:
+- Project is ACTIVE_HEALTHY; `scan-file-transfer` Edge Function is ACTIVE version 5 with JWT verification.
+- The deployed function source requires `CLAMAV_SCANNER_URL` and `CLAMAV_AUTH_TOKEN`; if either is absent it returns 503, and it explicitly returns 409 for R2 records because those are expected to be scanned by a Cloudflare Queue. Secret values were not inspected, so actual endpoint configuration is unknown.
+- Production migration history still does not include `20261207010000_add_clamav_async_quarantine`. Cloudflare account has zero Queues and zero DNS zones.
+- Live insert policy requires pending/null scanner metadata; current Worker explicitly sends `scan_engine: null`. Live column default remains `'not_scanned'`, so omitting `scan_engine` on an authenticated insert is unsafe even though the current Worker payload is explicit.
+- Aggregate records: 13 R2 structural-clean, 1 Supabase structural-clean, 7 Supabase pending/legacy-pending-review. These are aggregate counts only; no file contents were read.
+- Authenticated table grants remain SELECT/INSERT/DELETE only; service_role retains UPDATE.
+
+No production changes, migration, secrets access, queue creation, customer-file access, or hosted scanner account creation occurred. The PR #102 migration remains blocked until a real scanner endpoint and queue consumer are deployed and tested in staging, rollback and existing-file impact are reviewed, and the owner explicitly approves the production migration.
