@@ -64,3 +64,25 @@ The repository already contains `tests/file-picker-controls.test.mjs`, which ass
 5. Verify live Worker version/bindings, R2 multipart behavior and metadata RLS separately from the Pages deployment.
 
 **Status:** repository source trace and deployment retry completed; picker click reproduction and authenticated end-to-end acceptance remain open.
+
+
+## Additional source-level policy parity finding — 10 December 2026, 03:29 IST
+
+A focused comparison of the current `main` source confirms a narrower mismatch than the earlier generic extension-policy note:
+
+- In `assets/js/file-transfer.js`, `EXT_FAMILY` explicitly classifies `.sh`, `.bash`, `.zsh`, `.bat`, `.cmd`, `.vbs`, `.vbe`, `.jse`, `.wsf` and `.wsh` as text. `DANGEROUS_EXT` and `BLOCKED_EXT` are currently empty, so the browser-side extension checks do not reject these names.
+- The same frontend's `contentTypeProblem()` rejects unknown extensions, so arbitrary audio/video/design/data extensions do **not** pass merely because the blocked set is empty.
+- The Worker has a separate explicit `BLOCKED` set containing `sh`, `bash`, `zsh`, `bat`, `cmd`, `vbs`, `vbe`, `jse`, `wsf` and `wsh`, and a positive `ALLOWED` set that omits them. Therefore a text-looking shell/batch/script-launcher file can pass the browser pre-check and then be rejected by the authoritative `POST /v1/uploads/start` endpoint with HTTP 415.
+- `.ps1` and `.psm1` are explicitly allowed by the Worker. They remain inert downloadable data; the Worker does not execute them.
+
+This is a **confirmed frontend/Worker policy-parity defect**, not a confirmed cause of the native file chooser failing to open. The upload handler catches per-file failures and reports them after selection, so it can explain a subset of "file action failed" reports but cannot explain an absent picker UI or a chooser that never opens.
+
+### Safe disposition
+
+Do not solve this by simply removing the Worker block list. The server policy is authoritative. Choose one explicit policy for shell/batch formats, align both layers, and add table-driven tests that assert the same outcome at browser validation and Worker upload-start. Until a deliberate policy decision is made, the safer behavior is to reject those formats in the browser with the same actionable explanation rather than allow selection and fail later. Do not broaden support for arbitrary unknown types until matching content-family validation, private bucket constraints and server scan behavior have been reviewed.
+
+### Evidence and limitations
+
+- Source refs: `assets/js/file-transfer.js` (`EXT_FAMILY`, `DANGEROUS_EXT`, `BLOCKED_EXT`, `contentTypeProblem()`, `validate()`); `cloudflare/file-transfer-worker/worker.js` (`BLOCKED`, `ALLOWED`, `POST /v1/uploads/start`).
+- No customer file was opened, no secret or live binding was read, and no Supabase/Cloudflare configuration was changed.
+- No browser/account E2E was available in this run. The mismatch is established by source comparison; runtime HTTP 415 is the expected Worker branch for these extensions, not a captured production network trace.
