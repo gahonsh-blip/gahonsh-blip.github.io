@@ -508,3 +508,68 @@ and the three suites that pin that token (`check-zip-mime-compat.mjs`,
 | `supabase/migrations/20261208223000_neutral_file_scan_engine_default.sql` sets `scan_engine DEFAULT 'not_scanned'` | A default is applied *before* the insert policy runs, so on a project that applied it the policy's `scan_engine IS NULL` can never hold. The explicit `null` from the client overrides it, so uploads work, but the default should be dropped by the owner. |
 | Live project state (`check:live`) | The production database is paused, so the read-only probe cannot confirm which migrations the deployed project has applied. |
 | Direct pushes to `main` on 2026-12-08 | `080df55`, `3d0a015`, `e28e41f`, `6f144ea` (committer `Gopinath Patar`, not a merged-PR head) landed without a suite run. Not reverted: they are documentation and test-hardening edits the current suite depends on. The branch ruleset is the durable fix. |
+
+# Daily run — 2026-12-09
+
+Scope: `npm test`, `npm run lint`, `npm run build`, `npm run audit:live`, a
+read-only `npm run check:live`, and a jsdom pass over eight marketplace pages
+with every CDN host blocked and the Supabase project unreachable. The production
+database was **not** touched: no migration, no `sql:apply`, no
+`check:live-security` sign-in.
+
+## 1. What was broken
+
+| # | Finding | Why it mattered | Fix |
+| --- | --- | --- | --- |
+| 1 | `scripts/check-live-backend.mjs` read the raw worker call `/rest/v1/rpc/finalize_r2_file_scan` (`cloudflare/file-transfer-worker/worker.js:73`) as a **table named `rpc`** | Every `check:live` run reported `MISSING table rpc PGRST205` and counted it in the failure total, so a healthy project could never report clean and the owner could not tell the phantom from the three real gaps. The same regex in `scripts/check-schema.mjs` was worked around with `if (lower === 'rpc') return;`, so the R2 function was silently never resolved against the committed schema. | Both collectors now exclude the `rpc` path segment (`(?!rpc(?:\/|$|\?))`) and accept digits in object names. `check:live` additionally refuses to report a table called `rpc`. |
+
+### Reproduction
+
+```
+$ npm run check:live
+MISSING table media_library                      PGRST205
+MISSING table rpc                                PGRST205   <- never exists
+MISSING read  public_profiles                    HTTP 401 ...
+MISSING read  jobs                               HTTP 401 ...
+check:live FAILED — 4 of 319 object(s) missing
+```
+
+The object comes from the table walk's `/rest/v1/([a-z_]+)` match on the
+worker's RPC URL. After the fix the same probe reports the real state only:
+
+```
+MISSING table media_library                      PGRST205
+MISSING read  public_profiles                    HTTP 401 ...
+MISSING read  jobs                               HTTP 401 ...
+check:live FAILED — 3 of 318 object(s) missing
+```
+
+### Guard
+
+`scripts/check-schema.mjs` (part of `npm test`) now asserts that a fixture URL
+`/rest/v1/rpc/finalize_r2_file_scan` yields **no** table match; the old regex
+returns `rpc` and fails the fixture. `check-live-backend.mjs` exits `2` if its
+collector ever produces a table called `rpc` again.
+
+## 2. Verified, not assumed
+
+- `npm test` — exit 0 (all 25 suites). `npm run lint` — 0 errors (2 standing
+  warnings on the Google verification file). `npm run build` — pages, sitemap
+  and SQL verified.
+- `npm run audit:live` — 16 pages, 0 structural problems.
+- `npm run check:live` — read-only; after the fix 3 of 318 objects are missing,
+  all real deployment gaps (below).
+- jsdom with cdnjs, Google Fonts, jsDelivr and unpkg blocked and Supabase
+  unreachable: `/`, `jobs.html`, `find-talent.html`,
+  `marketplace-dashboard.html`, `catalog.html`, `post-job.html`,
+  `job-details.html?demo-job-1` and `messages.html` all render with body text
+  and no uncaught page errors — the offline engine still serves every page.
+
+## 3. Still open
+
+| Item | Why it is open |
+| --- | --- |
+| `media_library` missing on the live project (`PGRST205`) | Needs `docs/marketplace-schema.sql` applied. The production database is paused and a `.sql` change is outside today's merge gate. |
+| `public_profiles` / `jobs` answer `401` on the live project | Needs `supabase/migrations/20261219000000_repair_public_directory_grants.sql`. Same pause/migration blocker. |
+| `finalize_r2_file_scan` is absent from `docs/marketplace-schema.sql` (only in `supabase/migrations/20261207000000_add_r2_large_file_transfer.sql`) | Violates rule 12 for the R2 worker's client. Adding it is a `.sql` change, forbidden in today's diff; the next step is to fold the function and its grants into the committed schema and let `test:schema` resolve it. |
+| Direct pushes to `main` | `3d0a015`, `6f144ea`, `e28e41f`, `080df55` (committer `Gopinath Patar`) plus the `media:` commits. See the report; the branch ruleset is the durable fix. |

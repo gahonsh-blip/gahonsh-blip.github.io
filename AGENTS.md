@@ -278,6 +278,9 @@ must be kept in sync manually. The shared behaviour lives in `theme.css`
   exits non-zero when one is missing. A table can answer `200` while a column is
   gone, so a table-only probe is not enough. Run it after any schema change and
   before blaming the frontend for an empty card.
+  - A raw PostgREST URL `/rest/v1/rpc/<fn>` names a function, not a table. Both
+    collectors must exclude the `rpc` path segment; capturing it invented a
+    table that can never exist and made `check:live` fail on every run.
 - **Automated checks:** `npm test` runs all sixteen suites.
   - `npm run test:a11y` — static accessibility contract across all pages,
     including light-mode overrides for the accent palette.

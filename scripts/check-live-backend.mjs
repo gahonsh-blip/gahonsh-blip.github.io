@@ -81,7 +81,10 @@ function collect() {
     for (const m of text.matchAll(/\.from\(\s*['"`]([a-z_]+)['"`]\s*\)/g)) {
       if (!tables.has(m[1])) tables.set(m[1], rel);
     }
-    for (const m of text.matchAll(/\/rest\/v1\/([a-z_]+)/g)) {
+    // `/rest/v1/<table>` only. A raw RPC path (`/rest/v1/rpc/<fn>`) names a
+    // function, not a table — capturing `rpc` here invented a table that can
+    // never exist and made every probe report it missing.
+    for (const m of text.matchAll(/\/rest\/v1\/(?!rpc(?:\/|$|\?))([a-z_][a-z0-9_]*)/g)) {
       if (!tables.has(m[1])) tables.set(m[1], rel);
     }
     // Selected columns: `select('id, title, alias:col::text')`. Embedded
@@ -137,6 +140,10 @@ if (!url || !key) {
 }
 
 const { tables, rpcs, columns } = collect();
+if (tables.has('rpc')) {
+  console.error('check:live FAILED — collector parsed the /rest/v1/rpc/ endpoint as a table');
+  process.exit(2);
+}
 const declared = declaredColumns();
 const results = [];
 let unreachable = 0;
