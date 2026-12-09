@@ -605,21 +605,32 @@
             input.multiple = true;
             input.setAttribute('aria-label', 'Choose files to upload');
 
-            const chooseLabel = el('label', 'gft-choose');
-            chooseLabel.setAttribute('for', inputId);
-            chooseLabel.appendChild(icon('fa-solid fa-arrow-up-from-bracket'));
-            chooseLabel.appendChild(document.createTextNode(' Choose files'));
+            // Use real buttons with explicit picker activation instead of relying
+            // on implicit label-to-clipped-input activation. This is more reliable
+            // across mobile browsers, keyboard activation and nested drop targets.
+            const chooseButton = el('button', 'gft-choose');
+            chooseButton.type = 'button';
+            chooseButton.setAttribute('aria-controls', inputId);
+            chooseButton.appendChild(icon('fa-solid fa-arrow-up-from-bracket'));
+            chooseButton.appendChild(document.createTextNode(' Choose files'));
 
             drop.appendChild(input);
-            drop.appendChild(chooseLabel);
+            drop.appendChild(chooseButton);
             folderInput = document.createElement('input');
             folderInput.type = 'file'; folderInput.multiple = true;
             folderInput.setAttribute('webkitdirectory', ''); folderInput.setAttribute('directory', '');
             folderInput.className = 'gft-folder-input'; folderInput.id = inputId + '-folder';
             folderInput.setAttribute('aria-label', 'Choose a project folder');
-            const folderLabel = el('label', 'gft-btn', 'Choose folder');
-            folderLabel.setAttribute('for', folderInput.id);
-            drop.appendChild(folderInput); drop.appendChild(folderLabel);
+            const folderButton = el('button', 'gft-btn', 'Choose folder');
+            folderButton.type = 'button';
+            folderButton.setAttribute('aria-controls', folderInput.id);
+            drop.appendChild(folderInput); drop.appendChild(folderButton);
+            chooseButton.addEventListener('click', () => {
+                if (!busy) input.click();
+            });
+            folderButton.addEventListener('click', () => {
+                if (!busy) folderInput.click();
+            });
             drop.appendChild(el('span', 'gft-hint', 'Choose files or an entire folder. Folder is packaged as one ZIP (150 MiB max; 500 files; 250 MiB expanded).'));
 
             drop.addEventListener('dragover', (e) => {
