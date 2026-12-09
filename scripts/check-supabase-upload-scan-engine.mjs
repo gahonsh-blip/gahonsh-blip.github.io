@@ -23,10 +23,29 @@ assert.notEqual(policyStart, -1, "the file_transfers insert policy must exist");
 const policy = schema.slice(policyStart, schema.indexOf(");", policyStart));
 assert.match(policy, /scan_engine IS NULL/,
   "the insert policy must keep requiring scan_engine IS NULL");
+assert.match(policy, /scan_status = 'pending'/,
+  "the insert policy must only allow pending metadata");
+assert.match(policy, /scan_detail IS NULL/);
+assert.match(policy, /scan_report_url IS NULL/);
+assert.match(policy, /scanned_at IS NULL/);
 
 const tableStart = schema.indexOf("CREATE TABLE IF NOT EXISTS public.file_transfers");
 const table = schema.slice(tableStart, schema.indexOf(");", tableStart));
 assert.match(table, /^\s*scan_engine TEXT,\s*$/m,
   "scan_engine must carry no column default the insert policy would reject");
 
-console.log("Supabase upload neutral scan-engine metadata checks passed.");
+// The production repair is intentionally additive and idempotent. This guards
+// against reintroducing the old permissive insert policy in a later migration.
+const migration = readFileSync("supabase/migrations/20261209094000_harden_file_transfer_scan_insert.sql", "utf8");
+for (const rule of [
+  /DROP POLICY IF EXISTS file_transfers_insert/,
+  /scan_status = 'pending'/,
+  /scan_engine IS NULL/,
+  /scan_detail IS NULL/,
+  /scan_report_url IS NULL/,
+  /scanned_at IS NULL/,
+  /storage_path LIKE job_id::TEXT \|\| '\/%'/,
+  /REVOKE UPDATE ON public\.file_transfers FROM authenticated/
+]) assert.match(migration, rule, `migration must enforce ${rule}`);
+
+console.log("Supabase upload scan-engine and metadata RLS checks passed.");
