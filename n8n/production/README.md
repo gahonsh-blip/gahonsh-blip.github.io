@@ -42,6 +42,10 @@ Back up both `n8n_postgres_data` and `n8n_data`, plus the encrypted environment 
 
 Do not use `docker compose down -v`; it deletes named volumes. Pin and review upgrades rather than blindly using `latest`.
 
+## CI validation
+
+The GitHub Actions workflow validates Compose interpolation, checks the rendered production configuration, and asserts that only Caddy publishes ports 80/443. It does not start a cloud VM or create live credentials.
+
 ## Current limitation
 
 This repository configuration does not create a cloud account, VM, DNS record, firewall rule, or secret values. Those must be provisioned in the selected hosting account. This template is not a claim that n8n is already running publicly.
