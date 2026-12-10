@@ -359,6 +359,18 @@ if (/form\.style\.display\s*=\s*link\s*\|\|/.test(messagesPage)) {
     fail('messages.html', 'composer is shown without a conversation; show it only for a loaded, empty thread');
 }
 
+// 15b. /job-details.html is indexable and listed in the sitemap, so it is
+//      reached with no ?id= at all. The flow must then leave the static page
+//      alone: it used to print "Project unavailable / this project could not
+//      be found" about a listing nobody asked for, and left "Budget: Loading…"
+//      placeholders that could never resolve.
+const jobFlow = read('assets/js/job-details-flow.js');
+const noIdGuard = jobFlow.indexOf('!currentJob && !jobId');
+const notFoundCopy = jobFlow.indexOf("'Project unavailable'");
+if (noIdGuard < 0 || notFoundCopy < 0 || noIdGuard > notFoundCopy) {
+    fail('assets/js/job-details-flow.js', 'a visit with no ?id= must return before the not-found card');
+}
+
 // 16. A job-scoped talent search must sort by the match score only when the
 //     control says Best match. Treating `newest` as match too meant choosing
 //     Newest left the list in match order.
