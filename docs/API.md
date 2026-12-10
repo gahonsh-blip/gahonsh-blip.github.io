@@ -103,10 +103,26 @@ so the offline engine behaves the same way.
 **UI component.** `assets/js/file-transfer.js` exposes
 `window.GahonshFileTransfer.mount({ containerId, jobId, proposalId, scope, title, subtitle, canUpload })`.
 It renders the upload control and file list with DOM APIs (`textContent`), never
-`innerHTML`, so a crafted file name cannot become markup. It blocks
-OS-executable extensions and files over 25 MB, and allows up to 10 files per
-selection. It is mounted on `job-details.html` and on the active-contract cards
-in `marketplace-dashboard.html`.
+`innerHTML`, so a crafted file name cannot become markup. The current R2 transfer
+path declares a 150 MiB per-file ceiling and a 500-file selection ceiling; folder
+selection uses the browser's `webkitdirectory` support and packages ordinary
+folder contents into a ZIP while preserving relative paths. Folder packaging is
+limited to 500 files, 100 MiB per entry, 250 MiB expanded data and a 150 MiB
+generated ZIP. Existing archive checks include entry-count, expansion,
+compression-ratio, encrypted-entry, symlink and path-traversal protections.
+These structural checks are not antivirus.
+
+The legacy Supabase Storage fallback is a separate path with a live 25 MiB
+bucket cap and MIME restrictions; do not treat the R2 limit as a global limit
+for every backend path. The component applies browser-side content-family and
+signature checks, while the server/Worker remains authoritative for storage and
+authorization. Unknown formats are not yet guaranteed to work across all paths.
+Uploaded source files (including PowerShell source) are inert project data and
+must never be executed or served as active site content. Download actions remain
+gated by scan eligibility and backend authorization.
+
+It is mounted on `job-details.html` and on active-contract cards in
+`marketplace-dashboard.html`.
 
 ---
 
