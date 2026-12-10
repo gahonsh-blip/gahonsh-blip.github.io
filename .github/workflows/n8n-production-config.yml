@@ -31,17 +31,14 @@ jobs:
         working-directory: n8n/production
         run: |
           cp .env.production.example .env
-          sed -i 's#automation.example.com#automation.example.com#' .env
           sed -i 's#REPLACE_WITH_64_OR_MORE_RANDOM_CHARACTERS#ci-validation-placeholder-not-a-real-secret-0123456789#' .env
           sed -i 's#REPLACE_WITH_A_LONG_RANDOM_PASSWORD#ci-validation-placeholder-password-0123456789#' .env
       - name: Validate rendered Compose configuration
         run: docker compose --env-file n8n/production/.env -f n8n/production/docker-compose.yml config --quiet
-      - name: Ensure public ports do not expose n8n or PostgreSQL
+      - name: Ensure only HTTPS proxy ports are public
         run: |
-          rendered="$(docker compose --env-file n8n/production/.env -f n8n/production/docker-compose.yml config)"
-          echo "$rendered" | grep -q '"80:80"'
-          echo "$rendered" | grep -q '"443:443"'
-          if echo "$rendered" | grep -Eq '5678:5678|5432:5432'; then
-            echo "Unsafe public n8n or PostgreSQL port mapping detected."
-            exit 1
-          fi
+          rendered="$(docker compose --env-file n8n/production/.env -f n8n/production/docker-compose.yml config --format json)"
+          echo "$rendered" | jq -e '[.services[] | .ports[]?.published] | sort == ["443","443","80"]'
+          echo "$rendered" | jq -e '.services.n8n.ports == null and .services.postgres.ports == null'
+          echo "$rendered" | jq -e '.services.n8n.environment.N8N_SECURE_COOKIE == "true"'
+          echo "$rendered" | jq -e '.services.n8n.environment.DB_TYPE == "postgresdb"'
