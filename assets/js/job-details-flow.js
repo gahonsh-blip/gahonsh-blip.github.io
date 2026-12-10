@@ -117,6 +117,23 @@ async function loadJobDetails() {
         };
     }
 
+    // A direct visit to /job-details.html asks for no project, so nothing is
+    // missing. The page is indexable and linked from the sitemap, and the
+    // not-found card below told those visitors "this project could not be
+    // found" about a listing they never requested. Leave the static page.
+    if (!currentJob && !jobId) {
+        const section = document.getElementById('proposalInteractionSection');
+        if (section) section.style.display = 'none';
+        // The placeholders only resolve for a real listing; leaving them on
+        // "Loading..." is the same lie in a quieter font.
+        const hide = (el) => { if (el) el.style.display = 'none'; };
+        hide(document.querySelector('.meta-badges-row'));
+        hide(document.querySelector('.side-card'));
+        hide(document.getElementById('jobDescription'));
+        hide(document.getElementById('skillsCloud'));
+        return;
+    }
+
     if (!currentJob) {
         const section = document.getElementById('proposalInteractionSection');
         if (section) section.style.display = 'none';
