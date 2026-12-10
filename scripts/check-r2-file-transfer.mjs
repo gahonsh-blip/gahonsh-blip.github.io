@@ -60,7 +60,7 @@ assert.doesNotMatch(wrangler, /queues|crons|SCAN_QUEUE/);
 
 
 function readStringSet(source, declaration, label) {
-    const escaped = declaration.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\console.log("R2 synchronous structural-safety transfer checks passed.");");
+    const escaped = declaration.replace(/[.*+?^${}()|[\\]\\]/g, "\\$&");
     const match = source.match(new RegExp("const\\s+" + escaped + "\\s*=\\s*new Set\\(\\[([\\s\\S]*?)\\]\\)"));
     assert.ok(match, label + " set declaration exists");
     return new Set([...match[1].matchAll(/["']([^"']+)["']/g)].map((entry) => entry[1]));
