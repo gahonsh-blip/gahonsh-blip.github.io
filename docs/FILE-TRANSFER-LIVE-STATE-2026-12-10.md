@@ -20,7 +20,7 @@ The documented source-level cause for the folder control was `.gft-folder-input 
 
 ## Fresh live Supabase verification
 
-Project `evdpmombgymthzqegqwr` reports `ACTIVE_HEALTHY`. The live migration ledger includes both recent file-safety migrations that older scanner notes had described as unapplied:
+Project `evdpmombgymthzqegqwr` reports `ACTIVE_HEALTHY`. Live bucket inspection shows `job-attachments` is private with a 25 MiB object cap and a MIME allow-list (PNG/JPEG/GIF/WebP, PDF, CSV/TSV, text/Markdown, JSON/XML, ZIP and Office Open XML formats). The separate R2 Worker path is configured for 150 MiB multipart objects. This confirms two distinct transfer paths and means broad media/design/dataset support is not yet consistent across both. The live migration ledger includes both recent file-safety migrations that older scanner notes had described as unapplied:
 
 - `20261209040855` — `20261208223000_neutral_file_scan_engine_default`
 - `20261209040958` — `20261209094000_harden_file_transfer_scan_insert`
@@ -30,7 +30,7 @@ The first sets `file_transfers.scan_engine` default to `not_scanned`; the second
 Live `pg_policies` readback confirmed:
 - `file_transfers` has authenticated SELECT/INSERT/DELETE policies.
 - INSERT checks uploader identity, `can_upload_job_files(job_id)`, pending scan status, null scanner metadata, and a job-prefixed storage path.
-- Storage SELECT on `job-attachments` requires a matching `file_transfers` row with `scan_status='clean'` and uploader/participant/admin eligibility.
+- Storage SELECT on `job-attachments` requires a matching `file_transfers` row with `scan_status='clean'` and uploader/participant/admin eligibility. The bucket remains private; no public read access was observed.
 - Storage INSERT requires authenticated project upload eligibility; DELETE is uploader/admin scoped.
 
 No migration was applied and no policy was modified in this checkpoint.
