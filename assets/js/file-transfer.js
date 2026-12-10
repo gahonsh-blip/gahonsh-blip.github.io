@@ -18,11 +18,10 @@
     const MAX_FILES = 500;              // selection ceiling
     const TEXT_SOURCE_EXT = new Set(['gitignore','html','htm','css','js','mjs','cjs','ts','tsx','jsx','vue','svelte','sql','py','php','rb','go','rs','java','c','h','cpp','cs','toml','ini','conf','properties','lock']);
 
-    // Files that the OS or browser would run directly are blocked: they are
-    // never a deliverable and are the main way a shared file becomes a payload.
-    // Source scripts (.js, .ps1, .sh) and installers (.apk, .dmg, .deb) stay
-    // allowed — this is a software marketplace, files are visible only to the
-    // two participants, and the site never executes an uploaded file.
+    // Blocked executable/launcher formats are rejected at the browser and
+    // Worker boundaries. Some legitimate source files (including .ps1/.psm1)
+    // remain downloadable as inert project data; blocked launchers/installers
+    // are not accepted. Uploaded content is never executed by the site.
     const BLOCKED_EXT = new Set([
         // Keep this list in parity with cloudflare/file-transfer-worker/worker.js.
         // These formats are blocked by the authoritative upload endpoint; reject
