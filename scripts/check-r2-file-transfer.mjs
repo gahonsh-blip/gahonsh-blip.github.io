@@ -60,7 +60,7 @@ assert.doesNotMatch(wrangler, /queues|crons|SCAN_QUEUE/);
 
 
 function escapeRegExp(value) {
-    return value.replace(/[.*+?^${}()|[\\]\\]/g, "\\$&");
+    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 assert.equal(escapeRegExp("A.B[0]"), "A\\.B\\[0\\]", "declaration names are escaped as regex literals");
