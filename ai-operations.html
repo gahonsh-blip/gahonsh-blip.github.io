@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>AI Operations Control Room | Gahonsh</title>
+<style>
+:root{color-scheme:dark;--bg:#07111d;--panel:#101e2e;--line:#26384b;--muted:#9aadc0;--text:#edf5fb;--mint:#55e0bd;--blue:#76b7ff;--amber:#f3c36b;--red:#f28c8c}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 20% 0,#123047 0,transparent 45%),var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}
+a{color:var(--mint)}header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px max(20px,calc((100vw - 1180px)/2));border-bottom:1px solid var(--line);background:#07111ddd;position:sticky;top:0;backdrop-filter:blur(12px);z-index:2;flex-wrap:wrap}
+.brand{font-weight:850;letter-spacing:.08em}.brand span{color:var(--mint)}.tag{border:1px solid var(--line);border-radius:999px;padding:5px 10px;color:var(--amber);font-size:12px}
+main{max-width:1180px;margin:0 auto;padding:28px 20px 64px}.eyebrow{color:var(--mint);text-transform:uppercase;letter-spacing:.16em;font-size:11px;font-weight:800}h1{font-size:clamp(26px,4vw,38px);line-height:1.12;margin:8px 0}h2{font-size:17px;margin:0 0 12px}.muted{color:var(--muted)}.intro{max-width:760px;color:var(--muted)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.btn{border:1px solid var(--line);background:#14283a;color:var(--text);padding:9px 14px;border-radius:9px;text-decoration:none;cursor:pointer;font:inherit}.btn.primary{background:var(--mint);color:#05251f;border-color:var(--mint);font-weight:750}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:13px;margin:22px 0}.card{background:linear-gradient(145deg,#122438,#0d1a29);border:1px solid var(--line);border-radius:15px;padding:17px}.klabel{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}.kvalue{font-size:30px;font-weight:850;margin-top:7px;font-variant-numeric:tabular-nums}.status{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--amber)}.dot{width:8px;height:8px;border-radius:50%;background:var(--amber);display:inline-block}.sections{display:grid;grid-template-columns:1.2fr .8fr;gap:15px}.workflow{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}.wf{border:1px solid var(--line);border-radius:12px;padding:13px;background:#0b1927}.wf strong{display:block;margin-bottom:4px}.wf small{color:var(--muted)}.pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:3px 8px;font-size:11px;color:var(--amber);margin-top:9px}.list{margin:0;padding-left:19px}.list li{margin:8px 0}.notice{border-left:3px solid var(--amber);background:#2a2417;padding:13px 15px;border-radius:8px;color:#f7e5bd;margin:14px 0}.good{border-left-color:var(--mint);background:#102c2a;color:#c6f8eb}.gate{max-width:440px;margin:12vh auto;padding:24px}.gate input{display:block;width:100%;padding:11px;margin:9px 0;background:#091522;border:1px solid var(--line);border-radius:8px;color:var(--text)}.hidden{display:none!important}footer{margin-top:22px;color:var(--muted);font-size:12px}
+@media(max-width:760px){.sections{grid-template-columns:1fr}header{padding:14px 18px}main{padding:22px 15px 45px}}
+</style>
+</head>
+<body>
+<header><div class="brand">GAHONSH <span>OPERATIONS</span></div><div class="row"><span class="tag">PILOT · READ ONLY</span><a class="btn" href="admin.html">Owner Dashboard</a><a class="btn" href="super-agent.html">Super Agent</a></div></header>
+<main>
+<section id="gate" class="card gate">
+<div class="eyebrow">Owner access only</div><h1>AI Operations Control Room</h1><p class="muted">Sign in with the existing Gahonsh owner account. This pilot reads aggregate marketplace counts only.</p>
+<form id="login"><label for="email">Owner email</label><input id="email" name="email" type="email" placeholder="Owner email" autocomplete="username" required><label for="password">Password</label><input id="password" name="password" type="password" placeholder="Password" autocomplete="current-password" required><button class="btn primary" type="submit">Sign in</button></form><p id="error" class="muted" role="status"></p>
+</section>
+<section id="app" class="hidden">
+<div class="row"><div><div class="eyebrow">Executive overview</div><h2>Operations at a glance</h2><p class="intro">Live read-only counts from the connected Supabase project. This page does not run AI actions, send messages, change records, or move money.</p></div><button class="btn primary" id="refresh">Refresh live counts</button></div>
+<div id="updated" class="muted">Waiting for first read…</div>
+<div class="grid" id="metrics"></div>
+<div class="notice"><strong>Automation connection:</strong> n8n and external AI model credentials are not connected to this repository. The workflow cards below are an implementation plan, not active automations.</div>
+<div class="sections">
+<div class="card"><h2>Manager workflow board</h2><div class="workflow" id="workflows"></div></div>
+<div class="card"><h2>Manager's current priorities</h2><ul class="list" id="priorities"></ul><h2 style="margin-top:20px">Approval boundaries</h2><ul class="list"><li>Payments, refunds and payouts: owner approval.</li><li>Ban, verification rejection and dispute decisions: human review.</li><li>Production deployments and database migrations: reviewed PR and explicit release approval.</li><li>Customer messages: draft first; send only through an approved channel.</li></ul></div>
+</div>
+<div class="card" style="margin-top:15px"><h2>Verified platform guardrails</h2><ul class="list"><li>Supabase project is active; public application tables report Row Level Security enabled.</li><li>Marketplace file bucket is private. Structural archive checks are not antivirus scanning.</li><li>File transfer browser acceptance and authenticated two-account R2 download tests remain open.</li><li>Client payments are documented as direct between client and freelancer; do not advertise escrow or automatic payouts as live.</li></ul></div>
+<footer>GAHONSH Freelancing · Pilot control room · Read-only · No customer message bodies or personal contact details are loaded.</footer>
+</section>
+</main>
+<script src="supabase-config.js?v=10"></script>
+<script src="marketplace-local.js?v=19"></script>
+<script src="supabase-client.js?v=30"></script>
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+let client=null;
+const workflows=[
+['Lead discovery','Research leads and store source URLs; no unsolicited outreach.','Planned'],
+['Freelancer onboarding','Profile completeness checks; verification stays human-reviewed.','Planned'],
+['Job matching','Rank skills and budget fit; show reasons, never auto-hire.','Planned'],
+['Project monitoring','Milestone and deadline alerts to owner and parties.','Planned'],
+['Support triage','Classify tickets and draft replies; human escalation.','Planned'],
+['Finance reconciliation','Calculate fee ledger and flag mismatches; no auto-payout.','Planned'],
+['Security watch','RLS, failed login, workflow and deployment alerts.','Planned'],
+['CEO reporting','Daily aggregate KPI and exception report.','Planned']
+];
+function renderWorkflows(){ $('workflows').innerHTML=workflows.map(w=>'<div class="wf"><strong>'+w[0]+'</strong><small>'+w[1]+'</small><br><span class="pill">'+w[2]+'</span></div>').join('');}
+function showGate(message){$('gate').classList.remove('hidden');$('app').classList.add('hidden');$('error').textContent=message||'';}
+function showApp(){$('gate').classList.add('hidden');$('app').classList.remove('hidden');}
+async function count(table,filter){let q=client.from(table).select('id',{count:'exact',head:true});if(filter)q=q.eq('status',filter);const r=await q;if(r.error)throw r.error;return r.count??0;}
+async function load(){
+$('refresh').disabled=true;$('refresh').textContent='Refreshing…';
+try{
+const [profiles,jobs,openJobs,proposals,contracts,activeContracts,reviews,transfers]=await Promise.all([
+count('profiles'),count('jobs'),count('jobs','open'),count('proposals'),count('contracts'),count('contracts','active'),count('reviews'),count('file_transfers')
+]);
+const cards=[['Profiles',profiles],['Jobs',jobs],['Open jobs',openJobs],['Proposals',proposals],['Contracts',contracts],['Active contracts',activeContracts],['Reviews',reviews],['File transfers',transfers]];
+$('metrics').innerHTML=cards.map(x=>'<div class="card"><div class="klabel">'+x[0]+'</div><div class="kvalue">'+x[1].toLocaleString('en-IN')+'</div></div>').join('');
+const notes=[];
+if(openJobs===0)notes.push('No open jobs are currently visible; review acquisition and job-posting conversion.');
+else notes.push(openJobs+' open jobs are available; check proposal coverage and response time.');
+if(proposals===0)notes.push('No proposals recorded; test freelancer discovery and job alerts.');
+if(activeContracts>0)notes.push(activeContracts+' active contracts need milestone and deadline monitoring.');
+if(transfers>0)notes.push('File-transfer records exist; keep real-browser and two-account acceptance tests open.');
+notes.push('Connect n8n and a model gateway before describing any AI workflow as active.');
+$('priorities').innerHTML=notes.map(n=>'<li>'+n+'</li>').join('');
+$('updated').textContent='Live read completed: '+new Date().toLocaleString()+' · aggregate counts only';
+}catch(e){$('updated').textContent='Could not load all metrics: '+(e.message||'unknown error')+' · check admin permissions and schema';}
+finally{$('refresh').disabled=false;$('refresh').textContent='Refresh live counts';}
+}
+async function boot(){
+try{client=await window.GahonshDB.getClient();if(!client)throw new Error('Marketplace data layer unavailable');const {data:{session}}=await client.auth.getSession();if(!session){showGate();return;}
+let p=await client.rpc('admin_profiles');let row=!p.error?(p.data||[]).find(x=>x.id===session.user.id):null;
+if(!row){const fallback=await client.from('profiles').select('id,role').eq('id',session.user.id).single();row=fallback.data;}
+if(!row||row.role!=='admin'){showGate('Owner account required. Please sign in through the owner dashboard.');return;}
+showApp();await load();
+}catch(e){showGate(e.message||'Could not connect to marketplace.');}
+}
+$('login').addEventListener('submit',async e=>{e.preventDefault();try{client=client||await window.GahonshDB.getClient();const {error}=await client.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)throw error;await boot();}catch(err){showGate(err.message||'Sign-in failed');}});
+$('refresh').addEventListener('click',load);renderWorkflows();boot();
+})();
+</script>
+</body></html>
