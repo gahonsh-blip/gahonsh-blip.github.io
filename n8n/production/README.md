@@ -14,7 +14,7 @@ This production profile is separate from the localhost-only developer compose fi
 
 ## Host prerequisites
 
-Use a continuously running Linux VM with Docker Engine and Docker Compose v2, a public static IPv4 address, and a DNS hostname you control. The host must have sufficient memory for n8n plus PostgreSQL; 2 GB RAM is a practical minimum for a small pilot, with swap configured as appropriate. A free-tier VM can be reclaimed, region capacity may be unavailable, and free resources are not a production SLA.
+Use a continuously running Linux VM with Docker Engine and Docker Compose v2, a public static IPv4 address, and a DNS hostname you control. Size the host for at least 4 GB RAM and 2 vCPUs, following the current n8n Docker Compose deployment guide; actual needs depend on workflows and execution volume. A free-tier VM can be reclaimed, region capacity may be unavailable, and free resources are not a production SLA.
 
 ## Deploy
 
