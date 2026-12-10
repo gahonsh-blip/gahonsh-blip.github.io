@@ -573,3 +573,81 @@ collector ever produces a table called `rpc` again.
 | `public_profiles` / `jobs` answer `401` on the live project | Needs `supabase/migrations/20261219000000_repair_public_directory_grants.sql`. Same pause/migration blocker. |
 | `finalize_r2_file_scan` is absent from `docs/marketplace-schema.sql` (only in `supabase/migrations/20261207000000_add_r2_large_file_transfer.sql`) | Violates rule 12 for the R2 worker's client. Adding it is a `.sql` change, forbidden in today's diff; the next step is to fold the function and its grants into the committed schema and let `test:schema` resolve it. |
 | Direct pushes to `main` | `3d0a015`, `6f144ea`, `e28e41f`, `080df55` (committer `Gopinath Patar`) plus the `media:` commits. See the report; the branch ruleset is the durable fix. |
+
+---
+
+# Daily run — 2026-12-10
+
+Date: 2026-12-10
+Scope: the pages a visitor reaches from `sitemap.xml`, loaded in jsdom with the
+Supabase project unreachable, plus `npm test`, `npm run lint`, `npm run build`,
+`npm run audit:live` and the read-only `npm run check:live`. The production
+database was **not** touched: no migration, no `sql:apply`, no
+`check:live-security` sign-in.
+
+## 1. What was broken
+
+| # | Finding | Why it mattered | Fix |
+| --- | --- | --- | --- |
+| 1 | `/job-details.html` with **no `?id=`** rendered the "not found" branch of `assets/js/job-details-flow.js`: `Project unavailable`, the red box *"This project could not be found or you do not have permission to view it"*, and the placeholders `Budget: Loading…` / `Project Overview & Deliverables Loading…` / `Loading client record…` | The URL is listed in `sitemap.xml`, carries a canonical, and is crawled by `audit:live`, so it is a page a search visitor lands on directly. A visitor who never asked for a listing was told one had been removed, and the panel sat on "Loading…" forever because no id could ever resolve it. | `loadJobDetails()` now returns early when `!jobId`: the proposal panel, the not-found box, the meta badges, the client side card, the description placeholder and the skills cloud are hidden, and the static `.page-info` copy stays as the page. A real id keeps the existing not-found card. |
+
+### Reproduction
+
+```
+node server.js &
+# jsdom, fetch() rejecting (project unreachable), load the sitemap URL:
+#   http://127.0.0.1:3000/job-details.html
+```
+
+Before:
+
+```
+proposalMessage        display: flex   text: This project could not be found or you do not have permission to view it.
+proposalInteractionSection display: none
+meta badges            display: none
+side-card              display: none
+jobDescription         display: (unset) text: Loading...
+```
+
+After:
+
+```
+proposalMessage        display: none   text: (empty)
+proposalInteractionSection display: none
+meta badges            display: none
+side-card              display: none
+jobDescription         display: none   text: Loading...
+```
+
+A real listing is unchanged: `job-details.html?id=demo-job-1` still loads the
+demo record from the offline engine (`getJobById -> demo-job-1 / Corporate Excel
+VBA Automated Financial Reporting Dashboard`).
+
+## 2. Verified, not assumed
+
+- `npm test` — exit 0 (all suites, 557 assertions in the runner output).
+- `npm run lint` — 0 errors (2 standing warnings on the Google verification file).
+- `npm run build` — pages, sitemap coverage and shipped SQL verified.
+- `npm run audit:live` — 16 pages, 0 structural problems.
+- `npm run check:live` — read-only; 3 of 318 objects missing, all pre-existing
+  deployment gaps (`media_library` `PGRST205`, `public_profiles` and `jobs`
+  answering `401` for `anon`).
+- jsdom, project unreachable: `/`, `jobs.html`, `find-talent.html`,
+  `catalog.html`, `marketplace-dashboard.html`, `post-job.html`,
+  `job-details.html?id=demo-job-1`, `messages.html` render with body text and no
+  uncaught page errors.
+- The offline engine driven directly through a full engagement (sign in as the
+  demo client, post a job, propose, hire, milestone, message, accept, complete,
+  both reviews) completes without an error.
+- `GahonshDB.Auth` deliberately does **not** fall back to the local engine while
+  Supabase is configured (`withAuthRouting`): a member's password can only
+  authenticate against the project. Recorded here so the next run does not
+  "fix" it.
+
+## 3. Still open
+
+| Item | Why it is open |
+| --- | --- |
+| `media_library` missing on the live project (`PGRST205`) | Needs `docs/marketplace-schema.sql` applied. The production database is paused and a `.sql` change is outside today's merge gate. |
+| `public_profiles` / `jobs` answer `401` on the live project | Needs `supabase/migrations/20261219000000_repair_public_directory_grants.sql`. Same pause/migration blocker. |
+| Direct pushes to `main` | `61989fd` (`docs/API.md`) and `080df55` (a docs report) carry committer `Gopinath Patar` and are not the head of a merged PR; the `media:` commits (`ecf9797`, `347c74b`) are the Shorts pipeline. None touched `.html`/`.js`/`.css`, so nothing was reverted. The durable fix is the branch ruleset in `AGENTS.md`. |
