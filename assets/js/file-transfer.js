@@ -523,13 +523,28 @@
      *   canUpload   : whether the signed-in viewer may upload
      * }
      */
-    function mount(options) {
+    async function mount(options) {
         const host = document.getElementById(options.containerId);
         if (!host) return null;
 
+        // A page can request its project panel before auth.js has finished
+        // hydrating the cached Supabase session. Resolve that state before
+        // deciding the user is a guest; otherwise the first mount silently
+        // hides the uploader and callers have no controls to click.
+        const mountToken = {};
+        host.__gftMountToken = mountToken;
+        let currentUser = window.GahonshAuthUI?.getCurrentUser?.() || null;
+        if (!currentUser && typeof window.GahonshAuthUI?.ensureCurrentUser === 'function') {
+            currentUser = await window.GahonshAuthUI.ensureCurrentUser();
+        }
+
+        // A newer mount (e.g. after an auth change) wins. Never let a slower
+        // session lookup overwrite the current account's panel.
+        if (host.__gftMountToken !== mountToken || !host.isConnected) return null;
+
         // Never render private project files for a guest, even if a stale page
         // script or cached DOM attempts to mount the component after sign-out.
-        if (!window.GahonshAuthUI?.getCurrentUser?.()) {
+        if (!currentUser) {
             host.textContent = '';
             host.hidden = true;
             return null;
