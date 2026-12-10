@@ -58,4 +58,35 @@ assert.match(wrangler, /SUPABASE_PUBLISHABLE_KEY = "sb_publishable_[A-Za-z0-9_-]
 assert.doesNotMatch(wrangler, /SUPABASE_LEGACY_ANON_KEY/);
 assert.doesNotMatch(wrangler, /queues|crons|SCAN_QUEUE/);
 
+
+function escapeRegExp(value) {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+assert.equal(escapeRegExp("A.B[0]"), "A\\.B\\[0\\]", "declaration names are escaped as regex literals");
+
+function readStringSet(source, declaration, label) {
+    const escaped = escapeRegExp(declaration);
+    const match = source.match(new RegExp("const\\s+" + escaped + "\\s*=\\s*new Set\\(\\[([\\s\\S]*?)\\]\\)"));
+    assert.ok(match, label + " set declaration exists");
+    return new Set([...match[1].matchAll(/["']([^"']+)["']/g)].map((entry) => entry[1]));
+}
+
+// The browser must reject exactly the same launcher extensions as the
+// authoritative Worker. A mismatch otherwise creates a confusing late
+// rejection after the user has selected a file and started an upload.
+const uiBlocked = readStringSet(ui, "BLOCKED_EXT", "Browser blocked-extension");
+const workerBlocked = readStringSet(worker, "BLOCKED", "Worker blocked-extension");
+assert.deepEqual([...uiBlocked].sort(), [...workerBlocked].sort(),
+    "Browser and Worker blocked-extension policies must remain identical");
+
+const workerAllowed = readStringSet(worker, "ALLOWED", "Worker allowed-extension");
+for (const ext of workerBlocked) {
+    assert.ok(!workerAllowed.has(ext), "Worker must not both allow and block ." + ext);
+}
+assert.ok(workerAllowed.has("ps1") && workerAllowed.has("psm1"),
+    "PowerShell source files remain inert downloadable project data");
+assert.ok(workerBlocked.has("sh") && workerBlocked.has("bat") && workerBlocked.has("cmd"),
+    "Shell and command launchers remain blocked consistently");
+
 console.log("R2 synchronous structural-safety transfer checks passed.");
