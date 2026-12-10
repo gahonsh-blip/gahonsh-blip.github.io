@@ -123,7 +123,7 @@ for (const page of pages) {
 //    and the owner studio hold another member's or the owner's data.
 const PRIVATE_PAGES = [
     'admin.html', 'dasbord.html', 'dashboard.html', 'home.html',
-    'messages.html', 'thank-you.html', 'super-agent.html', 'workspace.html',
+    'messages.html', 'thank-you.html', 'super-agent.html', 'workspace.html', 'ai-operations.html',
 ];
 for (const page of PRIVATE_PAGES) {
     const html = read(page);
