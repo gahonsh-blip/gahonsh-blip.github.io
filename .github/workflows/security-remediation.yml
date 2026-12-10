@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: security-remediation-${{ github.ref }}
@@ -25,6 +25,8 @@ jobs:
     steps:
       - name: Checkout isolated remediation branch
         uses: actions/checkout@v4
+        with:
+          persist-credentials: true
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -67,3 +69,15 @@ jobs:
           path: package-lock.json
           if-no-files-found: error
           retention-days: 14
+      - name: Commit tested lockfile to this feature branch only
+        if: success()
+        run: |
+          if ! git diff --quiet -- package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            git commit -m "fix(security): update audited Express dependency tree"
+            git push -u origin "$GITHUB_REF_NAME"
+          else
+            echo "No lockfile changes were needed."
+          fi
