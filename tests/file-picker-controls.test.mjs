@@ -2,6 +2,12 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
 const source = readFileSync('assets/js/file-transfer.js', 'utf8');
+// The panel must wait for Supabase session hydration before treating a user
+// as a guest; a null synchronous cache is not proof of an anonymous session.
+assert.match(source, /async function mount\(options\)/);
+assert.match(source, /await window\.GahonshAuthUI\.ensureCurrentUser\(\)/);
+assert.match(source, /host\.__gftMountToken !== mountToken/);
+assert.match(source, /if \(!currentUser\) \{[\s\S]*?host\.hidden = true/);
 assert.match(source, /const chooseButton = el\('button', 'gft-choose'\)/);
 assert.match(source, /const folderButton = el\('button', 'gft-btn', 'Choose folder'\)/);
 assert.match(source, /chooseButton\.type = 'button'/);
