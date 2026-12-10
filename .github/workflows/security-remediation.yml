@@ -1,0 +1,72 @@
+name: Security remediation and full verification
+
+on:
+  push:
+    branches:
+      - fix/security-audit-2026-12-10
+    paths:
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/security-remediation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: security-remediation-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  audit-and-test:
+    name: Audit dependencies, test, and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout isolated remediation branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Apply compatible dependency security fixes
+        run: npm audit fix --package-lock-only --ignore-scripts
+      - name: Install exact lockfile
+        run: npm ci
+      - name: Production dependency audit
+        run: npm audit --omit=dev --audit-level=high
+      - name: Full dependency audit
+        run: npm audit --audit-level=high
+      - name: Lint
+        run: npm run lint
+      - name: Build
+        run: npm run build
+      - name: Full regression suite
+        run: npm test
+      - name: Save audit evidence
+        if: always()
+        run: |
+          npm audit --json > npm-audit-report.json || true
+          node -e "const a=require('./npm-audit-report.json'); console.log(JSON.stringify({metadata:a.metadata?.vulnerabilities, advisories:Object.keys(a.vulnerabilities||{})},null,2))" || true
+      - name: Upload dependency audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-audit-${{ github.run_number }}
+          path: npm-audit-report.json
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Commit compatible lockfile updates only after all checks pass
+        run: |
+          if ! git diff --quiet -- package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            git commit -m "fix(security): update vulnerable transitive dependencies"
+            git push
+          else
+            echo "No compatible lockfile updates were required."
+          fi
