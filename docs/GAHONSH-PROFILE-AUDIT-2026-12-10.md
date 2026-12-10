@@ -45,6 +45,7 @@ The marketplace is a substantial working codebase, not an empty starter. It has 
 
 ## AI manager build status
 - Existing owner dashboard and Super Agent were reused, not duplicated.
+- The pilot owner login form uses explicit visible labels; automated accessibility validation flagged and drove this correction.
 - Added an owner-only `ai-operations.html` pilot on a separate feature branch. It reads aggregate counts only, labels automation integrations as not connected, and provides an eight-workflow implementation board with explicit Planned status.
 - n8n, model API, email/CRM outreach, and background scheduler are not connected in this build. No automated messages, financial actions, moderation, deployments or database mutations are enabled.
 - The dashboard does not load names, emails, message bodies or private file contents.
