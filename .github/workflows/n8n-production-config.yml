@@ -1,0 +1,47 @@
+name: n8n production compose validation
+
+on:
+  push:
+    branches:
+      - feat/n8n-production-hosting-2026-12-10
+    paths:
+      - "n8n/production/**"
+      - ".github/workflows/n8n-production-config.yml"
+      - ".gitignore"
+  pull_request:
+    branches: [main]
+    paths:
+      - "n8n/production/**"
+      - ".github/workflows/n8n-production-config.yml"
+      - ".gitignore"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compose-config:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Docker Compose plugin
+        run: docker compose version
+      - name: Create disposable validation environment
+        working-directory: n8n/production
+        run: |
+          cp .env.production.example .env
+          sed -i 's#automation.example.com#automation.example.com#' .env
+          sed -i 's#REPLACE_WITH_64_OR_MORE_RANDOM_CHARACTERS#ci-validation-placeholder-not-a-real-secret-0123456789#' .env
+          sed -i 's#REPLACE_WITH_A_LONG_RANDOM_PASSWORD#ci-validation-placeholder-password-0123456789#' .env
+      - name: Validate rendered Compose configuration
+        run: docker compose --env-file n8n/production/.env -f n8n/production/docker-compose.yml config --quiet
+      - name: Ensure public ports do not expose n8n or PostgreSQL
+        run: |
+          rendered="$(docker compose --env-file n8n/production/.env -f n8n/production/docker-compose.yml config)"
+          echo "$rendered" | grep -q '"80:80"'
+          echo "$rendered" | grep -q '"443:443"'
+          if echo "$rendered" | grep -Eq '5678:5678|5432:5432'; then
+            echo "Unsafe public n8n or PostgreSQL port mapping detected."
+            exit 1
+          fi
