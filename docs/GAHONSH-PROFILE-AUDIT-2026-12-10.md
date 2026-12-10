@@ -60,3 +60,12 @@ The marketplace is a substantial working codebase, not an empty starter. It has 
 
 ## Scope and exclusions
 Read-only audit of source and live metadata. No existing project was deleted, no production code was deployed, no migration/policy/secret/Worker binding was changed, and no messages or payments were triggered. The pilot branch is not production until CI, code review and an owner-approved merge/deploy.
+
+
+## CI follow-up — 10 December 2026
+
+- First full PR CI run: lint passed, build passed, and 287 local authorization cases passed; content validation then failed because the new private dashboard had two page-level H1 headings and was not yet exempted from the public-page `.page-info` copy floor.
+- Corrected the dashboard to retain one page-level H1 and mark the operations page as a private noindex page in the content-test allowlist.
+- Owner login fields have explicit visible labels for accessibility.
+- The next CI attempt was interrupted/cancelled by GitHub Actions before the full suite completed. The corrected head therefore still requires a fresh, completed CI run. Do not merge or deploy until all required checks pass.
+- Dependency installation reported three audit findings (one moderate, one high, one critical). The exact advisory/package breakdown has not yet been captured from a completed `npm audit --json` run; treat this as unresolved rather than guessing package names or applying blind upgrades.
