@@ -32,7 +32,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Apply compatible dependency security fixes
+      - name: Refresh compatible Express dependency tree
+        run: npm update express --package-lock-only --ignore-scripts
+      - name: Apply remaining compatible dependency security fixes
         run: npm audit fix --package-lock-only --ignore-scripts
       - name: Install exact lockfile
         run: npm ci
