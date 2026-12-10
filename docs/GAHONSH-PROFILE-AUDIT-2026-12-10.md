@@ -69,3 +69,21 @@ Read-only audit of source and live metadata. No existing project was deleted, no
 - Owner login fields have explicit visible labels for accessibility.
 - The next CI attempt was interrupted/cancelled by GitHub Actions before the full suite completed. The corrected head therefore still requires a fresh, completed CI run. Do not merge or deploy until all required checks pass.
 - Dependency installation reported three audit findings (one moderate, one high, one critical). The exact advisory/package breakdown has not yet been captured from a completed `npm audit --json` run; treat this as unresolved rather than guessing package names or applying blind upgrades.
+
+
+## Verification update — 10 December 2026, 16:05 IST
+
+- Corrected content/accessibility changes are now on the PR head.
+- Marketplace CI run #1198 completed successfully: dependency install, lint, build and the full `npm test` suite all passed. The preceding overlapping PR run #1197 was cancelled; #1198 is the completed passing run.
+- PR #160 remains open, not merged, and mergeable. No production deployment has been performed.
+
+## Dependency security follow-up
+
+The lockfile currently resolves Express 4.22.2, body-parser 1.20.8, proxy-addr 2.0.7 and qs 6.15.3. Current upstream advisories identify relevant patched floors: body-parser 1.20.9 for CVE-2026-111181; proxy-addr 2.0.8 for CVE-2026-90711; and qs 6.16.0 for CVE-2026-82417. Express 4.22.3 release notes include dependency updates for qs and proxy-addr. These are actionable findings from the lockfile/advisory comparison, but the repository's exact `npm audit --json` output has not yet been captured; do not claim the audit is clean. Update dependencies in a separate PR and rerun the complete suite before merge.
+
+## External activation blockers
+
+- n8n is a local Docker service bound to 127.0.0.1:5678; no live n8n instance is connected to this session.
+- CEO control-plane workflow remains inactive and dry-run only; no LLM, Supabase scoped service, CRM or notification credentials are bound.
+- The local owner must create the n8n account and store encryption/API secrets in n8n's credential store. Secrets must not be committed to Git or sent in chat.
+- Therefore this PR delivers the tested read-only operations pilot, not the complete autonomous AI CEO system.
