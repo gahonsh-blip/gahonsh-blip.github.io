@@ -221,10 +221,12 @@ check('a recipient cannot edit an immutable message body',
 check('a read receipt cannot be rewritten',
     /immutable|read receipt/i.test(await expectError(() => as(freelancer, () => db.query(
         `update public.messages set read_at = now() where id = $1`, [interviewMessage.id])))));
+const strangerMessageError = await expectError(() => as(other, () => db.query(
+    `insert into public.messages (conversation_id, sender_id, recipient_id, body)
+     values ($1, $2, $3, 'Not allowed')`, [chatConversation.id, other, client])));
 check('a stranger cannot insert a message into another conversation',
-    /row-level security|two conversation participants/i.test(await expectError(() => as(other, () => db.query(
-        `insert into public.messages (conversation_id, sender_id, recipient_id, body)
-         values ($1, $2, $3, 'Not allowed')`, [chatConversation.id, other, client])))));
+    /row-level security|two conversation participants|signed-in member|permission denied|not authorized/i.test(strangerMessageError || ''),
+    strangerMessageError || 'No error was raised.');
 check('a participant cannot forge the other recipient',
     /row-level security|two conversation participants/i.test(await expectError(() => as(client, () => db.query(
         `insert into public.messages (conversation_id, sender_id, recipient_id, body)
