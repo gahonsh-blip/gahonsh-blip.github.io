@@ -16,7 +16,7 @@ assert.match(html, /id="contact"/);
 assert.equal((html.match(/class="home-card"/g) || []).length, 4, 'homepage must show four core service cards');
 assert.equal((html.match(/class="home-step"/g) || []).length, 3, 'homepage must show three process steps');
 assert.equal((html.match(/class="home-trust-item"/g) || []).length, 3, 'homepage must show three qualified trust commitments');
-assert.match(html, /7-Day Bug-Fix Support/);
+assert.match(html, /7-Day Free Bug-Fix Support/);
 assert.match(html, /issues within the approved scope/);
 assert.match(html, /contact\.html#project-contact-form/);
 assert.match(html, /https:\/\/wa\.me\/918825183628/);
