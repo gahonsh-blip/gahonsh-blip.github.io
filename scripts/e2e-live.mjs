@@ -56,6 +56,9 @@ async function signIn(email, password) {
 }
 
 const stamp = Date.now().toString(36);
+let catalogPackageId = null;
+let catalogRequestJobId = null;
+let catalogInvitationId = null;
 const password = 'E2e-' + stamp + '-pass!';
 let clientEmail = process.env.E2E_CLIENT_EMAIL;
 let clientPass = process.env.E2E_CLIENT_PASSWORD;
@@ -102,6 +105,82 @@ const fProfile = (await rest('GET', `profiles?id=eq.${freeUser.id}&select=id,rol
 step('signup metadata set the client role', cProfile?.role === 'client', `role=${cProfile?.role}`);
 step('signup metadata set the freelancer role', fProfile?.role === 'freelancer', `role=${fProfile?.role}`);
 step('a new account is not auto-verified', cProfile?.is_verified === false && fProfile?.is_verified === false);
+
+// --- Project Catalog request ---------------------------------------------
+const catalogPackage = {
+    freelancer_id: freeUser.id,
+    title: `E2E Catalog package ${stamp}`,
+    description: 'A temporary scoped package used to test the catalog request journey.',
+    deliverables: 'A tested deliverable, editable source file and concise handover notes.',
+    exclusions: 'Paid third-party licences and any new features outside this agreed scope.',
+    client_requirements: 'Provide the source material and the required business rules before work starts.',
+    category: 'E2E Catalog Test',
+    tier: 'standard',
+    price: 19.99,
+    delivery_days: 5,
+    revisions: 2,
+    skills: ['E2E', 'QA'],
+    is_active: true,
+};
+const createdPackage = await rest('POST', 'service_packages', catalogPackage, freeToken, { Prefer: 'return=representation' });
+catalogPackageId = createdPackage.json?.[0]?.id || null;
+step('freelancer publishes a scoped package with cents precision',
+    createdPackage.status === 201 && !!catalogPackageId, `HTTP ${createdPackage.status}`);
+
+const publicPackage = await rest('GET',
+    `service_packages?id=eq.${catalogPackageId}&select=id,title,deliverables,exclusions,client_requirements,price`,
+    null, null);
+step('signed-out visitor can read the active package and its scope',
+    publicPackage.status === 200 && publicPackage.json?.[0]?.deliverables === catalogPackage.deliverables
+        && Number(publicPackage.json?.[0]?.price) === 19.99,
+    `HTTP ${publicPackage.status}`);
+
+const packageRequestJob = {
+    client_id: clientUser.id,
+    title: catalogPackage.title,
+    description: [
+        catalogPackage.description,
+        'Included deliverables: ' + catalogPackage.deliverables,
+        'Not included: ' + catalogPackage.exclusions,
+        'Client requirements: ' + catalogPackage.client_requirements,
+    ].join('\n\n'),
+    category: catalogPackage.category,
+    required_skills: catalogPackage.skills,
+    job_type: 'fixed',
+    budget_min: catalogPackage.price,
+    status: 'open',
+};
+const packageJobResult = await rest('POST', 'jobs', packageRequestJob, clientToken, { Prefer: 'return=representation' });
+catalogRequestJobId = packageJobResult.json?.[0]?.id || null;
+step('client can request a package at its exact sub-$20 price',
+    packageJobResult.status === 201 && !!catalogRequestJobId
+        && Number(packageJobResult.json?.[0]?.budget_min) === 19.99,
+    `HTTP ${packageJobResult.status}`);
+
+const packageInvitation = await rest('POST', 'invitations', {
+    job_id: catalogRequestJobId,
+    client_id: clientUser.id,
+    freelancer_id: freeUser.id,
+    message: 'Temporary E2E request for your published package. Please review the scoped brief.',
+}, clientToken, { Prefer: 'return=representation' });
+catalogInvitationId = packageInvitation.json?.[0]?.id || null;
+step('client sends the package request to its publishing freelancer',
+    packageInvitation.status === 201 && !!catalogInvitationId,
+    `HTTP ${packageInvitation.status}`);
+
+const receivedPackageInvitation = await rest('GET',
+    `invitations?id=eq.${catalogInvitationId}&select=id,status,job_id,client_id,message`,
+    null, freeToken);
+step('the package owner receives the invitation and project brief',
+    receivedPackageInvitation.status === 200
+        && receivedPackageInvitation.json?.[0]?.job_id === catalogRequestJobId,
+    `HTTP ${receivedPackageInvitation.status}`);
+
+const packageRequestVisible = await rest('GET',
+    `jobs?id=eq.${catalogRequestJobId}&select=id,status,budget_min`, null, null);
+step('a signed-out visitor can discover the package request job',
+    packageRequestVisible.status === 200 && packageRequestVisible.json?.length === 1,
+    `HTTP ${packageRequestVisible.status}`);
 
 // --- job ------------------------------------------------------------------
 const job = {
@@ -276,6 +355,21 @@ const close = await rpc('close_support_ticket', { p_ticket_id: ticketId }, freeT
 step('the member can close their ticket', close.status === 200, `HTTP ${close.status}`);
 const afterClose = await rpc('reply_support_ticket', { p_ticket_id: ticketId, p_body: 'One more thing.' }, freeToken);
 step('a closed ticket refuses a reply', afterClose.status >= 400, `HTTP ${afterClose.status}`);
+
+// Remove the temporary catalog records created above; the dedicated test
+// accounts retain only their ordinary account/session state.
+if (catalogInvitationId) {
+    const removed = await rest('DELETE', `invitations?id=eq.${catalogInvitationId}`, undefined, clientToken);
+    step('temporary catalog invitation cleaned up', removed.status === 204 || removed.status === 200, `HTTP ${removed.status}`);
+}
+if (catalogRequestJobId) {
+    const removed = await rest('DELETE', `jobs?id=eq.${catalogRequestJobId}`, undefined, clientToken);
+    step('temporary catalog request job cleaned up', removed.status === 204 || removed.status === 200, `HTTP ${removed.status}`);
+}
+if (catalogPackageId) {
+    const removed = await rest('DELETE', `service_packages?id=eq.${catalogPackageId}`, undefined, freeToken);
+    step('temporary catalog package cleaned up', removed.status === 204 || removed.status === 200, `HTTP ${removed.status}`);
+}
 
 // --- cleanup --------------------------------------------------------------
 const closeJob = await rest('PATCH', `jobs?id=eq.${jobId}`, { status: 'closed' }, clientToken);
