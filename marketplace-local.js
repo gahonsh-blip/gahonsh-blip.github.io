@@ -2373,16 +2373,234 @@
     // the client and the freelancer on a contract can read or post.
     // ------------------------------------------------------------------
     const Messages = {
+        async startConversation(jobId, otherUserId, firstMessage = '') {
+            const profile = requireUser('Please sign in to start a private chat.');
+            const job = readTable('jobs').find((row) => row.id === jobId);
+            if (!job || !['open', 'in_progress'].includes(job.status)) {
+                throw new Error('This project is not accepting interview conversations.');
+            }
+
+            let clientId;
+            let freelancerId;
+            if (profile.role === 'client') {
+                clientId = profile.id;
+                freelancerId = otherUserId;
+                if (job.client_id !== profile.id) throw new Error('You can only start a chat for your own project.');
+                const target = findProfile(freelancerId);
+                if (!target || target.role !== 'freelancer') throw new Error('Choose a valid freelancer profile.');
+            } else if (profile.role === 'freelancer') {
+                clientId = job.client_id;
+                freelancerId = profile.id;
+                if (otherUserId !== clientId) throw new Error('The selected client does not own this project.');
+                const proposal = readTable('proposals').some((row) =>
+                    row.job_id === jobId && row.freelancer_id === profile.id &&
+                    ['submitted', 'shortlisted', 'accepted'].includes(row.status));
+                const invitation = readTable('invitations').some((row) =>
+                    row.job_id === jobId && row.freelancer_id === profile.id &&
+                    ['invited', 'accepted'].includes(row.status));
+                if (!proposal && !invitation) {
+                    throw new Error('Submit a proposal or accept the project invitation before messaging this client.');
+                }
+            } else {
+                throw new Error('Only a client or freelancer can start a project conversation.');
+            }
+
+            const rows = readTable('conversations');
+            let conversation = rows.find((row) =>
+                row.job_id === jobId && row.client_id === clientId && row.freelancer_id === freelancerId);
+            if (!conversation) {
+                const now = nowIso();
+                conversation = {
+                    id: newId('conversation'),
+                    job_id: jobId,
+                    client_id: clientId,
+                    freelancer_id: freelancerId,
+                    status: 'active',
+                    last_message_at: now,
+                    last_message_preview: '',
+                    created_at: now,
+                    updated_at: now
+                };
+                rows.push(conversation);
+                writeTable('conversations', rows);
+            }
+
+            const opening = String(firstMessage || '').trim();
+            if (opening) await this.sendToConversation(conversation.id, opening);
+            return clone(conversation);
+        },
+
+        async listConversations() {
+            const profile = currentUserRecord();
+            if (!profile) return [];
+            const messages = readTable('messages');
+            return readTable('conversations')
+                .filter((row) => row.client_id === profile.id || row.freelancer_id === profile.id)
+                .map((row) => {
+                    const otherId = row.client_id === profile.id ? row.freelancer_id : row.client_id;
+                    const other = findProfile(otherId);
+                    const job = readTable('jobs').find((item) => item.id === row.job_id);
+                    const unread = messages.filter((message) =>
+                        message.conversation_id === row.id &&
+                        message.recipient_id === profile.id &&
+                        !message.read_at
+                    ).length;
+                    return Object.assign({}, row, {
+                        other_user: other ? {
+                            id: other.id,
+                            full_name: other.full_name,
+                            avatar_url: other.avatar_url || null,
+                            title: other.title || '',
+                            role: other.role
+                        } : { id: otherId, full_name: 'Marketplace member' },
+                        job: job ? { id: job.id, title: job.title } : { id: row.job_id, title: 'Project discussion' },
+                        unread_count: unread
+                    });
+                })
+                .sort((a, b) => new Date(b.last_message_at) - new Date(a.last_message_at))
+                .map(clone);
+        },
+
+        async getConversation(conversationId) {
+            const profile = currentUserRecord();
+            if (!profile || !conversationId) return null;
+            const row = readTable('conversations').find((item) =>
+                item.id === conversationId &&
+                (item.client_id === profile.id || item.freelancer_id === profile.id));
+            if (!row) return null;
+            const otherId = row.client_id === profile.id ? row.freelancer_id : row.client_id;
+            const other = findProfile(otherId);
+            const job = readTable('jobs').find((item) => item.id === row.job_id);
+            return clone(Object.assign({}, row, {
+                other_user: other ? {
+                    id: other.id,
+                    full_name: other.full_name,
+                    avatar_url: other.avatar_url || null,
+                    title: other.title || '',
+                    role: other.role
+                } : { id: otherId, full_name: 'Marketplace member' },
+                job: job ? { id: job.id, title: job.title } : { id: row.job_id, title: 'Project discussion' }
+            }));
+        },
+
+        async getConversationForContract(contractId) {
+            const profile = currentUserRecord();
+            if (!profile || !contractId) return null;
+            const contract = milestoneContract(contractId);
+            if (!isContractParty(contract, profile) && profile.role !== 'admin') return null;
+            const row = readTable('conversations').find((item) =>
+                item.job_id === contract.job_id &&
+                item.client_id === contract.client_id &&
+                item.freelancer_id === contract.freelancer_id);
+            return row ? { id: row.id } : null;
+        },
+
+        async listForConversation(conversationId) {
+            const profile = currentUserRecord();
+            const conversation = readTable('conversations').find((row) => row.id === conversationId);
+            if (!profile || !conversation ||
+                (conversation.client_id !== profile.id && conversation.freelancer_id !== profile.id)) return [];
+            const rows = readTable('messages');
+            const visible = rows.filter((message) =>
+                message.conversation_id === conversationId &&
+                (message.sender_id === profile.id || message.recipient_id === profile.id));
+            let changed = false;
+            rows.forEach((message) => {
+                if (message.conversation_id === conversationId &&
+                    message.recipient_id === profile.id && !message.read_at) {
+                    message.read_at = nowIso();
+                    changed = true;
+                }
+            });
+            if (changed) writeTable('messages', rows);
+            return visible.sort((a, b) => new Date(a.created_at) - new Date(b.created_at)).map(clone);
+        },
+
+        async markConversationRead(conversationId) {
+            const profile = currentUserRecord();
+            if (!profile || !conversationId) return false;
+            const rows = readTable('messages');
+            let changed = false;
+            rows.forEach((message) => {
+                if (message.conversation_id === conversationId &&
+                    message.recipient_id === profile.id && !message.read_at) {
+                    message.read_at = nowIso();
+                    changed = true;
+                }
+            });
+            if (changed) writeTable('messages', rows);
+            return changed;
+        },
+
         async list(contractId) {
             const profile = currentUserRecord();
             if (!profile || !contractId) return [];
             const contract = milestoneContract(contractId);
             if (!isContractParty(contract, profile) && profile.role !== 'admin') return [];
-            return readTable('messages')
-                .filter((m) => m.contract_id === contractId &&
-                    (m.sender_id === profile.id || m.recipient_id === profile.id || profile.role === 'admin'))
-                .sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
-                .map(clone);
+            const rows = readTable('messages');
+            const conversation = readTable('conversations').find((row) =>
+                row.job_id === contract.job_id &&
+                row.client_id === contract.client_id &&
+                row.freelancer_id === contract.freelancer_id);
+            let changed = false;
+            const visible = rows.filter((message) =>
+                (message.contract_id === contractId || (conversation && message.conversation_id === conversation.id)) &&
+                (message.sender_id === profile.id || message.recipient_id === profile.id || profile.role === 'admin'));
+            rows.forEach((message) => {
+                if ((message.contract_id === contractId || (conversation && message.conversation_id === conversation.id)) &&
+                    message.recipient_id === profile.id && !message.read_at) {
+                    message.read_at = nowIso();
+                    changed = true;
+                }
+            });
+            if (changed) writeTable('messages', rows);
+            return visible.sort((a, b) => new Date(a.created_at) - new Date(b.created_at)).map(clone);
+        },
+
+        async sendToConversation(conversationId, body) {
+            const profile = requireUser('Please sign in to send a message.');
+            const conversation = readTable('conversations').find((row) => row.id === conversationId);
+            if (!conversation) throw new Error('This conversation could not be found.');
+            if (conversation.client_id !== profile.id && conversation.freelancer_id !== profile.id) {
+                throw new Error('Only the two conversation participants can send messages.');
+            }
+            const text = String(body || '').trim();
+            if (!text) throw new Error('Write a message first.');
+            if (text.length > 2000) throw new Error('Keep the message under 2000 characters.');
+            const recipient = conversation.client_id === profile.id
+                ? conversation.freelancer_id : conversation.client_id;
+            const now = nowIso();
+            const message = {
+                id: newId('message'),
+                contract_id: null,
+                conversation_id: conversationId,
+                sender_id: profile.id,
+                recipient_id: recipient,
+                body: text,
+                read_at: null,
+                created_at: now
+            };
+            const messages = readTable('messages');
+            messages.push(message);
+            writeTable('messages', messages);
+            const conversations = readTable('conversations');
+            const index = conversations.findIndex((row) => row.id === conversationId);
+            if (index >= 0) {
+                conversations[index] = Object.assign({}, conversations[index], {
+                    last_message_at: now,
+                    last_message_preview: text.replace(/\s+/g, ' ').slice(0, 180),
+                    updated_at: now
+                });
+                writeTable('conversations', conversations);
+            }
+            pushNotification(
+                recipient,
+                'message',
+                'New private message',
+                'You have a new private message.',
+                'messages.html?conversation=' + encodeURIComponent(conversationId)
+            );
+            return clone(message);
         },
 
         async send(contractId, body) {
@@ -2392,23 +2610,37 @@
             if (!isContractParty(contract, profile)) {
                 throw new Error('Only the client or the freelancer can message on this contract.');
             }
+            const conversation = readTable('conversations').find((row) =>
+                row.job_id === contract.job_id &&
+                row.client_id === contract.client_id &&
+                row.freelancer_id === contract.freelancer_id);
+            if (conversation) return this.sendToConversation(conversation.id, body);
+
             const text = String(body || '').trim();
             if (!text) throw new Error('Write a message first.');
             if (text.length > 2000) throw new Error('Keep the message under 2000 characters.');
-
             const recipient = contract.client_id === profile.id ? contract.freelancer_id : contract.client_id;
-            const rows = readTable('messages');
             const message = {
                 id: newId('message'),
                 contract_id: contractId,
+                conversation_id: null,
                 sender_id: profile.id,
                 recipient_id: recipient,
                 body: text,
+                read_at: null,
                 created_at: nowIso()
             };
+            const rows = readTable('messages');
             rows.push(message);
             writeTable('messages', rows);
+            pushNotification(recipient, 'message', 'New private message', 'You have a new private message.',
+                'messages.html?contract=' + encodeURIComponent(contractId));
             return clone(message);
+        },
+
+        async subscribe() {
+            // localStorage has no cross-device realtime transport.
+            return null;
         }
     };
 
