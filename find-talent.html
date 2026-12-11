@@ -939,18 +939,19 @@
     <!-- INVITE FREELANCER MODAL -->
     <div class="invite-modal" id="inviteModal" role="dialog" aria-modal="true" aria-labelledby="inviteModalTitle">
         <div class="invite-panel">
-            <h2 id="inviteModalTitle"><i class="fa-solid fa-paper-plane"></i> Invite a freelancer</h2>
-            <p class="invite-hint" id="inviteHint">Pick one of your open projects. The freelancer gets an in-app invitation and can accept or decline.</p>
+            <h2 id="inviteModalTitle"><i class="fa-solid fa-comments"></i> Contact freelancer</h2>
+            <p class="invite-hint" id="inviteHint">Choose one of your open projects, then send an invitation or start a private interview chat.</p>
 
             <label for="inviteJobSelect">Project</label>
             <select id="inviteJobSelect" aria-label="Choose an open project"></select>
 
-            <label for="inviteMessage">Message (optional)</label>
-            <textarea id="inviteMessage" maxlength="1000" placeholder="Tell them why you think they are a fit for this project."></textarea>
+            <label for="inviteMessage">Message / interview note</label>
+            <textarea id="inviteMessage" maxlength="1000" placeholder="Introduce the project and what you would like to discuss."></textarea>
 
             <div class="invite-actions">
                 <button type="button" id="inviteCancel">Cancel</button>
                 <button type="button" class="invite-send" id="inviteSend">Send invitation</button>
+                <button type="button" class="invite-send" id="startChatBtn">Start private chat</button>
             </div>
         </div>
     </div>
@@ -1222,6 +1223,9 @@
                             <button type="button" class="btn-invite-talent" data-invite-talent="${escapeHtml(t.id)}" data-invite-name="${name}">
                                 <i class="fa-solid fa-envelope-open-text"></i> Invite
                             </button>
+                            <button type="button" class="btn-invite-talent" data-message-talent="${escapeHtml(t.id)}" data-invite-name="${name}">
+                                <i class="fa-solid fa-comments"></i> Message
+                            </button>
                             ${resumeBtn}
                             ${portfolioBtn}
                             <a href="contact.html?invite=${encodeURIComponent(t.id)}" class="btn-hire-talent">
@@ -1291,6 +1295,7 @@
 
             const hint = document.getElementById('inviteHint');
             const sendBtn = document.getElementById('inviteSend');
+            const startChatBtn = document.getElementById('startChatBtn');
             if (openJobs.length) {
                 hint.textContent = `Invite ${name} to one of your open projects. They can accept or decline.`;
             } else {
@@ -1298,6 +1303,7 @@
                     + '<a href="post-job.html">Post a job</a> first.';
             }
             sendBtn.disabled = openJobs.length === 0;
+            startChatBtn.disabled = openJobs.length === 0;
 
             inviteTargetId = freelancerId;
             inviteModal.classList.add('active');
@@ -1317,6 +1323,15 @@
                     saveBtn.disabled = false;
                     loadTalent();
                 }
+                return;
+            }
+
+            const messageBtn = event.target.closest('[data-message-talent]');
+            if (messageBtn) {
+                openInviteModal(
+                    messageBtn.getAttribute('data-message-talent'),
+                    messageBtn.getAttribute('data-invite-name') || 'this freelancer'
+                );
                 return;
             }
 
@@ -1353,6 +1368,30 @@
                 notify(err.message || 'Could not send the invitation.');
             } finally {
                 sendBtn.disabled = false;
+            }
+        };
+
+        document.getElementById('startChatBtn').onclick = async () => {
+            const jobId = document.getElementById('inviteJobSelect').value;
+            const message = document.getElementById('inviteMessage').value.trim();
+            if (!inviteTargetId) return;
+            if (!jobId) {
+                notify('Post a job first, then start an interview chat.');
+                return;
+            }
+            if (!message) {
+                notify('Write a short opening message so the freelancer knows why you are contacting them.');
+                document.getElementById('inviteMessage').focus();
+                return;
+            }
+            const button = document.getElementById('startChatBtn');
+            button.disabled = true;
+            try {
+                const conversation = await window.GahonshDB.Messages.startConversation(jobId, inviteTargetId, message);
+                window.location.href = 'messages.html?conversation=' + encodeURIComponent(conversation.id);
+            } catch (err) {
+                notify(err.message || 'Could not start the private chat.');
+                button.disabled = false;
             }
         };
 
