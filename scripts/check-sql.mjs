@@ -1648,6 +1648,24 @@ for (const file of migrationFiles) {
 }
 check('every migration applies on top of the committed schema',
     migrationError === null, `${failedMigration}: ${migrationError}`);
+
+const finalResumePrivacy = await one(`select
+    has_column_privilege('anon', 'public.profiles', 'resume_name', 'SELECT') as anon_name,
+    has_column_privilege('authenticated', 'public.profiles', 'resume_name', 'SELECT') as auth_name,
+    exists (select 1 from information_schema.columns where table_schema = 'public'
+            and table_name = 'public_profiles' and column_name = 'has_resume') as public_flag,
+    exists (select 1 from information_schema.columns where table_schema = 'public'
+            and table_name = 'public_profiles'
+            and column_name in ('resume_name', 'resume_size_bytes', 'resume_updated_at')) as public_metadata,
+    has_function_privilege('anon', 'public.get_resume_metadata(uuid)', 'execute') as anon_rpc,
+    has_function_privilege('authenticated', 'public.get_resume_metadata(uuid)', 'execute') as auth_rpc`);
+check('the final migration state keeps resume metadata private',
+    finalResumePrivacy.anon_name === false
+    && finalResumePrivacy.auth_name === false
+    && finalResumePrivacy.public_flag === true
+    && finalResumePrivacy.public_metadata === false
+    && finalResumePrivacy.anon_rpc === false
+    && finalResumePrivacy.auth_rpc === true);
 check('worker_ratings is still a table after the migrations',
     (await one(`select relkind from pg_class where oid = 'public.worker_ratings'::regclass`)).relkind === 'r');
 const postViews = await db.query(`select c.relname, coalesce(array_to_string(c.reloptions, ','), '') opts
