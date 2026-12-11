@@ -2768,7 +2768,7 @@
                 : 'conversation_id=eq.' + conversationId;
             const messageChannel = client.channel('messages:' + conversationId)
                 .on('postgres_changes', {
-                    event: 'INSERT',
+                    event: '*',
                     schema: 'public',
                     table: 'messages',
                     filter: messageFilter
