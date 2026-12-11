@@ -1,8 +1,6 @@
 # Razorpay test mode: the runbook
 
-Status on 5 December 2026: **the test-mode integration is built and covered by
-the offline suites; the owner still has to add the test keys and run one
-checkout against the deployed project.**
+Status on 11 December 2026: **the test-mode integration is deployed and covered by offline suites, but no provider checkout or webhook transaction has been run. The owner still needs to add the test keys, register the webhook and create a Route test linked account.**
 
 Test mode is how the escrow path is proven before a real rupee moves. It uses a
 separate `rzp_test_` key pair, a separate webhook secret, and simulated card or
@@ -55,7 +53,9 @@ In the Razorpay Dashboard, switch to **Test Mode** → **Account & Settings** �
 - **Key Secret** — shown once.
 
 Never put either value in this repository, a page, a migration, or a chat.
-They belong only in the Edge Function environment.
+They belong only in the Edge Function environment. The deployed order function reads
+`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_MODE=test`; the webhook
+reads `PAYMENT_WEBHOOK_SECRET` and `PAYMENT_PROVIDER_NAME=razorpay`.
 
 ## 3. Set the Edge Function secrets
 
