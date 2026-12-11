@@ -47,6 +47,7 @@ assert.match(ui, /gahonsh-transfer-guard-v2/);
 assert.doesNotMatch(ui, /Antivirus scanning continues in the background/);
 assert.match(ui, /Structural checks passed \(not antivirus\)/);
 assert.match(ui, /const eligibleRecords = currentRecords\.filter\(canDownloadRecord\)/);
+assert.match(ui, /downloadAllButton\.hidden = !records\.some\(canDownloadRecord\)/, "bulk download visibility uses the same eligibility predicate as individual downloads");
 assert.match(ui, /const cached = scanCache\.get\(scanCacheKey\(record\.id\)\)/);
 assert.match(ui, /result\.scanStatus === 'clean'/);
 assert.match(ui, /result\.scanEngine/);
