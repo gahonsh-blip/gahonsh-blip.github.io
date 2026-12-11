@@ -30,6 +30,7 @@ for (const network of ['linkedin.com/in/gahonsh-company-b05528311', 'instagram.c
 }
 assert.match(html, /prefers-reduced-motion:\s*reduce/);
 assert.match(html, /aria-expanded="false"/);
+assert.match(html, /id="mobile-menu-container"/, 'mobile navigation must retain the ID used by auth.js for mobile sign-in/sign-out');
 assert.match(html, /addEventListener\('keydown'/);
 assert.ok(words >= 500, `homepage .page-info has ${words} words; expected at least 500 crawlable words`);
 assert.doesNotMatch(text, /Saved 80% manual latency|Smart Digital Solutions Tailored for Global Scale/i);
