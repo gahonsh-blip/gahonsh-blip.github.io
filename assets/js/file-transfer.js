@@ -1095,7 +1095,7 @@
                 return;
             }
 
-            downloadAllButton.hidden = !records.some(record => record.scan_status === 'clean' && (record.storage_provider !== 'r2' || String(record.scan_engine || '').startsWith('ClamAV')));
+            downloadAllButton.hidden = !records.some(canDownloadRecord);
             // One file already has its own Remove button; the bulk one is only
             // useful from two upward.
             removeAllButton.hidden = records.filter(record => record.can_remove).length < 2;
