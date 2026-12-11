@@ -87,6 +87,8 @@ for (const ext of workerBlocked) {
 }
 assert.ok(workerAllowed.has("ps1") && workerAllowed.has("psm1"),
     "PowerShell source files remain inert downloadable project data");
+assert.match(worker, /"properties","lock","ps1","psm1"\]\.includes\(ext\).*head\.subarray\(0,512\)\.includes\(0\)/,
+    "Worker rejects binary/null-byte content masquerading as PowerShell text");
 assert.ok(workerBlocked.has("sh") && workerBlocked.has("bat") && workerBlocked.has("cmd"),
     "Shell and command launchers remain blocked consistently");
 
