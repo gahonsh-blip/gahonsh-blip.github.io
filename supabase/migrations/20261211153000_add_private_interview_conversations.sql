@@ -358,7 +358,7 @@ BEGIN
 EXCEPTION WHEN undefined_table OR feature_not_supported THEN
     NULL;
 END;
-$;
+$$;
 
 NOTIFY pgrst, 'reload schema';
 COMMIT;
