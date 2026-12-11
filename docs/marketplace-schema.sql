@@ -253,10 +253,7 @@ SELECT
     skills,
     is_verified,
     created_at,
-    resume_name,
-    resume_size_bytes,
-    resume_updated_at,
-    (resume_name IS NOT NULL) AS has_resume,
+    has_resume,
     availability,
     availability_note,
     portfolio_url,
@@ -294,11 +291,8 @@ GRANT SELECT (
     company_website, company_description
 ) ON public.profiles TO anon, authenticated;
 
--- The resume display name/size are part of the owner's editable profile.
--- This grant keeps them readable after the column-privilege hardening
--- migration revokes table-level SELECT on `profiles`.
-GRANT SELECT (resume_name, resume_size_bytes, resume_updated_at)
-ON public.profiles TO anon, authenticated;
+REVOKE SELECT (resume_name, resume_size_bytes, resume_updated_at)
+ON public.profiles FROM anon, authenticated;
 
 -- ----------------------------------------------------------------------------
 -- 3b. CONTACT MESSAGES TABLE (PUBLIC LEAD INTAKE - WRITE-ONLY FOR ANON)
@@ -1104,6 +1098,50 @@ $$ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp;
 -- authenticated), and a view that runs as its owner is the "Security Definer
 -- View" the Advisor flags. A SECURITY DEFINER function with an explicit
 -- `is_admin()` gate is the same data with one audited entry point.
+CREATE OR REPLACE FUNCTION public.get_resume_metadata(p_user_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_uid UUID := auth.uid();
+    v_result JSONB;
+BEGIN
+    IF v_uid IS NULL THEN
+        RAISE EXCEPTION 'Not authenticated.' USING ERRCODE = '28000';
+    END IF;
+
+    IF v_uid <> p_user_id
+       AND NOT public.is_admin()
+       AND NOT EXISTS (
+           SELECT 1
+           FROM public.proposals p
+           JOIN public.jobs j ON j.id = p.job_id
+           WHERE p.freelancer_id = p_user_id
+             AND j.client_id = v_uid
+             AND p.status IN ('submitted', 'shortlisted', 'accepted')
+       ) THEN
+        RAISE EXCEPTION 'Not authorized to view this resume.' USING ERRCODE = '42501';
+    END IF;
+
+    SELECT jsonb_build_object(
+        'resume_name', resume_name,
+        'resume_size_bytes', resume_size_bytes,
+        'resume_updated_at', resume_updated_at,
+        'has_resume', has_resume
+    )
+    INTO v_result
+    FROM public.profiles
+    WHERE id = p_user_id;
+
+    RETURN v_result;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.get_resume_metadata(UUID) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.get_resume_metadata(UUID) FROM anon;
+
 CREATE OR REPLACE FUNCTION public.admin_profiles()
 RETURNS TABLE (
     id UUID,
