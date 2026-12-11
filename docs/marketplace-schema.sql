@@ -2871,6 +2871,8 @@ WITH CHECK (
 -- verifies the pair against the conversation/contract, not just caller input.
 DROP POLICY IF EXISTS "Contract parties can read messages" ON public.messages;
 DROP POLICY IF EXISTS "Contract parties can send messages" ON public.messages;
+DROP POLICY IF EXISTS messages_read_own ON public.messages;
+DROP POLICY IF EXISTS messages_insert_own ON public.messages;
 DROP POLICY IF EXISTS messages_read_participant ON public.messages;
 CREATE POLICY messages_read_participant ON public.messages
 FOR SELECT TO authenticated
