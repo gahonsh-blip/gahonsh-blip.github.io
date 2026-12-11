@@ -3016,7 +3016,7 @@ BEGIN
     IF NEW.conversation_id IS NOT NULL THEN
         UPDATE public.conversations
            SET last_message_at = NEW.created_at,
-               last_message_preview = left(regexp_replace(NEW.body, '\\s+', ' ', 'g'), 180),
+               last_message_preview = left(regexp_replace(NEW.body, '[[:space:]]+', ' ', 'g'), 180),
                updated_at = NEW.created_at
          WHERE id = NEW.conversation_id;
     END IF;
