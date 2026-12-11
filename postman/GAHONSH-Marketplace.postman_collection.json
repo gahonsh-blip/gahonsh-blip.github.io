@@ -64,6 +64,18 @@
     {
       "key": "contract_id",
       "value": ""
+    },
+    {
+      "key": "test_email",
+      "value": ""
+    },
+    {
+      "key": "test_password",
+      "value": ""
+    },
+    {
+      "key": "recipient_id",
+      "value": ""
     }
   ],
   "item": [
