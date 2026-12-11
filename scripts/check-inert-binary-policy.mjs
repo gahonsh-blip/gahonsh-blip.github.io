@@ -8,7 +8,7 @@ const migration = readFileSync('supabase/migrations/20261211090000_expand_job_at
 
 const extensions = ['mp3','wav','ogg','m4a','flac','mp4','mov','avi','webm','mkv','psd','ai','eps','tif','tiff','heic','parquet','feather','avro','ndjson','sqlite'];
 for (const ext of extensions) {
-  assert.match(ui, new RegExp('\\b' + ext + ': \'binary\\''));
+  assert.ok(ui.includes(ext + ": 'binary'"), 'Browser must classify .' + ext + ' as inert binary');
   assert.match(client, new RegExp('\\b' + ext + ':'));
   assert.ok(worker.includes('"' + ext + '"'), 'Worker must recognize .' + ext);
 }
