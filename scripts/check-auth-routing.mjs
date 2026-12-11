@@ -13,6 +13,6 @@ assert.match(client, /const AuthProxy = withAuthRouting\(Auth, _local && _local\
 assert.doesNotMatch(client, /const AuthProxy = withFallback\(Auth,/,
     'Auth must not be routed through generic fallback');
 assert.match(home, /supabase-client\.js\?v=30/);
-assert.match(dashboard, /supabase-client\.js\?v=30/);
+assert.match(dashboard, /supabase-client\.js\?v=31/);
 
 console.log('Production Auth routing checks passed.');
