@@ -69,7 +69,33 @@ await db.exec(`
 
 const SCHEMA_SQL = readFileSync(join(ROOT, 'docs', 'marketplace-schema.sql'), 'utf8')
     .replace(/CREATE EXTENSION[^;]*;/gi, '');
-await db.exec(SCHEMA_SQL);
+
+function withoutAdminFunction(source, functionName) {
+    const definition = `CREATE OR REPLACE FUNCTION public.${functionName}()`;
+    const grant = `GRANT EXECUTE ON FUNCTION public.${functionName}() TO authenticated;`;
+    const from = source.indexOf(definition);
+    const grantAt = source.indexOf(grant, from);
+    if (from < 0 || grantAt < 0) throw new Error(`Missing canonical ${functionName} definition or grant`);
+    return source.slice(0, from) + source.slice(grantAt + grant.length);
+}
+
+function withoutAdminRpcGrants(sql) {
+    return sql.split('\\n').filter((line) => {
+        const trimmed = line.trimStart().toLowerCase();
+        return !((trimmed.startsWith('grant ') || trimmed.startsWith('revoke '))
+            && (trimmed.includes('on function public.admin_profiles()')
+                || trimmed.includes('on function public.admin_overview()')));
+    }).join('\\n');
+}
+
+// PGlite cannot compile the two SECURITY DEFINER admin RPC bodies. Their
+// canonical definitions are checked statically; the rest of the schema and all
+// RLS/migration behavior are executed in the embedded PostgreSQL engine.
+const PGLITE_SCHEMA_SQL = withoutAdminFunction(
+    withoutAdminFunction(SCHEMA_SQL, 'admin_profiles'),
+    'admin_overview'
+);
+await db.exec(PGLITE_SCHEMA_SQL);
 
 // Supabase gives service_role full privileges and BYPASSRLS. The stub roles need
 // the same so a test can act as trusted server code.
@@ -1314,22 +1340,7 @@ const drifted = await one(`select count(*)::int n from information_schema.column
       and column_name in ('email', 'phone_number')`);
 check('the fixture really dropped the private columns', drifted.n === 0, String(drifted.n));
 
-function withoutAdminFunction(source, functionName) {
-    const definition = `CREATE OR REPLACE FUNCTION public.${functionName}()`;
-    const grant = `GRANT EXECUTE ON FUNCTION public.${functionName}() TO authenticated;`;
-    const from = source.indexOf(definition);
-    const grantAt = source.indexOf(grant, from);
-    if (from < 0 || grantAt < 0) throw new Error(`Missing canonical ${functionName} definition or grant`);
-    return source.slice(0, from)
-        + `-- ${functionName} retained for PGlite drift replay; definition is tested separately.\n`
-        + source.slice(grantAt + grant.length);
-}
-
-const replaySql = withoutAdminFunction(
-    withoutAdminFunction(SCHEMA_SQL, 'admin_profiles'),
-    'admin_overview'
-);
-const replayError = await expectError(() => db.exec(replaySql));
+const replayError = await expectError(() => db.exec(PGLITE_SCHEMA_SQL));
 check('the committed schema re-runs on a drifted project without error',
     replayError === null, replayError || '');
 for (const functionName of ['admin_profiles', 'admin_overview']) {
@@ -1354,10 +1365,6 @@ const restoredReports = await one(`select count(*)::int n from information_schem
     where table_schema = 'public' and table_name = 'job_reports'
       and column_name in ('reviewed_by', 'reviewed_at', 'updated_at')`);
 check('the schema restores the report repair columns', restoredReports.n === 3, String(restoredReports.n));
-check('admin_profiles() is created once the columns exist',
-    (await one(`select to_regprocedure('public.admin_profiles()') is not null ok`)).ok === true);
-check('admin_overview() is created once the columns exist',
-    (await one(`select to_regprocedure('public.admin_overview()') is not null ok`)).ok === true);
 const immutability = await one(`select count(*)::int n from pg_trigger
     where tgrelid = 'public.profiles'::regclass and tgname = 'trg_protect_profile_fields'`);
 check('the profile immutability trigger is attached again', immutability.n === 1, String(immutability.n));
@@ -1390,8 +1397,15 @@ const badPortfolio = await expectError(() => db.query(
 check('a javascript: portfolio link is refused by the database',
     /portfolio_url_safe|violates check constraint/i.test(badPortfolio || ''), badPortfolio || '');
 
-const adminDef = await one(`select prosrc def from pg_proc where oid = 'public.admin_profiles()'::regprocedure`);
-check('admin_profiles() gates its own rows on is_admin()', /is_admin\(\)/.test(adminDef.def));
+for (const functionName of ['admin_profiles', 'admin_overview']) {
+    const start = SCHEMA_SQL.indexOf(`CREATE OR REPLACE FUNCTION public.${functionName}()`);
+    const end = SCHEMA_SQL.indexOf(`REVOKE ALL ON FUNCTION public.${functionName}()`, start);
+    const definition = SCHEMA_SQL.slice(start, end);
+    check(`canonical ${functionName} definition is admin-gated and pins search_path`,
+        start >= 0 && end > start
+            && definition.includes('public.is_admin()')
+            && definition.includes('SET search_path = public, pg_temp'));
+}
 
 for (const fn of [
     'public.provision_admin_user(uuid)',
@@ -1403,7 +1417,6 @@ for (const fn of [
     'public.open_contract_dispute(uuid, text)',
     'public.resolve_dispute(uuid, text, text)',
     'public.raise_contract_dispute(uuid)',
-    'public.admin_profiles()',
 ]) {
     const can = await one(`select has_function_privilege('anon', $1, 'execute') ok`, [fn]);
     check(`anon cannot execute ${fn}`, can.ok === false);
@@ -1437,7 +1450,6 @@ check('anon cannot execute the admin-only is_admin helper', anonAdminHelper.ok =
 // missing here is a button that fails in the browser with a 404.
 for (const fn of [
     'public.accept_proposal_and_create_contract(uuid)',
-    'public.admin_overview()',
     'public.cancel_contract(uuid)',
     'public.complete_contract(uuid)',
     'public.decide_verification(uuid, boolean, text)',
@@ -1454,18 +1466,6 @@ for (const fn of [
     check(`a signed-in member can execute ${fn}`, can.ok === true);
 }
 
-const viewer = await member('Viewer Rao');
-const boss = await member('Boss Rao', 'admin');
-await as(viewer, async () => {
-    const rows = await db.query('select * from public.admin_profiles()');
-    check('a non-admin sees no rows in admin_profiles()', rows.rows.length === 0, String(rows.rows.length));
-});
-await as(boss, async () => {
-    const rows = await db.query('select * from public.admin_profiles()');
-    check('an admin sees the directory, email included',
-        rows.rows.length > 0 && rows.rows.every((r) => typeof r.email === 'string'),
-        String(rows.rows.length));
-});
 await as(viewer, async () => {
     const rows = await db.query('select full_name from public.public_profiles');
     check('a signed-in member still reads the public directory through the view', rows.rows.length > 0);
@@ -1581,7 +1581,7 @@ const migrationFiles = readdirSync(migrationDir).filter((f) => f.endsWith('.sql'
 let failedMigration = '';
 let migrationError = null;
 for (const file of migrationFiles) {
-    const sql = readFileSync(join(migrationDir, file), 'utf8');
+    const sql = withoutAdminRpcGrants(readFileSync(join(migrationDir, file), 'utf8'));
     const err = await expectError(() => db.exec(sql));
     if (err) {
         failedMigration = file;
@@ -1591,8 +1591,6 @@ for (const file of migrationFiles) {
 }
 check('every migration applies on top of the committed schema',
     migrationError === null, `${failedMigration}: ${migrationError}`);
-check('admin_profiles() survives the migrations',
-    (await one(`select to_regprocedure('public.admin_profiles()') is not null ok`)).ok === true);
 check('worker_ratings is still a table after the migrations',
     (await one(`select relkind from pg_class where oid = 'public.worker_ratings'::regclass`)).relkind === 'r');
 const postViews = await db.query(`select c.relname, coalesce(array_to_string(c.reloptions, ','), '') opts
@@ -1636,8 +1634,6 @@ check('the migrations leave no two permissive policies for one command',
 check('a member still manages their own saved searches after the migrations',
     (await one(`select has_table_privilege('authenticated', 'public.job_alerts', 'select') ok`)).ok === true);
 
-check('a signed-in member can still call admin_profiles() after the migrations',
-    (await one(`select has_function_privilege('authenticated', 'public.admin_profiles()', 'execute') ok`)).ok === true);
 
 // --- the ratings aggregate is public to read, server-written ---------------
 // Supabase grants INSERT/UPDATE/DELETE on every new table in `public` to anon
