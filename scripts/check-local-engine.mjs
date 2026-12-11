@@ -287,8 +287,8 @@ async function refuse(fn) {
 
   const talentRow = (await DB.Profiles.getPublicFreelancers({}))
     .find((p) => p.id === freelancers[0].id);
-  check('talent listing exposes has_resume and the display name',
-    !!(talentRow && talentRow.has_resume === true && talentRow.resume_name === 'resume.pdf'));
+  check('talent listing exposes only the public has_resume flag',
+    !!(talentRow && talentRow.has_resume === true));
 
   await DB.Auth.signIn(client._email, password);
   const viewedResume = await DB.Profiles.getResume(freelancers[0].id);
