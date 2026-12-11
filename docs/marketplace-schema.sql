@@ -3107,6 +3107,21 @@ WITH CHECK (
     )
 );
 
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime') THEN
+        IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'messages') THEN
+            EXECUTE 'ALTER PUBLICATION supabase_realtime ADD TABLE public.messages';
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'conversations') THEN
+            EXECUTE 'ALTER PUBLICATION supabase_realtime ADD TABLE public.conversations';
+        END IF;
+    END IF;
+EXCEPTION WHEN undefined_table OR feature_not_supported THEN
+    NULL;
+END;
+$$;
+
 -- Saved jobs: the freelancer's own shortlist, invisible to everyone else.
 -- A saved search is private to the member who created it, like a shortlist.
 DROP POLICY IF EXISTS "Members manage their job alerts" ON public.job_alerts;
