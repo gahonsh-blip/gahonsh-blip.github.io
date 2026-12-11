@@ -98,6 +98,7 @@ CREATE TABLE IF NOT EXISTS public.profiles (
     resume_name TEXT,
     resume_size_bytes BIGINT CHECK (resume_size_bytes IS NULL OR resume_size_bytes >= 0),
     resume_updated_at TIMESTAMPTZ,
+    has_resume BOOLEAN NOT NULL DEFAULT FALSE,
     -- Availability lets a client see who can start now before inviting them.
     -- It is a self-declared status, not a booking system.
     availability TEXT NOT NULL DEFAULT 'available'
@@ -112,6 +113,8 @@ CREATE TABLE IF NOT EXISTS public.profiles (
 -- without touching the rows.
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS availability TEXT NOT NULL DEFAULT 'available';
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS availability_note TEXT;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS has_resume BOOLEAN NOT NULL DEFAULT FALSE;
+UPDATE public.profiles SET has_resume = (resume_name IS NOT NULL) WHERE has_resume IS DISTINCT FROM (resume_name IS NOT NULL);
 
 -- A freelancer's own portfolio site. Optional and public, and restricted to
 -- http(s) so a saved value can never become a javascript: link on a card.
@@ -288,7 +291,7 @@ GRANT SELECT (
     id, full_name, avatar_url, role, location, bio, title, hourly_rate,
     skills, is_verified, created_at, updated_at, availability, availability_note,
     portfolio_url, company_name, company_industry, company_size,
-    company_website, company_description
+    company_website, company_description, has_resume
 ) ON public.profiles TO anon, authenticated;
 
 REVOKE SELECT (resume_name, resume_size_bytes, resume_updated_at)
