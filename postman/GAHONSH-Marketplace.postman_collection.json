@@ -1,0 +1,446 @@
+{
+  "info": {
+    "_postman_id": "f2cfaaf1-3e6d-4fb9-8a21-6e08cbd9a1d0",
+    "name": "GAHONSH Freelancing Marketplace API",
+    "description": "Safe, environment-driven Postman collection for the GAHONSH Supabase Auth, PostgREST marketplace, private interview messaging, and payment-order endpoints. Uses placeholders only. Never commit live keys, user passwords, JWTs, or payment secrets.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      {
+        "key": "key",
+        "value": "{{supabase_anon_key}}",
+        "type": "string"
+      },
+      {
+        "key": "in",
+        "value": "header",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "supabase_url",
+      "value": "https://YOUR_PROJECT_REF.supabase.co"
+    },
+    {
+      "key": "supabase_anon_key",
+      "value": "REPLACE_WITH_PUBLISHABLE_OR_ANON_KEY"
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    },
+    {
+      "key": "refresh_token",
+      "value": ""
+    },
+    {
+      "key": "user_id",
+      "value": ""
+    },
+    {
+      "key": "job_id",
+      "value": ""
+    },
+    {
+      "key": "client_id",
+      "value": ""
+    },
+    {
+      "key": "freelancer_id",
+      "value": ""
+    },
+    {
+      "key": "proposal_id",
+      "value": ""
+    },
+    {
+      "key": "conversation_id",
+      "value": ""
+    },
+    {
+      "key": "contract_id",
+      "value": ""
+    },
+    {
+      "key": "test_email",
+      "value": ""
+    },
+    {
+      "key": "test_password",
+      "value": ""
+    },
+    {
+      "key": "recipient_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Authentication",
+      "item": [
+        {
+          "name": "Sign up",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{test_email}}\",\n  \"password\": \"{{test_password}}\",\n  \"data\": {\n    \"full_name\": \"Postman Test User\",\n    \"role\": \"freelancer\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{supabase_url}}/auth/v1/signup"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Signup responds successfully or requires email confirmation', function () { pm.expect([200,201,400,422]).to.include(pm.response.code); });",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { const d=pm.response.json(); if (d.access_token) pm.environment.set('access_token',d.access_token); if (d.user?.id) pm.environment.set('user_id',d.user.id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign in with password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{test_email}}\",\n  \"password\": \"{{test_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{supabase_url}}/auth/v1/token?grant_type=password"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login succeeds', function () { pm.response.to.have.status(200); });",
+                  "const d=pm.response.json(); if (d.access_token) pm.environment.set('access_token',d.access_token); if (d.refresh_token) pm.environment.set('refresh_token',d.refresh_token); if (d.user?.id) pm.environment.set('user_id',d.user.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get current user",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{supabase_url}}/auth/v1/user"
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 Public marketplace",
+      "item": [
+        {
+          "name": "List open jobs",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{supabase_url}}/rest/v1/jobs?select=id,title,description,category,status,created_at&status=eq.open&order=created_at.desc"
+          }
+        },
+        {
+          "name": "List public freelancer profiles",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{supabase_url}}/rest/v1/public_profiles?select=id,full_name,role,title,location,hourly_rate,skills,is_verified,has_resume&role=eq.freelancer&order=created_at.desc"
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 Jobs and proposals (authenticated)",
+      "item": [
+        {
+          "name": "Create job (client account only)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Prefer",
+                "value": "return=representation"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"client_id\": \"{{user_id}}\",\n  \"title\": \"Postman API test project\",\n  \"description\": \"A disposable test brief for validating the GAHONSH marketplace API.\",\n  \"category\": \"Web Development\",\n  \"required_skills\": [\n    \"JavaScript\"\n  ],\n  \"job_type\": \"fixed\",\n  \"budget_min\": 1000,\n  \"budget_max\": 5000,\n  \"experience_level\": \"intermediate\",\n  \"status\": \"open\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{supabase_url}}/rest/v1/jobs"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { const d=pm.response.json(); if (Array.isArray(d) && d[0]?.id) pm.environment.set('job_id',d[0].id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List proposals for job",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{supabase_url}}/rest/v1/proposals?select=id,job_id,freelancer_id,bid_amount,delivery_time_days,status,created_at&job_id=eq.{{job_id}}&order=created_at.desc"
+          }
+        },
+        {
+          "name": "Submit proposal (freelancer account only)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Prefer",
+                "value": "return=representation"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"job_id\": \"{{job_id}}\",\n  \"freelancer_id\": \"{{user_id}}\",\n  \"cover_letter\": \"This is a disposable Postman API test proposal for the GAHONSH marketplace.\",\n  \"bid_amount\": 2500,\n  \"delivery_time_days\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{supabase_url}}/rest/v1/proposals"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { const d=pm.response.json(); if (Array.isArray(d) && d[0]?.id) pm.environment.set('proposal_id',d[0].id); }"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 Private interview and project messaging",
+      "item": [
+        {
+          "name": "List my conversations",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{supabase_url}}/rest/v1/conversations?select=id,job_id,client_id,freelancer_id,status,last_message_at,last_message_preview&order=last_message_at.desc"
+          }
+        },
+        {
+          "name": "Start or create conversation (eligible participant only)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Prefer",
+                "value": "return=representation,resolution=merge-duplicates"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"job_id\": \"{{job_id}}\",\n  \"client_id\": \"{{client_id}}\",\n  \"freelancer_id\": \"{{freelancer_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{supabase_url}}/rest/v1/conversations?on_conflict=job_id,client_id,freelancer_id"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { const d=pm.response.json(); if (Array.isArray(d) && d[0]?.id) pm.environment.set('conversation_id',d[0].id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read conversation messages (participant only)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{supabase_url}}/rest/v1/messages?select=id,conversation_id,contract_id,sender_id,recipient_id,body,read_at,created_at&conversation_id=eq.{{conversation_id}}&order=created_at.asc"
+          }
+        },
+        {
+          "name": "Send interview/project message (participant only)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Prefer",
+                "value": "return=representation"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"conversation_id\": \"{{conversation_id}}\",\n  \"sender_id\": \"{{user_id}}\",\n  \"recipient_id\": \"{{recipient_id}}\",\n  \"body\": \"Hello, this is a Postman test message. Please do not use a production conversation for API testing.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{supabase_url}}/rest/v1/messages"
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 Payment test-mode only",
+      "item": [
+        {
+          "name": "Check checkout configuration",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": "{{supabase_url}}/functions/v1/create-payment-order"
+          }
+        },
+        {
+          "name": "Create payment order (test credentials only)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contract_id\": \"{{contract_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{supabase_url}}/functions/v1/create-payment-order"
+          }
+        }
+      ]
+    }
+  ]
+}
