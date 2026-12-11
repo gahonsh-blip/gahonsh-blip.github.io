@@ -133,6 +133,7 @@ main{height:calc(100vh - 68px);max-width:1500px;margin:0 auto;padding:18px;displ
   let activeConversation = null;
   let activeContractId = null;
   let realtime = null;
+  let inboxRealtime = null;
   let typingTimer = null;
   let lastTypingSent = 0;
 
@@ -372,6 +373,13 @@ main{height:calc(100vh - 68px);max-width:1500px;margin:0 auto;padding:18px;displ
       return;
     }
     await refreshInbox();
+    try {
+      inboxRealtime = await window.GahonshDB.Messages.subscribeInbox(() => {
+        refreshInbox().catch((err) => console.warn('[messages] inbox refresh failed', err));
+      });
+    } catch (err) {
+      console.warn('[messages] live inbox updates unavailable', err);
+    }
     if (requestedConversation) {
       await openConversation(requestedConversation, false);
     } else if (requestedContract) {
@@ -385,6 +393,9 @@ main{height:calc(100vh - 68px);max-width:1500px;margin:0 auto;padding:18px;displ
       form.hidden = true;
     }
   }
+  window.addEventListener('beforeunload', () => {
+    try { realtime?.unsubscribe?.(); inboxRealtime?.unsubscribe?.(); } catch (e) {}
+  });
   init().catch((err) => {
     console.error('[messages] initialization failed', err);
     showEmpty(err.message || 'Could not load your inbox.');
