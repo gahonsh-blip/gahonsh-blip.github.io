@@ -2827,6 +2827,10 @@ WITH CHECK (
     (
         client_id = (select auth.uid())
         AND EXISTS (
+            SELECT 1 FROM public.profiles p
+            WHERE p.id = (select auth.uid()) AND p.role = 'client'
+        )
+        AND EXISTS (
             SELECT 1 FROM public.jobs j
             WHERE j.id = conversations.job_id
               AND j.client_id = (select auth.uid())
@@ -2840,6 +2844,10 @@ WITH CHECK (
     OR
     (
         freelancer_id = (select auth.uid())
+        AND EXISTS (
+            SELECT 1 FROM public.profiles p
+            WHERE p.id = (select auth.uid()) AND p.role = 'freelancer'
+        )
         AND EXISTS (
             SELECT 1 FROM public.jobs j
             WHERE j.id = conversations.job_id
