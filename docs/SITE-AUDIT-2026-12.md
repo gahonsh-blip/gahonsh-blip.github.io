@@ -449,7 +449,7 @@ was moved to `?v=15` with the panel edit; `marketplace-local.js` moved to
 # Daily run — 2026-12-08
 
 Scope: `npm test`, `npm run lint`, `npm run build`, `npm run audit:live`, a
-read-only `npm run check:live`, a PGlite load of `docs/marketplace-schema.sql`,
+read-only `npm run check:live`, a PostgreSQL 16 load of `docs/marketplace-schema.sql`,
 and a jsdom pass over `jobs.html`, `find-talent.html`, `catalog.html` and
 `marketplace-dashboard.html` with every CDN host blocked and the Supabase
 project unreachable. The production database was **not** touched: no migration,
@@ -464,7 +464,7 @@ no `sql:apply`, no `check:live-security` sign-in.
 
 ### Reproduction (finding 1)
 
-`docs/marketplace-schema.sql` loaded into PGlite, a job owned by a client, then
+`docs/marketplace-schema.sql` loaded into PostgreSQL 16, a job owned by a client, then
 the exact payload the client sends, once as it was and once with the fix:
 
 ```
