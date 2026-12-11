@@ -249,22 +249,28 @@ BEGIN
     IF NEW.conversation_id IS NOT NULL THEN
         UPDATE public.conversations
            SET last_message_at = NEW.created_at,
-               last_message_preview = left(regexp_replace(NEW.body, '\s+', ' ', 'g'), 180),
+               last_message_preview = left(regexp_replace(NEW.body, '\\s+', ' ', 'g'), 180),
                updated_at = NEW.created_at
          WHERE id = NEW.conversation_id;
     END IF;
 
-    INSERT INTO public.notifications (user_id, type, title, body, link)
-    VALUES (
-        NEW.recipient_id,
-        'message',
-        'New private message',
-        'You have a new private message.',
-        CASE WHEN NEW.conversation_id IS NOT NULL
-             THEN 'messages.html?conversation=' || NEW.conversation_id::text
-             ELSE 'messages.html?contract=' || NEW.contract_id::text
-        END
-    );
+    -- The conversation-creation trigger already notified the recipient about
+    -- the first message/thread. Later messages get their own generic alert.
+    IF NEW.conversation_id IS NULL OR (
+        SELECT count(*) FROM public.messages WHERE conversation_id = NEW.conversation_id
+    ) > 1 THEN
+        INSERT INTO public.notifications (user_id, type, title, body, link)
+        VALUES (
+            NEW.recipient_id,
+            'message',
+            'New private message',
+            'You have a new private message.',
+            CASE WHEN NEW.conversation_id IS NOT NULL
+                 THEN 'messages.html?conversation=' || NEW.conversation_id::text
+                 ELSE 'messages.html?contract=' || NEW.contract_id::text
+            END
+        );
+    END IF;
     RETURN NEW;
 END;
 $$;
@@ -274,6 +280,43 @@ DROP TRIGGER IF EXISTS touch_conversation_after_message ON public.messages;
 CREATE TRIGGER touch_conversation_after_message
 AFTER INSERT ON public.messages
 FOR EACH ROW EXECUTE FUNCTION public.touch_conversation_after_message();
+
+-- Starting a conversation notifies the other participant even when the
+-- initiator has not sent the first message yet.
+CREATE OR REPLACE FUNCTION public.notify_new_conversation()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_recipient UUID;
+BEGIN
+    IF auth.uid() = NEW.client_id THEN
+        v_recipient := NEW.freelancer_id;
+    ELSIF auth.uid() = NEW.freelancer_id THEN
+        v_recipient := NEW.client_id;
+    ELSE
+        RAISE EXCEPTION 'Only a conversation participant can create the conversation.' USING ERRCODE = '42501';
+    END IF;
+
+    INSERT INTO public.notifications (user_id, type, title, body, link)
+    VALUES (
+        v_recipient,
+        'message',
+        'New interview conversation',
+        'A project participant has started a private conversation.',
+        'messages.html?conversation=' || NEW.id::text
+    );
+    RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.notify_new_conversation() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS notify_new_conversation ON public.conversations;
+CREATE TRIGGER notify_new_conversation
+AFTER INSERT ON public.conversations
+FOR EACH ROW EXECUTE FUNCTION public.notify_new_conversation();
 
 DROP POLICY IF EXISTS conversation_participants_private_presence ON realtime.messages;
 CREATE POLICY conversation_participants_private_presence ON realtime.messages
