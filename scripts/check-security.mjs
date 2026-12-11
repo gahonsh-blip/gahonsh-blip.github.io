@@ -151,7 +151,7 @@ const clientSource = readFileSync(join(root, 'supabase-client.js'), 'utf8');
 if (!/permission denied for table profiles/i.test(clientSource)) {
     fail('supabase-client.js', 'profile fallback does not recognise the 42501 table-level wording');
 }
-if (!/for \(const select of \[companyNoFlagSelect, portfolioSelect, baseSelect\]\)/.test(clientSource)) {
+if (!/for \(const select of \[companyNoFlagSelect, (?:resumeSelect, )?portfolioSelect, baseSelect\]\)/.test(clientSource)) {
     fail('supabase-client.js', 'getMyProfile has no company-without-email fallback tier');
 }
 if (!/\[withoutFlag, companyNoFlagSelect\]/.test(clientSource)) {
