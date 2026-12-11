@@ -40,7 +40,7 @@ The strongest product direction is a lightweight, low-fee marketplace combining:
 ## Competitor-derived gaps to prioritize
 
 1. **Production payment proof:** run Razorpay test checkout, capture, refund, milestone release and payout confirmation against the connected merchant test account. Then complete KYC and a controlled live test before advertising protected payments.
-2. **Fee-policy reconciliation:** current Fees and Terms pages publish 0% client fee and 2% freelancer fee. The previously discussed business direction was 2% on both sides. The current `platform_fee()` and payout calculations implement only the freelancer-side 2%. Before enabling live payments, decide and implement one consistent policy across checkout amount, escrow amount, payout net, calculator, Terms, catalog and invoice.
+2. **Fee-policy reconciliation:** current Fees and Terms pages publish 0% client fee and 2% freelancer fee. The database `platform_fee()` and payout calculations also implement a 2% freelancer-side fee; there is no client-side platform fee in the current policy. Keep this 0%/2% rule consistent across checkout, escrow, payout, calculator, Terms, catalog and invoices unless the owner explicitly approves a future change.
 3. **Package ordering:** keep the current scope-first request flow, but improve it with a clear package summary, included deliverables, exclusions, revision limits, client requirements and a transparent fee preview before the client submits the brief.
 4. **Trust and verification:** distinguish owner-reviewed documents from verified identity, validate portfolio claims, and make profile completeness and completed-contract history visible without exposing private data.
 5. **Collaboration:** prove message delivery and notification reliability in two browser sessions; add realtime subscriptions only if they materially improve the current polling design and remain secure.
@@ -52,14 +52,14 @@ The strongest product direction is a lightweight, low-fee marketplace combining:
 
 - `catalog.html` claimed “no commission” although package requests enter the normal job/contract flow and the Fees/Terms pages publish a freelancer marketplace fee. The catalog copy has been corrected in this change.
 - This file was still a 4 December snapshot and incorrectly listed job alerts as missing, timesheets as unapplied and signup 429 as the current blocker. The inventory above reflects newer repository implementation; the last documented live end-to-end file-transfer run was 9/9 on 5 December, so it must be repeated before launch.
-- Current public fee copy is 0% client + 2% freelancer, while the newer business direction discussed was 2% client + 2% freelancer. This is a business-rule migration, not a cosmetic text change; no code here silently changes the fee.
+- Current public fee copy and backend calculation are aligned at 0% client + 2% freelancer. A future change to the fee policy would require coordinated UI, legal-copy and database updates; no fee change is made in this audit.
 - A milestone marked accepted is not proof that money has been paid. `escrow_state` and `payout_state` are separate for this reason.
 - The payment state machine has later hardening migrations after the initial escrow migration. Do not evaluate the initial migration in isolation; the consolidated schema and `npm run check:sql` exercise the hardened final state.
 
 ## Recommended delivery sequence
 
 ### P0 — before taking real payments
-- Reconcile the fee policy and add database regression coverage for both fee components.
+- Keep the current 0% client / 2% freelancer policy consistent and add regression coverage if the policy changes.
 - Run the full Razorpay test-mode flow with the owner's test credentials and verify provider webhooks.
 - Test refund, partial refund, failed transfer, retry and payout-reference paths.
 - Re-run live schema/RLS probes and a real client-to-freelancer browser journey.
