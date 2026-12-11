@@ -121,7 +121,6 @@ FOR SELECT TO authenticated
 USING (
     sender_id = (select auth.uid())
     OR recipient_id = (select auth.uid())
-    OR (select public.is_admin())
 );
 
 CREATE POLICY messages_send_participant ON public.messages
