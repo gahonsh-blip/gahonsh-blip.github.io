@@ -520,6 +520,14 @@
     }
 
     const Profiles = {
+        async getResumeMetadata(userId) {
+            const client = await getClient();
+            if (!client) return { resume_name: null, resume_size_bytes: null, resume_updated_at: null, has_resume: false };
+            const { data, error } = await client.rpc('get_resume_metadata', { p_user_id: userId });
+            if (error) throw error;
+            return data || { resume_name: null, resume_size_bytes: null, resume_updated_at: null, has_resume: false };
+        },
+
         async getMyProfile() {
             const client = await getClient();
             if (!client) return null;
