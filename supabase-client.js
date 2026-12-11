@@ -2379,9 +2379,7 @@
                 .eq('id', jobId)
                 .maybeSingle();
             if (jobError) throw jobError;
-            if (!job || !['open', 'in_progress'].includes(job.status)) {
-                throw new Error('This project is not accepting interview conversations.');
-            }
+            if (!job) throw new Error('This project could not be found.');
 
             const { data: profile, error: profileError } = await client
                 .from('profiles')
@@ -2402,6 +2400,20 @@
                 if (otherUserId !== clientId) throw new Error('The selected client does not own this project.');
             } else {
                 throw new Error('Only a client or freelancer can start a project conversation.');
+            }
+
+            if (!['open', 'in_progress'].includes(job.status)) {
+                const { data: linkedContracts, error: linkedContractError } = await client
+                    .from('contracts')
+                    .select('id')
+                    .eq('job_id', job.id)
+                    .eq('client_id', clientId)
+                    .eq('freelancer_id', freelancerId)
+                    .limit(1);
+                if (linkedContractError) throw linkedContractError;
+                if (!linkedContracts?.length) {
+                    throw new Error('This project is closed. Only its existing contract parties can continue the conversation.');
+                }
             }
 
             const payload = {
