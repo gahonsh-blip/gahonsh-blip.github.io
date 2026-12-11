@@ -58,7 +58,7 @@ Reusable principles: state the deliverable, price basis, timeline and revision b
 - Simplified the footer to brand/location, service navigation, direct contact and verified social destinations.
 - Removed the unverified “Saved 80% manual latency” claim and the fake newsletter UI that actually routed users to WhatsApp.
 - Clarified the seven-day free bug-fix commitment: no-charge corrections apply to defects within the approved scope; new features and scope changes are not included. The quote step states that extra scope is not started or billed until its revised quote is approved.
-- Added a native, keyboard-operable mobile menu button with `aria-expanded`, Escape-to-close and focus handling.
+- Added a native, keyboard-operable mobile menu button with `aria-expanded`, Escape-to-close and focus handling. After a fresh live DOM fetch, a further integration check found that `auth.js` injects sign-in/sign-out controls into `#mobile-menu-container`; the new menu initially used a different ID. Restored the expected ID and added a regression assertion so mobile account access remains available.
 - Added `prefers-reduced-motion` handling and visible keyboard focus styles.
 - Retained existing shared marketplace scripts, Supabase/auth integration, chat widget, notification bell and theme stylesheet references.
 
@@ -85,6 +85,8 @@ The first Marketplace CI run installed dependencies, passed lint and build, then
 | 11 Dec 2026 | `scripts/check-homepage-rebrand.mjs` | New homepage regression assertions |
 | 11 Dec 2026 | `package.json` | Added the new check to the full `npm test` sequence |
 | 11 Dec 2026 | `scripts/check-a11y.mjs` | Updated the mobile CTA wrap assertion to follow the renamed homepage CTA component |
+| 11 Dec 2026 | `index.html` | Restored the `mobile-menu-container` integration ID so `auth.js` can inject mobile Sign In / Sign Out controls |
+| 11 Dec 2026 | `scripts/check-homepage-rebrand.mjs` | Added a regression assertion for the auth/mobile-menu integration ID |
 | 11 Dec 2026 | `docs/HOMEPAGE-REBRAND-REPORT-2026-12-11.md` | Implementation, evidence, limitations and release record |
 
 ## Safety and scope
@@ -128,6 +130,13 @@ If a regression is found after merge, revert the homepage-rebrand merge commit. 
 - **Merge commit:** `c556e4ac7c61d1e86f1ed769b465e56c96ef9a83`
 - **Final-head PR CI:** Marketplace CI #1290 passed.
 - **Main-branch CI:** Marketplace CI #1291 passed (lint, build and full test suite).
-- **GitHub Pages:** built-in Pages build/deploy run #450 passed. The separate custom Publish GitHub Pages run #121 failed because its deploy step could not retrieve artifact metadata, although the artifact upload step succeeded.
-- **Visual verification:** not claimed. Browser open and direct network fetch were unavailable in this environment, so no screenshot or pixel-level rendering check was produced.
+- **GitHub Pages:** built-in Pages build/deploy run #450 passed, and custom Publish GitHub Pages run #122 passed. Earlier custom run #121 failed because its deploy step could not retrieve artifact metadata, although the artifact upload step succeeded.
+- **Live production fetch:** Firecrawl fetched the production homepage with HTTP 200 and extracted the updated title, hero, four services, three process steps, marketplace links, CTAs, footer contacts and current DOM. This is content/DOM verification, not a screenshot-based visual acceptance test.
+- **Mobile account integration:** live DOM review exposed the `auth.js` mobile menu target requirement; the ID integration fix and regression assertion were added to main. The subsequent main CI and Pages workflows are running/required before considering that follow-up fully released.
+- **Visual verification:** no pixel-level screenshot review or browser interaction walkthrough is claimed.
 - **PR #169:** closed as superseded by PR #170; no code changes were discarded.
+
+
+## Post-deployment integration correction
+
+A fresh production DOM scrape returned HTTP 200 and confirmed the new homepage copy and sections. The injected desktop Sign In / Join control was present, but inspection of `auth.js` showed its mobile account controls are appended only to `#mobile-menu-container`. The new responsive menu initially had a different ID. On 11 December, `index.html` was corrected to restore the expected ID and `scripts/check-homepage-rebrand.mjs` now guards that integration. This is a small follow-up commit on main; confirm its new CI and Pages workflow before calling the mobile sign-in correction deployed.
