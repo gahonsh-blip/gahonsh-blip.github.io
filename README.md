@@ -131,7 +131,7 @@ list, and they contain no email addresses.
 
 ## 📌 Implementation Status & Remaining Tasks
 
-For the current competitor benchmark, feature inventory, fee-policy reconciliation and phased marketplace roadmap, see [`docs/COMPETITOR-BENCHMARK-2026-12-11.md`](docs/COMPETITOR-BENCHMARK-2026-12-11.md) and [`docs/MARKETPLACE-GAPS.md`](docs/MARKETPLACE-GAPS.md).
+For the current competitor benchmark, feature inventory, fee-policy reconciliation and phased marketplace roadmap, see [`docs/COMPETITOR-BENCHMARK-2026-12-11.md`](docs/COMPETITOR-BENCHMARK-2026-12-11.md) and [`docs/MARKETPLACE-GAPS.md`](docs/MARKETPLACE-GAPS.md). The real-client and freelancer onboarding sequence is documented in [`docs/MARKETPLACE-GROWTH-PLAN-2026-12-11.md`](docs/MARKETPLACE-GROWTH-PLAN-2026-12-11.md).
 
 - **Completed & Verified:**
   - Full agency and portfolio multi-page experience with responsive light/dark theme and SEO metadata.
