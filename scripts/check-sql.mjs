@@ -37,6 +37,7 @@ const db = {
 };
 await db.exec('CREATE EXTENSION IF NOT EXISTS plpgsql;');
 await db.exec('CREATE EXTENSION IF NOT EXISTS pgcrypto;');
+await db.exec('CREATE EXTENSION IF NOT EXISTS "uuid-ossp";');
 
 // Supabase provides these; the disposable PostgreSQL database stubs only the
 // platform-owned auth/storage objects that the schema touches. auth.uid() reads the claim GUC exactly as Supabase
