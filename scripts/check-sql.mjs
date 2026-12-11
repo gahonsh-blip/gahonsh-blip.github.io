@@ -7,14 +7,13 @@
  * verification, that hours can only be logged by the freelancer on an hourly
  * contract, that a stranded email claim comes back. Those need a database.
  *
- * PGlite is a WASM build of PostgreSQL, so no server is required. It is not a
- * dependency of this repository — install it when you want to run this check:
+ * The suite runs against a disposable PostgreSQL database so PL/pgSQL,
+ * triggers, RLS and migration behavior are tested by the real engine.
  *
- *   npm i --no-save @electric-sql/pglite
- *   npm run check:sql
+ *   npm i --no-save pg
+ *   DATABASE_URL=postgresql://postgres:postgres@localhost:5432/gahonsh_test npm run check:sql
  *
- * Without the package the script says so and exits 0, so `npm test` stays green
- * on a machine that has not installed it.
+ * Without DATABASE_URL the script skips cleanly; CI provisions PostgreSQL 16.
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -39,8 +38,8 @@ const db = {
 await db.exec('CREATE EXTENSION IF NOT EXISTS plpgsql;');
 await db.exec('CREATE EXTENSION IF NOT EXISTS pgcrypto;');
 
-// Supabase provides these; PGlite does not, so they are stubbed to the smallest
-// shape the schema touches. auth.uid() reads the claim GUC exactly as Supabase
+// Supabase provides these; the disposable PostgreSQL database stubs only the
+// platform-owned auth/storage objects that the schema touches. auth.uid() reads the claim GUC exactly as Supabase
 // does, which is what lets the tests act as different members.
 await db.exec(`
   create schema if not exists auth;
@@ -1303,14 +1302,14 @@ check('a signed-out visitor cannot read payout accounts',
 // ------------------------------------------- 5. drift repair (live project) --
 // The live project (evdpmombgymthzqegqwr) had lost `profiles.email` and
 // `profiles.phone_number`, so the admin RPCs and profile immutability trigger
-// could not be created. Recreate the missing columns and trigger. PGlite cannot
-// recompile the two SECURITY DEFINER admin RPC bodies during a second schema
-// replay, so retain those already-created functions and statically verify their
-// canonical definitions below.
+// could not be created. Recreate the missing columns, admin RPCs and trigger
+// from the committed schema, then assert their guards and grants.
 await db.exec('reset role');
 await db.exec(`
   drop trigger if exists trg_protect_profile_fields on public.profiles;
   drop function if exists public.protect_profile_immutable_fields() cascade;
+  drop function if exists public.admin_profiles();
+  drop function if exists public.admin_overview();
   alter table public.profiles drop column if exists email;
   alter table public.profiles drop column if exists phone_number;
   alter table public.disputes drop column if exists resolved_by;
@@ -1327,6 +1326,10 @@ check('the fixture really dropped the private columns', drifted.n === 0, String(
 const replayError = await expectError(() => db.exec(SCHEMA_SQL));
 check('the committed schema re-runs on a drifted project without error',
     replayError === null, replayError || '');
+check('admin_profiles() is recreated after the profile columns return',
+    (await one(`select to_regprocedure('public.admin_profiles()') is not null ok`)).ok === true);
+check('admin_overview() is recreated after the profile columns return',
+    (await one(`select to_regprocedure('public.admin_overview()') is not null ok`)).ok === true);
 for (const functionName of ['admin_profiles', 'admin_overview']) {
     const definition = SCHEMA_SQL.slice(
         SCHEMA_SQL.indexOf(`CREATE OR REPLACE FUNCTION public.${functionName}()`),
@@ -1382,13 +1385,20 @@ check('a javascript: portfolio link is refused by the database',
     /portfolio_url_safe|violates check constraint/i.test(badPortfolio || ''), badPortfolio || '');
 
 for (const functionName of ['admin_profiles', 'admin_overview']) {
-    const start = SCHEMA_SQL.indexOf(`CREATE OR REPLACE FUNCTION public.${functionName}()`);
-    const end = SCHEMA_SQL.indexOf(`REVOKE ALL ON FUNCTION public.${functionName}()`, start);
-    const definition = SCHEMA_SQL.slice(start, end);
-    check(`canonical ${functionName} definition is admin-gated and pins search_path`,
-        start >= 0 && end > start
-            && definition.includes('public.is_admin()')
-            && definition.includes('SET search_path = public, pg_temp'));
+    const definition = await one(
+        `select pg_get_functiondef(${`'public.${functionName}()'`}::regprocedure) def`
+    );
+    check(`${functionName}() is admin-gated and pins search_path`,
+        definition.def.includes('public.is_admin()')
+            && definition.def.includes('search_path=public, pg_temp'));
+    const anonCan = await one(
+        `select has_function_privilege('anon', ${`'public.${functionName}()'`}, 'execute') ok`
+    );
+    const authCan = await one(
+        `select has_function_privilege('authenticated', ${`'public.${functionName}()'`}, 'execute') ok`
+    );
+    check(`anon cannot execute ${functionName}()`, anonCan.ok === false);
+    check(`authenticated can execute ${functionName}()`, authCan.ok === true);
 }
 
 for (const fn of [
@@ -1440,6 +1450,8 @@ for (const fn of [
     'public.get_client_record(uuid)',
     'public.get_my_record()',
     'public.get_worker_record(uuid)',
+    'public.admin_profiles()',
+    'public.admin_overview()',
     'public.raise_contract_dispute(uuid)',
     'public.open_contract_dispute(uuid, text)',
     'public.resolve_dispute(uuid, text, text)',
@@ -1450,11 +1462,24 @@ for (const fn of [
 }
 
 const viewer = await member('Viewer Rao');
+const boss = await member('Boss Rao', 'admin');
 await as(viewer, async () => {
+    const adminRows = await db.query('select * from public.admin_profiles()');
+    check('a non-admin sees no rows in admin_profiles()', adminRows.rows.length === 0, String(adminRows.rows.length));
+    const deniedOverview = await expectError(() => db.query('select public.admin_overview()'));
+    check('a non-admin cannot read the admin overview', /Only an admin/i.test(deniedOverview || ''), deniedOverview || '');
     const rows = await db.query('select full_name from public.public_profiles');
     check('a signed-in member still reads the public directory through the view', rows.rows.length > 0);
     const denied = await expectError(() => db.query('select email from public.profiles limit 1'));
     check('a signed-in member cannot read another email from the table', denied !== null);
+});
+await as(boss, async () => {
+    const adminRows = await db.query('select * from public.admin_profiles()');
+    check('an admin can read the directory including email',
+        adminRows.rows.length > 0 && adminRows.rows.every((row) => typeof row.email === 'string'),
+        String(adminRows.rows.length));
+    const overview = await db.query('select public.admin_overview() as data');
+    check('an admin can read the overview', !!overview.rows[0]?.data);
 });
 await db.exec('reset role');
 
@@ -1615,6 +1640,10 @@ const postMultiPolicies = await db.query(`select tablename, cmd, count(*)::int n
 check('the migrations leave no two permissive policies for one command',
     postMultiPolicies.rows.length === 0,
     postMultiPolicies.rows.map((r) => `${r.tablename}.${r.cmd}`).join(','));
+check('admin_profiles() survives the migration sequence',
+    (await one(`select to_regprocedure('public.admin_profiles()') is not null ok`)).ok === true);
+check('authenticated retains admin_profiles() execution after migrations',
+    (await one(`select has_function_privilege('authenticated', 'public.admin_profiles()', 'execute') ok`)).ok === true);
 check('a member still manages their own saved searches after the migrations',
     (await one(`select has_table_privilege('authenticated', 'public.job_alerts', 'select') ok`)).ok === true);
 
