@@ -170,6 +170,98 @@ const makeContract = async (type, amount) => {
 const hourlyContract = await makeContract('hourly', 800);
 const fixedContract = await makeContract('fixed', 5000);
 
+// ------------------------------------------------ private interview chat ----
+const chatJob = await one(
+    `insert into public.jobs (client_id, title, description, category, budget_min, status)
+     values ($1, 'Interview chat project', 'A project used to verify private client and freelancer conversations.', 'Web Engineering', 250, 'open')
+     returning id`, [client]);
+const chatConversation = await as(client, () => one(
+    `insert into public.conversations (job_id, client_id, freelancer_id)
+     values ($1, $2, $3) returning *`, [chatJob.id, client, freelancer]));
+check('a client can start an interview for their own open project',
+    !!chatConversation?.id && chatConversation.client_id === client &&
+    chatConversation.freelancer_id === freelancer);
+check('the conversation is private to its two participants',
+    (await as(other, () => db.query(
+        'select id from public.conversations where id = $1', [chatConversation.id]))).rows.length === 0);
+
+const interviewMessage = await as(client, () => one(
+    `insert into public.messages (conversation_id, sender_id, recipient_id, body)
+     values ($1, $2, $3, 'Could you walk me through your approach?') returning *`,
+    [chatConversation.id, client, freelancer]));
+check('the client can send a private interview message',
+    !!interviewMessage?.id && interviewMessage.conversation_id === chatConversation.id);
+check('a private message creates a generic notification for the recipient',
+    (await one(`select count(*)::int as n from public.notifications
+                where user_id = $1 and type = 'message' and link = $2`,
+        [freelancer, 'messages.html?conversation=' + chatConversation.id])).n === 1);
+check('the private message body is not copied into the notification',
+    (await one(`select body from public.notifications
+                where user_id = $1 and type = 'message' order by created_at desc limit 1`,
+        [freelancer])).body === 'You have a new private message.');
+
+const freelancerRead = await as(freelancer, async () => {
+    const visible = await db.query('select id, body from public.messages where id = $1', [interviewMessage.id]);
+    await db.query('update public.messages set read_at = now() where id = $1', [interviewMessage.id]);
+    return visible.rows[0];
+});
+check('the other participant can read the interview message',
+    freelancerRead?.body === 'Could you walk me through your approach?');
+check('the recipient can set a read receipt',
+    (await one('select read_at from public.messages where id = $1', [interviewMessage.id])).read_at !== null);
+check('a recipient cannot edit an immutable message body',
+    /immutable|read receipt/i.test(await expectError(() => as(freelancer, () => db.query(
+        `update public.messages set body = 'Edited message' where id = $1`, [interviewMessage.id])))));
+check('a read receipt cannot be rewritten',
+    /immutable|read receipt/i.test(await expectError(() => as(freelancer, () => db.query(
+        `update public.messages set read_at = now() where id = $1`, [interviewMessage.id])))));
+check('a stranger cannot insert a message into another conversation',
+    /row-level security|two conversation participants/i.test(await expectError(() => as(other, () => db.query(
+        `insert into public.messages (conversation_id, sender_id, recipient_id, body)
+         values ($1, $2, $3, 'Not allowed')`, [chatConversation.id, other, client])))));
+check('a participant cannot forge the other recipient',
+    /row-level security|two conversation participants/i.test(await expectError(() => as(client, () => db.query(
+        `insert into public.messages (conversation_id, sender_id, recipient_id, body)
+         values ($1, $2, $3, 'Wrong recipient')`, [chatConversation.id, client, other])))));
+
+const proposalJob = await one(
+    `insert into public.jobs (client_id, title, description, category, budget_min, status)
+     values ($1, 'Freelancer-started interview', 'A project used to test proposal-linked interview access.', 'Web Engineering', 300, 'open')
+     returning id`, [client]);
+const interviewProposal = await as(freelancer, () => one(
+    `insert into public.proposals (job_id, freelancer_id, bid_amount, delivery_time_days, cover_letter, status)
+     values ($1, $2, 300, 10, 'I can deliver this project and would like to discuss the requirements.', 'submitted')
+     returning id`, [proposalJob.id, freelancer]));
+const freelancerStartedConversation = await as(freelancer, () => one(
+    `insert into public.conversations (job_id, client_id, freelancer_id)
+     values ($1, $2, $3) returning id`, [proposalJob.id, client, freelancer]));
+check('a freelancer with a submitted proposal can start a conversation',
+    !!interviewProposal?.id && !!freelancerStartedConversation?.id);
+check('a freelancer without a proposal or invitation cannot start a conversation',
+    /row-level security/i.test(await expectError(() => as(other, () => db.query(
+        `insert into public.conversations (job_id, client_id, freelancer_id)
+         values ($1, $2, $3)`, [proposalJob.id, client, other])))));
+check('duplicate project conversations are rejected',
+    /duplicate key|unique constraint/i.test(await expectError(() => as(client, () => db.query(
+        `insert into public.conversations (job_id, client_id, freelancer_id)
+         values ($1, $2, $3)`, [chatJob.id, client, freelancer])))));
+
+const presenceTopic = 'conversation-presence:' + chatConversation.id;
+await as(freelancer, async () => {
+    await db.query('select set_config($1, $2, false)', ['realtime.topic', presenceTopic]);
+    await db.query(`insert into realtime.messages (topic, extension, payload)
+                    values ($1, 'broadcast', '{}'::jsonb)`, [presenceTopic]);
+    return true;
+});
+check('a conversation participant can use their private presence topic',
+    (await one('select count(*)::int as n from realtime.messages where topic = $1', [presenceTopic])).n === 1);
+check('an unrelated member cannot publish to a private conversation topic',
+    /row-level security/i.test(await expectError(() => as(other, async () => {
+        await db.query('select set_config($1, $2, false)', ['realtime.topic', presenceTopic]);
+        return db.query(`insert into realtime.messages (topic, extension, payload)
+                         values ($1, 'broadcast', '{}'::jsonb)`, [presenceTopic]);
+    }))));
+
 // ------------------------------------------------- file-transfer verdicts ----
 const transferJob = await one(
     `insert into public.jobs (client_id, title, description, category, budget_min, status)
