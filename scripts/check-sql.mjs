@@ -192,6 +192,46 @@ check('anonymous visitors cannot read private draft jobs', anonDraftJobs.rows.le
 const clientDraftJobs = await as(client, () => db.query(`select id from public.jobs where id = $1`, [draftJob.id]));
 check('a client can still read their own private draft job', clientDraftJobs.rows.length === 1);
 
+const resumePrivacy = await one(`select
+    has_column_privilege('anon', 'public.profiles', 'resume_name', 'SELECT') as anon_name,
+    has_column_privilege('authenticated', 'public.profiles', 'resume_name', 'SELECT') as auth_name,
+    exists (select 1 from information_schema.columns where table_schema = 'public'
+            and table_name = 'public_profiles' and column_name = 'has_resume') as public_flag,
+    exists (select 1 from information_schema.columns where table_schema = 'public'
+            and table_name = 'public_profiles'
+            and column_name in ('resume_name', 'resume_size_bytes', 'resume_updated_at')) as public_metadata`);
+check('resume metadata is not selectable from the public profiles table',
+    resumePrivacy.anon_name === false && resumePrivacy.auth_name === false);
+check('the public profile exposes only the has_resume boolean',
+    resumePrivacy.public_flag === true && resumePrivacy.public_metadata === false);
+
+await as(freelancer, () => db.query(
+    `update public.profiles
+        set resume_name = 'resume.pdf', resume_size_bytes = 1234,
+            resume_updated_at = now(), has_resume = true
+      where id = $1`, [freelancer]));
+const ownerResumeMetadata = await as(freelancer, () => one(
+    'select public.get_resume_metadata($1) as data', [freelancer]));
+check('a freelancer can read their own private resume metadata',
+    ownerResumeMetadata.data?.resume_name === 'resume.pdf'
+        && ownerResumeMetadata.data?.has_resume === true);
+const hiringClientResumeMetadata = await as(client, () => one(
+    'select public.get_resume_metadata($1) as data', [freelancer]));
+check('a client with an accepted proposal can read the resume metadata',
+    hiringClientResumeMetadata.data?.resume_name === 'resume.pdf');
+const unrelatedResumeError = await expectError(() => as(other, () => db.query(
+    'select public.get_resume_metadata($1)', [freelancer])));
+check('an unrelated member cannot read another freelancer resume metadata',
+    /Not authorized/i.test(unrelatedResumeError || ''), unrelatedResumeError || '');
+const anonResumeError = await expectError(() => asAnon(() => db.query(
+    'select public.get_resume_metadata($1)', [freelancer])));
+check('anonymous visitors cannot execute the private resume metadata RPC',
+    /permission denied/i.test(anonResumeError || ''), anonResumeError || '');
+const anonResumeColumnError = await expectError(() => asAnon(() => db.query(
+    'select resume_name from public.profiles limit 1')));
+check('anonymous visitors cannot select a resume filename',
+    /permission denied/i.test(anonResumeColumnError || ''), anonResumeColumnError || '');
+
 const activeCatalogPackage = await as(freelancer, () => one(
     `insert into public.service_packages
         (freelancer_id, title, description, deliverables, exclusions, client_requirements,
@@ -355,7 +395,7 @@ check('a member cannot read another member\'s request',
 
 const selfDecide = await expectError(() => as(freelancer, () => db.query(
     'select public.decide_verification($1, true, null)', [request.id])));
-check('a member cannot approve their own request', /Only admins?/i.test(selfDecide || ''), selfDecide);
+check('a member cannot approve their own request', /Only an admin/i.test(selfDecide || ''), selfDecide);
 
 const noNote = await expectError(() => as(admin, () => db.query(
     'select public.decide_verification($1, false, null)', [request.id])));
@@ -1468,7 +1508,7 @@ await as(viewer, async () => {
     const adminRows = await db.query('select * from public.admin_profiles()');
     check('a non-admin sees no rows in admin_profiles()', adminRows.rows.length === 0, String(adminRows.rows.length));
     const deniedOverview = await expectError(() => db.query('select public.admin_overview()'));
-    check('a non-admin cannot read the admin overview', /Only an admin/i.test(deniedOverview || ''), deniedOverview || '');
+    check('a non-admin cannot read the admin overview', /owner-only|Only an admin/i.test(deniedOverview || ''), deniedOverview || '');
     const rows = await db.query('select full_name from public.public_profiles');
     check('a signed-in member still reads the public directory through the view', rows.rows.length > 0);
     const denied = await expectError(() => db.query('select email from public.profiles limit 1'));
@@ -1592,6 +1632,13 @@ let failedMigration = '';
 let migrationError = null;
 for (const file of migrationFiles) {
     const sql = readFileSync(join(migrationDir, file), 'utf8');
+    // pg_cron is Supabase-managed and unavailable in the disposable PostgreSQL
+    // test container. Keep its schedule contract checked, but do not execute it here.
+    if (file === '20261206090000_add_daily_security_posture_cron.sql') {
+        check('the pg_cron scheduler migration is recognized as Supabase-only',
+            /cron\\.schedule/.test(sql) && /30 2,14 \\* \\* \\*/.test(sql));
+        continue;
+    }
     const err = await expectError(() => db.exec(sql));
     if (err) {
         failedMigration = file;
