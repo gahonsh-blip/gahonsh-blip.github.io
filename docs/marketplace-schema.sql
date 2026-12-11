@@ -3089,6 +3089,10 @@ FOR EACH ROW EXECUTE FUNCTION public.notify_new_conversation();
 
 -- Realtime Postgres Changes is used for persisted messages. Private Broadcast
 -- and Presence are used only for ephemeral typing/online state.
+ALTER TABLE realtime.messages ENABLE ROW LEVEL SECURITY;
+GRANT USAGE ON SCHEMA realtime TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON realtime.messages TO authenticated;
+
 DROP POLICY IF EXISTS conversation_participants_private_presence ON realtime.messages;
 CREATE POLICY conversation_participants_private_presence ON realtime.messages
 FOR ALL TO authenticated
@@ -5048,7 +5052,7 @@ USING (
     OR (select public.is_admin())
 );
 
-REVOKE ALL ON public.conversations FROM anon;
+REVOKE ALL ON public.conversations FROM PUBLIC, anon;
 REVOKE ALL ON public.messages FROM anon;
 GRANT SELECT, INSERT ON public.conversations TO authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.messages TO authenticated;
