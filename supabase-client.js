@@ -2442,51 +2442,90 @@
             if (!client) return [];
             const userId = await currentUserId(client);
             if (!userId) return [];
-            const { data: rows, error } = await client
-                .from('conversations')
-                .select('id, job_id, client_id, freelancer_id, status, last_message_at, last_message_preview, created_at')
-                .order('last_message_at', { ascending: false })
-                .limit(100);
-            if (error) throw error;
-            const conversations = rows || [];
-            if (!conversations.length) return [];
+            const [conversationResult, contractResult] = await Promise.all([
+                client.from('conversations')
+                    .select('id, job_id, client_id, freelancer_id, status, last_message_at, last_message_preview, created_at')
+                    .order('last_message_at', { ascending: false }).limit(100),
+                client.from('contracts')
+                    .select('id, job_id, client_id, freelancer_id, created_at')
+                    .or('client_id.eq.' + userId + ',freelancer_id.eq.' + userId)
+                    .order('created_at', { ascending: false }).limit(100)
+            ]);
+            if (conversationResult.error) throw conversationResult.error;
+            if (contractResult.error) throw contractResult.error;
+            const conversations = conversationResult.data || [];
+            const contracts = contractResult.data || [];
+            const existingPairs = new Set(conversations.map((row) =>
+                [row.job_id, row.client_id, row.freelancer_id].join(':')));
+            const legacyContracts = contracts.filter((row) =>
+                !existingPairs.has([row.job_id, row.client_id, row.freelancer_id].join(':')));
+            const legacyIds = legacyContracts.map((row) => row.id);
+            let legacyMessages = [];
+            if (legacyIds.length) {
+                const { data, error } = await client.from('messages')
+                    .select('id, contract_id, sender_id, recipient_id, body, read_at, created_at')
+                    .in('contract_id', legacyIds)
+                    .order('created_at', { ascending: false }).limit(500);
+                if (error) throw error;
+                legacyMessages = data || [];
+            }
+            const latestLegacy = new Map();
+            legacyMessages.forEach((row) => {
+                if (!latestLegacy.has(row.contract_id)) latestLegacy.set(row.contract_id, row);
+            });
+            const activeLegacyContracts = legacyContracts.filter((row) => latestLegacy.has(row.id));
+            const combined = conversations.concat(activeLegacyContracts.map((row) => {
+                const last = latestLegacy.get(row.id);
+                return {
+                    id: 'contract:' + row.id,
+                    contract_id: row.id,
+                    is_legacy: true,
+                    job_id: row.job_id,
+                    client_id: row.client_id,
+                    freelancer_id: row.freelancer_id,
+                    status: 'active',
+                    last_message_at: last.created_at,
+                    last_message_preview: last.body,
+                    created_at: row.created_at
+                };
+            }));
+            if (!combined.length) return [];
 
-            const otherIds = [...new Set(conversations.map((row) =>
+            const otherIds = [...new Set(combined.map((row) =>
                 row.client_id === userId ? row.freelancer_id : row.client_id
             ))];
-            const jobIds = [...new Set(conversations.map((row) => row.job_id))];
+            const jobIds = [...new Set(combined.map((row) => row.job_id))];
             const conversationIds = conversations.map((row) => row.id);
-            const [peopleResult, jobsResult, unreadResult] = await Promise.all([
-                client.from('public_profiles')
-                    .select('id, full_name, avatar_url, title, role')
-                    .in('id', otherIds),
-                client.from('jobs')
-                    .select('id, title')
-                    .in('id', jobIds),
-                client.from('messages')
-                    .select('id, conversation_id')
-                    .eq('recipient_id', userId)
-                    .is('read_at', null)
-                    .in('conversation_id', conversationIds)
-                    .limit(1000)
+            const [peopleResult, jobsResult, unreadConversationResult] = await Promise.all([
+                client.from('public_profiles').select('id, full_name, avatar_url, title, role').in('id', otherIds),
+                client.from('jobs').select('id, title').in('id', jobIds),
+                conversationIds.length
+                    ? client.from('messages').select('id, conversation_id').eq('recipient_id', userId)
+                        .is('read_at', null).in('conversation_id', conversationIds).limit(1000)
+                    : Promise.resolve({ data: [], error: null })
             ]);
             if (peopleResult.error) throw peopleResult.error;
             if (jobsResult.error) throw jobsResult.error;
-            if (unreadResult.error) throw unreadResult.error;
+            if (unreadConversationResult.error) throw unreadConversationResult.error;
             const people = new Map((peopleResult.data || []).map((row) => [row.id, row]));
             const jobs = new Map((jobsResult.data || []).map((row) => [row.id, row]));
             const unread = new Map();
-            (unreadResult.data || []).forEach((row) => {
+            (unreadConversationResult.data || []).forEach((row) => {
                 unread.set(row.conversation_id, (unread.get(row.conversation_id) || 0) + 1);
             });
-            return conversations.map((row) => {
+            legacyMessages.forEach((row) => {
+                if (row.recipient_id === userId && !row.read_at) {
+                    unread.set('contract:' + row.contract_id, (unread.get('contract:' + row.contract_id) || 0) + 1);
+                }
+            });
+            return combined.map((row) => {
                 const otherId = row.client_id === userId ? row.freelancer_id : row.client_id;
                 return Object.assign({}, row, {
                     other_user: people.get(otherId) || { id: otherId, full_name: 'Marketplace member' },
                     job: jobs.get(row.job_id) || { id: row.job_id, title: 'Project discussion' },
                     unread_count: unread.get(row.id) || 0
                 });
-            });
+            }).sort((a, b) => new Date(b.last_message_at) - new Date(a.last_message_at));
         },
 
         async getConversation(conversationId) {
@@ -2537,15 +2576,29 @@
         async listForConversation(conversationId) {
             const client = await getClient();
             if (!client || !conversationId) return [];
-            const { data, error } = await client
-                .from('messages')
-                .select('*')
-                .eq('conversation_id', conversationId)
-                .order('created_at', { ascending: true })
-                .limit(500);
+            const conversation = await this.getConversation(conversationId);
+            if (!conversation) return [];
+            const { data, error } = await client.from('messages')
+                .select('*').eq('conversation_id', conversationId)
+                .order('created_at', { ascending: true }).limit(500);
             if (error) throw error;
+            const { data: contracts, error: contractError } = await client.from('contracts')
+                .select('id').eq('job_id', conversation.job_id)
+                .eq('client_id', conversation.client_id)
+                .eq('freelancer_id', conversation.freelancer_id).limit(1);
+            if (contractError) throw contractError;
+            let legacyRows = [];
+            if (contracts?.[0]?.id) {
+                const legacy = await client.from('messages').select('*')
+                    .eq('contract_id', contracts[0].id).is('conversation_id', null)
+                    .order('created_at', { ascending: true }).limit(500);
+                if (legacy.error) throw legacy.error;
+                legacyRows = legacy.data || [];
+            }
             await this.markConversationRead(conversationId);
-            return data || [];
+            const rows = new Map();
+            [...(data || []), ...legacyRows].forEach((row) => rows.set(row.id, row));
+            return [...rows.values()].sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
         },
 
         async markConversationRead(conversationId) {
@@ -2560,6 +2613,19 @@
                 .eq('recipient_id', userId)
                 .is('read_at', null);
             if (error && !['42703', 'PGRST204'].includes(error.code)) throw error;
+            const conversation = await this.getConversation(conversationId);
+            if (conversation) {
+                const { data: contracts } = await client.from('contracts').select('id')
+                    .eq('job_id', conversation.job_id).eq('client_id', conversation.client_id)
+                    .eq('freelancer_id', conversation.freelancer_id).limit(1);
+                if (contracts?.[0]?.id) {
+                    const { error: legacyError } = await client.from('messages')
+                        .update({ read_at: new Date().toISOString() })
+                        .eq('contract_id', contracts[0].id).is('conversation_id', null)
+                        .eq('recipient_id', userId).is('read_at', null);
+                    if (legacyError && !['42703', 'PGRST204'].includes(legacyError.code)) throw legacyError;
+                }
+            }
             return !error;
         },
 
@@ -2617,10 +2683,16 @@
                 : conversation.freelancer_id === userId ? conversation.client_id : null;
             if (!recipientId) throw new Error('You are not a participant in this conversation.');
 
+            const { data: contracts, error: contractError } = await client.from('contracts')
+                .select('id').eq('job_id', conversation.job_id)
+                .eq('client_id', conversation.client_id)
+                .eq('freelancer_id', conversation.freelancer_id).limit(1);
+            if (contractError) throw contractError;
             const { data, error } = await client
                 .from('messages')
                 .insert({
                     conversation_id: conversationId,
+                    contract_id: contracts?.[0]?.id || null,
                     sender_id: userId,
                     recipient_id: recipientId,
                     body: text
@@ -2672,14 +2744,26 @@
             const client = await getClient();
             const userId = client ? await currentUserId(client) : null;
             if (!client || !userId || !conversationId || typeof client.channel !== 'function') return null;
+            const legacyContractId = String(conversationId).startsWith('contract:')
+                ? String(conversationId).slice('contract:'.length) : null;
+            const messageFilter = legacyContractId
+                ? 'contract_id=eq.' + legacyContractId
+                : 'conversation_id=eq.' + conversationId;
             const messageChannel = client.channel('messages:' + conversationId)
                 .on('postgres_changes', {
                     event: 'INSERT',
                     schema: 'public',
                     table: 'messages',
-                    filter: 'conversation_id=eq.' + conversationId
+                    filter: messageFilter
                 }, (payload) => onMessage && onMessage(payload.new))
                 .subscribe((status, error) => onStatus && onStatus(status, error));
+
+            if (legacyContractId) {
+                return {
+                    sendTyping: async () => {},
+                    unsubscribe: async () => { await client.removeChannel(messageChannel); }
+                };
+            }
 
             const presenceChannel = client.channel('conversation-presence:' + conversationId, {
                 config: { private: true, presence: { key: userId } }
