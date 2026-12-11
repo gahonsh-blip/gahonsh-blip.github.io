@@ -2740,6 +2740,23 @@
             return data;
         },
 
+        async subscribeInbox(onUpdate) {
+            const client = await getClient();
+            const userId = client ? await currentUserId(client) : null;
+            if (!client || !userId || typeof client.channel !== 'function') return null;
+            const channel = client.channel('marketplace-inbox:' + userId)
+                .on('postgres_changes', {
+                    event: '*', schema: 'public', table: 'conversations'
+                }, () => onUpdate && onUpdate())
+                .on('postgres_changes', {
+                    event: 'INSERT', schema: 'public', table: 'messages'
+                }, () => onUpdate && onUpdate())
+                .subscribe();
+            return {
+                unsubscribe: async () => { await client.removeChannel(channel); }
+            };
+        },
+
         async subscribe(conversationId, { onMessage, onPresence, onTyping, onStatus } = {}) {
             const client = await getClient();
             const userId = client ? await currentUserId(client) : null;
