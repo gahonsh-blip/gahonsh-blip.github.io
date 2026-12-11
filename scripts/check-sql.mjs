@@ -1321,7 +1321,7 @@ function withoutAdminFunction(source, functionName) {
     const grantAt = source.indexOf(grant, from);
     if (from < 0 || grantAt < 0) throw new Error(`Missing canonical ${functionName} definition or grant`);
     return source.slice(0, from)
-        + `-- ${functionName} retained for PGlite drift replay; definition is tested separately.\\n`
+        + `-- ${functionName} retained for PGlite drift replay; definition is tested separately.\n`
         + source.slice(grantAt + grant.length);
 }
 
