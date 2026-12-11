@@ -711,7 +711,7 @@
                 throw uploadError;
             }
 
-            const { data, error } = await client
+            const { error } = await client
                 .from('profiles')
                 .update({
                     resume_name: Files.safeName(file.name),
@@ -767,7 +767,7 @@
                 // The metadata clear below is what actually hides the resume.
             }
 
-            const { data, error } = await client
+            const { error } = await client
                 .from('profiles')
                 .update({ resume_name: null, resume_size_bytes: null, resume_updated_at: null, has_resume: false })
                 .eq('id', user.id);
