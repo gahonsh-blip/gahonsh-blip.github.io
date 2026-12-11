@@ -54,6 +54,19 @@ union all select 'verification_requests', to_regclass('public.verification_reque
 union all select 'contract_timesheets', to_regclass('public.contract_timesheets') is not null
 union all select 'portfolio_items', to_regclass('public.portfolio_items') is not null
 union all select 'media_library', to_regclass('public.media_library') is not null
+union all select 'conversations', to_regclass('public.conversations') is not null
+union all select 'messages.conversation_id', exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'messages' and column_name = 'conversation_id'
+)
+union all select 'messages in supabase_realtime', exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'messages'
+)
+union all select 'conversations in supabase_realtime', exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'conversations'
+)
 union all select 'admin_profiles()', to_regprocedure('public.admin_profiles()') is not null
 union all select 'record_payment_event()', to_regprocedure('public.record_payment_event(text,text,text,jsonb)') is not null;
 `;
