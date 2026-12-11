@@ -69,7 +69,15 @@ WITH CHECK (
             SELECT 1 FROM public.jobs j
             WHERE j.id = conversations.job_id
               AND j.client_id = (select auth.uid())
-              AND j.status IN ('open', 'in_progress')
+              AND (
+                  j.status IN ('open', 'in_progress')
+                  OR EXISTS (
+                      SELECT 1 FROM public.contracts c
+                      WHERE c.job_id = j.id
+                        AND c.client_id = (select auth.uid())
+                        AND c.freelancer_id = conversations.freelancer_id
+                  )
+              )
         )
         AND EXISTS (
             SELECT 1 FROM public.profiles p
@@ -87,7 +95,15 @@ WITH CHECK (
             SELECT 1 FROM public.jobs j
             WHERE j.id = conversations.job_id
               AND j.client_id = conversations.client_id
-              AND j.status IN ('open', 'in_progress')
+              AND (
+                  j.status IN ('open', 'in_progress')
+                  OR EXISTS (
+                      SELECT 1 FROM public.contracts c
+                      WHERE c.job_id = j.id
+                        AND c.client_id = conversations.client_id
+                        AND c.freelancer_id = (select auth.uid())
+                  )
+              )
         )
         AND EXISTS (
             SELECT 1 FROM public.profiles p
