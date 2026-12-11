@@ -2508,6 +2508,8 @@ WITH CHECK ((select auth.uid()) = id OR (select public.is_admin()));
 -- admins can review all jobs.
 DROP POLICY IF EXISTS jobs_read ON public.jobs;
 DROP POLICY IF EXISTS "Viewable jobs policy" ON public.jobs;
+DROP POLICY IF EXISTS jobs_public_read ON public.jobs;
+DROP POLICY IF EXISTS jobs_member_read ON public.jobs;
 CREATE POLICY jobs_public_read
 ON public.jobs FOR SELECT
 TO anon
@@ -2889,6 +2891,8 @@ USING (client_id = (select auth.uid()) OR (select public.is_admin()));
 -- additionally read their own paused packages and admins can review all rows.
 DROP POLICY IF EXISTS "Active packages are public" ON public.service_packages;
 DROP POLICY IF EXISTS "Active packages and owners can read" ON public.service_packages;
+DROP POLICY IF EXISTS service_packages_public_read ON public.service_packages;
+DROP POLICY IF EXISTS service_packages_member_read ON public.service_packages;
 CREATE POLICY service_packages_public_read
 ON public.service_packages FOR SELECT
 TO anon
