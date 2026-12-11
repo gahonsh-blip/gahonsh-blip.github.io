@@ -57,7 +57,7 @@ Read-only aggregate checks against the connected Supabase project found:
 | Support | Private support tickets and owner replies | Implemented |
 | Admin operations | Owner dashboard, dispute review and payment reconciliation surfaces | Implemented in source; test with a real owner session before launch |
 | Payment checkout | Razorpay order Edge Function, server-derived contract amount, test/live key-mode guard | Code implemented; provider account, keys and live checkout are not verified in this audit |
-| Escrow state | Signature-verified webhook, idempotent provider events, amount/currency checks, processed-refund and processed-transfer handling | Database logic and offline PGlite regression checks exist; a real provider transaction is still required |
+| Escrow state | Signature-verified webhook, idempotent provider events, amount/currency checks, processed-refund and processed-transfer handling | Database logic and PostgreSQL 16 regression checks exist; a real provider transaction is still required |
 | Payout proof | Separate pending/paid/failed state; provider transfer event or owner-recorded bank reference | State and reconciliation logic exist; automatic Route transfer must not be claimed until connected and tested |
 | Realtime messaging | Private contract messaging page | Do not advertise realtime delivery until a live multi-session test proves it |
 
