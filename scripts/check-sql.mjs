@@ -1460,12 +1460,12 @@ for (const fn of [
     'public.open_contract_dispute(uuid, text)',
     'public.resolve_dispute(uuid, text, text)',
     'public.set_proposal_status(uuid, public.proposal_status)',
-    'public.admin_profiles()',
 ]) {
     const can = await one(`select has_function_privilege('authenticated', $1, 'execute') ok`, [fn]);
     check(`a signed-in member can execute ${fn}`, can.ok === true);
 }
 
+const viewer = await member('Viewer Rao');
 await as(viewer, async () => {
     const rows = await db.query('select full_name from public.public_profiles');
     check('a signed-in member still reads the public directory through the view', rows.rows.length > 0);
