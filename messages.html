@@ -3,155 +3,393 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Contract messages · GAHONSH Freelancing</title>
-<meta name="description" content="Private contract messages between a client and a freelancer on the GAHONSH Freelancing marketplace.">
+<title>Messages & Interviews · GAHONSH Freelancing</title>
+<meta name="description" content="Private conversations between GAHONSH clients and freelancers, from project interviews through delivery.">
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" type="image/png" href="assets/logo.png">
+<link rel="stylesheet" href="assets/css/ui-v2.css?v=1">
 <style>
-:root{--bg:#0b1117;--card:#12181f;--line:#26333f;--ink:#e6edf3;--mut:#9fb0bf;--teal:#12776A}
+:root{--chat-bg:#0b1117;--chat-panel:#121a22;--chat-panel2:#17222c;--chat-line:#273743;--chat-ink:#e6edf3;--chat-muted:#9fb0bf;--chat-accent:#20a895;--chat-mine:#123c38}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
-header{border-bottom:1px solid var(--line);padding:14px 18px;display:flex;justify-content:space-between;align-items:center;gap:12px}
-h1{font-size:1.05rem;margin:0}
-a.back{color:#7fd1c4;text-decoration:none;font-size:.9rem}
-main{max-width:760px;margin:0 auto;padding:18px}
-#thread{display:flex;flex-direction:column;gap:10px;min-height:200px;margin-bottom:16px}
-.msg{max-width:78%;padding:10px 13px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
-.msg.mine{margin-left:auto;background:#0f2b28;border-color:#1c4c46}
-.msg .meta{font-size:.72rem;color:var(--mut);margin-top:4px}
-.empty{color:var(--mut);text-align:center;padding:30px 0}
-form{display:flex;gap:8px}
-textarea{flex:1;background:#0b1117;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;font-family:inherit;resize:vertical;min-height:54px}
-button{background:var(--teal);color:#fff;border:0;border-radius:10px;padding:0 18px;font-weight:700;cursor:pointer;min-height:48px}
-button:disabled{opacity:.6;cursor:not-allowed}
-@media(max-width:520px){.msg{max-width:92%}}
-
-/* Follow the site theme so portal members in light mode do not get a dark
-   page. The class is set before paint by the script below. */
-body.light-mode{--bg:#f5f8fa;--card:#ffffff;--line:rgba(15,23,42,.12);--ink:#0f172a;--mut:#475569;--teal:#0f766e}
-body.light-mode header{background:#ffffff}
-body.light-mode a.back{color:#0f766e}
-body.light-mode .msg.mine{background:#e6f6f3;border-color:#b7e3da}
-body.light-mode textarea{background:#ffffff;color:#0f172a}
+body{margin:0;background:var(--chat-bg);color:var(--chat-ink);font:15px/1.5 Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+body.light-mode{--chat-bg:#f3f7f8;--chat-panel:#fff;--chat-panel2:#f5faf9;--chat-line:#dbe5e8;--chat-ink:#13212b;--chat-muted:#60717b;--chat-accent:#087c70;--chat-mine:#e2f4f0}
+header{height:68px;padding:0 22px;border-bottom:1px solid var(--chat-line);display:flex;align-items:center;justify-content:space-between;background:var(--chat-panel);gap:14px}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.brand-mark{width:38px;height:38px;border-radius:12px;background:var(--chat-accent);display:grid;place-items:center;color:#fff;font-weight:900}
+h1{font-size:1.04rem;margin:0;white-space:nowrap}
+.subhead{font-size:.78rem;color:var(--chat-muted)}
+.header-actions{display:flex;gap:10px;align-items:center}
+.header-actions a,.header-actions button{color:var(--chat-ink);text-decoration:none;border:1px solid var(--chat-line);background:transparent;border-radius:9px;padding:8px 12px;font:inherit;cursor:pointer}
+main{height:calc(100vh - 68px);max-width:1500px;margin:0 auto;padding:18px;display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px}
+.inbox,.chat-panel{min-height:0;background:var(--chat-panel);border:1px solid var(--chat-line);border-radius:16px;overflow:hidden}
+.inbox{display:flex;flex-direction:column}
+.inbox-head{padding:17px 17px 12px;border-bottom:1px solid var(--chat-line)}
+.inbox-head h2{font-size:1rem;margin:0 0 4px}
+.inbox-head p{font-size:.8rem;color:var(--chat-muted);margin:0}
+#conversationList{overflow:auto;padding:8px;display:grid;align-content:start;gap:5px}
+.conversation-item{width:100%;display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;border:1px solid transparent;border-radius:12px;padding:11px;background:transparent;color:var(--chat-ink);cursor:pointer;font:inherit}
+.conversation-item:hover,.conversation-item.active{background:var(--chat-panel2);border-color:var(--chat-line)}
+.avatar{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:#1e4c48;color:#d9fffa;font-weight:800;overflow:hidden}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.conversation-copy{min-width:0}
+.person-name{font-size:.88rem;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.project-name,.preview{font-size:.75rem;color:var(--chat-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.preview{margin-top:3px}
+.conversation-meta{display:grid;justify-items:end;gap:6px}
+.time{font-size:.66rem;color:var(--chat-muted);white-space:nowrap}
+.unread{min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:var(--chat-accent);color:#fff;font-size:.68rem;display:grid;place-items:center;font-weight:800}
+.chat-panel{display:flex;flex-direction:column}
+.thread-head{min-height:72px;padding:13px 18px;border-bottom:1px solid var(--chat-line);display:flex;align-items:center;justify-content:space-between;gap:12px}
+.thread-person{font-weight:800}
+.thread-project{font-size:.78rem;color:var(--chat-muted)}
+.presence{font-size:.75rem;color:var(--chat-muted);white-space:nowrap}
+.presence.online{color:#2ec79b}
+#thread{flex:1;overflow:auto;padding:22px;display:flex;flex-direction:column;gap:12px;scroll-behavior:smooth}
+.thread-empty{margin:auto;max-width:420px;text-align:center;color:var(--chat-muted);padding:24px}
+.thread-empty strong{display:block;color:var(--chat-ink);font-size:1.02rem;margin-bottom:6px}
+.message-row{display:flex;flex-direction:column;max-width:min(76%,680px);align-self:flex-start;gap:4px}
+.message-row.mine{align-self:flex-end}
+.bubble{padding:11px 14px;border-radius:14px 14px 14px 4px;background:var(--chat-panel2);border:1px solid var(--chat-line);white-space:pre-wrap;overflow-wrap:anywhere}
+.message-row.mine .bubble{background:var(--chat-mine);border-color:#28655e;border-radius:14px 14px 4px 14px}
+.message-meta{font-size:.68rem;color:var(--chat-muted);padding:0 4px}
+.message-row.mine .message-meta{text-align:right}
+#typingStatus{min-height:20px;padding:0 20px;color:var(--chat-accent);font-size:.75rem}
+#sendForm{padding:12px 16px 16px;border-top:1px solid var(--chat-line);display:flex;gap:10px;align-items:flex-end}
+#bodyInput{flex:1;min-height:48px;max-height:150px;resize:vertical;border:1px solid var(--chat-line);border-radius:12px;padding:12px;background:var(--chat-bg);color:var(--chat-ink);font:inherit}
+#sendBtn{min-height:48px;border:0;border-radius:12px;padding:0 20px;background:var(--chat-accent);color:#fff;font-weight:800;cursor:pointer}
+#sendBtn:disabled{opacity:.55;cursor:not-allowed}
+#sendHint{font-size:.68rem;color:var(--chat-muted);padding:0 18px 10px}
+.empty-list{padding:25px 14px;text-align:center;color:var(--chat-muted);font-size:.82rem}
+.empty-list a,.thread-empty a{color:var(--chat-accent);font-weight:750;text-decoration:none}
+.setup-note{padding:20px;color:var(--chat-muted);text-align:center}
+@media(max-width:760px){
+ header{height:60px;padding:0 12px}
+ .subhead{display:none}
+ main{height:calc(100vh - 60px);padding:8px;grid-template-columns:1fr;gap:8px}
+ .inbox{max-height:34vh;min-height:130px}
+ .chat-panel{min-height:55vh}
+ #thread{padding:14px}
+ .message-row{max-width:90%}
+ .header-actions a{padding:7px 9px;font-size:.78rem}
+}
 </style>
-<link rel="canonical" href="https://gahonsh-blip.github.io/messages.html">
-<meta property="og:title" content="Contract messages · GAHONSH Freelancing">
-<meta property="og:image" content="https://gahonsh-blip.github.io/images/og-image.jpg">
-    <link rel="stylesheet" href="assets/css/ui-v2.css?v=1">
 </head>
 <body>
 <header>
-  <h1>Contract messages</h1>
-  <a class="back" href="marketplace-dashboard.html">Back to dashboard</a>
+  <div class="brand">
+    <div class="brand-mark">G</div>
+    <div><h1>Messages & Interviews</h1><div class="subhead">Private client ↔ freelancer conversations</div></div>
+  </div>
+  <div class="header-actions">
+    <button type="button" id="refreshBtn" aria-label="Refresh conversations">Refresh</button>
+    <a href="marketplace-dashboard.html">Dashboard</a>
+  </div>
 </header>
 <main>
-  <div id="thread" aria-live="polite" aria-busy="true"><div class="empty">Loading…</div></div>
-  <form id="sendForm">
-    <textarea id="bodyInput" maxlength="2000" placeholder="Write a message…" aria-label="Message" required></textarea>
-    <button type="submit" id="sendBtn">Send</button>
-  </form>
+  <aside class="inbox" aria-label="Your conversations">
+    <div class="inbox-head"><h2>Your inbox</h2><p>Interview chats and active project discussions</p></div>
+    <div id="conversationList" aria-live="polite"><div class="empty-list">Loading conversations…</div></div>
+  </aside>
+  <section class="chat-panel" aria-label="Private message thread">
+    <div class="thread-head">
+      <div><div class="thread-person" id="threadPerson">Choose a conversation</div><div class="thread-project" id="threadProject">Your private messages appear here.</div></div>
+      <div class="presence" id="presenceStatus" aria-live="polite"></div>
+    </div>
+    <div id="thread" aria-live="polite" aria-busy="true">
+      <div class="thread-empty"><strong>Welcome to your GAHONSH inbox</strong>Select a conversation or start an interview from the Find Talent page.</div>
+    </div>
+    <div id="typingStatus" aria-live="polite"></div>
+    <form id="sendForm" hidden>
+      <textarea id="bodyInput" maxlength="2000" placeholder="Write a private message…" aria-label="Write a private message" required></textarea>
+      <button type="submit" id="sendBtn">Send</button>
+    </form>
+    <div id="sendHint">Keep project communication on GAHONSH so both parties have a clear record.</div>
+  </section>
 </main>
 <script>
-  try {
-    if (localStorage.getItem('theme') === 'light') document.body.classList.add('light-mode');
-  } catch (e) { /* storage blocked */ }
+  try { if (localStorage.getItem('theme') === 'light') document.body.classList.add('light-mode'); } catch (e) {}
 </script>
 <script src="supabase-config.js?v=10"></script>
-<script src="marketplace-local.js?v=19"></script>
-<script src="supabase-client.js?v=30"></script>
+<script src="marketplace-local.js?v=20"></script>
+<script src="supabase-client.js?v=31"></script>
+<script src="auth.js?v=4"></script>
 <script>
-(function(){
-  var params = new URLSearchParams(location.search);
-  var contractId = params.get('contract') || '';
-  var thread = document.getElementById('thread');
-  var form = document.getElementById('sendForm');
-  var box = document.getElementById('bodyInput');
-  var btn = document.getElementById('sendBtn');
-  var me = null;
+(function () {
+  'use strict';
+  const params = new URLSearchParams(location.search);
+  const requestedConversation = params.get('conversation') || '';
+  const requestedContract = params.get('contract') || '';
+  const listEl = document.getElementById('conversationList');
+  const threadEl = document.getElementById('thread');
+  const form = document.getElementById('sendForm');
+  const box = document.getElementById('bodyInput');
+  const sendBtn = document.getElementById('sendBtn');
+  const personEl = document.getElementById('threadPerson');
+  const projectEl = document.getElementById('threadProject');
+  const presenceEl = document.getElementById('presenceStatus');
+  const typingEl = document.getElementById('typingStatus');
+  let me = null;
+  let conversations = [];
+  let activeConversation = null;
+  let activeContractId = null;
+  let realtime = null;
+  let typingTimer = null;
+  let lastTypingSent = 0;
 
-  function esc(s){
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
-      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
-    });
+  function esc(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, (ch) =>
+      ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   }
-
-  // Built with DOM calls, not innerHTML: the copy is static and the optional
-  // link is a real anchor, so nothing user-supplied is parsed as markup.
-  function showMessage(text, link){
-    thread.textContent = '';
-    thread.setAttribute('aria-busy', 'false');
-    var wrap = document.createElement('div');
-    wrap.className = 'empty';
-    wrap.appendChild(document.createTextNode(text + ' '));
-    if (link){
-      var a = document.createElement('a');
-      a.className = 'back';
-      a.href = link.href;
-      a.textContent = link.label;
-      wrap.appendChild(a);
-    }
-    thread.appendChild(wrap);
-    // Only a loaded, empty conversation should offer the composer. A link
-    // means "go somewhere else" (no contract, signed out), and an error means
-    // there is nothing to send to — an enabled Send button there cannot work.
-    form.style.display = text.indexOf('No messages') === 0 ? '' : 'none';
+  function initials(name) {
+    return String(name || 'M').trim().split(/\s+/).map((part) => part[0] || '').join('').slice(0, 2).toUpperCase();
   }
-
-  function render(rows){
-    if (!rows.length){
-      showMessage('No messages yet. Say hello and share your requirements.');
+  function timeLabel(value) {
+    if (!value) return '';
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString([], { month:'short', day:'numeric' });
+  }
+  function showEmpty(text, link) {
+    threadEl.innerHTML = '<div class="thread-empty"><strong>' + esc(text) + '</strong>' +
+      (link ? '<a href="' + esc(link.href) + '">' + esc(link.label) + '</a>' : '') + '</div>';
+    threadEl.setAttribute('aria-busy', 'false');
+  }
+  function renderList() {
+    if (!conversations.length) {
+      listEl.innerHTML = '<div class="empty-list">No conversations yet.<br><br><a href="find-talent.html">Find a freelancer</a> or open a project to message the client.</div>';
       return;
     }
-    form.style.display = '';
-    thread.innerHTML = rows.map(function(m){
-      var mine = m.sender_id === me;
-      return '<div class="msg ' + (mine ? 'mine' : '') + '">' + esc(m.body) +
-        '<div class="meta">' + (mine ? 'You' : 'Them') + ' · ' + new Date(m.created_at).toLocaleString() + '</div></div>';
+    listEl.innerHTML = conversations.map((row) => {
+      const key = row.is_legacy ? 'contract:' + row.contract_id : row.id;
+      const active = activeConversation?.id === row.id || (row.is_legacy && activeContractId === row.contract_id);
+      const person = row.other_user || {};
+      const photo = person.avatar_url
+        ? '<img src="' + esc(person.avatar_url) + '" alt="" loading="lazy">'
+        : esc(initials(person.full_name));
+      const unread = Number(row.unread_count) > 0
+        ? '<span class="unread">' + (Number(row.unread_count) > 99 ? '99+' : Number(row.unread_count)) + '</span>' : '';
+      return '<button type="button" class="conversation-item' + (active ? ' active' : '') + '"' +
+        (row.is_legacy ? ' data-contract-id="' + esc(row.contract_id) + '"' : ' data-conversation-id="' + esc(row.id) + '"') + '>' +
+        '<span class="avatar">' + photo + '</span>' +
+        '<span class="conversation-copy"><span class="person-name">' + esc(person.full_name || 'Marketplace member') + '</span>' +
+        '<span class="project-name">' + esc(row.job?.title || 'Project discussion') + '</span>' +
+        '<span class="preview">' + esc(row.last_message_preview || 'Start the conversation') + '</span></span>' +
+        '<span class="conversation-meta"><span class="time">' + esc(timeLabel(row.last_message_at)) + '</span>' + unread + '</span></button>';
     }).join('');
-    thread.setAttribute('aria-busy', 'false');
-    window.scrollTo(0, document.body.scrollHeight);
   }
 
-  async function load(){
-    if (!window.isMarketplaceReady || !window.isMarketplaceReady()){
-      showMessage('The marketplace is still starting up. Please try again in a moment.');
+  function renderMessages(rows) {
+    if (!rows.length) {
+      showEmpty('No messages yet. Say hello and share your requirements.');
       return;
     }
-    var user = await window.GahonshDB.Auth.getCurrentUser();
-    me = user && user.id;
-    if (!me){
-      showMessage('Please sign in to read your messages.', { href: 'marketplace-dashboard.html', label: 'Open the portal' });
-      return;
+    threadEl.innerHTML = rows.map((message) => {
+      const mine = message.sender_id === me;
+      const status = mine ? (message.read_at ? 'Seen' : 'Sent') : '';
+      return '<div class="message-row' + (mine ? ' mine' : '') + '">' +
+        '<div class="bubble">' + esc(message.body).replace(/\n/g, '<br>') + '</div>' +
+        '<div class="message-meta">' + (mine ? 'You' : 'Them') + ' · ' +
+        esc(new Date(message.created_at).toLocaleString()) + (status ? ' · ' + status : '') + '</div></div>';
+    }).join('');
+    threadEl.setAttribute('aria-busy', 'false');
+    threadEl.scrollTop = threadEl.scrollHeight;
+  }
+
+  async function stopRealtime() {
+    if (typingTimer) clearTimeout(typingTimer);
+    typingTimer = null;
+    if (realtime?.unsubscribe) {
+      try { await realtime.unsubscribe(); } catch (e) {}
     }
+    realtime = null;
+    presenceEl.textContent = '';
+    presenceEl.classList.remove('online');
+    typingEl.textContent = '';
+  }
+
+  async function refreshInbox() {
     try {
-      render(await window.GahonshDB.Messages.list(contractId));
+      conversations = await window.GahonshDB.Messages.listConversations();
+      renderList();
     } catch (err) {
-      showMessage(err && err.message ? err.message : 'Could not load this conversation.');
+      listEl.innerHTML = '<div class="setup-note">The private inbox needs the latest messaging database migration. Existing contract links can still be opened directly. <br><br>' + esc(err.message || 'Please try again later.') + '</div>';
+      conversations = [];
     }
   }
 
-  form.addEventListener('submit', async function(e){
-    e.preventDefault();
-    var text = (box.value || '').trim();
-    if (!text) return;
-    btn.disabled = true;
+  async function refreshThread() {
+    const rows = activeConversation
+      ? await window.GahonshDB.Messages.listForConversation(activeConversation.id)
+      : activeContractId
+        ? await window.GahonshDB.Messages.list(activeContractId)
+        : [];
+    renderMessages(rows);
+    await refreshInbox();
+  }
+
+  async function subscribeToActive() {
+    await stopRealtime();
+    if (!activeConversation && !activeContractId) return;
+    const channelKey = activeConversation ? activeConversation.id : 'contract:' + activeContractId;
     try {
-      await window.GahonshDB.Messages.send(contractId, text);
+      realtime = await window.GahonshDB.Messages.subscribe(channelKey, {
+        onMessage: () => { refreshThread().catch((err) => console.warn('[messages] refresh failed', err)); },
+        onPresence: (state) => {
+          const entries = Object.values(state || {}).flat();
+          const online = entries.some((entry) => entry && entry.user_id && entry.user_id !== me);
+          presenceEl.textContent = online ? 'Online' : 'Offline';
+          presenceEl.classList.toggle('online', online);
+        },
+        onTyping: (payload) => {
+          if (!payload || payload.user_id === me) return;
+          typingEl.textContent = payload.typing ? 'The other person is typing…' : '';
+          if (payload.typing) {
+            if (typingTimer) clearTimeout(typingTimer);
+            typingTimer = setTimeout(() => { typingEl.textContent = ''; }, 2500);
+          }
+        },
+        onStatus: (status) => {
+          if (status === 'PRESENCE_ERROR') {
+            presenceEl.textContent = 'Presence unavailable';
+            presenceEl.classList.remove('online');
+          }
+        }
+      });
+    } catch (err) {
+      console.warn('[messages] realtime subscription unavailable', err);
+    }
+  }
+
+  async function openConversation(id, updateUrl = true) {
+    await stopRealtime();
+    activeContractId = null;
+    try {
+      activeConversation = await window.GahonshDB.Messages.getConversation(id);
+      if (!activeConversation) throw new Error('This conversation is unavailable or you do not have access.');
+      personEl.textContent = activeConversation.other_user?.full_name || 'Marketplace member';
+      projectEl.textContent = (activeConversation.job?.title || 'Project discussion') + ' · Private interview / project chat';
+      form.hidden = false;
+      document.getElementById('sendHint').textContent = 'Ctrl + Enter to send. Your messages stay private to this project conversation.';
+      if (updateUrl) history.replaceState(null, '', 'messages.html?conversation=' + encodeURIComponent(id));
+      await refreshThread();
+      await subscribeToActive();
+    } catch (err) {
+      activeConversation = null;
+      form.hidden = true;
+      personEl.textContent = 'Conversation unavailable';
+      projectEl.textContent = '';
+      showEmpty(err.message || 'Could not open this conversation.');
+    }
+    renderList();
+  }
+
+  async function openContract(contractId, updateUrl = true) {
+    await stopRealtime();
+    activeConversation = null;
+    activeContractId = contractId;
+    try {
+      let linked = null;
+      try { linked = await window.GahonshDB.Messages.getConversationForContract(contractId); } catch (e) {}
+      if (linked?.id) {
+        await openConversation(linked.id, updateUrl);
+        return;
+      }
+      personEl.textContent = 'Contract conversation';
+      projectEl.textContent = 'Private messages linked to this contract';
+      form.hidden = false;
+      document.getElementById('sendHint').textContent = 'Ctrl + Enter to send. Messages are visible only to the contract parties.';
+      if (updateUrl) history.replaceState(null, '', 'messages.html?contract=' + encodeURIComponent(contractId));
+      await refreshThread();
+      await subscribeToActive();
+    } catch (err) {
+      form.hidden = true;
+      showEmpty(err.message || 'Could not open this contract conversation.');
+    }
+    renderList();
+  }
+
+  async function sendMessage(event) {
+    event.preventDefault();
+    const text = String(box.value || '').trim();
+    if (!text || (!activeConversation && !activeContractId)) return;
+    sendBtn.disabled = true;
+    try {
+      if (activeConversation) await window.GahonshDB.Messages.sendToConversation(activeConversation.id, text);
+      else await window.GahonshDB.Messages.send(activeContractId, text);
       box.value = '';
-      await load();
+      await refreshThread();
     } catch (err) {
-      alert('Could not send: ' + (err && err.message ? err.message : 'please try again.'));
+      window.GahonshAuthUI?.showToast?.(err.message || 'Could not send the message.');
+      if (!window.GahonshAuthUI?.showToast) alert(err.message || 'Could not send the message.');
     } finally {
-      btn.disabled = false;
+      sendBtn.disabled = false;
+      box.focus();
+    }
+  }
+
+  listEl.addEventListener('click', (event) => {
+    const button = event.target.closest('.conversation-item');
+    if (!button) return;
+    if (button.dataset.conversationId) openConversation(button.dataset.conversationId);
+    else if (button.dataset.contractId) openContract(button.dataset.contractId);
+  });
+  form.addEventListener('submit', sendMessage);
+  box.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      form.requestSubmit();
     }
   });
+  box.addEventListener('input', () => {
+    if (!realtime?.sendTyping || !activeConversation) return;
+    const now = Date.now();
+    if (now - lastTypingSent > 700) {
+      lastTypingSent = now;
+      realtime.sendTyping(true);
+    }
+    if (typingTimer) clearTimeout(typingTimer);
+    typingTimer = setTimeout(() => {
+      realtime?.sendTyping?.(false);
+      typingEl.textContent = '';
+    }, 1200);
+  });
+  document.getElementById('refreshBtn').addEventListener('click', async () => {
+    await refreshInbox();
+    if (activeConversation || activeContractId) await refreshThread();
+  });
 
-  if (!contractId){
-    showMessage('Open this page from a contract card in your dashboard to read that conversation.',
-      { href: 'marketplace-dashboard.html', label: 'Go to the portal' });
-  } else {
-    load();
+  async function init() {
+    if (!window.isMarketplaceReady || !window.isMarketplaceReady()) {
+      showEmpty('The marketplace is still starting up. Please try again.');
+      form.hidden = true;
+      return;
+    }
+    const user = await window.GahonshDB.Auth.getCurrentUser();
+    me = user && user.id;
+    if (!me) {
+      showEmpty('Sign in to access your private messages.', { href: 'marketplace-dashboard.html', label: 'Open the marketplace portal' });
+      form.hidden = true;
+      listEl.innerHTML = '<div class="empty-list"><a href="marketplace-dashboard.html">Sign in to continue</a></div>';
+      return;
+    }
+    await refreshInbox();
+    if (requestedConversation) {
+      await openConversation(requestedConversation, false);
+    } else if (requestedContract) {
+      await openContract(requestedContract, false);
+    } else if (conversations.length) {
+      const first = conversations[0];
+      if (first.is_legacy) await openContract(first.contract_id, false);
+      else await openConversation(first.id, false);
+    } else {
+      showEmpty('Your inbox is ready. Start an interview from Find Talent or open a project to message the client.');
+      form.hidden = true;
+    }
   }
+  init().catch((err) => {
+    console.error('[messages] initialization failed', err);
+    showEmpty(err.message || 'Could not load your inbox.');
+    form.hidden = true;
+  });
 })();
 </script>
 </body>
