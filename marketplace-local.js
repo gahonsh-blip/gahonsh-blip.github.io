@@ -2681,6 +2681,11 @@
             return clone(message);
         },
 
+        async subscribeInbox() {
+            // localStorage has no cross-device realtime transport.
+            return null;
+        },
+
         async subscribe() {
             // localStorage has no cross-device realtime transport.
             return null;
