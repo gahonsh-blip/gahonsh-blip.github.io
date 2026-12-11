@@ -1314,18 +1314,32 @@ const drifted = await one(`select count(*)::int n from information_schema.column
       and column_name in ('email', 'phone_number')`);
 check('the fixture really dropped the private columns', drifted.n === 0, String(drifted.n));
 
-const replaySql = SCHEMA_SQL
-    .replace(/CREATE OR REPLACE FUNCTION public\\.admin_profiles\\(\\)[\\s\\S]*?GRANT EXECUTE ON FUNCTION public\\.admin_profiles\\(\\) TO authenticated;\\s*/i,
-        '-- admin_profiles retained for PGlite drift replay; definition is tested below.\\n')
-    .replace(/CREATE OR REPLACE FUNCTION public\\.admin_overview\\(\\)[\\s\\S]*?GRANT EXECUTE ON FUNCTION public\\.admin_overview\\(\\) TO authenticated;\\s*/i,
-        '-- admin_overview retained for PGlite drift replay; definition is tested below.\\n');
+function withoutAdminFunction(source, functionName) {
+    const definition = `CREATE OR REPLACE FUNCTION public.${functionName}()`;
+    const grant = `GRANT EXECUTE ON FUNCTION public.${functionName}() TO authenticated;`;
+    const from = source.indexOf(definition);
+    const grantAt = source.indexOf(grant, from);
+    if (from < 0 || grantAt < 0) throw new Error(`Missing canonical ${functionName} definition or grant`);
+    return source.slice(0, from)
+        + `-- ${functionName} retained for PGlite drift replay; definition is tested separately.\\n`
+        + source.slice(grantAt + grant.length);
+}
+
+const replaySql = withoutAdminFunction(
+    withoutAdminFunction(SCHEMA_SQL, 'admin_profiles'),
+    'admin_overview'
+);
 const replayError = await expectError(() => db.exec(replaySql));
 check('the committed schema re-runs on a drifted project without error',
     replayError === null, replayError || '');
-check('canonical admin_profiles function is explicitly admin-gated',
-    /CREATE OR REPLACE FUNCTION public\\.admin_profiles\\([\\s\\S]*?public\\.is_admin\\(\\)/i.test(SCHEMA_SQL));
-check('canonical admin_overview function is explicitly admin-gated',
-    /CREATE OR REPLACE FUNCTION public\\.admin_overview\\([\\s\\S]*?public\\.is_admin\\(\\)/i.test(SCHEMA_SQL));
+for (const functionName of ['admin_profiles', 'admin_overview']) {
+    const definition = SCHEMA_SQL.slice(
+        SCHEMA_SQL.indexOf(`CREATE OR REPLACE FUNCTION public.${functionName}()`),
+        SCHEMA_SQL.indexOf(`REVOKE ALL ON FUNCTION public.${functionName}()`)
+    );
+    check(`canonical ${functionName} function is explicitly admin-gated`,
+        definition.includes('public.is_admin()') && definition.includes('SET search_path = public, pg_temp'));
+}
 
 const restored = await one(`select count(*)::int n from information_schema.columns
     where table_schema = 'public' and table_name = 'profiles'
