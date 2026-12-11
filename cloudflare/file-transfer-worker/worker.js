@@ -7,7 +7,7 @@ const MAX_ENTRIES = 50000;
 const MAX_CENTRAL_BYTES = 8 * 1024 * 1024;
 const MAX_EXPANDED_BYTES = 250 * 1024 * 1024;
 const BLOCKED = new Set(["exe","msi","com","scr","pif","cpl","dll","sys","vbs","vbe","jse","wsf","wsh","hta","lnk","reg","msc","bat","cmd","sh","bash","zsh","jar","apk","dmg","deb","rpm","iso","img"]);
-const ALLOWED = new Set(["pdf","png","jpg","jpeg","gif","webp","zip","docx","xlsx","pptx","odt","ods","odp","doc","xls","ppt","txt","md","csv","tsv","json","xml","log","yml","yaml","gitignore","html","htm","css","js","mjs","cjs","ts","tsx","jsx","vue","svelte","sql","py","php","rb","go","rs","java","c","h","cpp","cs","toml","ini","conf","properties","lock","ps1","psm1","ps1","psm1","mp3","wav","ogg","m4a","flac","mp4","mov","avi","webm","mkv","psd","ai","eps","tif","tiff","heic","parquet","feather","avro","ndjson","sqlite"]);
+const ALLOWED = new Set(["pdf","png","jpg","jpeg","gif","webp","zip","docx","xlsx","pptx","odt","ods","odp","doc","xls","ppt","txt","md","csv","tsv","json","xml","log","yml","yaml","gitignore","html","htm","css","js","mjs","cjs","ts","tsx","jsx","vue","svelte","sql","py","php","rb","go","rs","java","c","h","cpp","cs","toml","ini","conf","properties","lock","ps1","psm1","mp3","wav","ogg","m4a","flac","mp4","mov","avi","webm","mkv","psd","ai","eps","tif","tiff","heic","parquet","feather","avro","ndjson","sqlite"]);
 const BINARY_SIGNATURES = {
   mp3: b => (b[0]===0x49 && b[1]===0x44 && b[2]===0x33) || (b[0]===0xff && (b[1]&0xe0)===0xe0),
   wav: b => b.length>=12 && String.fromCharCode(...b.subarray(0,4))==="RIFF" && String.fromCharCode(...b.subarray(8,12))==="WAVE",
@@ -142,7 +142,7 @@ async function scanObject(bucket,key,name,size) {
   if(ext==="gif" && !(text.startsWith("GIF87a") || text.startsWith("GIF89a"))) return {status:"suspicious",detail:"GIF extension does not match file signature."};
   if(ext==="webp" && !(text.slice(0,4)==="RIFF" && text.slice(8,12)==="WEBP")) return {status:"suspicious",detail:"WebP extension does not match file signature."};
   if(["doc","xls","ppt"].includes(ext) && !(head[0]===0xd0 && head[1]===0xcf && head[2]===0x11 && head[3]===0xe0 && head[4]===0xa1 && head[5]===0xb1 && head[6]===0x1a && head[7]===0xe1)) return {status:"suspicious",detail:"Legacy Office document extension does not match OLE content."};
-  if(["txt","md","csv","tsv","json","xml","log","yml","yaml","gitignore","html","htm","css","js","mjs","cjs","ts","tsx","jsx","vue","svelte","sql","py","php","rb","go","rs","java","c","h","cpp","cs","toml","ini","conf","properties","lock"].includes(ext) && head.subarray(0,512).includes(0)) return {status:"suspicious",detail:"Text file contains binary data."};
+  if(["txt","md","csv","tsv","json","xml","log","yml","yaml","gitignore","html","htm","css","js","mjs","cjs","ts","tsx","jsx","vue","svelte","sql","py","php","rb","go","rs","java","c","h","cpp","cs","toml","ini","conf","properties","lock","ps1","psm1"].includes(ext) && head.subarray(0,512).includes(0)) return {status:"suspicious",detail:"Text file contains binary data."};
   const isZip=ZIP_FAMILY.has(ext) || zipSignature;
   if(!isZip) {
     if(ext==="pdf") {
