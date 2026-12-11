@@ -319,6 +319,10 @@ CREATE TRIGGER notify_new_conversation
 AFTER INSERT ON public.conversations
 FOR EACH ROW EXECUTE FUNCTION public.notify_new_conversation();
 
+ALTER TABLE realtime.messages ENABLE ROW LEVEL SECURITY;
+GRANT USAGE ON SCHEMA realtime TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON realtime.messages TO authenticated;
+
 DROP POLICY IF EXISTS conversation_participants_private_presence ON realtime.messages;
 CREATE POLICY conversation_participants_private_presence ON realtime.messages
 FOR ALL TO authenticated
