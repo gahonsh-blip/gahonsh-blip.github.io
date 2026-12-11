@@ -134,8 +134,8 @@ If a regression is found after merge, revert the homepage-rebrand merge commit. 
 - **Main-branch CI:** Marketplace CI #1291 passed (lint, build and full test suite).
 - **GitHub Pages:** built-in Pages build/deploy run #451 passed, and custom Publish GitHub Pages run #122 passed on the original homepage release. Later legacy custom runs #123 and #125 failed to retrieve their uploaded artifact metadata; this was traced to a duplicate automatic publisher running alongside the built-in deployment. Its automatic push trigger has now been removed; manual dispatch remains.
 - **Live production fetch:** Firecrawl fetched the production homepage with HTTP 200 and extracted the updated title, hero, four services, three process steps, marketplace links, CTAs, footer contacts and current DOM. This is content/DOM verification, not a screenshot-based visual acceptance test.
-- **Mobile account integration:** live DOM review exposed the `auth.js` mobile menu target requirement; the ID integration fix and regression assertion were added to main. The subsequent main CI and Pages workflows are running/required before considering that follow-up fully released.
-- **Visual verification:** no pixel-level screenshot review or browser interaction walkthrough is claimed.
+- **Mobile account integration:** fresh production HTML (HTTP 200) confirms `#mobile-menu-container`, `#home-menu-toggle` and the injected `Sign In / Join` control are present after the ID fix. This verifies the live DOM integration, though not a real tap/open/Escape interaction walkthrough.
+- **Visual verification:** Firecrawl generated a full-page desktop screenshot, but the screenshot image could not be retrieved into the review environment for visual inspection. A live browser-interaction attempt was unavailable because Playwright was not installed and the alternative browser session timed out. No pixel-level visual acceptance or mobile tap/Escape behavior is claimed.
 - **PR #169:** closed as superseded by PR #170; no code changes were discarded.
 
 
@@ -147,3 +147,12 @@ A fresh production DOM scrape returned HTTP 200 and confirmed the new homepage c
 ## Duplicate Pages publisher correction
 
 The repo was running two automatic GitHub Pages publishers on every main push: GitHub's built-in `pages-build-deployment` and the legacy `Publish GitHub Pages` workflow. The latter successfully uploaded its artifact but its `deploy-pages@v4` step reported zero discoverable artifacts. This duplicated deploy path can race the built-in publisher. On 11 December, `.github/workflows/pages-school.yml` was changed to manual-only (`workflow_dispatch`); the repository's built-in GitHub Pages workflow remains automatic. Verify the next built-in Pages run after this workflow-only correction.
+
+
+## Final follow-up verification — 11 Dec 2026
+
+- **Latest Marketplace CI #1298:** success. The job completed dependency installation, lint, build and the full test suite successfully on commit `daa809cb8ac7e3890feeab9db8b9ca6c334f2c0b`.
+- **Latest built-in GitHub Pages deployment #456:** success. Build, artifact upload and deploy jobs all completed successfully on the same commit.
+- **Live homepage fetch:** HTTP 200. The production HTML includes the new title/hero, four service cards, three process steps, marketplace section, project and WhatsApp CTAs, footer contact details, `#mobile-menu-container`, `#home-menu-toggle` and the auth-injected Sign In / Join control.
+- **Visual/interactions limitation:** a full-page screenshot was generated but not available for visual inspection in this environment. A browser automation attempt could not run because Playwright was not installed; the alternative browser session timed out. Therefore actual mobile tap, Escape-close, viewport overflow and pixel-level layout checks remain outstanding.
+- **Duplicate Pages publisher:** legacy workflow automatic push trigger removed. The built-in Pages workflow remains the automatic publisher. Its latest Pages #456 run succeeded.
