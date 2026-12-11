@@ -18,7 +18,22 @@ jobs:
   quality:
     name: Lint, build and test
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gahonsh_test
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: gahonsh_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d gahonsh_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -33,7 +48,7 @@ jobs:
         run: npm run lint
       - name: Build
         run: npm run build
-      - name: Install PGlite for SQL regression
-        run: npm install --no-save @electric-sql/pglite
+      - name: Install PostgreSQL client for SQL regression
+        run: npm install --no-save pg
       - name: Test suite
         run: npm test
