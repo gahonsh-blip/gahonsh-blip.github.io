@@ -1,0 +1,51 @@
+name: n8n production compose validation
+
+on:
+  push:
+    branches:
+      - feat/n8n-production-hosting-2026-12-10
+    paths:
+      - "n8n/production/**"
+      - ".github/workflows/n8n-production-config.yml"
+      - ".gitignore"
+  pull_request:
+    branches: [main]
+    paths:
+      - "n8n/production/**"
+      - ".github/workflows/n8n-production-config.yml"
+      - ".gitignore"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compose-config:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Docker Compose plugin
+        run: docker compose version
+      - name: Create disposable validation environment
+        working-directory: n8n/production
+        run: |
+          cp .env.production.example .env
+          sed -i 's#REPLACE_WITH_64_OR_MORE_RANDOM_CHARACTERS#ci-validation-placeholder-not-a-real-secret-0123456789#' .env
+          sed -i 's#REPLACE_WITH_A_LONG_RANDOM_PASSWORD#ci-validation-placeholder-password-0123456789#' .env
+          sed -i 's#REPLACE_WITH_UNIQUE_OWNER_EMAIL#owner@example.invalid#' .env
+          sed -i 's#REPLACE_WITH_OWNER_FIRST_NAME#CI#' .env
+          sed -i 's#REPLACE_WITH_OWNER_LAST_NAME#Validation#' .env
+          sed -i 's#REPLACE_WITH_BCRYPT_HASH#$2b$12$ci.validation.placeholder.hash.only.not.a.real.password#' .env
+      - name: Validate rendered Compose configuration
+        run: docker compose --env-file n8n/production/.env -f n8n/production/docker-compose.yml config --quiet
+      - name: Ensure only HTTPS proxy ports are public
+        run: |
+          rendered="$(docker compose --env-file n8n/production/.env -f n8n/production/docker-compose.yml config --format json)"
+          echo "$rendered" | jq -e '[.services[] | .ports[]?.published] | sort == ["443","443","80"]'
+          echo "$rendered" | jq -e '.services.n8n.ports == null and .services.postgres.ports == null'
+          echo "$rendered" | jq -e '.services.n8n.environment.N8N_SECURE_COOKIE == "true"'
+          echo "$rendered" | jq -e '.services.n8n.environment.DB_TYPE == "postgresdb"'
+          echo "$rendered" | jq -e '.services.n8n.environment.N8N_INSTANCE_OWNER_MANAGED_BY_ENV == "true"'
+          echo "$rendered" | jq -e '.services.n8n.environment.N8N_INSTANCE_OWNER_EMAIL == "owner@example.invalid"'
+          echo "$rendered" | jq -e '.services.n8n.environment.N8N_INSTANCE_OWNER_PASSWORD_HASH != null'

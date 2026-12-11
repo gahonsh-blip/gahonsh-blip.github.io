@@ -7,3 +7,7 @@ _tmp_unzip/
 
 # live E2E run credentials (never commit)
 .e2e-credentials.json
+
+# n8n local and production secrets (never commit)
+n8n/.env
+n8n/production/.env
