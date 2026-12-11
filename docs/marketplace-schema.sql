@@ -1097,13 +1097,11 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = public, pg_temp
-AS $$
-    SELECT p.id, p.full_name, p.email, p.role, p.is_verified, p.location,
+AS 'SELECT p.id, p.full_name, p.email, p.role, p.is_verified, p.location,
            p.title, p.hourly_rate, p.created_at
     FROM public.profiles p
     WHERE public.is_admin()
-    ORDER BY p.created_at DESC;
-$$;
+    ORDER BY p.created_at DESC';
 REVOKE ALL ON FUNCTION public.admin_profiles() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.admin_profiles() FROM anon;
 GRANT EXECUTE ON FUNCTION public.admin_profiles() TO authenticated;
