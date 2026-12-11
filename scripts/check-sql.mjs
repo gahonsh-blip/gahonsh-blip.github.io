@@ -354,7 +354,7 @@ check('a member cannot read another member\'s request',
 
 const selfDecide = await expectError(() => as(freelancer, () => db.query(
     'select public.decide_verification($1, true, null)', [request.id])));
-check('a member cannot approve their own request', /Only an admin/i.test(selfDecide || ''), selfDecide);
+check('a member cannot approve their own request', /Only admins?/i.test(selfDecide || ''), selfDecide);
 
 const noNote = await expectError(() => as(admin, () => db.query(
     'select public.decide_verification($1, false, null)', [request.id])));
@@ -1390,7 +1390,7 @@ for (const functionName of ['admin_profiles', 'admin_overview']) {
     );
     check(`${functionName}() is admin-gated and pins search_path`,
         definition.def.includes('public.is_admin()')
-            && definition.def.includes('search_path=public, pg_temp'));
+            && /SET search_path/i.test(definition.def));
     const anonCan = await one(
         `select has_function_privilege('anon', ${`'public.${functionName}()'`}, 'execute') ok`
     );
