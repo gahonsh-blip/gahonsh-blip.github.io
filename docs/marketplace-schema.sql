@@ -720,15 +720,18 @@ CREATE INDEX IF NOT EXISTS invitations_job_idx
 -- ----------------------------------------------------------------------------
 -- 7e. PROJECT CATALOG (FIXED-PRICE SERVICE PACKAGES)
 -- ----------------------------------------------------------------------------
--- A freelancer publishes up to three tiers of one service. Prices are what the
--- freelancer quotes; the platform takes no commission and moves no money, so
--- ordering a package opens a normal job brief the client and the freelancer
--- agree on in writing.
+-- A freelancer publishes fixed-price tiers. Requests create a project brief
+-- and invitation, not a paid order. Current published fees are 0% client and
+-- 2% freelancer on an agreed contract.
 CREATE TABLE IF NOT EXISTS public.service_packages (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     freelancer_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
     title TEXT NOT NULL CHECK (char_length(TRIM(title)) BETWEEN 5 AND 120),
     description TEXT NOT NULL CHECK (char_length(TRIM(description)) >= 20),
+    deliverables TEXT NOT NULL DEFAULT 'Confirm exact deliverables in the project brief before contract acceptance.'
+        CHECK (char_length(TRIM(deliverables)) BETWEEN 20 AND 3000),
+    exclusions TEXT CHECK (exclusions IS NULL OR char_length(TRIM(exclusions)) <= 2000),
+    client_requirements TEXT CHECK (client_requirements IS NULL OR char_length(TRIM(client_requirements)) <= 2000),
     category TEXT NOT NULL,
     tier TEXT NOT NULL DEFAULT 'basic' CHECK (tier IN ('basic', 'standard', 'premium')),
     price NUMERIC(10, 2) NOT NULL CHECK (price > 0),
@@ -2500,13 +2503,22 @@ TO authenticated
 USING ((select auth.uid()) = id OR (select public.is_admin()))
 WITH CHECK ((select auth.uid()) = id OR (select public.is_admin()));
 
--- Jobs RLS
+-- Public visitors can read public job states without invoking an admin-only
+-- helper. Signed-in members can additionally read their own private jobs and
+-- admins can review all jobs.
+DROP POLICY IF EXISTS jobs_read ON public.jobs;
 DROP POLICY IF EXISTS "Viewable jobs policy" ON public.jobs;
-CREATE POLICY "Viewable jobs policy" 
-ON public.jobs FOR SELECT 
+CREATE POLICY jobs_public_read
+ON public.jobs FOR SELECT
+TO anon
+USING (status IN ('open', 'in_progress', 'completed'));
+
+CREATE POLICY jobs_member_read
+ON public.jobs FOR SELECT
+TO authenticated
 USING (
     status IN ('open', 'in_progress', 'completed')
-    OR ((select auth.uid()) = client_id)
+    OR client_id = (select auth.uid())
     OR (select public.is_admin())
 );
 
@@ -2873,13 +2885,23 @@ ON public.invitations FOR DELETE
 TO authenticated
 USING (client_id = (select auth.uid()) OR (select public.is_admin()));
 
--- Project Catalog: an active package is public so a visitor can browse and a
--- signed-out reader can see prices. Only the owning freelancer may write.
+-- Public visitors read active packages only. Authenticated members can
+-- additionally read their own paused packages and admins can review all rows.
 DROP POLICY IF EXISTS "Active packages are public" ON public.service_packages;
-CREATE POLICY "Active packages are public"
+DROP POLICY IF EXISTS "Active packages and owners can read" ON public.service_packages;
+CREATE POLICY service_packages_public_read
 ON public.service_packages FOR SELECT
-TO anon, authenticated
-USING (is_active = TRUE OR freelancer_id = (select auth.uid()) OR (select public.is_admin()));
+TO anon
+USING (is_active = TRUE);
+
+CREATE POLICY service_packages_member_read
+ON public.service_packages FOR SELECT
+TO authenticated
+USING (
+    is_active = TRUE
+    OR freelancer_id = (select auth.uid())
+    OR (select public.is_admin())
+);
 
 DROP POLICY IF EXISTS "Freelancers manage their own packages" ON public.service_packages;
 CREATE POLICY "Freelancers manage their own packages"
