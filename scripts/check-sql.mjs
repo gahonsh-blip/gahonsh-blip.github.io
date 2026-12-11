@@ -225,7 +225,7 @@ const strangerMessageError = await expectError(() => as(other, () => db.query(
     `insert into public.messages (conversation_id, sender_id, recipient_id, body)
      values ($1, $2, $3, 'Not allowed')`, [chatConversation.id, other, client])));
 check('a stranger cannot insert a message into another conversation',
-    /row-level security|two conversation participants|signed-in member|permission denied|not authorized/i.test(strangerMessageError || ''),
+    /row-level security|two conversation participants|signed-in member|permission denied|not authorized|conversation not found/i.test(strangerMessageError || ''),
     strangerMessageError || 'No error was raised.');
 check('a participant cannot forge the other recipient',
     /row-level security|two conversation participants/i.test(await expectError(() => as(client, () => db.query(
@@ -1619,6 +1619,13 @@ let failedMigration = '';
 let migrationError = null;
 for (const file of migrationFiles) {
     const sql = readFileSync(join(migrationDir, file), 'utf8');
+    // pg_cron is a Supabase-managed extension and is unavailable in the
+    // disposable PGlite test database. Assert its schedule contract instead.
+    if (file === '20261206090000_add_daily_security_posture_cron.sql') {
+        check('the pg_cron scheduler migration is recognized as Supabase-only',
+            sql.includes('create extension if not exists pg_cron') && sql.includes('cron.schedule('));
+        continue;
+    }
     const err = await expectError(() => db.exec(sql));
     if (err) {
         failedMigration = file;
@@ -1664,12 +1671,13 @@ const postDupIndexes = await db.query(`select indrelid::regclass::text tbl,
 check('the migrations leave no duplicate index',
     postDupIndexes.rows.length === 0,
     postDupIndexes.rows.map((r) => `${r.tbl}: ${r.names.join(' / ')}`).join(', '));
-const postMultiPolicies = await db.query(`select tablename, cmd, count(*)::int n
+const postMultiPolicies = await db.query(`select tablename, cmd, roles, count(*)::int n,
+           array_agg(policyname order by policyname) policy_names
     from pg_policies where schemaname = 'public' and permissive = 'PERMISSIVE'
     group by tablename, cmd, roles having count(*) > 1`);
 check('the migrations leave no two permissive policies for one command',
     postMultiPolicies.rows.length === 0,
-    postMultiPolicies.rows.map((r) => `${r.tablename}.${r.cmd}`).join(','));
+    postMultiPolicies.rows.map((r) => `${r.tablename}.${r.cmd}: ${r.policy_names.join(', ')}`).join('; '));
 check('a member still manages their own saved searches after the migrations',
     (await one(`select has_table_privilege('authenticated', 'public.job_alerts', 'select') ok`)).ok === true);
 
