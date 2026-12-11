@@ -57,7 +57,7 @@ Reusable principles: state the deliverable, price basis, timeline and revision b
 - Added WhatsApp and project-form CTAs. The project-form link points to the verified `contact.html#project-contact-form` target.
 - Simplified the footer to brand/location, service navigation, direct contact and verified social destinations.
 - Removed the unverified “Saved 80% manual latency” claim and the fake newsletter UI that actually routed users to WhatsApp.
-- Replaced the unqualified seven-day promise with an in-scope bug-fix boundary: defects against the approved scope are covered; new features and scope changes are not implied.
+- Clarified the seven-day free bug-fix commitment: no-charge corrections apply to defects within the approved scope; new features and scope changes are not included. The quote step states that extra scope is not started or billed until its revised quote is approved.
 - Added a native, keyboard-operable mobile menu button with `aria-expanded`, Escape-to-close and focus handling.
 - Added `prefers-reduced-motion` handling and visible keyboard focus styles.
 - Retained existing shared marketplace scripts, Supabase/auth integration, chat widget, notification bell and theme stylesheet references.
@@ -68,7 +68,7 @@ Added `scripts/check-homepage-rebrand.mjs` and the `test:homepage-rebrand` packa
 - the updated title and hero copy;
 - four service cards and three process steps;
 - the four homepage section anchors;
-- qualified seven-day support wording;
+- qualified seven-day free bug-fix support wording;
 - the real project form and WhatsApp targets;
 - email and five social destinations;
 - reduced-motion and mobile-menu accessibility hooks;
@@ -81,7 +81,7 @@ The first Marketplace CI run installed dependencies, passed lint and build, then
 
 | Date (IST) | File | Change |
 |---|---|---|
-| 11 Dec 2026 | `index.html` | Homepage rebrand, new hierarchy, service cards, process, marketplace split, CTAs, footer and accessible mobile menu |
+| 11 Dec 2026 | `index.html` | Homepage rebrand, new hierarchy, service cards, process, marketplace split, CTAs, footer and accessible mobile menu; clarified free in-scope bug support and approved scope changes |
 | 11 Dec 2026 | `scripts/check-homepage-rebrand.mjs` | New homepage regression assertions |
 | 11 Dec 2026 | `package.json` | Added the new check to the full `npm test` sequence |
 | 11 Dec 2026 | `scripts/check-a11y.mjs` | Updated the mobile CTA wrap assertion to follow the renamed homepage CTA component |
