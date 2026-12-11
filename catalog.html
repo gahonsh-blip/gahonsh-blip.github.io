@@ -703,6 +703,7 @@
             if (!user) {
                 notify('Create or sign in to a Freelancer account to publish a package.');
                 window.GahonshAuthUI?.openAuthModal('signup');
+                document.getElementById('roleCardFreelancer')?.click();
                 return;
             }
             if (user.profile?.role !== 'freelancer' && user.profile?.role !== 'admin') {
