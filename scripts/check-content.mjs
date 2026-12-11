@@ -442,7 +442,7 @@ if (!packageClient.includes('deliverables: deliverables') || !packageClient.incl
 if (!postJobPage.includes('Invitations.send') || !postJobPage.includes('catalogFreelancerId')) {
     fail('post-job.html', 'a package request must invite the freelancer who published the package');
 }
-if (!postJobPage.includes('budget.value = Number(pkg.price).toFixed(2)')) {
+if (!postJobPage.includes('budgetMinInput.value = Number(pkg.price).toFixed(2)')) {
     fail('post-job.html', 'package price must preserve cents when prefilled into the project brief');
 }
 if (!postJobPage.includes('minimumBudget = isCatalogRequest ? 0.01 : 20')) {
