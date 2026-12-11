@@ -317,7 +317,7 @@ function proposalCardHtml(p) {
         ? `<button type="button" class="btn-record" data-record-worker="${escapeHtml(p.freelancer.id)}" data-record-name="${escapeHtml(p.freelancer.full_name || 'Freelancer')}"><i class="fa-solid fa-clipboard-list"></i> Record</button>`
         : '';
 
-    const resumeHtml = p.freelancer?.resume_name
+    const resumeHtml = p.freelancer?.has_resume
         ? `<button type="button" class="btn-resume" data-resume-uid="${escapeHtml(p.freelancer.id)}" aria-label="View ${escapeHtml(p.freelancer.full_name || 'freelancer')} resume"><i class="fa-solid fa-file-pdf"></i> Resume</button>`
         : '';
 
