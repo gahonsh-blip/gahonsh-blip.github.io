@@ -20,6 +20,8 @@ const BINARY_SIGNATURES = {
   webm: b => b[0]===0x1a && b[1]===0x45 && b[2]===0xdf && b[3]===0xa3,
   mkv: b => b[0]===0x1a && b[1]===0x45 && b[2]===0xdf && b[3]===0xa3,
   psd: b => String.fromCharCode(...b.subarray(0,4))==="8BPS",
+  ai: b => String.fromCharCode(...b.subarray(0,5))==="%PDF-" || String.fromCharCode(...b.subarray(0,10))==="%!PS-Adobe",
+  eps: b => String.fromCharCode(...b.subarray(0,10))==="%!PS-Adobe",
   tif: b => (b[0]===0x49 && b[1]===0x49 && b[2]===0x2a && b[3]===0) || (b[0]===0x4d && b[1]===0x4d && b[2]===0 && b[3]===0x2a),
   tiff: b => (b[0]===0x49 && b[1]===0x49 && b[2]===0x2a && b[3]===0) || (b[0]===0x4d && b[1]===0x4d && b[2]===0 && b[3]===0x2a),
   heic: b => b.length>=12 && String.fromCharCode(...b.subarray(4,8))==="ftyp" && /^(heic|heix|hevc|mif1|msf1)$/.test(String.fromCharCode(...b.subarray(8,12))),
