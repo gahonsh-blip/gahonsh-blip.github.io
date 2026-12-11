@@ -1069,7 +1069,12 @@ BEGIN
         WHERE id = auth.uid() AND role = 'admin'
     );
 END;
-$$ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp;
+$ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp;
+
+-- The admin predicate is used by authenticated policies, never by anon.
+REVOKE ALL ON FUNCTION public.is_admin() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.is_admin() FROM anon;
+GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated;
 
 -- Admin-only profile directory, as a function rather than a view. A view that
 -- reads `email` cannot run as the caller (`email` is not granted to anon or
@@ -2602,7 +2607,7 @@ USING (uploaded_by = (select auth.uid()) OR public.can_access_job_files(job_id::
 
 DROP POLICY IF EXISTS file_transfers_insert ON public.file_transfers;
 DROP POLICY IF EXISTS "Participants can upload project files" ON public.file_transfers;
-CREATE POLICY "Participants can upload project files"
+CREATE POLICY file_transfers_insert
 ON public.file_transfers FOR INSERT
 TO authenticated
 WITH CHECK (
