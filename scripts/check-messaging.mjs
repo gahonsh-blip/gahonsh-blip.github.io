@@ -39,6 +39,7 @@ check('the remote service sends only to the conversation participant', /async se
 check('the remote service supports read receipts and realtime presence', /async markConversationRead\(/.test(files.remote) && /conversation-presence:/.test(files.remote) && /subscribeInbox/.test(files.remote));
 check('the local engine mirrors interview conversations and inbox behavior', /async startConversation\(/.test(files.local) && /async listConversations\(/.test(files.local) && /async sendToConversation\(/.test(files.local));
 check('the talent directory offers a private interview entry point', /data-message-talent/.test(files.talent) && /Messages\.startConversation/.test(files.talent));
+check('a client can start an interview from a received proposal card', files.jobFlow.includes('data-start-interview-chat') && files.jobFlow.includes('Messages.startConversation'));
 check('a freelancer with an eligible proposal can message the client', /data-start-client-chat/.test(files.jobFlow) && /Messages\.startConversation/.test(files.jobFlow));
 check('an invited freelancer can message the client from their invitation', files.dashboard.includes('data-invitation-message') && files.dashboard.includes('Messages.startConversation'));
 check('the marketplace dashboard links to the inbox', /href="messages\.html"/.test(files.dashboard));
