@@ -191,11 +191,11 @@ const interviewMessage = await as(client, () => one(
     [chatConversation.id, client, freelancer]));
 check('the client can send a private interview message',
     !!interviewMessage?.id && interviewMessage.conversation_id === chatConversation.id);
-check('a private message creates a generic notification for the recipient',
+check('a new interview conversation creates one generic notification for the recipient',
     (await one(`select count(*)::int as n from public.notifications
-                where user_id = $1 and type = 'message' and link = $2`,
+                where user_id = $1 and type = 'message' and title = 'New interview conversation' and link = $2`,
         [freelancer, 'messages.html?conversation=' + chatConversation.id])).n === 1);
-check('the private message body is not copied into the notification',
+check('the conversation notification contains no private message text',
     (await one(`select body from public.notifications
                 where user_id = $1 and type = 'message' order by created_at desc limit 1`,
         [freelancer])).body === 'You have a new private message.');
