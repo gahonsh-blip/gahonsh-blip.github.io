@@ -13,8 +13,8 @@
  *   npm i --no-save @electric-sql/pglite
  *   npm run check:sql
  *
- * Without the package the script says so and exits 0, so `npm test` stays green
- * on a machine that has not installed it.
+ * Locally, without the package the script reports a skip. CI installs PGlite
+ * explicitly and fails if the SQL/RLS checks cannot run.
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
