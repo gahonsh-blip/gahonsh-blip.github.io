@@ -75,13 +75,13 @@ Added `scripts/check-homepage-rebrand.mjs` and the `test:homepage-rebrand` packa
 - at least 500 words of static `.page-info` content for the existing content audit;
 - removal of the unsupported 80% claim and old global-scale positioning.
 
-The first Marketplace CI run installed dependencies, passed lint and build, then failed in the existing accessibility guard because it still expected the retired `.cta-group` selector. The homepage now uses `.home-cta-row`; the guard was updated to assert the new component's flex wrapping. A fresh CI run on the updated head is required before merge.
+The first Marketplace CI run installed dependencies, passed lint and build, then failed in the existing accessibility guard because it still expected the retired `.cta-group` selector. The homepage now uses `.home-cta-row`; the guard was updated to assert the new component's flex wrapping. The next test run then caught an HTML title escaping mismatch in the new homepage test (literal ampersand versus `&amp;`); the title was corrected to valid escaped HTML. A fresh CI run on the latest head is required before merge.
 
 ## Change log (date-wise and code-wise)
 
 | Date (IST) | File | Change |
 |---|---|---|
-| 11 Dec 2026 | `index.html` | Homepage rebrand, new hierarchy, service cards, process, marketplace split, CTAs, footer and accessible mobile menu; clarified free in-scope bug support and approved scope changes |
+| 11 Dec 2026 | `index.html` | Homepage rebrand, new hierarchy, service cards, process, marketplace split, CTAs, footer, accessible mobile menu, qualified free support and escaped page title |
 | 11 Dec 2026 | `scripts/check-homepage-rebrand.mjs` | New homepage regression assertions |
 | 11 Dec 2026 | `package.json` | Added the new check to the full `npm test` sequence |
 | 11 Dec 2026 | `scripts/check-a11y.mjs` | Updated the mobile CTA wrap assertion to follow the renamed homepage CTA component |
