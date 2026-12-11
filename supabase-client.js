@@ -2366,17 +2366,269 @@
     // so a message cannot be addressed to a stranger. The schema policy
     // re-checks that the sender is one of the two contract parties.
     const Messages = {
+        async startConversation(jobId, otherUserId, firstMessage = '') {
+            const client = await getClient();
+            if (!client) throw new Error('The marketplace is not configured yet.');
+            const userId = await currentUserId(client);
+            if (!userId) throw new Error('Please sign in to start a private chat.');
+            if (!jobId || !otherUserId) throw new Error('Choose a project and the other participant.');
+
+            const { data: job, error: jobError } = await client
+                .from('jobs')
+                .select('id, client_id, title, status')
+                .eq('id', jobId)
+                .maybeSingle();
+            if (jobError) throw jobError;
+            if (!job || !['open', 'in_progress'].includes(job.status)) {
+                throw new Error('This project is not accepting interview conversations.');
+            }
+
+            const { data: profile, error: profileError } = await client
+                .from('profiles')
+                .select('id, role')
+                .eq('id', userId)
+                .maybeSingle();
+            if (profileError) throw profileError;
+
+            let clientId;
+            let freelancerId;
+            if (profile?.role === 'client') {
+                clientId = userId;
+                freelancerId = otherUserId;
+                if (job.client_id !== userId) throw new Error('You can only start a chat for your own project.');
+            } else if (profile?.role === 'freelancer') {
+                clientId = job.client_id;
+                freelancerId = userId;
+                if (otherUserId !== clientId) throw new Error('The selected client does not own this project.');
+            } else {
+                throw new Error('Only a client or freelancer can start a project conversation.');
+            }
+
+            const payload = {
+                job_id: job.id,
+                client_id: clientId,
+                freelancer_id: freelancerId
+            };
+            let conversation;
+            const { data: created, error: createError } = await client
+                .from('conversations')
+                .insert(payload)
+                .select('*')
+                .single();
+            if (!createError) {
+                conversation = created;
+            } else if (createError.code === '23505') {
+                const { data: existing, error: existingError } = await client
+                    .from('conversations')
+                    .select('*')
+                    .eq('job_id', job.id)
+                    .eq('client_id', clientId)
+                    .eq('freelancer_id', freelancerId)
+                    .maybeSingle();
+                if (existingError) throw existingError;
+                if (!existing) throw createError;
+                conversation = existing;
+            } else {
+                throw createError;
+            }
+
+            const opening = String(firstMessage || '').trim();
+            if (opening) await this.sendToConversation(conversation.id, opening);
+            return conversation;
+        },
+
+        async listConversations() {
+            const client = await getClient();
+            if (!client) return [];
+            const userId = await currentUserId(client);
+            if (!userId) return [];
+            const { data: rows, error } = await client
+                .from('conversations')
+                .select('id, job_id, client_id, freelancer_id, status, last_message_at, last_message_preview, created_at')
+                .order('last_message_at', { ascending: false })
+                .limit(100);
+            if (error) throw error;
+            const conversations = rows || [];
+            if (!conversations.length) return [];
+
+            const otherIds = [...new Set(conversations.map((row) =>
+                row.client_id === userId ? row.freelancer_id : row.client_id
+            ))];
+            const jobIds = [...new Set(conversations.map((row) => row.job_id))];
+            const conversationIds = conversations.map((row) => row.id);
+            const [peopleResult, jobsResult, unreadResult] = await Promise.all([
+                client.from('public_profiles')
+                    .select('id, full_name, avatar_url, title, role')
+                    .in('id', otherIds),
+                client.from('jobs')
+                    .select('id, title')
+                    .in('id', jobIds),
+                client.from('messages')
+                    .select('id, conversation_id')
+                    .eq('recipient_id', userId)
+                    .is('read_at', null)
+                    .in('conversation_id', conversationIds)
+                    .limit(1000)
+            ]);
+            if (peopleResult.error) throw peopleResult.error;
+            if (jobsResult.error) throw jobsResult.error;
+            if (unreadResult.error) throw unreadResult.error;
+            const people = new Map((peopleResult.data || []).map((row) => [row.id, row]));
+            const jobs = new Map((jobsResult.data || []).map((row) => [row.id, row]));
+            const unread = new Map();
+            (unreadResult.data || []).forEach((row) => {
+                unread.set(row.conversation_id, (unread.get(row.conversation_id) || 0) + 1);
+            });
+            return conversations.map((row) => {
+                const otherId = row.client_id === userId ? row.freelancer_id : row.client_id;
+                return Object.assign({}, row, {
+                    other_user: people.get(otherId) || { id: otherId, full_name: 'Marketplace member' },
+                    job: jobs.get(row.job_id) || { id: row.job_id, title: 'Project discussion' },
+                    unread_count: unread.get(row.id) || 0
+                });
+            });
+        },
+
+        async getConversation(conversationId) {
+            const client = await getClient();
+            if (!client || !conversationId) return null;
+            const { data, error } = await client
+                .from('conversations')
+                .select('id, job_id, client_id, freelancer_id, status, last_message_at, last_message_preview, created_at')
+                .eq('id', conversationId)
+                .maybeSingle();
+            if (error) throw error;
+            if (!data) return null;
+            const userId = await currentUserId(client);
+            const otherId = data.client_id === userId ? data.freelancer_id : data.client_id;
+            const [person, job] = await Promise.all([
+                client.from('public_profiles').select('id, full_name, avatar_url, title, role').eq('id', otherId).maybeSingle(),
+                client.from('jobs').select('id, title').eq('id', data.job_id).maybeSingle()
+            ]);
+            if (person.error) throw person.error;
+            if (job.error) throw job.error;
+            return Object.assign({}, data, {
+                other_user: person.data || { id: otherId, full_name: 'Marketplace member' },
+                job: job.data || { id: data.job_id, title: 'Project discussion' }
+            });
+        },
+
+        async getConversationForContract(contractId) {
+            const client = await getClient();
+            if (!client || !contractId) return null;
+            const { data: contract, error: contractError } = await client
+                .from('contracts')
+                .select('id, job_id, client_id, freelancer_id')
+                .eq('id', contractId)
+                .maybeSingle();
+            if (contractError) throw contractError;
+            if (!contract) return null;
+            const { data, error } = await client
+                .from('conversations')
+                .select('id')
+                .eq('job_id', contract.job_id)
+                .eq('client_id', contract.client_id)
+                .eq('freelancer_id', contract.freelancer_id)
+                .maybeSingle();
+            if (error && !['PGRST205', '42P01'].includes(error.code)) throw error;
+            return data || null;
+        },
+
+        async listForConversation(conversationId) {
+            const client = await getClient();
+            if (!client || !conversationId) return [];
+            const { data, error } = await client
+                .from('messages')
+                .select('*')
+                .eq('conversation_id', conversationId)
+                .order('created_at', { ascending: true })
+                .limit(500);
+            if (error) throw error;
+            await this.markConversationRead(conversationId);
+            return data || [];
+        },
+
+        async markConversationRead(conversationId) {
+            const client = await getClient();
+            if (!client || !conversationId) return false;
+            const userId = await currentUserId(client);
+            if (!userId) return false;
+            const { error } = await client
+                .from('messages')
+                .update({ read_at: new Date().toISOString() })
+                .eq('conversation_id', conversationId)
+                .eq('recipient_id', userId)
+                .is('read_at', null);
+            if (error && !['42703', 'PGRST204'].includes(error.code)) throw error;
+            return !error;
+        },
+
         async list(contractId) {
             const client = await getClient();
             if (!client || !contractId) return [];
-            const { data, error } = await client
+            const { data: legacyRows, error } = await client
                 .from('messages')
                 .select('*')
                 .eq('contract_id', contractId)
                 .order('created_at', { ascending: true })
-                .limit(200);
+                .limit(500);
             if (error) throw error;
-            return data || [];
+            let conversationRows = [];
+            try {
+                const conversation = await this.getConversationForContract(contractId);
+                if (conversation?.id) conversationRows = await this.listForConversation(conversation.id);
+            } catch (err) {
+                if (!['PGRST205', '42P01'].includes(err?.code)) throw err;
+            }
+            const rows = new Map();
+            [...(legacyRows || []), ...conversationRows].forEach((row) => rows.set(row.id, row));
+            const userId = await currentUserId(client);
+            if (userId) {
+                const unreadIds = (legacyRows || []).filter((row) => row.recipient_id === userId && !row.read_at).map((row) => row.id);
+                if (unreadIds.length) {
+                    const { error: readError } = await client.from('messages')
+                        .update({ read_at: new Date().toISOString() })
+                        .in('id', unreadIds)
+                        .eq('recipient_id', userId);
+                    if (readError && !['42703', 'PGRST204'].includes(readError.code)) throw readError;
+                }
+            }
+            return [...rows.values()].sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+        },
+
+        async sendToConversation(conversationId, body) {
+            const client = await getClient();
+            if (!client) throw new Error('The marketplace is not configured yet.');
+            const userId = await currentUserId(client);
+            if (!userId) throw new Error('Please sign in to send a message.');
+            const text = String(body || '').trim();
+            if (!text) throw new Error('Write a message first.');
+            if (text.length > 2000) throw new Error('Keep the message under 2000 characters.');
+
+            const { data: conversation, error: conversationError } = await client
+                .from('conversations')
+                .select('id, client_id, freelancer_id')
+                .eq('id', conversationId)
+                .maybeSingle();
+            if (conversationError) throw conversationError;
+            if (!conversation) throw new Error('This conversation could not be found.');
+            const recipientId = conversation.client_id === userId
+                ? conversation.freelancer_id
+                : conversation.freelancer_id === userId ? conversation.client_id : null;
+            if (!recipientId) throw new Error('You are not a participant in this conversation.');
+
+            const { data, error } = await client
+                .from('messages')
+                .insert({
+                    conversation_id: conversationId,
+                    sender_id: userId,
+                    recipient_id: recipientId,
+                    body: text
+                })
+                .select('*')
+                .single();
+            if (error) throw error;
+            return data;
         },
 
         async send(contractId, body) {
@@ -2389,6 +2641,12 @@
             const text = String(body || '').trim();
             if (!text) throw new Error('Write a message first.');
             if (text.length > 2000) throw new Error('Keep the message under 2000 characters.');
+            try {
+                const conversation = await this.getConversationForContract(contractId);
+                if (conversation?.id) return await this.sendToConversation(conversation.id, text);
+            } catch (err) {
+                if (!['PGRST205', '42P01'].includes(err?.code)) throw err;
+            }
 
             const { data: contract, error: contractError } = await client
                 .from('contracts')
@@ -2397,20 +2655,72 @@
                 .maybeSingle();
             if (contractError) throw contractError;
             if (!contract) throw new Error('This contract could not be found.');
-
+            if (contract.client_id !== userId && contract.freelancer_id !== userId) {
+                throw new Error('Only the two contract parties can send messages.');
+            }
             const recipientId = contract.client_id === userId ? contract.freelancer_id : contract.client_id;
             const { data, error } = await client
                 .from('messages')
-                .insert({
-                    contract_id: contractId,
-                    sender_id: userId,
-                    recipient_id: recipientId,
-                    body: text
-                })
-                .select()
+                .insert({ contract_id: contractId, sender_id: userId, recipient_id: recipientId, body: text })
+                .select('*')
                 .single();
             if (error) throw error;
             return data;
+        },
+
+        async subscribe(conversationId, { onMessage, onPresence, onTyping, onStatus } = {}) {
+            const client = await getClient();
+            const userId = client ? await currentUserId(client) : null;
+            if (!client || !userId || !conversationId || typeof client.channel !== 'function') return null;
+            const messageChannel = client.channel('messages:' + conversationId)
+                .on('postgres_changes', {
+                    event: 'INSERT',
+                    schema: 'public',
+                    table: 'messages',
+                    filter: 'conversation_id=eq.' + conversationId
+                }, (payload) => onMessage && onMessage(payload.new))
+                .subscribe((status, error) => onStatus && onStatus(status, error));
+
+            const presenceChannel = client.channel('conversation-presence:' + conversationId, {
+                config: { private: true, presence: { key: userId } }
+            })
+                .on('presence', { event: 'sync' }, () => {
+                    if (onPresence) onPresence(presenceChannel.presenceState());
+                })
+                .on('broadcast', { event: 'typing' }, (payload) => {
+                    if (onTyping) onTyping(payload.payload || payload);
+                })
+                .subscribe(async (status, error) => {
+                    if (status === 'SUBSCRIBED') {
+                        try {
+                            await presenceChannel.track({ user_id: userId, online_at: new Date().toISOString() });
+                        } catch (trackError) {
+                            if (onStatus) onStatus('PRESENCE_ERROR', trackError);
+                        }
+                    } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+                        if (onStatus) onStatus('PRESENCE_ERROR', error);
+                    }
+                });
+
+            return {
+                sendTyping: async (typing) => {
+                    try {
+                        await presenceChannel.send({
+                            type: 'broadcast',
+                            event: 'typing',
+                            payload: { user_id: userId, typing: !!typing }
+                        });
+                    } catch (err) {
+                        if (onStatus) onStatus('PRESENCE_ERROR', err);
+                    }
+                },
+                unsubscribe: async () => {
+                    await Promise.all([
+                        client.removeChannel(messageChannel),
+                        client.removeChannel(presenceChannel)
+                    ]);
+                }
+            };
         }
     };
 
