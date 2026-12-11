@@ -1069,7 +1069,7 @@ BEGIN
         WHERE id = auth.uid() AND role = 'admin'
     );
 END;
-$ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp;
+$$ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp;
 
 -- The admin predicate is used by authenticated policies, never by anon.
 REVOKE ALL ON FUNCTION public.is_admin() FROM PUBLIC;
