@@ -46,7 +46,7 @@ check('the canonical schema restricts conversation creation to job relationships
 check('the canonical schema validates message sender and recipient', /validate_marketplace_message/.test(files.schema) && /two conversation participants/.test(files.schema));
 check('message content is immutable after insert; recipient can set read_at', /Messages are immutable/.test(files.schema) && /messages_mark_read/.test(files.schema));
 check('private presence topics are participant-scoped', /conversation_participants_private_presence/.test(files.schema) && /realtime\.topic\(\)/.test(files.schema));
-check('the migration preserves old contract messages and adds realtime publication', /ADD COLUMN IF NOT EXISTS conversation_id/.test(files.migration) && /ALTER PUBLICATION supabase_realtime ADD TABLE public\.messages/.test(files.migration));
+check('the migration preserves old contract messages and publishes inbox updates', /ADD COLUMN IF NOT EXISTS conversation_id/.test(files.migration) && /ALTER PUBLICATION supabase_realtime ADD TABLE public\\.messages/.test(files.migration) && /ADD TABLE public\\.conversations/.test(files.migration));
 check('the documentation distinguishes the website assistant from private marketplace chat', /site-wide/.test(files.docs) && /not a/.test(files.docs));
 
 const failures = checks.filter((item) => !item.ok);
