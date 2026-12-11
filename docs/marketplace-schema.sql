@@ -98,7 +98,6 @@ CREATE TABLE IF NOT EXISTS public.profiles (
     resume_name TEXT,
     resume_size_bytes BIGINT CHECK (resume_size_bytes IS NULL OR resume_size_bytes >= 0),
     resume_updated_at TIMESTAMPTZ,
-    has_resume BOOLEAN NOT NULL DEFAULT FALSE,
     -- Availability lets a client see who can start now before inviting them.
     -- It is a self-declared status, not a booking system.
     availability TEXT NOT NULL DEFAULT 'available'
@@ -113,8 +112,6 @@ CREATE TABLE IF NOT EXISTS public.profiles (
 -- without touching the rows.
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS availability TEXT NOT NULL DEFAULT 'available';
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS availability_note TEXT;
-ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS has_resume BOOLEAN NOT NULL DEFAULT FALSE;
-UPDATE public.profiles SET has_resume = (resume_name IS NOT NULL) WHERE has_resume IS DISTINCT FROM (resume_name IS NOT NULL);
 
 -- A freelancer's own portfolio site. Optional and public, and restricted to
 -- http(s) so a saved value can never become a javascript: link on a card.
@@ -256,7 +253,10 @@ SELECT
     skills,
     is_verified,
     created_at,
-    has_resume,
+    resume_name,
+    resume_size_bytes,
+    resume_updated_at,
+    (resume_name IS NOT NULL) AS has_resume,
     availability,
     availability_note,
     portfolio_url,
@@ -291,11 +291,14 @@ GRANT SELECT (
     id, full_name, avatar_url, role, location, bio, title, hourly_rate,
     skills, is_verified, created_at, updated_at, availability, availability_note,
     portfolio_url, company_name, company_industry, company_size,
-    company_website, company_description, has_resume
+    company_website, company_description
 ) ON public.profiles TO anon, authenticated;
 
-REVOKE SELECT (resume_name, resume_size_bytes, resume_updated_at)
-ON public.profiles FROM anon, authenticated;
+-- The resume display name/size are part of the owner's editable profile.
+-- This grant keeps them readable after the column-privilege hardening
+-- migration revokes table-level SELECT on `profiles`.
+GRANT SELECT (resume_name, resume_size_bytes, resume_updated_at)
+ON public.profiles TO anon, authenticated;
 
 -- ----------------------------------------------------------------------------
 -- 3b. CONTACT MESSAGES TABLE (PUBLIC LEAD INTAKE - WRITE-ONLY FOR ANON)
@@ -609,18 +612,45 @@ BEGIN
     END LOOP;
 END $$;
 
--- Private contract messages between the two parties of a contract.
+-- One private conversation per client/freelancer/job pair. It starts before
+-- hiring and remains the same thread after a contract is created.
+CREATE TABLE IF NOT EXISTS public.conversations (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    job_id UUID NOT NULL REFERENCES public.jobs(id) ON DELETE CASCADE,
+    client_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    freelancer_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'archived')),
+    last_message_at TIMESTAMPTZ NOT NULL DEFAULT TIMEZONE('utc', NOW()),
+    last_message_preview TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT TIMEZONE('utc', NOW()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT TIMEZONE('utc', NOW()),
+    CONSTRAINT conversations_distinct_parties CHECK (client_id <> freelancer_id),
+    CONSTRAINT conversations_job_pair_unique UNIQUE (job_id, client_id, freelancer_id)
+);
+
+CREATE INDEX IF NOT EXISTS conversations_client_activity_idx
+    ON public.conversations (client_id, last_message_at DESC);
+CREATE INDEX IF NOT EXISTS conversations_freelancer_activity_idx
+    ON public.conversations (freelancer_id, last_message_at DESC);
+
+-- Contract messages remain supported. A row belongs to either a legacy
+-- contract thread or the newer interview/project conversation thread.
 CREATE TABLE IF NOT EXISTS public.messages (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     contract_id UUID REFERENCES public.contracts(id) ON DELETE CASCADE,
+    conversation_id UUID REFERENCES public.conversations(id) ON DELETE CASCADE,
     sender_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
     recipient_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
-    body TEXT NOT NULL CHECK (char_length(body) > 0),
-    created_at TIMESTAMPTZ DEFAULT TIMEZONE('utc', NOW()) NOT NULL
+    body TEXT NOT NULL CHECK (char_length(body) BETWEEN 1 AND 2000),
+    read_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ DEFAULT TIMEZONE('utc', NOW()) NOT NULL,
+    CONSTRAINT messages_context_required CHECK (contract_id IS NOT NULL OR conversation_id IS NOT NULL)
 );
 
 CREATE INDEX IF NOT EXISTS messages_contract_idx
     ON public.messages (contract_id, created_at);
+CREATE INDEX IF NOT EXISTS messages_conversation_idx
+    ON public.messages (conversation_id, created_at);
 CREATE INDEX IF NOT EXISTS messages_recipient_idx
     ON public.messages (recipient_id, created_at DESC);
 
@@ -717,18 +747,15 @@ CREATE INDEX IF NOT EXISTS invitations_job_idx
 -- ----------------------------------------------------------------------------
 -- 7e. PROJECT CATALOG (FIXED-PRICE SERVICE PACKAGES)
 -- ----------------------------------------------------------------------------
--- A freelancer publishes fixed-price tiers. Requests create a project brief
--- and invitation, not a paid order. Current published fees are 0% client and
--- 2% freelancer on an agreed contract.
+-- A freelancer publishes up to three tiers of one service. Prices are what the
+-- freelancer quotes; the platform takes no commission and moves no money, so
+-- ordering a package opens a normal job brief the client and the freelancer
+-- agree on in writing.
 CREATE TABLE IF NOT EXISTS public.service_packages (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     freelancer_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
     title TEXT NOT NULL CHECK (char_length(TRIM(title)) BETWEEN 5 AND 120),
     description TEXT NOT NULL CHECK (char_length(TRIM(description)) >= 20),
-    deliverables TEXT NOT NULL DEFAULT 'Confirm exact deliverables in the project brief before contract acceptance.'
-        CHECK (char_length(TRIM(deliverables)) BETWEEN 20 AND 3000),
-    exclusions TEXT CHECK (exclusions IS NULL OR char_length(TRIM(exclusions)) <= 2000),
-    client_requirements TEXT CHECK (client_requirements IS NULL OR char_length(TRIM(client_requirements)) <= 2000),
     category TEXT NOT NULL,
     tier TEXT NOT NULL DEFAULT 'basic' CHECK (tier IN ('basic', 'standard', 'premium')),
     price NUMERIC(10, 2) NOT NULL CHECK (price > 0),
@@ -1068,58 +1095,6 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp;
 
--- The admin predicate is used by authenticated policies, never by anon.
-REVOKE ALL ON FUNCTION public.is_admin() FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.is_admin() FROM anon;
-GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated;
-
--- Resume filenames and file metadata are private. Public profiles expose only
--- the boolean has_resume; this RPC returns the metadata to the owner, an admin,
--- or a client who has submitted/shortlisted/accepted a proposal for the worker.
-CREATE OR REPLACE FUNCTION public.get_resume_metadata(p_user_id UUID)
-RETURNS JSONB
-LANGUAGE plpgsql
-STABLE
-SECURITY DEFINER
-SET search_path = public, pg_temp
-AS $$
-DECLARE
-    v_uid UUID := auth.uid();
-    v_result JSONB;
-BEGIN
-    IF v_uid IS NULL THEN
-        RAISE EXCEPTION 'Not authenticated.' USING ERRCODE = '28000';
-    END IF;
-
-    IF v_uid <> p_user_id
-       AND NOT public.is_admin()
-       AND NOT EXISTS (
-           SELECT 1
-           FROM public.proposals p
-           JOIN public.jobs j ON j.id = p.job_id
-           WHERE p.freelancer_id = p_user_id
-             AND j.client_id = v_uid
-             AND p.status IN ('submitted', 'shortlisted', 'accepted')
-       ) THEN
-        RAISE EXCEPTION 'Not authorized to view this resume.' USING ERRCODE = '42501';
-    END IF;
-
-    SELECT jsonb_build_object(
-        'resume_name', resume_name,
-        'resume_size_bytes', resume_size_bytes,
-        'resume_updated_at', resume_updated_at,
-        'has_resume', has_resume
-    )
-    INTO v_result
-    FROM public.profiles
-    WHERE id = p_user_id;
-
-    RETURN v_result;
-END;
-$$;
-REVOKE ALL ON FUNCTION public.get_resume_metadata(UUID) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.get_resume_metadata(UUID) FROM anon;
-
 -- Admin-only profile directory, as a function rather than a view. A view that
 -- reads `email` cannot run as the caller (`email` is not granted to anon or
 -- authenticated), and a view that runs as its owner is the "Security Definer
@@ -1154,6 +1129,7 @@ BEGIN
     ORDER BY p.created_at DESC;
 END;
 $$;
+
 REVOKE ALL ON FUNCTION public.admin_profiles() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.admin_profiles() FROM anon;
 GRANT EXECUTE ON FUNCTION public.admin_profiles() TO authenticated;
@@ -2137,7 +2113,6 @@ END;
 $$;
 
 GRANT EXECUTE ON FUNCTION public.get_my_record() TO authenticated;
-GRANT EXECUTE ON FUNCTION public.get_resume_metadata(UUID) TO authenticated;
 
 -- Client sign-off. Completing the contract closes the job and moves both
 -- records forward atomically. Only the client (or an admin) may call it.
@@ -2527,6 +2502,7 @@ ALTER TABLE public.contracts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.contact_messages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.reviews ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.messages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.conversations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.contract_milestones ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.saved_jobs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.job_alerts ENABLE ROW LEVEL SECURITY;
@@ -2552,24 +2528,13 @@ TO authenticated
 USING ((select auth.uid()) = id OR (select public.is_admin()))
 WITH CHECK ((select auth.uid()) = id OR (select public.is_admin()));
 
--- Public visitors can read public job states without invoking an admin-only
--- helper. Signed-in members can additionally read their own private jobs and
--- admins can review all jobs.
-DROP POLICY IF EXISTS jobs_read ON public.jobs;
+-- Jobs RLS
 DROP POLICY IF EXISTS "Viewable jobs policy" ON public.jobs;
-DROP POLICY IF EXISTS jobs_public_read ON public.jobs;
-DROP POLICY IF EXISTS jobs_member_read ON public.jobs;
-CREATE POLICY jobs_public_read
-ON public.jobs FOR SELECT
-TO anon
-USING (status IN ('open', 'in_progress', 'completed'));
-
-CREATE POLICY jobs_member_read
-ON public.jobs FOR SELECT
-TO authenticated
+CREATE POLICY "Viewable jobs policy" 
+ON public.jobs FOR SELECT 
 USING (
     status IN ('open', 'in_progress', 'completed')
-    OR client_id = (select auth.uid())
+    OR ((select auth.uid()) = client_id)
     OR (select public.is_admin())
 );
 
@@ -2651,7 +2616,7 @@ USING (uploaded_by = (select auth.uid()) OR public.can_access_job_files(job_id::
 
 DROP POLICY IF EXISTS file_transfers_insert ON public.file_transfers;
 DROP POLICY IF EXISTS "Participants can upload project files" ON public.file_transfers;
-CREATE POLICY file_transfers_insert
+CREATE POLICY "Participants can upload project files"
 ON public.file_transfers FOR INSERT
 TO authenticated
 WITH CHECK (
@@ -2848,31 +2813,327 @@ USING (
     )
 );
 
--- Contract messages: only the two parties (or an admin) may read or send.
-DROP POLICY IF EXISTS "Contract parties can read messages" ON public.messages;
-CREATE POLICY "Contract parties can read messages"
-ON public.messages FOR SELECT
-TO authenticated
-USING (
-    sender_id = (select auth.uid())
-    OR recipient_id = (select auth.uid())
-    OR (select public.is_admin())
-);
+-- Private conversations may be opened by the client who owns an open
+-- project, or by a freelancer who has a proposal/invitation relationship to it.
+DROP POLICY IF EXISTS conversations_read_participant ON public.conversations;
+CREATE POLICY conversations_read_participant ON public.conversations
+FOR SELECT TO authenticated
+USING (client_id = (select auth.uid()) OR freelancer_id = (select auth.uid()));
 
-DROP POLICY IF EXISTS "Contract parties can send messages" ON public.messages;
-CREATE POLICY "Contract parties can send messages"
-ON public.messages FOR INSERT
-TO authenticated
+DROP POLICY IF EXISTS conversations_start_related_project ON public.conversations;
+CREATE POLICY conversations_start_related_project ON public.conversations
+FOR INSERT TO authenticated
 WITH CHECK (
-    sender_id = (select auth.uid())
-    AND (
-        contract_id IS NULL
-        OR contract_id IN (
-            SELECT id FROM public.contracts
-            WHERE client_id = (select auth.uid()) OR freelancer_id = (select auth.uid())
+    (
+        client_id = (select auth.uid())
+        AND EXISTS (
+            SELECT 1 FROM public.profiles p
+            WHERE p.id = (select auth.uid()) AND p.role = 'client'
+        )
+        AND EXISTS (
+            SELECT 1 FROM public.jobs j
+            WHERE j.id = conversations.job_id
+              AND j.client_id = (select auth.uid())
+              AND (
+                  j.status IN ('open', 'in_progress')
+                  OR EXISTS (
+                      SELECT 1 FROM public.contracts c
+                      WHERE c.job_id = j.id
+                        AND c.client_id = (select auth.uid())
+                        AND c.freelancer_id = conversations.freelancer_id
+                  )
+              )
+        )
+        AND EXISTS (
+            SELECT 1 FROM public.profiles p
+            WHERE p.id = conversations.freelancer_id AND p.role = 'freelancer'
+        )
+    )
+    OR
+    (
+        freelancer_id = (select auth.uid())
+        AND EXISTS (
+            SELECT 1 FROM public.profiles p
+            WHERE p.id = (select auth.uid()) AND p.role = 'freelancer'
+        )
+        AND EXISTS (
+            SELECT 1 FROM public.jobs j
+            WHERE j.id = conversations.job_id
+              AND j.client_id = conversations.client_id
+              AND (
+                  j.status IN ('open', 'in_progress')
+                  OR EXISTS (
+                      SELECT 1 FROM public.contracts c
+                      WHERE c.job_id = j.id
+                        AND c.client_id = conversations.client_id
+                        AND c.freelancer_id = (select auth.uid())
+                  )
+              )
+        )
+        AND EXISTS (
+            SELECT 1 FROM public.profiles p
+            WHERE p.id = conversations.client_id AND p.role = 'client'
+        )
+        AND (
+            EXISTS (
+                SELECT 1 FROM public.proposals p
+                WHERE p.job_id = conversations.job_id
+                  AND p.freelancer_id = (select auth.uid())
+                  AND p.status IN ('submitted', 'shortlisted', 'accepted')
+            )
+            OR EXISTS (
+                SELECT 1 FROM public.invitations i
+                WHERE i.job_id = conversations.job_id
+                  AND i.freelancer_id = (select auth.uid())
+                  AND i.status IN ('invited', 'accepted')
+            )
         )
     )
 );
+
+-- Message bodies are private to their sender and recipient. The trigger below
+-- verifies the pair against the conversation/contract, not just caller input.
+DROP POLICY IF EXISTS "Contract parties can read messages" ON public.messages;
+DROP POLICY IF EXISTS "Contract parties can send messages" ON public.messages;
+DROP POLICY IF EXISTS messages_read_own ON public.messages;
+DROP POLICY IF EXISTS messages_insert_own ON public.messages;
+DROP POLICY IF EXISTS messages_read_participant ON public.messages;
+DROP POLICY IF EXISTS messages_send_participant ON public.messages;
+CREATE POLICY messages_read_participant ON public.messages
+FOR SELECT TO authenticated
+USING (
+    sender_id = (select auth.uid())
+    OR recipient_id = (select auth.uid())
+);
+
+CREATE POLICY messages_send_participant ON public.messages
+FOR INSERT TO authenticated
+WITH CHECK (
+    sender_id = (select auth.uid())
+    AND (
+        (
+            conversation_id IS NOT NULL
+            AND EXISTS (
+                SELECT 1 FROM public.conversations c
+                WHERE c.id = messages.conversation_id
+                  AND (
+                      (c.client_id = (select auth.uid()) AND c.freelancer_id = messages.recipient_id)
+                      OR (c.freelancer_id = (select auth.uid()) AND c.client_id = messages.recipient_id)
+                  )
+            )
+        )
+        OR
+        (
+            conversation_id IS NULL
+            AND contract_id IS NOT NULL
+            AND EXISTS (
+                SELECT 1 FROM public.contracts c
+                WHERE c.id = messages.contract_id
+                  AND (
+                      (c.client_id = (select auth.uid()) AND c.freelancer_id = messages.recipient_id)
+                      OR (c.freelancer_id = (select auth.uid()) AND c.client_id = messages.recipient_id)
+                  )
+            )
+        )
+    )
+);
+
+DROP POLICY IF EXISTS messages_mark_read ON public.messages;
+CREATE POLICY messages_mark_read ON public.messages
+FOR UPDATE TO authenticated
+USING (recipient_id = (select auth.uid()))
+WITH CHECK (recipient_id = (select auth.uid()));
+
+CREATE OR REPLACE FUNCTION public.validate_marketplace_message()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_client_id UUID;
+    v_freelancer_id UUID;
+BEGIN
+    IF TG_OP = 'UPDATE' THEN
+        IF auth.uid() IS NULL OR auth.uid() <> OLD.recipient_id THEN
+            RAISE EXCEPTION 'Only the recipient can mark a message as read.' USING ERRCODE = '42501';
+        END IF;
+        IF NEW.id IS DISTINCT FROM OLD.id
+           OR NEW.contract_id IS DISTINCT FROM OLD.contract_id
+           OR NEW.conversation_id IS DISTINCT FROM OLD.conversation_id
+           OR NEW.sender_id IS DISTINCT FROM OLD.sender_id
+           OR NEW.recipient_id IS DISTINCT FROM OLD.recipient_id
+           OR NEW.body IS DISTINCT FROM OLD.body
+           OR NEW.created_at IS DISTINCT FROM OLD.created_at
+           OR OLD.read_at IS NOT NULL
+           OR NEW.read_at IS NULL THEN
+            RAISE EXCEPTION 'Messages are immutable; only the first read receipt may be recorded.' USING ERRCODE = '42501';
+        END IF;
+        RETURN NEW;
+    END IF;
+
+    IF auth.uid() IS NULL OR NEW.sender_id <> auth.uid() THEN
+        RAISE EXCEPTION 'The signed-in member must be the message sender.' USING ERRCODE = '42501';
+    END IF;
+    IF NEW.sender_id = NEW.recipient_id OR char_length(btrim(NEW.body)) NOT BETWEEN 1 AND 2000 THEN
+        RAISE EXCEPTION 'Message recipient or body is invalid.' USING ERRCODE = '23514';
+    END IF;
+
+    IF NEW.conversation_id IS NOT NULL THEN
+        SELECT client_id, freelancer_id
+          INTO v_client_id, v_freelancer_id
+          FROM public.conversations
+         WHERE id = NEW.conversation_id;
+        IF NOT FOUND THEN
+            RAISE EXCEPTION 'Conversation not found.' USING ERRCODE = '23503';
+        END IF;
+        IF NOT (
+            (NEW.sender_id = v_client_id AND NEW.recipient_id = v_freelancer_id)
+            OR (NEW.sender_id = v_freelancer_id AND NEW.recipient_id = v_client_id)
+        ) THEN
+            RAISE EXCEPTION 'Only the two conversation participants can message each other.' USING ERRCODE = '42501';
+        END IF;
+        IF NEW.contract_id IS NOT NULL AND NOT EXISTS (
+            SELECT 1 FROM public.contracts c
+            JOIN public.conversations cv ON cv.id = NEW.conversation_id
+            WHERE c.id = NEW.contract_id
+              AND c.job_id = cv.job_id
+              AND c.client_id = cv.client_id
+              AND c.freelancer_id = cv.freelancer_id
+        ) THEN
+            RAISE EXCEPTION 'The contract does not belong to this conversation.' USING ERRCODE = '42501';
+        END IF;
+    ELSIF NEW.contract_id IS NOT NULL THEN
+        SELECT client_id, freelancer_id
+          INTO v_client_id, v_freelancer_id
+          FROM public.contracts
+         WHERE id = NEW.contract_id;
+        IF NOT FOUND OR NOT (
+            (NEW.sender_id = v_client_id AND NEW.recipient_id = v_freelancer_id)
+            OR (NEW.sender_id = v_freelancer_id AND NEW.recipient_id = v_client_id)
+        ) THEN
+            RAISE EXCEPTION 'Only the two contract parties can message each other.' USING ERRCODE = '42501';
+        END IF;
+    ELSE
+        RAISE EXCEPTION 'A message must belong to a conversation or contract.' USING ERRCODE = '23514';
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS validate_marketplace_message ON public.messages;
+CREATE TRIGGER validate_marketplace_message
+BEFORE INSERT OR UPDATE ON public.messages
+FOR EACH ROW EXECUTE FUNCTION public.validate_marketplace_message();
+
+-- Update the private inbox preview and notify only the recipient. The function
+-- is trigger-only and cannot be called as a public RPC.
+CREATE OR REPLACE FUNCTION public.touch_conversation_after_message()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+    IF auth.uid() IS NULL OR NEW.sender_id IS DISTINCT FROM auth.uid() THEN
+        RAISE EXCEPTION 'Message notification requires the authenticated sender.' USING ERRCODE = '42501';
+    END IF;
+
+    IF NEW.conversation_id IS NOT NULL THEN
+        UPDATE public.conversations
+           SET last_message_at = NEW.created_at,
+               last_message_preview = left(regexp_replace(NEW.body, '[[:space:]]+', ' ', 'g'), 180),
+               updated_at = NEW.created_at
+         WHERE id = NEW.conversation_id;
+    END IF;
+
+    -- The conversation-creation trigger already notified the recipient about
+    -- the first message/thread. Later messages get their own generic alert.
+    IF NEW.conversation_id IS NULL OR (
+        SELECT count(*) FROM public.messages WHERE conversation_id = NEW.conversation_id
+    ) > 1 THEN
+        INSERT INTO public.notifications (user_id, type, title, body, link)
+        VALUES (
+            NEW.recipient_id,
+            'message',
+            'New private message',
+            'You have a new private message.',
+            CASE WHEN NEW.conversation_id IS NOT NULL
+                 THEN 'messages.html?conversation=' || NEW.conversation_id::text
+                 ELSE 'messages.html?contract=' || NEW.contract_id::text
+            END
+        );
+    END IF;
+    RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.touch_conversation_after_message() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS touch_conversation_after_message ON public.messages;
+CREATE TRIGGER touch_conversation_after_message
+AFTER INSERT ON public.messages
+FOR EACH ROW EXECUTE FUNCTION public.touch_conversation_after_message();
+
+-- Starting a conversation notifies the other participant even when the
+-- initiator has not sent the first message yet.
+CREATE OR REPLACE FUNCTION public.notify_new_conversation()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_recipient UUID;
+BEGIN
+    IF auth.uid() = NEW.client_id THEN
+        v_recipient := NEW.freelancer_id;
+    ELSIF auth.uid() = NEW.freelancer_id THEN
+        v_recipient := NEW.client_id;
+    ELSE
+        RAISE EXCEPTION 'Only a conversation participant can create the conversation.' USING ERRCODE = '42501';
+    END IF;
+
+    INSERT INTO public.notifications (user_id, type, title, body, link)
+    VALUES (
+        v_recipient,
+        'message',
+        'New interview conversation',
+        'A project participant has started a private conversation.',
+        'messages.html?conversation=' || NEW.id::text
+    );
+    RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.notify_new_conversation() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS notify_new_conversation ON public.conversations;
+CREATE TRIGGER notify_new_conversation
+AFTER INSERT ON public.conversations
+FOR EACH ROW EXECUTE FUNCTION public.notify_new_conversation();
+
+-- Realtime Postgres Changes is used for persisted messages. Private Broadcast
+-- and Presence are used only for ephemeral typing/online state.
+-- Supabase manages realtime.messages under a reserved owner role. Do not
+-- attempt to alter its RLS/grants from the project migration. Persisted message
+-- delivery uses public.messages in supabase_realtime and participant RLS.
+-- Ephemeral Presence/Broadcast is deferred until managed authorization can be
+-- configured by a supported owner-level path.
+
+
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime') THEN
+        IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'messages') THEN
+            EXECUTE 'ALTER PUBLICATION supabase_realtime ADD TABLE public.messages';
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'conversations') THEN
+            EXECUTE 'ALTER PUBLICATION supabase_realtime ADD TABLE public.conversations';
+        END IF;
+    END IF;
+EXCEPTION WHEN undefined_table OR feature_not_supported THEN
+    NULL;
+END;
+$$;
 
 -- Saved jobs: the freelancer's own shortlist, invisible to everyone else.
 -- A saved search is private to the member who created it, like a shortlist.
@@ -2936,25 +3197,13 @@ ON public.invitations FOR DELETE
 TO authenticated
 USING (client_id = (select auth.uid()) OR (select public.is_admin()));
 
--- Public visitors read active packages only. Authenticated members can
--- additionally read their own paused packages and admins can review all rows.
+-- Project Catalog: an active package is public so a visitor can browse and a
+-- signed-out reader can see prices. Only the owning freelancer may write.
 DROP POLICY IF EXISTS "Active packages are public" ON public.service_packages;
-DROP POLICY IF EXISTS "Active packages and owners can read" ON public.service_packages;
-DROP POLICY IF EXISTS service_packages_public_read ON public.service_packages;
-DROP POLICY IF EXISTS service_packages_member_read ON public.service_packages;
-CREATE POLICY service_packages_public_read
+CREATE POLICY "Active packages are public"
 ON public.service_packages FOR SELECT
-TO anon
-USING (is_active = TRUE);
-
-CREATE POLICY service_packages_member_read
-ON public.service_packages FOR SELECT
-TO authenticated
-USING (
-    is_active = TRUE
-    OR freelancer_id = (select auth.uid())
-    OR (select public.is_admin())
-);
+TO anon, authenticated
+USING (is_active = TRUE OR freelancer_id = (select auth.uid()) OR (select public.is_admin()));
 
 DROP POLICY IF EXISTS "Freelancers manage their own packages" ON public.service_packages;
 CREATE POLICY "Freelancers manage their own packages"
@@ -3552,7 +3801,7 @@ BEGIN
 END $$;
 
 -- Read by row policies and storage policies, which run as the caller.
-GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.is_admin() TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.can_access_job_files(TEXT) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.can_upload_job_files(TEXT) TO anon, authenticated;
 
@@ -3563,7 +3812,6 @@ GRANT EXECUTE ON FUNCTION public.get_client_record(UUID) TO anon, authenticated;
 
 -- Signed-in member actions.
 GRANT EXECUTE ON FUNCTION public.get_my_record() TO authenticated;
-GRANT EXECUTE ON FUNCTION public.get_resume_metadata(UUID) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.accept_proposal_and_create_contract(UUID) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.set_proposal_status(UUID, proposal_status) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.complete_contract(UUID) TO authenticated;
@@ -4810,6 +5058,11 @@ USING (
     freelancer_id = (select auth.uid())
     OR (select public.is_admin())
 );
+
+REVOKE ALL ON public.conversations FROM PUBLIC, anon;
+REVOKE ALL ON public.messages FROM anon;
+GRANT SELECT, INSERT ON public.conversations TO authenticated;
+GRANT SELECT, INSERT, UPDATE ON public.messages TO authenticated;
 
 REVOKE ALL ON public.support_tickets FROM anon, authenticated;
 REVOKE ALL ON public.support_messages FROM anon, authenticated;
