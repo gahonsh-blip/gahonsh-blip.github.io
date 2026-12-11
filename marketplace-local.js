@@ -2376,9 +2376,7 @@
         async startConversation(jobId, otherUserId, firstMessage = '') {
             const profile = requireUser('Please sign in to start a private chat.');
             const job = readTable('jobs').find((row) => row.id === jobId);
-            if (!job || !['open', 'in_progress'].includes(job.status)) {
-                throw new Error('This project is not accepting interview conversations.');
-            }
+            if (!job) throw new Error('This project could not be found.');
 
             let clientId;
             let freelancerId;
@@ -2403,6 +2401,14 @@
                 }
             } else {
                 throw new Error('Only a client or freelancer can start a project conversation.');
+            }
+
+            if (!['open', 'in_progress'].includes(job.status)) {
+                const linkedContract = readTable('contracts').find((row) =>
+                    row.job_id === job.id && row.client_id === clientId && row.freelancer_id === freelancerId);
+                if (!linkedContract) {
+                    throw new Error('This project is closed. Only its existing contract parties can continue the conversation.');
+                }
             }
 
             const rows = readTable('conversations');
