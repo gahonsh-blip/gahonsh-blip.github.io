@@ -2966,6 +2966,16 @@ BEGIN
         ) THEN
             RAISE EXCEPTION 'Only the two conversation participants can message each other.' USING ERRCODE = '42501';
         END IF;
+        IF NEW.contract_id IS NOT NULL AND NOT EXISTS (
+            SELECT 1 FROM public.contracts c
+            JOIN public.conversations cv ON cv.id = NEW.conversation_id
+            WHERE c.id = NEW.contract_id
+              AND c.job_id = cv.job_id
+              AND c.client_id = cv.client_id
+              AND c.freelancer_id = cv.freelancer_id
+        ) THEN
+            RAISE EXCEPTION 'The contract does not belong to this conversation.' USING ERRCODE = '42501';
+        END IF;
     ELSIF NEW.contract_id IS NOT NULL THEN
         SELECT client_id, freelancer_id
           INTO v_client_id, v_freelancer_id
