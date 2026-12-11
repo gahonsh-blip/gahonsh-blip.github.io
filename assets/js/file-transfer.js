@@ -764,9 +764,10 @@
     // The extension alone is not proof of what a file is: a "invoice.pdf"
     // that actually starts with "<html>" or "MZ" is how a shared file becomes
     // a payload. Before anything is uploaded the first bytes are read and the
-    // real format has to agree with the extension. Storage additionally only
-    // accepts the 15 allow-listed MIME types on the bucket, so the check
-    // cannot be skipped by calling the API directly.
+    // real format has to agree with known document/image extensions. Unknown
+    // formats are stored as application/octet-stream and delivered only as
+    // authenticated attachments; the Worker still rejects blocked extensions
+    // and known executable signatures.
     // ------------------------------------------------------------------
     async function contentTypeProblem(file) {
         const normalizedName = String(file.name || '').split(/[\\\\/]/).pop().toUpperCase();
