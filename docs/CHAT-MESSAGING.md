@@ -16,7 +16,8 @@ and the live table was not in the `supabase_realtime` publication.
 1. A client opens Find Talent, chooses one of their open projects, writes an
    opening note and starts a private interview conversation.
 2. A freelancer can start a conversation from a submitted, shortlisted or
-   accepted proposal, or after receiving an invitation.
+   accepted proposal, or after receiving an invitation. Existing contract parties can also open
+the same thread after the job closes or completes.
 3. Both users see the thread in `messages.html` and the Messages link in the
    marketplace dashboard.
 4. The same job/client/freelancer conversation remains the discussion thread
