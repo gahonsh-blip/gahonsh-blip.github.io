@@ -30,6 +30,7 @@ try {
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const db = new PGlite();
+await db.exec('CREATE EXTENSION IF NOT EXISTS plpgsql;');
 
 // Supabase provides these; PGlite does not, so they are stubbed to the smallest
 // shape the schema touches. auth.uid() reads the claim GUC exactly as Supabase
