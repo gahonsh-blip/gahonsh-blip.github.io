@@ -1060,22 +1060,26 @@ async function refuse(fn) {
   await DB.Auth.signIn(freelancers[1]._email, password);
   const freelancerInbox = await DB.Messages.listConversations();
   check('the freelancer inbox shows the client opening message as unread',
-    freelancerInbox.some((row) => row.id === interviewConversation.id && row.unread_count === 1));
+    freelancerInbox.some((row) => row.id === interviewConversation.id && row.unread_count === 1),
+    JSON.stringify({ currentUser: await DB.Auth.getCurrentUser(), inbox: freelancerInbox, messages: read(ctx, 'messages').filter((row) => row.conversation_id === interviewConversation.id) }));
   const interviewView = await DB.Messages.listForConversation(interviewConversation.id);
   check('the invited freelancer can read the private interview message',
-    interviewView.length === 1 && interviewView[0].sender_id === recordClient.id);
+    interviewView.length === 1 && interviewView[0].sender_id === recordClient.id,
+    JSON.stringify({ currentUser: await DB.Auth.getCurrentUser(), conversation: read(ctx, 'conversations').find((row) => row.id === interviewConversation.id), view: interviewView }));
   check('opening the thread records a read receipt',
     !!interviewView[0].read_at);
   await DB.Messages.sendToConversation(interviewConversation.id, 'I would structure the work in three milestones.');
   const freelancerReply = await DB.Messages.listForConversation(interviewConversation.id);
   check('the freelancer can reply in the same interview thread',
-    freelancerReply.length === 2 && freelancerReply[1].sender_id === freelancers[1].id);
+    freelancerReply.length === 2 && freelancerReply[1].sender_id === freelancers[1].id,
+    JSON.stringify({ reply: freelancerReply, currentUser: await DB.Auth.getCurrentUser() }));
 
   await DB.Auth.signIn(recordClient._email, password);
   const clientReplyView = await DB.Messages.listForConversation(interviewConversation.id);
   check('the client receives the freelancer reply and its read receipt',
     clientReplyView.length === 2 && clientReplyView[1].recipient_id === recordClient.id &&
-    !!clientReplyView[1].read_at);
+    !!clientReplyView[1].read_at,
+    JSON.stringify({ view: clientReplyView, currentUser: await DB.Auth.getCurrentUser() }));
   const mergedContractThread = await DB.Messages.list(trackingContractId);
   check('the pre-hire interview remains part of the same post-hire contract thread',
     mergedContractThread.length === 4 &&
