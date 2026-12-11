@@ -756,6 +756,10 @@ CREATE TABLE IF NOT EXISTS public.service_packages (
     freelancer_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
     title TEXT NOT NULL CHECK (char_length(TRIM(title)) BETWEEN 5 AND 120),
     description TEXT NOT NULL CHECK (char_length(TRIM(description)) >= 20),
+    deliverables TEXT NOT NULL DEFAULT 'Confirm exact deliverables in the project brief before contract acceptance.'
+        CHECK (char_length(TRIM(deliverables)) BETWEEN 20 AND 3000),
+    exclusions TEXT CHECK (exclusions IS NULL OR char_length(TRIM(exclusions)) <= 2000),
+    client_requirements TEXT CHECK (client_requirements IS NULL OR char_length(TRIM(client_requirements)) <= 2000),
     category TEXT NOT NULL,
     tier TEXT NOT NULL DEFAULT 'basic' CHECK (tier IN ('basic', 'standard', 'premium')),
     price NUMERIC(10, 2) NOT NULL CHECK (price > 0),
