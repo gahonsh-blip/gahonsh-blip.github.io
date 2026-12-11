@@ -49,15 +49,20 @@ the same thread after the job closes or completes.
   recipient and context are immutable.
 - Conversation creation and subsequent message inserts notify only the
   other participant. Alerts are generic and never copy private message text.
-- Realtime Presence/Broadcast topic access is limited by RLS to the two
-  conversation participants.
+- Persisted message delivery uses the `public.messages` publication and
+  participant RLS. Supabase owns `realtime.messages` under a reserved managed
+  role, so this project migration cannot install Presence/Broadcast policies.
+  Online and typing indicators are deferred; the UI fails closed and reports
+  Presence unavailable rather than exposing a public channel.
 
 ## Important product boundaries
 
 This delivers private text interviews and project chat, unread counts, read
-receipts, and live message delivery when Realtime is configured. It does not
-claim video calling, voice calling, message editing/deletion, file attachments
-inside the chat composer, or end-to-end encryption. Project files continue to
+receipts, and persisted message delivery through RLS-gated Postgres Changes.
+Online/typing Presence is deferred because the Supabase-managed Realtime table
+owner cannot be modified by the project migration. It does not claim video
+calling, voice calling, message editing/deletion, file attachments inside the
+chat composer, or end-to-end encryption. Project files continue to
 use the existing private project file-transfer workflow.
 
 The offline/local engine mirrors the API for demonstration. localStorage is
@@ -80,7 +85,8 @@ Supabase backend and RLS.
 - Verify one notification is created for the recipient and no notification is
   created for the sender.
 - In two authenticated browser sessions, verify message delivery, unread
-  counts, read receipts, Presence and typing indicators.
+  counts and read receipts. Confirm Presence remains unavailable until a
+  supported managed-Realtime policy path is provided.
 - Verify mobile layout, keyboard submission, signed-out state, old contract
   links and the dashboard Messages link.
 - Do not apply the migration or release the UI to production until CI passes
