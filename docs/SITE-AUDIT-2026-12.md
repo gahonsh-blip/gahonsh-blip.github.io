@@ -651,3 +651,84 @@ VBA Automated Financial Reporting Dashboard`).
 | `media_library` missing on the live project (`PGRST205`) | Needs `docs/marketplace-schema.sql` applied. The production database is paused and a `.sql` change is outside today's merge gate. |
 | `public_profiles` / `jobs` answer `401` on the live project | Needs `supabase/migrations/20261211122248_repair_public_directory_grants.sql`. Same pause/migration blocker. |
 | Direct pushes to `main` | `61989fd` (`docs/API.md`) and `080df55` (a docs report) carry committer `Gopinath Patar` and are not the head of a merged PR; the `media:` commits (`ecf9797`, `347c74b`) are the Shorts pipeline. None touched `.html`/`.js`/`.css`, so nothing was reverted. The durable fix is the branch ruleset in `AGENTS.md`. |
+
+# Daily run — 2026-12-11
+
+## 1. What was broken
+
+`catalog.html` shipped an inline `<script>` that could not parse. The local
+`money()` helper ended in an unterminated string literal:
+
+```js
+function money(value) {
+    const amount = Number(value);
+    if (!Number.isFinite(amount)) return '$0.00';
+    return '            // <- file ended the statement here
+}
+```
+
+A `SyntaxError` is a *parse* failure, so nothing in that block ever ran: no
+`loadCatalog()`, no render, no search or filter handlers, no fee preview, no
+`Request this package` wiring. The page still answered `200` and still carried
+its `.page-info` copy, so `audit:live`, `test:content` and `test:a11y` all
+passed it — every static check reads the markup, and the markup was fine.
+
+Reproduction (offline engine, project unreachable, before the fix):
+
+```js
+// jsdom, http://127.0.0.1:3000/catalog.html
+errors: [ 'Uncaught [SyntaxError: Invalid or unexpected token]' ]
+grid children: 1        grid text len: 27
+typeof loadCatalog: undefined   typeof money: undefined
+```
+
+The deployed page carried the same truncated line (`curl
+https://gahonsh-blip.github.io/catalog.html`), so this was live, not just local.
+The Project Catalog is the fixed-price tier surface that `post-job.html?package=`
+deep-links from; with the script dead, a visitor saw an empty grid.
+
+Root cause: the edit that introduced the fee preview truncated the helper. No
+suite parsed inline scripts — `lint.mjs` parsed every `.js` file and checked
+HTML structure, but never the `<script>` blocks inside the pages themselves.
+
+Fix: complete `money()` with the same `Intl.NumberFormat` shape as
+`catalog-pricing.js` `formatMoney()` (USD, two decimals), so a fee row and a
+package price read the same way.
+
+Guard: `scripts/lint.mjs` now parses every inline `<script>` that has no `src`
+and no non-JS `type`, and fails with the page and line number. Verified both
+ways — the old `catalog.html` fails it (`inline script at line 466 does not
+parse: Invalid or unexpected token`), the fixed page passes.
+
+After the fix, same probe:
+
+```js
+errors: []
+grid children: 3        grid text len: 5042
+typeof loadCatalog: function   typeof money: function
+```
+
+## 2. Verified, not assumed
+
+- `npm test` — exit 0 (all sixteen suites; `test:local` 287 authorization
+  cases, `test:content` 26 pages, `test:schema` 150 references, `test:a11y`
+  26 pages).
+- `npm run check:sql` — skipped, as documented, because `DATABASE_URL` is unset
+  in this sandbox. Not a pass.
+- `npm run lint` — 0 errors, 2 standing warnings on the Google verification file.
+- `npm run build` — lint, pages, sitemap and shipped SQL verified.
+- `npm run audit:live` — 16 pages, 0 structural problems (it passed the broken
+  catalog too, which is the point above).
+- `npm run check:live` — read-only; 1 of 323 objects missing (`media_library`,
+  `PGRST205`). No write was attempted; the project stays paused.
+- Inline-script parse sweep across all 31 pages: only `catalog.html` failed.
+- jsdom, project unreachable: `/`, `jobs.html`, `find-talent.html`,
+  `catalog.html`, `marketplace-dashboard.html`, `messages.html`,
+  `post-job.html` render with no uncaught page errors.
+
+## 3. Still open
+
+| Item | Why it is open |
+| --- | --- |
+| `media_library` missing on the live project (`PGRST205`) | Needs `docs/marketplace-schema.sql` applied in the SQL editor. The production database is paused; a `.sql` change is outside the merge gate. |
+| Direct pushes to `main` on 2026-12-11 | `c45db044`, `04675b5c`, `7b0baa2c`, `0936904c`, `5cc190b1`, `daa809cb`, `f2487a27` carry committer `Gopinath Patar`, are not the head of a merged PR, and touched `index.html`, `scripts/check-homepage-rebrand.mjs` and `.github/workflows/pages-school.yml`. Not reverted: the `index.html` change renames the mobile drawer to `id="mobile-menu-container"` to match `auth.js`, no stale `home-mobile-nav` reference remains, and `7b0baa2c` adds the guard that holds it — reverting the push would delete a shipped fix and its regression test. The durable fix is the branch ruleset in `AGENTS.md`. |

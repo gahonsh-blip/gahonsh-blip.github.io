@@ -55,6 +55,21 @@ function checkHtml(p) {
     const close = (src.match(new RegExp(`</${tag}>`, 'g')) || []).length;
     if (open !== close) errors.push(`${p}: <${tag}> ${open} open vs ${close} close`);
   }
+  // Inline scripts are page code too: an unterminated string there throws at
+  // parse time and the whole block never runs, leaving a dead section on a page
+  // that every other check still passes.
+  const inline = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+  for (const m of src.matchAll(inline)) {
+    const attrs = m[1];
+    if (/\bsrc\s*=/.test(attrs)) continue;
+    if (/type\s*=\s*["'](?!text\/javascript|module)/i.test(attrs)) continue;
+    try {
+      new vm.Script(m[2]);
+    } catch (e) {
+      const line = src.slice(0, m.index).split('\n').length;
+      errors.push(`${p}: inline script at line ${line} does not parse: ${e.message}`);
+    }
+  }
   const local = [...src.matchAll(/href="([^"#:]+\.html)(?:\?[^"]*)?"/g)].map((m) => m[1]);
   for (const link of new Set(local)) {
     // A nested page resolves its links against its own folder, not the repo root.
