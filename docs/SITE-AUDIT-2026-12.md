@@ -372,7 +372,7 @@ rendered instead of the empty-bench copy"*.
 
 | Item | Why it is open |
 | --- | --- |
-| Live `public_profiles` answers `42501` for `anon` | The repair is `supabase/migrations/20261219000000_repair_public_directory_grants.sql` (a column grant on `profiles` for the `security_invoker` view). Applying SQL to the production project is out of scope for this run — the database is deliberately paused. Owner action: apply it in the SQL editor, then re-run `npm run check:live`. |
+| Live `public_profiles` answered `42501` for `anon` | Applied on 11 December 2026 via `supabase/migrations/20261211122248_repair_public_directory_grants.sql`. A live role-scoped query now returns 30 safe public profiles; email and phone columns remain ungranted. |
 | Live `media_library` is missing (`PGRST205`) | Same class of gap: the table exists in `docs/marketplace-schema.sql` and the offline engine, not on the deployed project. Needs the committed schema applied by the owner. |
 | The other 316 objects probed by `check:live` | Present. `HTTP 401` on `proposals`, `contracts` and the admin RPCs is the expected RLS answer for `anon`. |
 
@@ -439,7 +439,7 @@ was moved to `?v=15` with the panel edit; `marketplace-local.js` moved to
 
 | Item | Why it is open |
 | --- | --- |
-| Live `public_profiles` answers `401`/`42501` for `anon` | Needs `supabase/migrations/20261219000000_repair_public_directory_grants.sql` applied in the Supabase SQL editor. The production database is deliberately paused and this run may not run SQL against it. |
+| Live `public_profiles` answers `401`/`42501` for `anon` | Needs `supabase/migrations/20261211122248_repair_public_directory_grants.sql` applied in the Supabase SQL editor. The production Supabase project is active; the public-profile grant repair has been applied. The remaining anon feed policy issue is tracked in `MARKETPLACE-GAPS.md`. |
 | Live `media_library` is missing (`PGRST205`) | Same class of gap; needs the committed schema applied by the owner. |
 | The scan label's inline colours (`#4ade80`, `#fbbf24`) have no light-mode variant | They are written as inline `style` by `file-transfer.js`, so `theme.css` cannot override them and a light-mode card shows low-contrast text. Moving them to classes in `theme.css` is a contained follow-up, not part of this fix. |
 | Direct push to `main` — `798048a2` (*"Record merged and deployed file upload fix status"*, docs only) | Reported, not reverted: it adds `docs/FILE-UPLOAD-SECURITY-BENCHMARK-2026-12-06.md` and deleting the owner's own audit record would lose content. Needs the branch ruleset (Settings → Rules → require a pull request, include administrators). |
@@ -570,7 +570,7 @@ collector ever produces a table called `rpc` again.
 | Item | Why it is open |
 | --- | --- |
 | `media_library` missing on the live project (`PGRST205`) | Needs `docs/marketplace-schema.sql` applied. The production database is paused and a `.sql` change is outside today's merge gate. |
-| `public_profiles` / `jobs` answer `401` on the live project | Needs `supabase/migrations/20261219000000_repair_public_directory_grants.sql`. Same pause/migration blocker. |
+| `public_profiles` / `jobs` answer `401` on the live project | Needs `supabase/migrations/20261211122248_repair_public_directory_grants.sql`. Same pause/migration blocker. |
 | `finalize_r2_file_scan` is absent from `docs/marketplace-schema.sql` (only in `supabase/migrations/20261207000000_add_r2_large_file_transfer.sql`) | Violates rule 12 for the R2 worker's client. Adding it is a `.sql` change, forbidden in today's diff; the next step is to fold the function and its grants into the committed schema and let `test:schema` resolve it. |
 | Direct pushes to `main` | `3d0a015`, `6f144ea`, `e28e41f`, `080df55` (committer `Gopinath Patar`) plus the `media:` commits. See the report; the branch ruleset is the durable fix. |
 
@@ -649,5 +649,5 @@ VBA Automated Financial Reporting Dashboard`).
 | Item | Why it is open |
 | --- | --- |
 | `media_library` missing on the live project (`PGRST205`) | Needs `docs/marketplace-schema.sql` applied. The production database is paused and a `.sql` change is outside today's merge gate. |
-| `public_profiles` / `jobs` answer `401` on the live project | Needs `supabase/migrations/20261219000000_repair_public_directory_grants.sql`. Same pause/migration blocker. |
+| `public_profiles` / `jobs` answer `401` on the live project | Needs `supabase/migrations/20261211122248_repair_public_directory_grants.sql`. Same pause/migration blocker. |
 | Direct pushes to `main` | `61989fd` (`docs/API.md`) and `080df55` (a docs report) carry committer `Gopinath Patar` and are not the head of a merged PR; the `media:` commits (`ecf9797`, `347c74b`) are the Shorts pipeline. None touched `.html`/`.js`/`.css`, so nothing was reverted. The durable fix is the branch ruleset in `AGENTS.md`. |
