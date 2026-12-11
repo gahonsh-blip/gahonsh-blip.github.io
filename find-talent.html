@@ -1175,7 +1175,7 @@
                     ? `<div class="talent-match"><strong>${escapeHtml(t._match.label)} · ${t._match.score} / 100</strong><span class="talent-match-reasons">${escapeHtml(t._match.reasons.join(' · ') || 'No required skills listed')}</span></div>`
                     : '';
                 const rate = Number(t.hourly_rate) > 0 ? '$' + Number(t.hourly_rate) + '/hr' : 'Rate on request';
-                const hasResume = !!(t.has_resume || t.resume_name);
+                const hasResume = t.has_resume === true;
                 const resumeBtn = hasResume
                     ? `<button type="button" class="btn-resume" data-resume-uid="${escapeHtml(t.id)}" aria-label="View resume of ${name}">
                            <i class="fa-solid fa-file-pdf"></i> Resume
