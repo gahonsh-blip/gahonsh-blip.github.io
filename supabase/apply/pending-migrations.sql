@@ -1781,6 +1781,7 @@ GRANT EXECUTE ON FUNCTION public.get_worker_record(UUID) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_client_record(UUID) TO anon, authenticated;
 
 GRANT EXECUTE ON FUNCTION public.get_my_record() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_resume_metadata(UUID) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.accept_proposal_and_create_contract(UUID) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.set_proposal_status(UUID, proposal_status) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.complete_contract(UUID) TO authenticated;
