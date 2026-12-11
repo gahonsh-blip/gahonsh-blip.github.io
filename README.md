@@ -25,7 +25,8 @@ The platform is designed with a lightweight zero-build client-side architecture 
 - See `docs/FILE-TRANSFER-SAFETY.md` for limits, scan behavior, troubleshooting and verification steps.
 
 ### 2. Upwork-Style Freelance Marketplace
-- **Find Work & Job Feed (`jobs.html`)** — Comprehensive search, multi-filter navigation (Category, Experience level, Job type), live proposal counters, and direct project exploration.
+- **Find Work & Job Feed (`jobs.html`)** — Comprehensive search, multi-filter navigation (Category, Experience level, Job type), saved searches/job alerts, live proposal counters, and direct project exploration.
+- **Project Catalog (`catalog.html`)** — Freelancer-published fixed-price packages with Basic/Standard/Premium tiers, delivery days, revisions, skills, search filters, and a request-to-project-brief flow.
 - **Project Details & Bidding (`job-details.html`)** — Detailed scope requirements, required skills cloud, client credibility card, and proposal submission form with real-time bid validation.
 - **Post a Job (`post-job.html`)** — Intuitive project creation interface for clients with custom skill tagging, budget limits, duration estimates, and instant publication.
 - **Find Verified Talent (`find-talent.html`)** — Directory of verified freelance engineers and specialists with skill clouds, hourly rates, and direct outreach.
@@ -129,6 +130,8 @@ list, and they contain no email addresses.
 ---
 
 ## 📌 Implementation Status & Remaining Tasks
+
+For the current competitor benchmark, feature inventory, fee-policy reconciliation and phased marketplace roadmap, see [`docs/COMPETITOR-BENCHMARK-2026-12-11.md`](docs/COMPETITOR-BENCHMARK-2026-12-11.md) and [`docs/MARKETPLACE-GAPS.md`](docs/MARKETPLACE-GAPS.md).
 
 - **Completed & Verified:**
   - Full agency and portfolio multi-page experience with responsive light/dark theme and SEO metadata.
