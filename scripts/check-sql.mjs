@@ -62,7 +62,8 @@ await db.exec(`
   grant usage on schema storage to anon, authenticated;
   grant select on storage.objects to anon, authenticated;
   -- Supabase Realtime is managed by the platform. Stub its authorization
-  -- relation in PGlite so the same private-channel RLS policy can be replayed.
+  -- relation in PGlite so the migration can be checked for fail-closed behavior
+  -- without pretending the project owns the managed realtime.messages table.
   create schema if not exists realtime;
   create table if not exists realtime.messages (
     topic text, extension text, payload jsonb, event text, private boolean,
@@ -255,15 +256,13 @@ check('duplicate project conversations are rejected',
          values ($1, $2, $3)`, [chatJob.id, client, freelancer])))));
 
 const presenceTopic = 'conversation-presence:' + chatConversation.id;
-await as(freelancer, async () => {
-    await db.query('select set_config($1, $2, false)', ['realtime.topic', presenceTopic]);
-    await db.query(`insert into realtime.messages (topic, extension, payload)
-                    values ($1, 'broadcast', '{}'::jsonb)`, [presenceTopic]);
-    return true;
-});
-check('a conversation participant can use their private presence topic',
-    (await one('select count(*)::int as n from realtime.messages where topic = $1', [presenceTopic])).n === 1);
-check('an unrelated member cannot publish to a private conversation topic',
+check('private Presence/Broadcast fails closed when the managed Realtime policy is unavailable',
+    /row-level security/i.test(await expectError(() => as(freelancer, async () => {
+        await db.query('select set_config($1, $2, false)', ['realtime.topic', presenceTopic]);
+        return db.query(`insert into realtime.messages (topic, extension, payload)
+                         values ($1, 'broadcast', '{}'::jsonb)`, [presenceTopic]);
+    }))));
+check('an unrelated member also cannot publish to a private conversation topic',
     /row-level security/i.test(await expectError(() => as(other, async () => {
         await db.query('select set_config($1, $2, false)', ['realtime.topic', presenceTopic]);
         return db.query(`insert into realtime.messages (topic, extension, payload)
