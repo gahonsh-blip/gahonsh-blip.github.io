@@ -1,8 +1,6 @@
 # Payments: the go-live runbook
 
-Status on 5 December 2026: **the escrow state machine, the Razorpay order
-function and a separate payout record are built and tested; no provider is
-connected, so no money moves and no page claims otherwise.**
+Status on 11 December 2026: **the escrow state machine and Razorpay Edge Functions are deployed, and offline tests cover their state transitions. A merchant test transaction, webhook delivery and Route payout have not yet been verified because the owner test secrets and linked test account are not available to this workspace. No money movement is claimed.**
 
 A release is not a payout. `escrow_state = 'released'` means the owner approved
 the release; `payout_state = 'paid'` means the provider reported a transfer or
@@ -20,6 +18,12 @@ done safely without those keys is done and tested.
 Read [PAYMENTS-DECISION.md](PAYMENTS-DECISION.md) first: it compares Razorpay
 Route, Stripe Connect and record-only, and recommends Razorpay Route first for an
 Indian owner-operator.
+
+## Owner action required before provider testing
+
+The deployed order function requires `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_MODE=test`. The webhook function requires `PAYMENT_WEBHOOK_SECRET` and `PAYMENT_PROVIDER_NAME=razorpay`. Supabase provides `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` to Edge Functions.
+
+Set these in Supabase Dashboard → Edge Functions → Secrets (or with the Supabase CLI). Use only `rzp_test_` credentials first. Never paste key values into ChatGPT or commit them. Then register the webhook URL for `payment-webhook` in the Razorpay Test Mode dashboard and use the same webhook signing secret. A test Route linked account is required to exercise transfers. Test keys do not prove a live bank payout; live mode requires the appropriate KYC and provider activation.
 
 ## What is built today
 
@@ -40,7 +44,7 @@ Indian owner-operator.
 | `payment-webhook` Edge Function | Built, HMAC-SHA256, native Razorpay headers and body mapped; `payment.failed` frees the reservation | `npm run test:payments`, `npm run check:sql` |
 | `create-payment-order` Edge Function | Built, keys from the environment, amount from the contract, caller must be the client, test/live mode guard, automatic capture | `npm run test:payments`, `npm run test:razorpay` |
 | Portal **Fund escrow** button | Built, shown only when the order function answers `enabled: true`; test mode is labelled and the page waits for the webhook | browser, `npm run test:razorpay` |
-| Checkout / payout provider connected | **Test mode ready** — needs the owner's test keys; live money still needs KYC and a live key | [RAZORPAY-TEST-MODE.md](RAZORPAY-TEST-MODE.md) |
+| Checkout / payout provider connected | **Not yet provider-verified** — deployed Edge Functions still need the owner's Razorpay test keys, webhook secret and Route test linked account. Live money additionally requires completed merchant/freelancer KYC and live keys. | [RAZORPAY-TEST-MODE.md](RAZORPAY-TEST-MODE.md) |
 
 No page claims escrow protection, payment protection or a funded milestone.
 The word "escrow" is allowed only because the schema implements it; a strong
