@@ -1,0 +1,123 @@
+# Gahonsh Freelancing — Homepage Rebrand & Bug-Fix Report
+
+**Date:** 11 December 2026 (IST)  
+**Repository:** `gahonsh-blip/gahonsh-blip.github.io`  
+**Production URL:** https://gahonsh-blip.github.io/  
+**Working branch:** `feat/homepage-studio-rebrand-2026-12-11`  
+**Scope:** Homepage content, navigation, responsive presentation, accessibility and regression coverage.
+
+## Executive summary
+
+The homepage is being repositioned as a **Fixed-Price Digital Studio** for Excel automation, PDF engineering, modern web architecture and practical AI workflows. The freelance marketplace remains available as a separate collaboration path, rather than competing with the studio as the primary message.
+
+The implementation is on a feature branch and must pass the repository CI before merge. No production deployment or screenshot-based visual acceptance is claimed in this report.
+
+## Phase 1 — Research & audit
+
+### Verified current-source issues
+
+1. **Positioning conflict:** the previous hero described a global-scale freelance marketplace while also presenting direct fixed-price studio services. Visitors could not quickly distinguish a studio engagement from hiring an independent marketplace freelancer.
+2. **Overloaded navigation:** the desktop header exposed Home, Find Work, Find Talent, Post a Job, Portal, About, Services, Portfolio, Pricing, Fees and Contact as peers. This diluted the primary conversion path.
+3. **Unsupported impact statement:** the previous featured deployment copy stated “Saved 80% manual latency” without an identified case study or measurement methodology.
+4. **Unqualified support/price statements:** the homepage displayed fixed-price and seven-day support claims without a visible explanation of scope boundaries.
+5. **Mobile menu semantics:** the prior menu open/close controls were icon elements rather than native buttons and did not expose an expanded state to assistive technology.
+6. **Newsletter mismatch:** the old footer described a newsletter subscription, but its button opened a WhatsApp message rather than subscribing the address to a newsletter service.
+7. **Content density:** the homepage contained long promotional paragraphs, repeated marketplace destinations and six footer columns, making the next action harder to scan.
+
+### Evidence checked
+
+- Current `index.html`, `contact.html`, `services.html`, `portfolio.html`, `theme.css`, `assets/css/ui-v2.css`, `script.js` and `package.json` were inspected from the repository.
+- The contact page contains the real project form ID `project-contact-form`.
+- Existing site contact details and social destinations were read from current source: WhatsApp/phone +91 8825183628; email gahonsh@gmail.com; LinkedIn, Instagram, YouTube, Facebook and X.
+- The current production URL could not be rendered through the available browser inspection in this run. This is an inspection limitation, not evidence of downtime.
+
+### Competitor research
+
+Public Upwork guidance reinforces clear project scope, written deliverables, milestones and review expectations:
+- https://www.upwork.com/resources/how-to-create-milestones-on-upwork/
+- https://support.upwork.com/hc/en-us/articles/44564821903763-Understanding-milestones-on-fixed-price-contracts
+- https://www.upwork.com/resources/how-to-estimate-fixed-price-projects
+
+Public Fiverr order guidance reinforces clear delivery, revision and completion states:
+- https://help.fiverr.com/hc/en-us/articles/360010639617-A-freelancer-s-guide-to-the-Fiverr-order-process
+
+Reusable principles: state the deliverable, price basis, timeline and revision boundary clearly; make the next action obvious; distinguish a direct studio service from marketplace collaboration. No competitor branding, assets or exact layouts are copied.
+
+## Phase 2 — implementation
+
+### Homepage changes in `index.html`
+
+- Replaced the previous multi-positioning hero with “Smart Digital Solutions Built for Speed & Clarity”.
+- Standardized the brand display as GAHONSH / FREELANCING and the page title as “Gahonsh Freelancing”.
+- Reduced primary navigation to four anchor links: Services, Portfolio, How It Works and Contact. Secondary marketplace/company routes remain available in a separate Marketplace disclosure and the mobile navigation.
+- Added the dark palette `#030712` and `#070C19`, cyan/blue accent gradient and radial hero glow.
+- Added four concise service cards: Excel Automation & Dashboards; PDF Engineering & Catalogs; Modern Web Architecture; AI Workflows & Business Support.
+- Added a three-step process: Share Your Requirement; Fixed Quote & Timeline; Build, Review & Handover.
+- Kept marketplace collaboration in its own section with Post a Project, Find Talent, Find Work and Portal links.
+- Added WhatsApp and project-form CTAs. The project-form link points to the verified `contact.html#project-contact-form` target.
+- Simplified the footer to brand/location, service navigation, direct contact and verified social destinations.
+- Removed the unverified “Saved 80% manual latency” claim and the fake newsletter UI that actually routed users to WhatsApp.
+- Clarified the seven-day free bug-fix commitment: no-charge corrections apply to defects within the approved scope; new features and scope changes are not included. The quote step states that extra scope is not started or billed until its revised quote is approved.
+- Added a native, keyboard-operable mobile menu button with `aria-expanded`, Escape-to-close and focus handling.
+- Added `prefers-reduced-motion` handling and visible keyboard focus styles.
+- Retained existing shared marketplace scripts, Supabase/auth integration, chat widget, notification bell and theme stylesheet references.
+
+### Regression coverage
+
+Added `scripts/check-homepage-rebrand.mjs` and the `test:homepage-rebrand` package script. The check asserts:
+- the updated title and hero copy;
+- four service cards and three process steps;
+- the four homepage section anchors;
+- qualified seven-day free bug-fix support wording;
+- the real project form and WhatsApp targets;
+- email and five social destinations;
+- reduced-motion and mobile-menu accessibility hooks;
+- at least 500 words of static `.page-info` content for the existing content audit;
+- removal of the unsupported 80% claim and old global-scale positioning.
+
+The first Marketplace CI run installed dependencies, passed lint and build, then failed in the existing accessibility guard because it still expected the retired `.cta-group` selector. The homepage now uses `.home-cta-row`; the guard was updated to assert the new component's flex wrapping. The next test run then caught an HTML title escaping mismatch in the new homepage test (literal ampersand versus `&amp;`); the title was corrected to valid escaped HTML. A fresh CI run on the latest head is required before merge.
+
+## Change log (date-wise and code-wise)
+
+| Date (IST) | File | Change |
+|---|---|---|
+| 11 Dec 2026 | `index.html` | Homepage rebrand, new hierarchy, service cards, process, marketplace split, CTAs, footer, accessible mobile menu, qualified free support and escaped page title |
+| 11 Dec 2026 | `scripts/check-homepage-rebrand.mjs` | New homepage regression assertions |
+| 11 Dec 2026 | `package.json` | Added the new check to the full `npm test` sequence |
+| 11 Dec 2026 | `scripts/check-a11y.mjs` | Updated the mobile CTA wrap assertion to follow the renamed homepage CTA component |
+| 11 Dec 2026 | `docs/HOMEPAGE-REBRAND-REPORT-2026-12-11.md` | Implementation, evidence, limitations and release record |
+
+## Safety and scope
+
+- No Supabase schema, RLS, authentication rules, payment logic, storage, Cloudflare Worker, secrets or production data were changed.
+- Existing project form handling remains on `contact.html`; the homepage only links to it.
+- No external paid APIs, browser credits or paid scanners were used.
+- The seven-day support statement is presented with an explicit approved-scope limitation. Confirm that this matches the current business support policy before release.
+
+## Verification and release gates
+
+| Check | Status |
+|---|---|
+| Source review of homepage and linked contact target | Completed |
+| Homepage regression test added | Committed to feature branch |
+| `npm run lint` | Passed in first CI run |
+| `npm run build` | Passed in first CI run |
+| `npm test` | First run failed on a stale homepage selector; assertion updated, rerun pending |
+| `npm test` | Awaiting CI |
+| Desktop/tablet/mobile screenshots | Not run; no browser screenshot evidence available |
+| Production visual verification | Not run |
+| Merge | Not performed |
+| GitHub Pages deployment | Not triggered by this feature branch |
+
+### Rollback
+
+If a regression is found after merge, revert the homepage-rebrand merge commit. The change is scoped to homepage markup/styles, one regression script, the package test command and this report; it does not require a database or backend rollback.
+
+## Next actions
+
+1. Wait for CI on the feature PR.
+2. Fix any lint, content, accessibility or test failures before merge.
+3. Complete browser QA at desktop, tablet and narrow mobile widths, including the menu, both CTAs, service anchors and footer links.
+4. Merge only after required CI checks pass and no high-risk finding remains.
+5. Verify the GitHub Pages deployment and fetch the deployed homepage again before calling the work production-complete.
+6. Send the final dated report to the project contact email after the actual release status is known.
