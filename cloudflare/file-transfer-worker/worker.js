@@ -7,7 +7,27 @@ const MAX_ENTRIES = 50000;
 const MAX_CENTRAL_BYTES = 8 * 1024 * 1024;
 const MAX_EXPANDED_BYTES = 250 * 1024 * 1024;
 const BLOCKED = new Set(["exe","msi","com","scr","pif","cpl","dll","sys","vbs","vbe","jse","wsf","wsh","hta","lnk","reg","msc","bat","cmd","sh","bash","zsh","jar","apk","dmg","deb","rpm","iso","img"]);
-const ALLOWED = new Set(["pdf","png","jpg","jpeg","gif","webp","zip","docx","xlsx","pptx","odt","ods","odp","doc","xls","ppt","txt","md","csv","tsv","json","xml","log","yml","yaml","gitignore","html","htm","css","js","mjs","cjs","ts","tsx","jsx","vue","svelte","sql","py","php","rb","go","rs","java","c","h","cpp","cs","toml","ini","conf","properties" ,"lock","ps1","psm1"]);
+const ALLOWED = new Set(["pdf","png","jpg","jpeg","gif","webp","zip","docx","xlsx","pptx","odt","ods","odp","doc","xls","ppt","txt","md","csv","tsv","json","xml","log","yml","yaml","gitignore","html","htm","css","js","mjs","cjs","ts","tsx","jsx","vue","svelte","sql","py","php","rb","go","rs","java","c","h","cpp","cs","toml","ini","conf","properties","lock","ps1","psm1","mp3","wav","ogg","m4a","flac","mp4","mov","avi","webm","mkv","psd","ai","eps","tif","tiff","heic","parquet","feather","avro","ndjson","sqlite"]);
+const BINARY_SIGNATURES = {
+  mp3: b => (b[0]===0x49 && b[1]===0x44 && b[2]===0x33) || (b[0]===0xff && (b[1]&0xe0)===0xe0),
+  wav: b => b.length>=12 && String.fromCharCode(...b.subarray(0,4))==="RIFF" && String.fromCharCode(...b.subarray(8,12))==="WAVE",
+  ogg: b => String.fromCharCode(...b.subarray(0,4))==="OggS",
+  flac: b => String.fromCharCode(...b.subarray(0,4))==="fLaC",
+  m4a: b => b.length>=12 && String.fromCharCode(...b.subarray(4,8))==="ftyp",
+  mp4: b => b.length>=12 && String.fromCharCode(...b.subarray(4,8))==="ftyp",
+  mov: b => b.length>=12 && String.fromCharCode(...b.subarray(4,8))==="ftyp",
+  avi: b => b.length>=12 && String.fromCharCode(...b.subarray(0,4))==="RIFF" && String.fromCharCode(...b.subarray(8,11))==="AVI",
+  webm: b => b[0]===0x1a && b[1]===0x45 && b[2]===0xdf && b[3]===0xa3,
+  mkv: b => b[0]===0x1a && b[1]===0x45 && b[2]===0xdf && b[3]===0xa3,
+  psd: b => String.fromCharCode(...b.subarray(0,4))==="8BPS",
+  tif: b => (b[0]===0x49 && b[1]===0x49 && b[2]===0x2a && b[3]===0) || (b[0]===0x4d && b[1]===0x4d && b[2]===0 && b[3]===0x2a),
+  tiff: b => (b[0]===0x49 && b[1]===0x49 && b[2]===0x2a && b[3]===0) || (b[0]===0x4d && b[1]===0x4d && b[2]===0 && b[3]===0x2a),
+  heic: b => b.length>=12 && String.fromCharCode(...b.subarray(4,8))==="ftyp" && /^(heic|heix|hevc|mif1|msf1)$/.test(String.fromCharCode(...b.subarray(8,12))),
+  parquet: b => String.fromCharCode(...b.subarray(0,4))==="PAR1",
+  feather: b => String.fromCharCode(...b.subarray(0,6))==="ARROW1",
+  avro: b => b[0]===0x4f && b[1]===0x62 && b[2]===0x6a && b[3]===0x01,
+  sqlite: b => String.fromCharCode(...b.subarray(0,15))==="SQLite format 3"
+};
 const ZIP_FAMILY = new Set(["zip","docx","xlsx","pptx","odt","ods","odp"]);
 
 function response(status, body, origin) {
@@ -104,6 +124,8 @@ async function scanObject(bucket,key,name,size) {
   const ext=fileExt(name);
   if(BLOCKED.has(ext)) return {status:"suspicious",detail:"Executable or script-launcher file types are not accepted."};
   const head=await readRange(bucket,key,0,Math.min(size,2*1024*1024));
+  const signatureCheck=BINARY_SIGNATURES[ext];
+  if(signatureCheck && !signatureCheck(head)) return {status:"suspicious",detail:"Binary file signature does not match its extension."};
   const text=new TextDecoder().decode(head);
   if((head[0]===0x4d && head[1]===0x5a) || (head[0]===0x7f && head[1]===0x45 && head[2]===0x4c && head[3]===0x46) ||
      (head[0]===0xcf && head[1]===0xfa && head[2]===0xed && head[3]===0xfe) ||
@@ -191,11 +213,12 @@ async function handle(request,env) {
   try {
     if(request.method==="POST" && path==="/v1/uploads/start") {
       const body=await request.json();
-      const jobId=String(body.jobId || ""), name=safeName(body.fileName), size=Number(body.fileSize), contentType=String(body.contentType || "application/octet-stream");
+      const jobId=String(body.jobId || ""), name=safeName(body.fileName), size=Number(body.fileSize);
+      let contentType=String(body.contentType || "application/octet-stream");
       if(!/^[0-9a-f-]{36}$/i.test(jobId)) return response(400,{error:"Invalid project reference."},origin);
       if(!Number.isSafeInteger(size) || size<1 || size>MAX_FILE_BYTES) return response(413,{error:"Maximum file size is 150 MiB."},origin);
       if(BLOCKED.has(fileExt(name))) return response(415,{error:"Executable or script-launcher file types are not accepted."},origin);
-      if(!ALLOWED.has(fileExt(name)) && !EXTENSIONLESS_TEXT_FILES.has(name.toUpperCase())) return response(415,{error:"This file type is not supported by project file transfer."},origin);
+      if(!ALLOWED.has(fileExt(name)) && !EXTENSIONLESS_TEXT_FILES.has(name.toUpperCase())) contentType="application/octet-stream";
       const key=jobId+"/"+crypto.randomUUID()+"-"+name;
       const inserted=await sbFetch(env,"/rest/v1/file_transfers?select=*",token,{
         method:"POST",headers:{"Prefer":"return=representation"},
