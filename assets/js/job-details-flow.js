@@ -461,6 +461,10 @@ function renderMyProposalStatus(proposal) {
     const withdrawHtml = canWithdraw
         ? `<button type="button" class="btn-withdraw" data-withdraw-proposal="${escapeHtml(proposal.id)}">Withdraw proposal</button>`
         : '';
+    const canMessageClient = ['submitted', 'shortlisted', 'accepted'].includes(proposal.status);
+    const messageClientHtml = canMessageClient && currentJob?.client_id
+        ? `<button type="button" class="btn-message-client" data-start-client-chat data-job-id="${escapeHtml(currentJob.id)}" data-client-id="${escapeHtml(currentJob.client_id)}" style="margin:10px 8px 0 0;padding:9px 13px;border:1px solid var(--accent-cyan);border-radius:9px;background:transparent;color:var(--accent-cyan);font-weight:700;cursor:pointer;">Message client</button>`
+        : '';
     const hint = proposal.status === 'shortlisted'
         ? 'The client shortlisted your proposal. They have not hired yet.'
         : (proposal.status === 'rejected'
@@ -477,6 +481,7 @@ function renderMyProposalStatus(proposal) {
             <p style="color:var(--text-slate); font-size:0.85rem; margin-top:6px;">Submitted on ${new Date(proposal.created_at).toLocaleDateString()} &bull; Estimated delivery: ${Number(proposal.delivery_time_days) || 0} days</p>
             ${hint ? `<p style="color:var(--text-slate); font-size:0.85rem; margin-top:4px;">${escapeHtml(hint)}</p>` : ''}
             ${withdrawHtml ? `<div style="margin-top:10px;">${withdrawHtml}</div>` : ''}
+            ${messageClientHtml}
         </div>
     `;
 }
@@ -646,6 +651,20 @@ document.addEventListener('click', (e) => {
     const withdrawBtn = e.target.closest && e.target.closest('[data-withdraw-proposal]');
     if (withdrawBtn) {
         window.withdrawMyProposal(withdrawBtn.dataset.withdrawProposal, withdrawBtn);
+        return;
+    }
+    const messageClientBtn = e.target.closest && e.target.closest('[data-start-client-chat]');
+    if (messageClientBtn) {
+        messageClientBtn.disabled = true;
+        window.GahonshDB.Messages.startConversation(
+            messageClientBtn.dataset.jobId,
+            messageClientBtn.dataset.clientId
+        ).then((conversation) => {
+            window.location.href = 'messages.html?conversation=' + encodeURIComponent(conversation.id);
+        }).catch((err) => {
+            window.GahonshAuthUI?.showToast?.(err.message || 'Could not start a private chat with the client.');
+            messageClientBtn.disabled = false;
+        });
         return;
     }
     const hireBtn = e.target.closest && e.target.closest('[data-proposal-id]');
