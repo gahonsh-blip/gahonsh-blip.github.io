@@ -13,8 +13,8 @@
  *   npm i --no-save @electric-sql/pglite
  *   npm run check:sql
  *
- * Without the package the script says so and exits 0, so `npm test` stays green
- * on a machine that has not installed it.
+ * Locally, without the package the script reports a skip. CI installs PGlite
+ * explicitly and fails if the SQL/RLS checks cannot run.
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -23,8 +23,12 @@ import { fileURLToPath } from 'node:url';
 let PGlite;
 try {
     ({ PGlite } = await import('@electric-sql/pglite'));
-} catch {
-    console.log('sql check skipped: npm i --no-save @electric-sql/pglite');
+} catch (error) {
+    if (process.env.CI === 'true') {
+        console.error('PGlite is required in CI; install @electric-sql/pglite before running SQL/RLS checks.', error);
+        process.exit(1);
+    }
+    console.log('sql check skipped locally: npm i --no-save @electric-sql/pglite');
     process.exit(0);
 }
 
@@ -41,6 +45,8 @@ await db.exec(`
     id uuid primary key, email text, raw_user_meta_data jsonb default '{}'::jsonb);
   create or replace function auth.uid() returns uuid language sql stable as $$
     select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  grant usage on schema auth to anon, authenticated;
+  grant execute on function auth.uid() to anon, authenticated;
   create or replace function public.uuid_generate_v4() returns uuid language sql as $$
     select gen_random_uuid() $$;
   create schema if not exists storage;
@@ -55,6 +61,17 @@ await db.exec(`
   alter table storage.objects enable row level security;
   grant usage on schema storage to anon, authenticated;
   grant select on storage.objects to anon, authenticated;
+  -- Supabase Realtime is managed by the platform. Stub its authorization
+  -- relation in PGlite so the same private-channel RLS policy can be replayed.
+  create schema if not exists realtime;
+  create table if not exists realtime.messages (
+    topic text, extension text, payload jsonb, event text, private boolean,
+    inserted_at timestamptz default now());
+  alter table realtime.messages enable row level security;
+  grant usage on schema realtime to authenticated;
+  grant select, insert, update, delete on realtime.messages to authenticated;
+  create or replace function realtime.topic() returns text language sql stable as $$
+    select current_setting('realtime.topic', true) $$;
 `);
 
 // Supabase grants table privileges by default and lets RLS filter the rows. The
@@ -158,6 +175,100 @@ const makeContract = async (type, amount) => {
 
 const hourlyContract = await makeContract('hourly', 800);
 const fixedContract = await makeContract('fixed', 5000);
+
+// ------------------------------------------------ private interview chat ----
+const chatJob = await one(
+    `insert into public.jobs (client_id, title, description, category, budget_min, status)
+     values ($1, 'Interview chat project', 'A project used to verify private client and freelancer conversations.', 'Web Engineering', 250, 'open')
+     returning id`, [client]);
+const chatConversation = await as(client, () => one(
+    `insert into public.conversations (job_id, client_id, freelancer_id)
+     values ($1, $2, $3) returning *`, [chatJob.id, client, freelancer]));
+check('a client can start an interview for their own open project',
+    !!chatConversation?.id && chatConversation.client_id === client &&
+    chatConversation.freelancer_id === freelancer);
+check('the conversation is private to its two participants',
+    (await as(other, () => db.query(
+        'select id from public.conversations where id = $1', [chatConversation.id]))).rows.length === 0);
+
+const interviewMessage = await as(client, () => one(
+    `insert into public.messages (conversation_id, sender_id, recipient_id, body)
+     values ($1, $2, $3, 'Could you walk me through your approach?') returning *`,
+    [chatConversation.id, client, freelancer]));
+check('the client can send a private interview message',
+    !!interviewMessage?.id && interviewMessage.conversation_id === chatConversation.id);
+check('a new interview conversation creates one generic notification for the recipient',
+    (await one(`select count(*)::int as n from public.notifications
+                where user_id = $1 and type = 'message' and title = 'New interview conversation' and link = $2`,
+        [freelancer, 'messages.html?conversation=' + chatConversation.id])).n === 1);
+check('the conversation notification contains no private message text',
+    (await one(`select body from public.notifications
+                where user_id = $1 and type = 'message' order by created_at desc limit 1`,
+        [freelancer])).body === 'A project participant has started a private conversation.');
+
+const freelancerRead = await as(freelancer, async () => {
+    const visible = await db.query('select id, body from public.messages where id = $1', [interviewMessage.id]);
+    await db.query('update public.messages set read_at = now() where id = $1', [interviewMessage.id]);
+    return visible.rows[0];
+});
+check('the other participant can read the interview message',
+    freelancerRead?.body === 'Could you walk me through your approach?');
+check('the recipient can set a read receipt',
+    (await one('select read_at from public.messages where id = $1', [interviewMessage.id])).read_at !== null);
+check('a recipient cannot edit an immutable message body',
+    /immutable|read receipt/i.test(await expectError(() => as(freelancer, () => db.query(
+        `update public.messages set body = 'Edited message' where id = $1`, [interviewMessage.id])))));
+check('a read receipt cannot be rewritten',
+    /immutable|read receipt/i.test(await expectError(() => as(freelancer, () => db.query(
+        `update public.messages set read_at = now() where id = $1`, [interviewMessage.id])))));
+const strangerMessageError = await expectError(() => as(other, () => db.query(
+    `insert into public.messages (conversation_id, sender_id, recipient_id, body)
+     values ($1, $2, $3, 'Not allowed')`, [chatConversation.id, other, client])));
+check('a stranger cannot insert a message into another conversation',
+    /row-level security|two conversation participants|signed-in member|permission denied|not authorized|conversation not found/i.test(strangerMessageError || ''),
+    strangerMessageError || 'No error was raised.');
+check('a participant cannot forge the other recipient',
+    /row-level security|two conversation participants/i.test(await expectError(() => as(client, () => db.query(
+        `insert into public.messages (conversation_id, sender_id, recipient_id, body)
+         values ($1, $2, $3, 'Wrong recipient')`, [chatConversation.id, client, other])))));
+
+const proposalJob = await one(
+    `insert into public.jobs (client_id, title, description, category, budget_min, status)
+     values ($1, 'Freelancer-started interview', 'A project used to test proposal-linked interview access.', 'Web Engineering', 300, 'open')
+     returning id`, [client]);
+const interviewProposal = await as(freelancer, () => one(
+    `insert into public.proposals (job_id, freelancer_id, bid_amount, delivery_time_days, cover_letter, status)
+     values ($1, $2, 300, 10, 'I can deliver this project and would like to discuss the requirements.', 'submitted')
+     returning id`, [proposalJob.id, freelancer]));
+const freelancerStartedConversation = await as(freelancer, () => one(
+    `insert into public.conversations (job_id, client_id, freelancer_id)
+     values ($1, $2, $3) returning id`, [proposalJob.id, client, freelancer]));
+check('a freelancer with a submitted proposal can start a conversation',
+    !!interviewProposal?.id && !!freelancerStartedConversation?.id);
+check('a freelancer without a proposal or invitation cannot start a conversation',
+    /row-level security/i.test(await expectError(() => as(other, () => db.query(
+        `insert into public.conversations (job_id, client_id, freelancer_id)
+         values ($1, $2, $3)`, [proposalJob.id, client, other])))));
+check('duplicate project conversations are rejected',
+    /duplicate key|unique constraint/i.test(await expectError(() => as(client, () => db.query(
+        `insert into public.conversations (job_id, client_id, freelancer_id)
+         values ($1, $2, $3)`, [chatJob.id, client, freelancer])))));
+
+const presenceTopic = 'conversation-presence:' + chatConversation.id;
+await as(freelancer, async () => {
+    await db.query('select set_config($1, $2, false)', ['realtime.topic', presenceTopic]);
+    await db.query(`insert into realtime.messages (topic, extension, payload)
+                    values ($1, 'broadcast', '{}'::jsonb)`, [presenceTopic]);
+    return true;
+});
+check('a conversation participant can use their private presence topic',
+    (await one('select count(*)::int as n from realtime.messages where topic = $1', [presenceTopic])).n === 1);
+check('an unrelated member cannot publish to a private conversation topic',
+    /row-level security/i.test(await expectError(() => as(other, async () => {
+        await db.query('select set_config($1, $2, false)', ['realtime.topic', presenceTopic]);
+        return db.query(`insert into realtime.messages (topic, extension, payload)
+                         values ($1, 'broadcast', '{}'::jsonb)`, [presenceTopic]);
+    }))));
 
 // ------------------------------------------------- file-transfer verdicts ----
 const transferJob = await one(
@@ -1508,6 +1619,13 @@ let failedMigration = '';
 let migrationError = null;
 for (const file of migrationFiles) {
     const sql = readFileSync(join(migrationDir, file), 'utf8');
+    // pg_cron is a Supabase-managed extension and is unavailable in the
+    // disposable PGlite test database. Assert its schedule contract instead.
+    if (file === '20261206090000_add_daily_security_posture_cron.sql') {
+        check('the pg_cron scheduler migration is recognized as Supabase-only',
+            sql.includes('create extension if not exists pg_cron') && sql.includes('cron.schedule('));
+        continue;
+    }
     const err = await expectError(() => db.exec(sql));
     if (err) {
         failedMigration = file;
@@ -1553,12 +1671,13 @@ const postDupIndexes = await db.query(`select indrelid::regclass::text tbl,
 check('the migrations leave no duplicate index',
     postDupIndexes.rows.length === 0,
     postDupIndexes.rows.map((r) => `${r.tbl}: ${r.names.join(' / ')}`).join(', '));
-const postMultiPolicies = await db.query(`select tablename, cmd, count(*)::int n
+const postMultiPolicies = await db.query(`select tablename, cmd, roles, count(*)::int n,
+           array_agg(policyname order by policyname) policy_names
     from pg_policies where schemaname = 'public' and permissive = 'PERMISSIVE'
     group by tablename, cmd, roles having count(*) > 1`);
 check('the migrations leave no two permissive policies for one command',
     postMultiPolicies.rows.length === 0,
-    postMultiPolicies.rows.map((r) => `${r.tablename}.${r.cmd}`).join(','));
+    postMultiPolicies.rows.map((r) => `${r.tablename}.${r.cmd}: ${r.policy_names.join(', ')}`).join('; '));
 check('a member still manages their own saved searches after the migrations',
     (await one(`select has_table_privilege('authenticated', 'public.job_alerts', 'select') ok`)).ok === true);
 

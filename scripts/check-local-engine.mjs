@@ -1039,6 +1039,58 @@ async function refuse(fn) {
   check('both parties see the full thread',
     clientView.length === 2 && clientView[1].sender_id === recordClient.id);
 
+  // --- pre-hire interview inbox and post-hire continuity -----------------
+  const interviewConversation = await DB.Messages.startConversation(
+    reviewJob.id, freelancers[1].id, 'Could you walk me through your approach?'
+  );
+  check('a client can start a private interview for their own project',
+    !!interviewConversation.id && interviewConversation.client_id === recordClient.id &&
+    interviewConversation.freelancer_id === freelancers[1].id);
+  const duplicateInterview = await DB.Messages.startConversation(
+    reviewJob.id, freelancers[1].id
+  );
+  check('starting the same project interview twice reuses one conversation',
+    duplicateInterview.id === interviewConversation.id);
+
+  const clientInbox = await DB.Messages.listConversations();
+  check('the client inbox lists the new interview thread',
+    clientInbox.some((row) => row.id === interviewConversation.id &&
+      row.other_user.id === freelancers[1].id && row.job.title === 'Proposal tracking end-to-end check'));
+
+  await DB.Auth.signIn(freelancers[1]._email, password);
+  const freelancerInbox = await DB.Messages.listConversations();
+  check('the freelancer inbox shows the client opening message as unread',
+    freelancerInbox.some((row) => row.id === interviewConversation.id && row.unread_count >= 1));
+  const interviewView = await DB.Messages.listForConversation(interviewConversation.id);
+  const openingMessage = interviewView.find((row) => row.body === 'Could you walk me through your approach?');
+  check('the invited freelancer can read the private interview message',
+    !!openingMessage && openingMessage.sender_id === recordClient.id);
+  check('opening the thread records a read receipt',
+    !!openingMessage?.read_at);
+  await DB.Messages.sendToConversation(interviewConversation.id, 'I would structure the work in three milestones.');
+  const freelancerReply = await DB.Messages.listForConversation(interviewConversation.id);
+  const sentReply = freelancerReply.find((row) => row.body === 'I would structure the work in three milestones.');
+  check('the freelancer can reply in the same interview thread',
+    !!sentReply && sentReply.sender_id === freelancers[1].id);
+
+  await DB.Auth.signIn(recordClient._email, password);
+  const clientReplyView = await DB.Messages.listForConversation(interviewConversation.id);
+  const receivedReply = clientReplyView.find((row) => row.body === 'I would structure the work in three milestones.');
+  check('the client receives the freelancer reply and its read receipt',
+    !!receivedReply && receivedReply.recipient_id === recordClient.id && !!receivedReply.read_at);
+  const mergedContractThread = await DB.Messages.list(trackingContractId);
+  check('the pre-hire interview remains part of the same post-hire contract thread',
+    mergedContractThread.length === 4 &&
+    mergedContractThread.some((row) => row.conversation_id === interviewConversation.id));
+
+  await DB.Auth.signIn(freelancers[0]._email, password);
+  check('a freelancer with no proposal or invitation cannot start an interview',
+    await refuse(() => DB.Messages.startConversation(reviewJob.id, recordClient.id)) !== null);
+  check('a stranger cannot read a private interview thread',
+    (await DB.Messages.listForConversation(interviewConversation.id)).length === 0);
+  check('a stranger cannot send to a private interview thread',
+    await refuse(() => DB.Messages.sendToConversation(interviewConversation.id, 'Private intrusion.')) !== null);
+
   // --- contract cancellation and disputes --------------------------------
   // cancel_contract() and raise_contract_dispute() are the only way an
   // engagement can leave 'active' without being completed. The rules mirror

@@ -171,14 +171,36 @@ refuses a closed job and a non-client caller, and the invite modal disables
 instead). Keep that guard: an enabled button that cannot succeed reads as a
 broken feature.
 
-### Contract messages
+### Private marketplace messaging
 
-`public.messages` is the private thread for one contract. Only the two parties
-(and an admin) may read or post; the recipient is derived from the contract on
-the server, never taken from the caller. `GahonshDB.Messages.list/send` are
-implemented in both `supabase-client.js` and `marketplace-local.js` — change
-them together and run `npm run test:local`, which asserts the party and
-stranger rules.
+`messages.html` is the private inbox for both pre-hire interviews and
+post-hire project discussions. `conversations` stores one thread per
+job/client/freelancer pair; `messages.conversation_id` attaches new messages
+to that thread. Existing `messages.contract_id` rows remain readable and are
+shown as legacy contract threads until a conversation exists for the same
+project pair. The same conversation continues after hiring.
+
+Clients can start a conversation for their own open/in-progress job with a
+freelancer. A freelancer can start one only when they have a submitted,
+shortlisted or accepted proposal, or an invited/accepted invitation for that
+job. Existing client/freelancer contract parties can also open the same thread
+after a job closes or completes. RLS enforces these paths. The message trigger verifies sender and recipient
+against the conversation or contract; the browser never chooses an arbitrary
+recipient. Message bodies are immutable after insert; the recipient can set
+only the first `read_at` receipt.
+
+The inbox includes unread counts, read receipts, persisted Realtime message
+delivery, and private Realtime Presence/Broadcast for online and typing state.
+The public Postgres Changes channel still relies on the messages table's
+sender/recipient RLS. The private presence topic is
+`conversation-presence:<conversation UUID>` and its `realtime.messages`
+policy checks membership. If private Presence is unavailable, persisted chat
+continues and the UI shows presence as unavailable/offline; do not claim
+typing/online is live until tested with two authenticated browser sessions.
+
+`GahonshDB.Messages` is implemented in both `supabase-client.js` and
+`marketplace-local.js`. Change both engines together and run
+`npm run test:local`, `npm run test:messaging`, and `npm run check:sql`.
 
 ### Disputes and project reports
 

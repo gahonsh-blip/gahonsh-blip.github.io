@@ -32,7 +32,7 @@ assert.match(jobsPage, /let feedError = null/);
 assert.match(jobsPage, /We couldn't load live projects/);
 assert.match(jobsPage, /This is a loading error, not proof that there are no jobs/);
 assert.match(jobsPage, /onclick="loadJobs\(\)"/);
-assert.match(jobsPage, /supabase-client\.js\?v=30/);
+assert.match(jobsPage, /supabase-client\.js\?v=31/);
 assert.match(jobsPage, /formatPostedAge\(job\.created_at\)/);
 assert.match(jobsPage, /job-card-topline/);
 assert.match(jobsPage, /Latest opportunities/);
