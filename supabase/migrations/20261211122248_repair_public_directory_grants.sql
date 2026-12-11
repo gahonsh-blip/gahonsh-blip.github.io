@@ -2,6 +2,8 @@
 -- Only the explicitly public profile columns are granted; email, phone and
 -- other private profile fields remain unavailable to anon.
 BEGIN;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS has_resume BOOLEAN NOT NULL DEFAULT FALSE;
+UPDATE public.profiles SET has_resume = (resume_name IS NOT NULL) WHERE has_resume IS DISTINCT FROM (resume_name IS NOT NULL);
 GRANT SELECT ON public.public_profiles TO anon, authenticated;
 GRANT SELECT (
     id, full_name, avatar_url, role, location, bio, title, hourly_rate,
