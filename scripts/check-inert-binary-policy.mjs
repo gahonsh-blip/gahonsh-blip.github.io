@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 const ui = readFileSync('assets/js/file-transfer.js', 'utf8');
 const client = readFileSync('supabase-client.js', 'utf8');
 const worker = readFileSync('cloudflare/file-transfer-worker/worker.js', 'utf8');
-const migration = readFileSync('supabase/migrations/20261211090000_expand_job_attachment_binary_mime_types.sql', 'utf8');
+const migration = readFileSync('supabase/migrations/20261211070909_expand_job_attachment_binary_mime_types_20261211.sql', 'utf8');
 
 const extensions = ['mp3','wav','ogg','m4a','flac','mp4','mov','avi','webm','mkv','psd','ai','eps','tif','tiff','heic','parquet','feather','avro','ndjson','sqlite'];
 for (const ext of extensions) {
