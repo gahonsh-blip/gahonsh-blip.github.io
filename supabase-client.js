@@ -2081,14 +2081,18 @@
     // ========================================================================
     // 4c. PROJECT CATALOG — FIXED-PRICE SERVICE PACKAGES
     // ========================================================================
-    // Prices are the freelancer's own quote. The platform charges no commission
-    // and holds no funds, so ordering a package opens a normal job brief.
+    // Package listing and request are free for clients. Current published terms
+    // are 0% client platform fee and 2% freelancer fee on an agreed contract.
+    // A catalog request creates a project brief and invitation; it is not a payment.
     const CATALOG_TIERS = ['basic', 'standard', 'premium'];
 
     function sanitizePackage(pkg) {
         const source = pkg && typeof pkg === 'object' ? pkg : {};
         const title = String(source.title || '').trim();
         const description = String(source.description || '').trim();
+        const deliverables = String(source.deliverables || '').trim();
+        const exclusions = String(source.exclusions || '').trim();
+        const clientRequirements = String(source.client_requirements || '').trim();
         const category = String(source.category || '').trim();
         const tier = String(source.tier || 'basic').trim().toLowerCase();
         const price = Number(source.price);
@@ -2100,6 +2104,15 @@
         }
         if (description.length < 20) {
             throw new Error('Describe the package in at least 20 characters.');
+        }
+        if (deliverables.length < 20 || deliverables.length > 3000) {
+            throw new Error('List the included deliverables in 20 to 3,000 characters.');
+        }
+        if (exclusions.length > 2000) {
+            throw new Error('Keep exclusions within 2,000 characters.');
+        }
+        if (clientRequirements.length > 2000) {
+            throw new Error('Keep client requirements within 2,000 characters.');
         }
         if (!category) throw new Error('Choose a category for the package.');
         if (!CATALOG_TIERS.includes(tier)) {
@@ -2118,6 +2131,9 @@
         return {
             title: title.slice(0, 120),
             description: description.slice(0, 4000),
+            deliverables: deliverables.slice(0, 3000),
+            exclusions: exclusions ? exclusions.slice(0, 2000) : null,
+            client_requirements: clientRequirements ? clientRequirements.slice(0, 2000) : null,
             category: category.slice(0, 60),
             tier,
             price: Math.round(price * 100) / 100,
@@ -2234,7 +2250,7 @@
             const payload = {};
             if (patch && typeof patch === 'object') {
                 if ('is_active' in patch) payload.is_active = !!patch.is_active;
-                const editable = ['title', 'description', 'category', 'tier', 'price', 'delivery_days', 'revisions', 'skills'];
+                const editable = ['title', 'description', 'deliverables', 'exclusions', 'client_requirements', 'category', 'tier', 'price', 'delivery_days', 'revisions', 'skills'];
                 if (editable.some((key) => key in patch)) {
                     const merged = sanitizePackage(Object.assign({}, patch));
                     for (const key of editable) payload[key] = merged[key];
