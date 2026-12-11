@@ -282,6 +282,11 @@ must be kept in sync manually. The shared behaviour lives in `theme.css`
     collectors must exclude the `rpc` path segment; capturing it invented a
     table that can never exist and made `check:live` fail on every run.
 - **Automated checks:** `npm test` runs all sixteen suites.
+  - `npm run lint` parses every `.js` file **and every inline `<script>` block**.
+    A page script that does not parse never runs, so the section it renders stays
+    dead while every markup-based check still passes — `catalog.html` shipped a
+    `money()` with an unterminated string and an empty catalog grid for exactly
+    that reason. Keep inline page code parseable, not just well-formed HTML.
   - `npm run test:a11y` — static accessibility contract across all pages,
     including light-mode overrides for the accent palette.
   - `npm run test:security` — flags inline-handler interpolation, unescaped
