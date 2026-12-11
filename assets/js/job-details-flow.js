@@ -317,6 +317,10 @@ function proposalCardHtml(p) {
         ? `<button type="button" class="btn-record" data-record-worker="${escapeHtml(p.freelancer.id)}" data-record-name="${escapeHtml(p.freelancer.full_name || 'Freelancer')}"><i class="fa-solid fa-clipboard-list"></i> Record</button>`
         : '';
 
+    const interviewHtml = p.freelancer?.id && ['submitted', 'shortlisted', 'accepted'].includes(p.status)
+        ? `<button type="button" class="btn-message-client" data-start-interview-chat data-job-id="${escapeHtml(currentJob?.id || '')}" data-freelancer-id="${escapeHtml(p.freelancer.id)}" style="padding:8px 12px;border:1px solid var(--accent-cyan);border-radius:8px;background:transparent;color:var(--accent-cyan);font-weight:700;cursor:pointer;">Interview chat</button>`
+        : '';
+
     const resumeHtml = p.freelancer?.resume_name
         ? `<button type="button" class="btn-resume" data-resume-uid="${escapeHtml(p.freelancer.id)}" aria-label="View ${escapeHtml(p.freelancer.full_name || 'freelancer')} resume"><i class="fa-solid fa-file-pdf"></i> Resume</button>`
         : '';
@@ -328,7 +332,7 @@ function proposalCardHtml(p) {
                     <strong>${escapeHtml(p.freelancer?.full_name) || 'Freelancer'}</strong>
                     <span style="color:var(--accent-cyan); margin-left:8px;">Bid: $${Number(p.bid_amount) || 0}</span> &bull; <span>${Number(p.delivery_time_days) || 0} days</span> &bull; <span>${new Date(p.created_at).toLocaleDateString()}</span>
                 </div>
-                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">${recordHtml}${resumeHtml}${actionHtml}</div>
+                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">${recordHtml}${resumeHtml}${interviewHtml}${actionHtml}</div>
             </div>
             <p style="font-size:0.9rem; color:var(--text-slate);">${escapeHtml(p.cover_letter)}</p>
         </div>
@@ -651,6 +655,20 @@ document.addEventListener('click', (e) => {
     const withdrawBtn = e.target.closest && e.target.closest('[data-withdraw-proposal]');
     if (withdrawBtn) {
         window.withdrawMyProposal(withdrawBtn.dataset.withdrawProposal, withdrawBtn);
+        return;
+    }
+    const interviewChatBtn = e.target.closest && e.target.closest('[data-start-interview-chat]');
+    if (interviewChatBtn) {
+        interviewChatBtn.disabled = true;
+        window.GahonshDB.Messages.startConversation(
+            interviewChatBtn.dataset.jobId,
+            interviewChatBtn.dataset.freelancerId
+        ).then((conversation) => {
+            window.location.href = 'messages.html?conversation=' + encodeURIComponent(conversation.id);
+        }).catch((err) => {
+            window.GahonshAuthUI?.showToast?.(err.message || 'Could not start an interview chat.');
+            interviewChatBtn.disabled = false;
+        });
         return;
     }
     const messageClientBtn = e.target.closest && e.target.closest('[data-start-client-chat]');
