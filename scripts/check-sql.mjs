@@ -198,7 +198,7 @@ check('a new interview conversation creates one generic notification for the rec
 check('the conversation notification contains no private message text',
     (await one(`select body from public.notifications
                 where user_id = $1 and type = 'message' order by created_at desc limit 1`,
-        [freelancer])).body === 'You have a new private message.');
+        [freelancer])).body === 'A project participant has started a private conversation.');
 
 const freelancerRead = await as(freelancer, async () => {
     const visible = await db.query('select id, body from public.messages where id = $1', [interviewMessage.id]);
