@@ -36,7 +36,7 @@ check('the inbox displays online and typing state without exposing message paylo
 check('the remote service can start and reuse a private conversation', /async startConversation\(/.test(files.remote) && /23505/.test(files.remote));
 check('the remote service lists new and legacy contract threads', /async listConversations\(/.test(files.remote) && /is_legacy/.test(files.remote));
 check('the remote service sends only to the conversation participant', /async sendToConversation\(/.test(files.remote) && /recipientId/.test(files.remote));
-check('the remote service supports read receipts and realtime presence', /async markConversationRead\(/.test(files.remote) && /conversation-presence:/.test(files.remote));
+check('the remote service supports read receipts and realtime presence', /async markConversationRead\(/.test(files.remote) && /conversation-presence:/.test(files.remote) && /subscribeInbox/.test(files.remote));
 check('the local engine mirrors interview conversations and inbox behavior', /async startConversation\(/.test(files.local) && /async listConversations\(/.test(files.local) && /async sendToConversation\(/.test(files.local));
 check('the talent directory offers a private interview entry point', /data-message-talent/.test(files.talent) && /Messages\.startConversation/.test(files.talent));
 check('a freelancer with an eligible proposal can message the client', /data-start-client-chat/.test(files.jobFlow) && /Messages\.startConversation/.test(files.jobFlow));
