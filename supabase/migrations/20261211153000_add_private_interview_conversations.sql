@@ -116,7 +116,6 @@ USING (
     OR (select public.is_admin())
 );
 
-DROP POLICY IF EXISTS messages_send_participant ON public.messages;
 CREATE POLICY messages_send_participant ON public.messages
 FOR INSERT TO authenticated
 WITH CHECK (
