@@ -33,5 +33,7 @@ jobs:
         run: npm run lint
       - name: Build
         run: npm run build
+      - name: Install PGlite for SQL regression
+        run: npm install --no-save @electric-sql/pglite
       - name: Test suite
         run: npm test
