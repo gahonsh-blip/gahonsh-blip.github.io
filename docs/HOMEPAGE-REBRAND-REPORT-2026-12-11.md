@@ -75,7 +75,7 @@ Added `scripts/check-homepage-rebrand.mjs` and the `test:homepage-rebrand` packa
 - at least 500 words of static `.page-info` content for the existing content audit;
 - removal of the unsupported 80% claim and old global-scale positioning.
 
-The repository's existing full test suite remains the release gate. CI has not yet reported a result for this branch at the time this document was written.
+The first Marketplace CI run installed dependencies, passed lint and build, then failed in the existing accessibility guard because it still expected the retired `.cta-group` selector. The homepage now uses `.home-cta-row`; the guard was updated to assert the new component's flex wrapping. A fresh CI run on the updated head is required before merge.
 
 ## Change log (date-wise and code-wise)
 
@@ -84,6 +84,7 @@ The repository's existing full test suite remains the release gate. CI has not y
 | 11 Dec 2026 | `index.html` | Homepage rebrand, new hierarchy, service cards, process, marketplace split, CTAs, footer and accessible mobile menu |
 | 11 Dec 2026 | `scripts/check-homepage-rebrand.mjs` | New homepage regression assertions |
 | 11 Dec 2026 | `package.json` | Added the new check to the full `npm test` sequence |
+| 11 Dec 2026 | `scripts/check-a11y.mjs` | Updated the mobile CTA wrap assertion to follow the renamed homepage CTA component |
 | 11 Dec 2026 | `docs/HOMEPAGE-REBRAND-REPORT-2026-12-11.md` | Implementation, evidence, limitations and release record |
 
 ## Safety and scope
@@ -99,9 +100,10 @@ The repository's existing full test suite remains the release gate. CI has not y
 |---|---|
 | Source review of homepage and linked contact target | Completed |
 | Homepage regression test added | Committed to feature branch |
-| `npm run lint` | Awaiting CI |
+| `npm run lint` | Passed in first CI run |
+| `npm run build` | Passed in first CI run |
+| `npm test` | First run failed on a stale homepage selector; assertion updated, rerun pending |
 | `npm test` | Awaiting CI |
-| `npm run build` | Awaiting CI |
 | Desktop/tablet/mobile screenshots | Not run; no browser screenshot evidence available |
 | Production visual verification | Not run |
 | Merge | Not performed |
