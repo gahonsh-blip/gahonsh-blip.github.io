@@ -342,29 +342,13 @@ CREATE TRIGGER notify_new_conversation
 AFTER INSERT ON public.conversations
 FOR EACH ROW EXECUTE FUNCTION public.notify_new_conversation();
 
-ALTER TABLE realtime.messages ENABLE ROW LEVEL SECURITY;
-GRANT USAGE ON SCHEMA realtime TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON realtime.messages TO authenticated;
+-- Supabase owns realtime.messages with a reserved managed role. Project migrations
+-- cannot safely alter that table or install its private-channel policies.
+-- Persisted messages use the public.messages publication and participant RLS.
+-- Presence/Broadcast typing and online indicators remain disabled until the
+-- managed Realtime authorization policy can be installed through a supported
+-- owner-level path; the client fails closed when the private channel is denied.
 
-DROP POLICY IF EXISTS conversation_participants_private_presence ON realtime.messages;
-CREATE POLICY conversation_participants_private_presence ON realtime.messages
-FOR ALL TO authenticated
-USING (
-    extension IN ('broadcast', 'presence')
-    AND EXISTS (
-        SELECT 1 FROM public.conversations c
-        WHERE (select realtime.topic()) = 'conversation-presence:' || c.id::text
-          AND (c.client_id = (select auth.uid()) OR c.freelancer_id = (select auth.uid()))
-    )
-)
-WITH CHECK (
-    extension IN ('broadcast', 'presence')
-    AND EXISTS (
-        SELECT 1 FROM public.conversations c
-        WHERE (select realtime.topic()) = 'conversation-presence:' || c.id::text
-          AND (c.client_id = (select auth.uid()) OR c.freelancer_id = (select auth.uid()))
-    )
-);
 
 DO $$
 BEGIN
