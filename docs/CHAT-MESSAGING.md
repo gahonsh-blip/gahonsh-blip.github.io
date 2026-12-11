@@ -23,8 +23,9 @@ and the live table was not in the `supabase_realtime` publication.
    after hiring. Contract cards link to that conversation when one exists;
    older contract-only threads remain accessible.
 5. Messages show timestamps and recipient read receipts. Unread counts appear
-   in the inbox and the existing notification system receives a generic
-   private-message alert.
+   in the inbox. Creating a conversation sends one generic interview alert;
+   later messages send generic private-message alerts without copying message
+   text into notifications.
 6. Persisted messages use Supabase Postgres Changes. Private Realtime Presence
    and Broadcast provide online and typing state when the project permits
    private channels. The UI degrades gracefully if Presence cannot connect.
@@ -45,8 +46,8 @@ and the live table was not in the `supabase_realtime` publication.
   or contract in both RLS and a database trigger.
 - Message UPDATE can only set the recipient's first `read_at`; body, sender,
   recipient and context are immutable.
-- The notification trigger inserts a generic alert for the recipient; it does
-  not copy the private message body into the notification.
+- Conversation creation and subsequent message inserts notify only the
+  other participant. Alerts are generic and never copy private message text.
 - Realtime Presence/Broadcast topic access is limited by RLS to the two
   conversation participants.
 
