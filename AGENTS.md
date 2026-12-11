@@ -183,7 +183,8 @@ project pair. The same conversation continues after hiring.
 Clients can start a conversation for their own open/in-progress job with a
 freelancer. A freelancer can start one only when they have a submitted,
 shortlisted or accepted proposal, or an invited/accepted invitation for that
-job. RLS enforces both paths. The message trigger verifies sender and recipient
+job. Existing client/freelancer contract parties can also open the same thread
+after a job closes or completes. RLS enforces these paths. The message trigger verifies sender and recipient
 against the conversation or contract; the browser never chooses an arbitrary
 recipient. Message bodies are immutable after insert; the recipient can set
 only the first `read_at` receipt.
