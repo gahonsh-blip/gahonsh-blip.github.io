@@ -73,7 +73,7 @@ The marketplace features client-side Supabase integration with Row Level Securit
 >
 > If the talent directory or a job card is empty after the business-profile
 > migration, apply
-> `supabase/migrations/20261219000000_repair_public_directory_grants.sql`.
+> `supabase/migrations/20261211122248_repair_public_directory_grants.sql`.
 > It re-grants the safe `profiles` columns used by `public_profiles`; without
 > them PostgREST returns `42501 permission denied for table profiles`.
 >
@@ -166,7 +166,7 @@ the migrations in this order and stop when `check:live` is clean:
 | `20261216000000_add_portfolio_and_client_business_profile.sql` | `portfolio_items`, the five client company columns and constraints, `portfolio_count`, and the updated record RPCs |
 | `20261217000000_add_media_library.sql` | `media_library`, the admin-only image/caption list behind the Super Agent console; the URL is a reference, not an upload |
 | `20261218000000_gate_file_downloads_on_server_scan.sql` | `file_transfers` scan columns, a server-scan-only verdict, and a Storage read policy that requires a clean verdict and a path inside the project folder |
-| `20261219000000_repair_public_directory_grants.sql` | re-grants the safe `profiles` columns used by `public_profiles`; fixes the `42501` that emptied the talent directory and job client embeds |
+| `20261211122248_repair_public_directory_grants.sql` | re-grants the safe `profiles` columns used by `public_profiles`; fixes the `42501` that emptied the talent directory and job client embeds |
 
 **Before you run it.** Take a backup first: Dashboard → Database → Backups →
 *Create backup* (or `pg_dump` with the connection string). The schema only adds
