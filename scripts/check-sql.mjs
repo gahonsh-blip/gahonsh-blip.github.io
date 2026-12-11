@@ -168,6 +168,53 @@ const otherJob = await one(
     `insert into public.jobs (client_id, title, description, category, budget_min, status)
      values ($1, 'Another file project', 'A second project used to test path binding.', 'Web Development', 100, 'open')
      returning id`, [other]);
+const draftJob = await as(client, () => one(
+    `insert into public.jobs (client_id, title, description, category, budget_min, status)
+     values ($1, 'Private draft project', 'A private draft used to test anonymous feed visibility.', 'Web Development', 25, 'draft')
+     returning id`, [client]));
+const anonOpenJobs = await asAnon(() => db.query(`select id from public.jobs where status = 'open'`));
+check('anonymous visitors can read public open jobs without calling is_admin()', anonOpenJobs.rows.length >= 2);
+const anonDraftJobs = await asAnon(() => db.query(`select id from public.jobs where id = $1`, [draftJob.id]));
+check('anonymous visitors cannot read private draft jobs', anonDraftJobs.rows.length === 0);
+const clientDraftJobs = await as(client, () => db.query(`select id from public.jobs where id = $1`, [draftJob.id]));
+check('a client can still read their own private draft job', clientDraftJobs.rows.length === 1);
+
+const activeCatalogPackage = await as(freelancer, () => one(
+    `insert into public.service_packages
+        (freelancer_id, title, description, deliverables, exclusions, client_requirements,
+         category, tier, price, delivery_days, revisions, skills, is_active)
+     values ($1, 'QA dashboard package', 'A scoped QA and dashboard delivery package.',
+         'A tested dashboard, source workbook and a short handover guide.',
+         'Paid third-party licences and new scope after approval.',
+         'Provide the source workbook and a list of required metrics.',
+         'Data & Analytics', 'standard', 125.50, 7, 2, ARRAY['Excel','QA'], true)
+     returning id`, [freelancer]));
+const pausedCatalogPackage = await as(freelancer, () => one(
+    `insert into public.service_packages
+        (freelancer_id, title, description, deliverables, category, tier, price, delivery_days, revisions, is_active)
+     values ($1, 'Paused service package', 'A package retained for owner editing and reactivation.',
+         'A scoped service deliverable with documented outputs.',
+         'Web Engineering', 'basic', 80, 5, 1, false)
+     returning id`, [freelancer]));
+const anonActivePackages = await asAnon(() => db.query(
+    `select id from public.service_packages where is_active = true`));
+check('anonymous visitors can read active catalog packages without calling is_admin()',
+    anonActivePackages.rows.some((row) => row.id === activeCatalogPackage.id));
+const anonPausedPackages = await asAnon(() => db.query(
+    `select id from public.service_packages where id = $1`, [pausedCatalogPackage.id]));
+check('anonymous visitors cannot read paused packages', anonPausedPackages.rows.length === 0);
+const ownerPausedPackages = await as(freelancer, () => db.query(
+    `select id from public.service_packages where id = $1`, [pausedCatalogPackage.id]));
+check('a freelancer can still read their own paused package', ownerPausedPackages.rows.length === 1);
+check('is_admin remains unavailable to anon',
+    (await one(`select has_function_privilege('anon', 'public.is_admin()', 'execute') ok`)).ok === false);
+const anonPoliciesCallingAdmin = await db.query(`select tablename, policyname
+    from pg_policies where schemaname = 'public' and 'anon' = any(roles)
+      and (coalesce(qual, '') ilike '%is_admin%' or coalesce(with_check, '') ilike '%is_admin%')`);
+check('no anonymous RLS policy invokes the admin-only helper',
+    anonPoliciesCallingAdmin.rows.length === 0,
+    anonPoliciesCallingAdmin.rows.map((row) => row.tablename + '.' + row.policyname).join(','));
+
 const goodPath = `${transferJob.id}/deliverable.pdf`;
 check('a file row cannot be inserted already clean', /row-level security|violates/i.test(await expectError(() => as(client, () => db.query(
     `insert into public.file_transfers (job_id, uploaded_by, file_name, storage_path, scan_status)
