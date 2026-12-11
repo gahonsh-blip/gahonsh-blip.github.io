@@ -2,9 +2,19 @@
 -- Runs twice daily at 02:30 and 14:30 UTC (08:00 and 20:00 Asia/Kolkata).
 -- Does not read customer rows, modify application tables, or call paid services.
 
-create extension if not exists pg_cron with schema pg_catalog;
-
-grant usage on schema cron to postgres;
+-- pg_cron is available on Supabase but not in the local PGlite test
+-- runtime. Install it only where the extension is offered; the private audit
+-- table remains useful in every environment.
+DO $
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'pg_cron') THEN
+    EXECUTE 'CREATE EXTENSION IF NOT EXISTS pg_cron WITH SCHEMA pg_catalog';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
+    EXECUTE 'GRANT USAGE ON SCHEMA cron TO postgres';
+  END IF;
+END
+$;
 
 create schema if not exists ops_private;
 revoke all on schema ops_private from public, anon, authenticated;
@@ -26,7 +36,10 @@ revoke all on all sequences in schema ops_private from public, anon, authenticat
 comment on table ops_private.security_audit_snapshots is
   'Private twice-daily catalog-only security posture counts; no customer data.';
 
-select cron.schedule(
+DO $
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
+    PERFORM cron.schedule(
   'gah-onsh-security-posture-snapshot',
   '30 2,14 * * *',
   $audit$
@@ -74,3 +87,8 @@ select cron.schedule(
     cross join table_stats t;
   $audit$
 );
+  ELSE
+    RAISE NOTICE 'pg_cron is unavailable in this database; the daily snapshot schedule was not created.';
+  END IF;
+END
+$;
