@@ -2447,10 +2447,7 @@ SELECT
     skills,
     is_verified,
     created_at,
-    resume_name,
-    resume_size_bytes,
-    resume_updated_at,
-    (resume_name IS NOT NULL) AS has_resume,
+    has_resume,
     availability,
     availability_note,
     portfolio_url
