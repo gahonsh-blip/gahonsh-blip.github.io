@@ -7,7 +7,7 @@ const MAX_ENTRIES = 50000;
 const MAX_CENTRAL_BYTES = 8 * 1024 * 1024;
 const MAX_EXPANDED_BYTES = 250 * 1024 * 1024;
 const BLOCKED = new Set(["exe","msi","com","scr","pif","cpl","dll","sys","vbs","vbe","jse","wsf","wsh","hta","lnk","reg","msc","bat","cmd","sh","bash","zsh","jar","apk","dmg","deb","rpm","iso","img"]);
-const ALLOWED = new Set(["pdf","png","jpg","jpeg","gif","webp","zip","docx","xlsx","pptx","odt","ods","odp","doc","xls","ppt","txt","md","csv","tsv","json","xml","log","yml","yaml","gitignore","html","htm","css","js","mjs","cjs","ts","tsx","jsx","vue","svelte","sql","py","php","rb","go","rs","java","c","h","cpp","cs","toml","ini","conf","properties","lock","ps1","psm1","mp3","wav","ogg","m4a","flac","mp4","mov","avi","webm","mkv","psd","ai","eps","tif","tiff","heic","parquet","feather","avro","ndjson","sqlite"]);
+const ALLOWED = new Set(["pdf","png","jpg","jpeg","gif","webp","zip","docx","xlsx","pptx","odt","ods","odp","doc","xls","ppt","txt","md","csv","tsv","json","xml","log","yml","yaml","gitignore","html","htm","css","js","mjs","cjs","ts","tsx","jsx","vue","svelte","sql","py","php","rb","go","rs","java","c","h","cpp","cs","toml","ini","conf","properties","lock","ps1","psm1","ps1","psm1","mp3","wav","ogg","m4a","flac","mp4","mov","avi","webm","mkv","psd","ai","eps","tif","tiff","heic","parquet","feather","avro","ndjson","sqlite"]);
 const BINARY_SIGNATURES = {
   mp3: b => (b[0]===0x49 && b[1]===0x44 && b[2]===0x33) || (b[0]===0xff && (b[1]&0xe0)===0xe0),
   wav: b => b.length>=12 && String.fromCharCode(...b.subarray(0,4))==="RIFF" && String.fromCharCode(...b.subarray(8,12))==="WAVE",
