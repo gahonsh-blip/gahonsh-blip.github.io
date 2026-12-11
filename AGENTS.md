@@ -411,7 +411,8 @@ Freelancers attach a CV from the profile editor (`auth.js` → Edit Profile).
 The file goes to the private `resumes` Storage bucket at
 `<user id>/resume.pdf`; only metadata (`resume_name`, `resume_size_bytes`,
 `resume_updated_at`) is stored on `profiles`, and `public_profiles` exposes
-`has_resume` plus the display name. Clients view it from the Resume button in
+only the `has_resume` boolean; private resume metadata is returned by an
+owner/client-authorized RPC. Clients view it from the Resume button in
 `find-talent.html` and on proposal cards in `job-details.html`. Viewing needs a
 signed-in user because the bucket is private; anonymous visitors get a sign-in
 prompt. The offline engine keeps the bytes in IndexedDB under
