@@ -1400,7 +1400,6 @@ for (const fn of [
 }
 
 for (const fn of [
-    'public.is_admin()',
     'public.get_worker_record(uuid)',
     'public.get_client_record(uuid)',
     'public.can_access_job_files(text)',
@@ -1408,6 +1407,8 @@ for (const fn of [
     const can = await one(`select has_function_privilege('anon', $1, 'execute') ok`, [fn]);
     check(`anon can execute ${fn}`, can.ok === true);
 }
+const anonAdminHelper = await one(`select has_function_privilege('anon', 'public.is_admin()', 'execute') ok`);
+check('anon cannot execute the admin-only is_admin helper', anonAdminHelper.ok === false);
 
 // The list is what the client calls through `.rpc(...)`; a grant that goes
 // missing here is a button that fails in the browser with a 404.
