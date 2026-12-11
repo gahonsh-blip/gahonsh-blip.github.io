@@ -175,7 +175,7 @@ record and not a payment.
 ```bash
 node scripts/audit-live-site.mjs                    # what is live now
 npm test                                            # static + engine guarantees
-npm i --no-save @electric-sql/pglite && npm run check:sql   # SQL rules against real PostgreSQL
+npm i --no-save pg && DATABASE_URL=postgresql://postgres:postgres@localhost:5432/gahonsh_test npm run check:sql   # SQL rules against PostgreSQL 16
 ```
 
 When a Phase 2 decision is made, update the matrix in section 3 and re-run both.
