@@ -7,8 +7,8 @@ GRANT SELECT (
     id, full_name, avatar_url, role, location, bio, title, hourly_rate,
     skills, is_verified, created_at, updated_at, availability, availability_note,
     portfolio_url, company_name, company_industry, company_size,
-    company_website, company_description
+    company_website, company_description, has_resume
 ) ON public.profiles TO anon, authenticated;
-GRANT SELECT (resume_name, resume_size_bytes, resume_updated_at)
-ON public.profiles TO anon, authenticated;
+REVOKE SELECT (resume_name, resume_size_bytes, resume_updated_at)
+ON public.profiles FROM anon, authenticated;
 COMMIT;
