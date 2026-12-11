@@ -2548,7 +2548,13 @@
         json: 'application/json', xml: 'application/xml', log: 'text/plain',
         yml: 'text/yaml', yaml: 'text/yaml',
         ps1: 'text/plain', psm1: 'text/plain', sh: 'text/plain', bash: 'text/plain', zsh: 'text/plain',
-        bat: 'text/plain', cmd: 'text/plain', vbs: 'text/plain', vbe: 'text/plain', jse: 'text/plain', wsf: 'text/plain', wsh: 'text/plain'
+        bat: 'text/plain', cmd: 'text/plain', vbs: 'text/plain', vbe: 'text/plain', jse: 'text/plain', wsf: 'text/plain', wsh: 'text/plain',
+        mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', m4a: 'audio/mp4', flac: 'audio/flac',
+        mp4: 'video/mp4', mov: 'video/quicktime', avi: 'video/x-msvideo', webm: 'video/webm', mkv: 'video/x-matroska',
+        psd: 'application/octet-stream', ai: 'application/octet-stream', eps: 'application/octet-stream',
+        tif: 'image/tiff', tiff: 'image/tiff', heic: 'image/heic',
+        parquet: 'application/vnd.apache.parquet', feather: 'application/vnd.apache.arrow.file', avro: 'application/avro',
+        ndjson: 'application/x-ndjson', sqlite: 'application/vnd.sqlite3'
     };
 
     const Files = {
@@ -2568,8 +2574,7 @@
             const ext = Files.safeName(file && file.name).split('.').pop().toLowerCase();
             if (ext === 'zip') return 'application/zip';
             const reportedType = String(file && file.type || '').trim();
-            return FILE_MIME_BY_EXT[ext]
-                || (reportedType && reportedType !== 'application/octet-stream' ? reportedType : 'application/octet-stream');
+            return FILE_MIME_BY_EXT[ext] || 'application/octet-stream';
         },
 
         r2Endpoint() {

@@ -208,7 +208,12 @@
         html: 'text', htm: 'text', css: 'text', js: 'text', mjs: 'text', cjs: 'text', ts: 'text', tsx: 'text', jsx: 'text',
         vue: 'text', svelte: 'text', sql: 'text', py: 'text', php: 'text', rb: 'text', go: 'text', rs: 'text', java: 'text',
         c: 'text', h: 'text', cpp: 'text', cs: 'text', toml: 'text', ini: 'text', conf: 'text', properties: 'text', lock: 'text',
-        ps1: 'text', psm1: 'text', sh: 'text', bash: 'text', zsh: 'text', bat: 'text', cmd: 'text', vbs: 'text', vbe: 'text', jse: 'text', wsf: 'text', wsh: 'text'
+        ps1: 'text', psm1: 'text', sh: 'text', bash: 'text', zsh: 'text', bat: 'text', cmd: 'text', vbs: 'text', vbe: 'text', jse: 'text', wsf: 'text', wsh: 'text',
+        // Media, design and dataset formats are inert binary deliverables.
+        mp3: 'binary', wav: 'binary', ogg: 'binary', m4a: 'binary', flac: 'binary',
+        mp4: 'binary', mov: 'binary', avi: 'binary', webm: 'binary', mkv: 'binary',
+        psd: 'binary', ai: 'binary', eps: 'binary', tif: 'binary', tiff: 'binary', heic: 'binary',
+        parquet: 'binary', feather: 'binary', avro: 'binary', ndjson: 'binary', sqlite: 'binary'
     };
 
     function sniff(bytes) {
@@ -445,7 +450,7 @@
                 const headBytes = new Uint8Array(headBuffer);
                 const family = EXT_FAMILY[fileExt(fileName)];
                 const actual = sniff(headBytes.subarray(0, 512));
-                if (family && family !== 'text' && actual !== family) {
+                if (family && family !== 'text' && family !== 'binary' && actual !== family) {
                     return Object.assign(result, { status: 'suspicious', detail: 'The file contents do not match its extension.' });
                 }
                 if (family === 'text' && (looksBinary(headBytes.subarray(0, 512)) || actual !== 'text')) {
@@ -487,7 +492,7 @@
         const head = bytes.subarray(0, Math.min(bytes.length, 512));
         const actual = sniff(head);
         const family = EXT_FAMILY[fileExt(fileName)];
-        if (family && family !== 'text' && actual !== family) {
+        if (family && family !== 'text' && family !== 'binary' && actual !== family) {
             return Object.assign(result, {
                 status: 'suspicious',
                 detail: 'The file contents do not match its extension.'
@@ -759,14 +764,14 @@
     // The extension alone is not proof of what a file is: a "invoice.pdf"
     // that actually starts with "<html>" or "MZ" is how a shared file becomes
     // a payload. Before anything is uploaded the first bytes are read and the
-    // real format has to agree with the extension. Storage additionally only
-    // accepts the 15 allow-listed MIME types on the bucket, so the check
-    // cannot be skipped by calling the API directly.
+    // real format has to agree with known document/image extensions. Unknown
+    // formats are stored as application/octet-stream and delivered only as
+    // authenticated attachments; the Worker still rejects blocked extensions
+    // and known executable signatures.
     // ------------------------------------------------------------------
     async function contentTypeProblem(file) {
         const normalizedName = String(file.name || '').split(/[\\\\/]/).pop().toUpperCase();
-        const family = EXT_FAMILY[fileExt(file.name)] || (EXTENSIONLESS_TEXT_FILES.has(normalizedName) ? 'text' : undefined);
-        if (!family) return '“' + file.name + '” has a file type this marketplace does not accept.';
+        const family = EXT_FAMILY[fileExt(file.name)] || (EXTENSIONLESS_TEXT_FILES.has(normalizedName) ? 'text' : 'binary');
         let head;
         try {
             const slice = file.slice(0, 512);
@@ -776,6 +781,9 @@
             return null; // unreadable in this browser: rely on the server-side bucket rules
         }
         const actual = sniff(head);
+        // Unknown and explicitly mapped binary formats remain inert downloads.
+        // The authoritative Worker rejects blocked extensions and executable signatures.
+        if (family === 'binary') return null;
         if (family === 'text') {
             if (looksBinary(head) || actual !== 'text') {
                 return '“' + file.name + '” is named as text but does not contain text. Please check the file.';
