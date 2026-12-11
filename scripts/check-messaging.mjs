@@ -40,6 +40,7 @@ check('the remote service supports read receipts and realtime presence', /async 
 check('the local engine mirrors interview conversations and inbox behavior', /async startConversation\(/.test(files.local) && /async listConversations\(/.test(files.local) && /async sendToConversation\(/.test(files.local));
 check('the talent directory offers a private interview entry point', /data-message-talent/.test(files.talent) && /Messages\.startConversation/.test(files.talent));
 check('a freelancer with an eligible proposal can message the client', /data-start-client-chat/.test(files.jobFlow) && /Messages\.startConversation/.test(files.jobFlow));
+check('an invited freelancer can message the client from their invitation', /data-invitation-message/.test(files.dashboard) && /Messages\\.startConversation/.test(files.dashboard));
 check('the marketplace dashboard links to the inbox', /href="messages\.html"/.test(files.dashboard));
 check('the canonical schema defines unique conversations per project pair', /conversations_job_pair_unique/.test(files.schema));
 check('the canonical schema restricts conversation creation to job relationships', /conversations_start_related_project/.test(files.schema));
