@@ -80,12 +80,12 @@ function withoutAdminFunction(source, functionName) {
 }
 
 function withoutAdminRpcGrants(sql) {
-    return sql.split('\\n').filter((line) => {
+    return sql.split('\n').filter((line) => {
         const trimmed = line.trimStart().toLowerCase();
         return !((trimmed.startsWith('grant ') || trimmed.startsWith('revoke '))
             && (trimmed.includes('on function public.admin_profiles()')
                 || trimmed.includes('on function public.admin_overview()')));
-    }).join('\\n');
+    }).join('\n');
 }
 
 // PGlite cannot compile the two SECURITY DEFINER admin RPC bodies. Their
