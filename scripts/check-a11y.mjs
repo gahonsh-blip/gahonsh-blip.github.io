@@ -155,9 +155,9 @@ if (!whatsapp) {
 //    rows must wrap or shrink instead of forcing a horizontal scroll at 390 px
 //    or 320 px.
 const indexHtml = readFileSync(join(root, 'index.html'), 'utf8');
-const ctaGroup = indexHtml.match(/\.cta-group\s*\{([^}]*)\}/);
+const ctaGroup = indexHtml.match(/\.home-cta-row\s*\{([^}]*)\}/);
 if (!ctaGroup || !/flex-wrap\s*:\s*wrap/.test(ctaGroup[1])) {
-    fail('index.html', 'hero .cta-group must wrap on narrow screens');
+    fail('index.html', 'homepage .home-cta-row must wrap on narrow screens');
 }
 
 const jobsHtml = readFileSync(join(root, 'jobs.html'), 'utf8');
