@@ -1696,7 +1696,7 @@
             if (!profile) return [];
             const contract = milestoneContract(contractId);
             // Mirrors the SELECT policy: only the two parties (or an admin).
-            if (!isContractParty(contract, profile) && profile.role !== 'admin') return [];
+            if (!isContractParty(contract, profile)) return [];
             return sortMilestones(
                 readTable('contract_milestones').filter((m) => m.contract_id === contractId)
             ).map(clone);
