@@ -10,7 +10,7 @@
 
 The homepage is being repositioned as a **Fixed-Price Digital Studio** for Excel automation, PDF engineering, modern web architecture and practical AI workflows. The freelance marketplace remains available as a separate collaboration path, rather than competing with the studio as the primary message.
 
-The implementation is on a feature branch and must pass the repository CI before merge. No production deployment or screenshot-based visual acceptance is claimed in this report.
+The implementation was merged through PR #170. Marketplace CI passed on the final PR head and again on the merge commit. GitHub Pages' built-in build-and-deploy workflow completed successfully. Screenshot-based visual acceptance remains unverified because the available browser and network inspection could not render the production URL.
 
 ## Phase 1 — Research & audit
 
@@ -100,14 +100,15 @@ The first Marketplace CI run installed dependencies, passed lint and build, then
 |---|---|
 | Source review of homepage and linked contact target | Completed |
 | Homepage regression test added | Committed to feature branch |
-| `npm run lint` | Passed in first CI run |
-| `npm run build` | Passed in first CI run |
-| `npm test` | First run failed on a stale homepage selector; assertion updated, rerun pending |
-| `npm test` | Awaiting CI |
+| `npm run lint` | Passed on PR CI and main CI #1291 |
+| `npm run build` | Passed on PR CI and main CI #1291 |
+| `npm test` | Passed on PR CI #1290 and main CI #1291 after fixing the two caught regressions |
 | Desktop/tablet/mobile screenshots | Not run; no browser screenshot evidence available |
 | Production visual verification | Not run |
-| Merge | Not performed |
-| GitHub Pages deployment | Not triggered by this feature branch |
+| Merge | PR #170 merged; merge commit `c556e4ac7c61d1e86f1ed769b465e56c96ef9a83` |
+| GitHub Pages build/deploy | Built-in Pages run #450 passed |
+| Custom Publish GitHub Pages workflow #121 | Failed at deploy step: artifact metadata returned zero artifacts after upload succeeded; built-in Pages deployment independently passed |
+| Production visual/screenshot verification | Not completed; live URL fetch unavailable in this environment |
 
 ### Rollback
 
@@ -115,9 +116,18 @@ If a regression is found after merge, revert the homepage-rebrand merge commit. 
 
 ## Next actions
 
-1. Wait for CI on the feature PR.
-2. Fix any lint, content, accessibility or test failures before merge.
-3. Complete browser QA at desktop, tablet and narrow mobile widths, including the menu, both CTAs, service anchors and footer links.
-4. Merge only after required CI checks pass and no high-risk finding remains.
-5. Verify the GitHub Pages deployment and fetch the deployed homepage again before calling the work production-complete.
-6. Send the final dated report to the project contact email after the actual release status is known.
+1. Perform a real-browser screenshot and interaction pass at desktop, tablet and narrow mobile widths when a browser session is available.
+2. Re-fetch the production homepage to independently confirm the rendered copy and assets; the Pages deployment job passed, but this environment could not fetch the live URL.
+3. Investigate the separate custom Publish GitHub Pages workflow #121 artifact-metadata failure; do not retry its deploy job blindly because the built-in Pages deployment already passed.
+4. Confirm the business support policy still matches the stated seven-day in-scope free bug-fix window.
+
+
+## Final release record
+
+- **PR #170:** merged — https://github.com/gahonsh-blip/gahonsh-blip.github.io/pull/170
+- **Merge commit:** `c556e4ac7c61d1e86f1ed769b465e56c96ef9a83`
+- **Final-head PR CI:** Marketplace CI #1290 passed.
+- **Main-branch CI:** Marketplace CI #1291 passed (lint, build and full test suite).
+- **GitHub Pages:** built-in Pages build/deploy run #450 passed. The separate custom Publish GitHub Pages run #121 failed because its deploy step could not retrieve artifact metadata, although the artifact upload step succeeded.
+- **Visual verification:** not claimed. Browser open and direct network fetch were unavailable in this environment, so no screenshot or pixel-level rendering check was produced.
+- **PR #169:** closed as superseded by PR #170; no code changes were discarded.
