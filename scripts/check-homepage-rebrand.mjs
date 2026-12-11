@@ -18,6 +18,10 @@ assert.equal((html.match(/class="home-step"/g) || []).length, 3, 'homepage must 
 assert.equal((html.match(/class="home-trust-item"/g) || []).length, 3, 'homepage must show three qualified trust commitments');
 assert.match(html, /7-Day Free Bug-Fix Support/);
 assert.match(html, /issues within the approved scope/);
+assert.match(html, /No extra scope is started or billed until its revised quote is approved/);
+const primaryNav = (html.match(/<nav class="home-nav"[\\s\\S]*?<\\/nav>/i) || [''])[0];
+const primaryLinks = (primaryNav.split('<details class="home-more">')[0].match(/<a href=/g) || []);
+assert.equal(primaryLinks.length, 4, 'desktop header must keep exactly four primary navigation links');
 assert.match(html, /contact\.html#project-contact-form/);
 assert.match(html, /https:\/\/wa\.me\/918825183628/);
 assert.match(html, /mailto:gahonsh@gmail\.com/);
