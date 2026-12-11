@@ -19,18 +19,25 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import pg from 'pg';
 
-let PGlite;
-try {
-    ({ PGlite } = await import('@electric-sql/pglite'));
-} catch {
-    console.log('sql check skipped: npm i --no-save @electric-sql/pglite');
+const { Client } = pg;
+const DATABASE_URL = process.env.DATABASE_URL;
+if (!DATABASE_URL) {
+    console.log('sql check skipped: set DATABASE_URL to a disposable PostgreSQL database');
     process.exit(0);
 }
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const db = new PGlite();
+const client = new Client({ connectionString: DATABASE_URL });
+await client.connect();
+const db = {
+    exec: (sql) => client.query(sql),
+    query: (sql, params) => client.query(sql, params),
+    close: () => client.end(),
+};
 await db.exec('CREATE EXTENSION IF NOT EXISTS plpgsql;');
+await db.exec('CREATE EXTENSION IF NOT EXISTS pgcrypto;');
 
 // Supabase provides these; PGlite does not, so they are stubbed to the smallest
 // shape the schema touches. auth.uid() reads the claim GUC exactly as Supabase
@@ -71,32 +78,8 @@ await db.exec(`
 const SCHEMA_SQL = readFileSync(join(ROOT, 'docs', 'marketplace-schema.sql'), 'utf8')
     .replace(/CREATE EXTENSION[^;]*;/gi, '');
 
-function withoutAdminFunction(source, functionName) {
-    const definition = `CREATE OR REPLACE FUNCTION public.${functionName}()`;
-    const grant = `GRANT EXECUTE ON FUNCTION public.${functionName}() TO authenticated;`;
-    const from = source.indexOf(definition);
-    const grantAt = source.indexOf(grant, from);
-    if (from < 0 || grantAt < 0) throw new Error(`Missing canonical ${functionName} definition or grant`);
-    return source.slice(0, from) + source.slice(grantAt + grant.length);
-}
 
-function withoutAdminRpcGrants(sql) {
-    return sql.split('\n').filter((line) => {
-        const trimmed = line.trimStart().toLowerCase();
-        return !((trimmed.startsWith('grant ') || trimmed.startsWith('revoke '))
-            && (trimmed.includes('on function public.admin_profiles()')
-                || trimmed.includes('on function public.admin_overview()')));
-    }).join('\n');
-}
-
-// PGlite cannot compile the two SECURITY DEFINER admin RPC bodies. Their
-// canonical definitions are checked statically; the rest of the schema and all
-// RLS/migration behavior are executed in the embedded PostgreSQL engine.
-const PGLITE_SCHEMA_SQL = withoutAdminFunction(
-    withoutAdminFunction(SCHEMA_SQL, 'admin_profiles'),
-    'admin_overview'
-);
-await db.exec(PGLITE_SCHEMA_SQL);
+await db.exec(SCHEMA_SQL);
 
 // Supabase gives service_role full privileges and BYPASSRLS. The stub roles need
 // the same so a test can act as trusted server code.
@@ -1341,7 +1324,7 @@ const drifted = await one(`select count(*)::int n from information_schema.column
       and column_name in ('email', 'phone_number')`);
 check('the fixture really dropped the private columns', drifted.n === 0, String(drifted.n));
 
-const replayError = await expectError(() => db.exec(PGLITE_SCHEMA_SQL));
+const replayError = await expectError(() => db.exec(SCHEMA_SQL));
 check('the committed schema re-runs on a drifted project without error',
     replayError === null, replayError || '');
 for (const functionName of ['admin_profiles', 'admin_overview']) {
@@ -1582,7 +1565,7 @@ const migrationFiles = readdirSync(migrationDir).filter((f) => f.endsWith('.sql'
 let failedMigration = '';
 let migrationError = null;
 for (const file of migrationFiles) {
-    const sql = withoutAdminRpcGrants(readFileSync(join(migrationDir, file), 'utf8'));
+    const sql = readFileSync(join(migrationDir, file), 'utf8');
     const err = await expectError(() => db.exec(sql));
     if (err) {
         failedMigration = file;
