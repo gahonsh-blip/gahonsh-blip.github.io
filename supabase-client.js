@@ -520,6 +520,14 @@
     }
 
     const Profiles = {
+        async getResumeMetadata(userId) {
+            const client = await getClient();
+            if (!client) return { resume_name: null, resume_size_bytes: null, resume_updated_at: null, has_resume: false };
+            const { data, error } = await client.rpc('get_resume_metadata', { p_user_id: userId });
+            if (error) throw error;
+            return data || { resume_name: null, resume_size_bytes: null, resume_updated_at: null, has_resume: false };
+        },
+
         async getMyProfile() {
             const client = await getClient();
             if (!client) return null;
@@ -530,12 +538,11 @@
             // or portfolio migration still reads its profile, minus that column.
             const baseSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, created_at, updated_at';
             const portfolioSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, portfolio_url, created_at, updated_at';
-            const resumeSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, portfolio_url, created_at, updated_at';
-            const companySelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, portfolio_url, email_notifications, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
+            const companySelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, portfolio_url, email_notifications, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
             // A project can have the company columns without the email-outbox
             // grant. Keep the business profile readable in that state instead
             // of falling all the way back to the column list without company.
-            const companyNoFlagSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, portfolio_url, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
+            const companyNoFlagSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, portfolio_url, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
 
             let { data, error } = await client
                 .from('profiles')
@@ -543,7 +550,7 @@
                 .eq('id', user.id)
                 .single();
 
-            for (const select of [companyNoFlagSelect, resumeSelect, portfolioSelect, baseSelect]) {
+            for (const select of [companyNoFlagSelect, portfolioSelect, baseSelect]) {
                 if (!error || !isResumeSchemaGap(error)) break;
                 ({ data, error } = await client
                     .from('profiles')
@@ -553,7 +560,8 @@
             }
 
             if (error) throw error;
-            return data;
+            const resume = await Profiles.getResumeMetadata(user.id);
+            return { ...data, ...resume };
         },
 
         async updateMyProfile(updates) {
@@ -567,9 +575,8 @@
                 throw new Error('No editable profile fields were provided.');
             }
 
-            const fullSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, portfolio_url, email_notifications, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
-            const companyNoFlagSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, portfolio_url, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
-            const resumeSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, portfolio_url, created_at, updated_at';
+            const fullSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, portfolio_url, email_notifications, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
+            const companyNoFlagSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, portfolio_url, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
             const portfolioSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, portfolio_url, created_at, updated_at';
             const baseSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, created_at, updated_at';
 
@@ -593,8 +600,7 @@
 
             for (const [payload, select] of [
                 [withoutFlag, companyNoFlagSelect],
-                [withoutCompany, resumeSelect],
-                [withoutFlagAndPortfolio, portfolioSelect],
+                [withoutCompany, portfolioSelect],
                 [withoutFlagAndPortfolio, baseSelect]
             ]) {
                 if (!error || !isResumeSchemaGap(error)) break;
@@ -621,7 +627,8 @@
                 throw new Error('Client business fields are not available on this project yet. Ask the owner to run the latest marketplace schema.');
             }
             if (error) throw error;
-            return data;
+            const resume = await Profiles.getResumeMetadata(user.id);
+            return { ...data, ...resume };
         },
 
         async getPublicFreelancers(filters = {}) {
@@ -709,11 +716,10 @@
                 .update({
                     resume_name: Files.safeName(file.name),
                     resume_size_bytes: file.size || 0,
-                    resume_updated_at: new Date().toISOString()
+                    resume_updated_at: new Date().toISOString(),
+                    has_resume: true
                 })
-                .eq('id', user.id)
-                .select('id, resume_name, resume_size_bytes, resume_updated_at')
-                .single();
+                .eq('id', user.id);
 
             if (error) {
                 if (isResumeSchemaGap(error)) {
@@ -721,7 +727,7 @@
                 }
                 throw error;
             }
-            return data;
+            return await Profiles.getResumeMetadata(user.id);
         },
 
         async getResume(userId) {
@@ -734,13 +740,8 @@
                 throw err;
             }
 
-            const { data: profile, error } = await client
-                .from('public_profiles')
-                .select('resume_name')
-                .eq('id', userId)
-                .maybeSingle();
-            if (error) throw error;
-            if (!profile || !profile.resume_name) return null;
+            const profile = await Profiles.getResumeMetadata(userId);
+            if (!profile || !profile.has_resume || !profile.resume_name) return null;
 
             const { data: signed, error: signError } = await client.storage
                 .from(RESUME_BUCKET)
@@ -768,13 +769,11 @@
 
             const { data, error } = await client
                 .from('profiles')
-                .update({ resume_name: null, resume_size_bytes: null, resume_updated_at: null })
-                .eq('id', user.id)
-                .select('id, resume_name, resume_size_bytes, resume_updated_at')
-                .single();
+                .update({ resume_name: null, resume_size_bytes: null, resume_updated_at: null, has_resume: false })
+                .eq('id', user.id);
 
             if (error) throw error;
-            return data;
+            return await Profiles.getResumeMetadata(user.id);
         },
 
         // Bulk aggregate for the talent directory's match score and the New
@@ -1144,7 +1143,7 @@
                 .eq('job_id', jobId)
                 .order('created_at', { ascending: false });
 
-            let { data, error } = await query(selectFor(baseFreelancer + ', resume_name'));
+            let { data, error } = await query(selectFor(baseFreelancer + ', has_resume'));
             if (error && isResumeSchemaGap(error)) {
                 ({ data, error } = await query(selectFor(baseFreelancer)));
             }
