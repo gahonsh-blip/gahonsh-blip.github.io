@@ -317,7 +317,7 @@ function proposalCardHtml(p) {
         ? `<button type="button" class="btn-record" data-record-worker="${escapeHtml(p.freelancer.id)}" data-record-name="${escapeHtml(p.freelancer.full_name || 'Freelancer')}"><i class="fa-solid fa-clipboard-list"></i> Record</button>`
         : '';
 
-    const interviewHtml = p.freelancer?.id && ['submitted', 'shortlisted', 'accepted'].includes(p.status)
+    const interviewHtml = p.freelancer?.id && ['submitted', 'shortlisted', 'accepted'].includes(p.status) && (['open', 'in_progress'].includes(currentJob?.status) || p.status === 'accepted')
         ? `<button type="button" class="btn-message-client" data-start-interview-chat data-job-id="${escapeHtml(currentJob?.id || '')}" data-freelancer-id="${escapeHtml(p.freelancer.id)}" style="padding:8px 12px;border:1px solid var(--accent-cyan);border-radius:8px;background:transparent;color:var(--accent-cyan);font-weight:700;cursor:pointer;">Interview chat</button>`
         : '';
 
@@ -465,7 +465,7 @@ function renderMyProposalStatus(proposal) {
     const withdrawHtml = canWithdraw
         ? `<button type="button" class="btn-withdraw" data-withdraw-proposal="${escapeHtml(proposal.id)}">Withdraw proposal</button>`
         : '';
-    const canMessageClient = ['submitted', 'shortlisted', 'accepted'].includes(proposal.status);
+    const canMessageClient = ['submitted', 'shortlisted', 'accepted'].includes(proposal.status) && (['open', 'in_progress'].includes(currentJob?.status) || proposal.status === 'accepted');
     const messageClientHtml = canMessageClient && currentJob?.client_id
         ? `<button type="button" class="btn-message-client" data-start-client-chat data-job-id="${escapeHtml(currentJob.id)}" data-client-id="${escapeHtml(currentJob.client_id)}" style="margin:10px 8px 0 0;padding:9px 13px;border:1px solid var(--accent-cyan);border-radius:9px;background:transparent;color:var(--accent-cyan);font-weight:700;cursor:pointer;">Message client</button>`
         : '';
