@@ -172,6 +172,9 @@ const draftJob = await as(client, () => one(
     `insert into public.jobs (client_id, title, description, category, budget_min, status)
      values ($1, 'Private draft project', 'A private draft used to test anonymous feed visibility.', 'Web Development', 25, 'draft')
      returning id`, [client]));
+const publicProfiles = await asAnon(() => db.query(`select id from public.public_profiles`));
+check('anonymous visitors can read the safe public profile directory after explicit column grants',
+    publicProfiles.rows.length >= 1);
 const anonOpenJobs = await asAnon(() => db.query(`select id from public.jobs where status = 'open'`));
 check('anonymous visitors can read public open jobs without calling is_admin()', anonOpenJobs.rows.length >= 2);
 const anonDraftJobs = await asAnon(() => db.query(`select id from public.jobs where id = $1`, [draftJob.id]));
