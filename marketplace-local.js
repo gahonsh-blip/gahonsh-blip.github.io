@@ -2515,7 +2515,7 @@
             const profile = currentUserRecord();
             if (!profile || !contractId) return null;
             const contract = milestoneContract(contractId);
-            if (!isContractParty(contract, profile) && profile.role !== 'admin') return null;
+            if (!isContractParty(contract, profile)) return null;
             const row = readTable('conversations').find((item) =>
                 item.job_id === contract.job_id &&
                 item.client_id === contract.client_id &&
@@ -2582,7 +2582,7 @@
             let changed = false;
             const visible = rows.filter((message) =>
                 (message.contract_id === contractId || (conversation && message.conversation_id === conversation.id)) &&
-                (message.sender_id === profile.id || message.recipient_id === profile.id || profile.role === 'admin'));
+                (message.sender_id === profile.id || message.recipient_id === profile.id));
             rows.forEach((message) => {
                 if ((message.contract_id === contractId || (conversation && message.conversation_id === conversation.id)) &&
                     message.recipient_id === profile.id && !message.read_at) {
