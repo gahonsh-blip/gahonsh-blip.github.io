@@ -520,14 +520,6 @@
     }
 
     const Profiles = {
-        async getResumeMetadata(userId) {
-            const client = await getClient();
-            if (!client) return { resume_name: null, resume_size_bytes: null, resume_updated_at: null, has_resume: false };
-            const { data, error } = await client.rpc('get_resume_metadata', { p_user_id: userId });
-            if (error) throw error;
-            return data || { resume_name: null, resume_size_bytes: null, resume_updated_at: null, has_resume: false };
-        },
-
         async getMyProfile() {
             const client = await getClient();
             if (!client) return null;
@@ -538,11 +530,12 @@
             // or portfolio migration still reads its profile, minus that column.
             const baseSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, created_at, updated_at';
             const portfolioSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, portfolio_url, created_at, updated_at';
-            const companySelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, portfolio_url, email_notifications, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
+            const resumeSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, portfolio_url, created_at, updated_at';
+            const companySelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, portfolio_url, email_notifications, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
             // A project can have the company columns without the email-outbox
             // grant. Keep the business profile readable in that state instead
             // of falling all the way back to the column list without company.
-            const companyNoFlagSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, portfolio_url, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
+            const companyNoFlagSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, portfolio_url, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
 
             let { data, error } = await client
                 .from('profiles')
@@ -550,7 +543,7 @@
                 .eq('id', user.id)
                 .single();
 
-            for (const select of [companyNoFlagSelect, portfolioSelect, baseSelect]) {
+            for (const select of [companyNoFlagSelect, resumeSelect, portfolioSelect, baseSelect]) {
                 if (!error || !isResumeSchemaGap(error)) break;
                 ({ data, error } = await client
                     .from('profiles')
@@ -560,8 +553,7 @@
             }
 
             if (error) throw error;
-            const resume = await Profiles.getResumeMetadata(user.id);
-            return { ...data, ...resume };
+            return data;
         },
 
         async updateMyProfile(updates) {
@@ -575,8 +567,9 @@
                 throw new Error('No editable profile fields were provided.');
             }
 
-            const fullSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, portfolio_url, email_notifications, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
-            const companyNoFlagSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, portfolio_url, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
+            const fullSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, portfolio_url, email_notifications, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
+            const companyNoFlagSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, portfolio_url, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
+            const resumeSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, portfolio_url, created_at, updated_at';
             const portfolioSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, portfolio_url, created_at, updated_at';
             const baseSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, created_at, updated_at';
 
@@ -600,7 +593,8 @@
 
             for (const [payload, select] of [
                 [withoutFlag, companyNoFlagSelect],
-                [withoutCompany, portfolioSelect],
+                [withoutCompany, resumeSelect],
+                [withoutFlagAndPortfolio, portfolioSelect],
                 [withoutFlagAndPortfolio, baseSelect]
             ]) {
                 if (!error || !isResumeSchemaGap(error)) break;
@@ -627,8 +621,7 @@
                 throw new Error('Client business fields are not available on this project yet. Ask the owner to run the latest marketplace schema.');
             }
             if (error) throw error;
-            const resume = await Profiles.getResumeMetadata(user.id);
-            return { ...data, ...resume };
+            return data;
         },
 
         async getPublicFreelancers(filters = {}) {
@@ -711,15 +704,16 @@
                 throw uploadError;
             }
 
-            const { error } = await client
+            const { data, error } = await client
                 .from('profiles')
                 .update({
                     resume_name: Files.safeName(file.name),
                     resume_size_bytes: file.size || 0,
-                    resume_updated_at: new Date().toISOString(),
-                    has_resume: true
+                    resume_updated_at: new Date().toISOString()
                 })
-                .eq('id', user.id);
+                .eq('id', user.id)
+                .select('id, resume_name, resume_size_bytes, resume_updated_at')
+                .single();
 
             if (error) {
                 if (isResumeSchemaGap(error)) {
@@ -727,7 +721,7 @@
                 }
                 throw error;
             }
-            return await Profiles.getResumeMetadata(user.id);
+            return data;
         },
 
         async getResume(userId) {
@@ -740,8 +734,13 @@
                 throw err;
             }
 
-            const profile = await Profiles.getResumeMetadata(userId);
-            if (!profile || !profile.has_resume || !profile.resume_name) return null;
+            const { data: profile, error } = await client
+                .from('public_profiles')
+                .select('resume_name')
+                .eq('id', userId)
+                .maybeSingle();
+            if (error) throw error;
+            if (!profile || !profile.resume_name) return null;
 
             const { data: signed, error: signError } = await client.storage
                 .from(RESUME_BUCKET)
@@ -767,13 +766,15 @@
                 // The metadata clear below is what actually hides the resume.
             }
 
-            const { error } = await client
+            const { data, error } = await client
                 .from('profiles')
-                .update({ resume_name: null, resume_size_bytes: null, resume_updated_at: null, has_resume: false })
-                .eq('id', user.id);
+                .update({ resume_name: null, resume_size_bytes: null, resume_updated_at: null })
+                .eq('id', user.id)
+                .select('id, resume_name, resume_size_bytes, resume_updated_at')
+                .single();
 
             if (error) throw error;
-            return await Profiles.getResumeMetadata(user.id);
+            return data;
         },
 
         // Bulk aggregate for the talent directory's match score and the New
@@ -1143,7 +1144,7 @@
                 .eq('job_id', jobId)
                 .order('created_at', { ascending: false });
 
-            let { data, error } = await query(selectFor(baseFreelancer + ', has_resume'));
+            let { data, error } = await query(selectFor(baseFreelancer + ', resume_name'));
             if (error && isResumeSchemaGap(error)) {
                 ({ data, error } = await query(selectFor(baseFreelancer)));
             }
@@ -2080,18 +2081,14 @@
     // ========================================================================
     // 4c. PROJECT CATALOG — FIXED-PRICE SERVICE PACKAGES
     // ========================================================================
-    // Package listing and request are free for clients. Current published terms
-    // are 0% client platform fee and 2% freelancer fee on an agreed contract.
-    // A catalog request creates a project brief and invitation; it is not a payment.
+    // Prices are the freelancer's own quote. The platform charges no commission
+    // and holds no funds, so ordering a package opens a normal job brief.
     const CATALOG_TIERS = ['basic', 'standard', 'premium'];
 
     function sanitizePackage(pkg) {
         const source = pkg && typeof pkg === 'object' ? pkg : {};
         const title = String(source.title || '').trim();
         const description = String(source.description || '').trim();
-        const deliverables = String(source.deliverables || '').trim();
-        const exclusions = String(source.exclusions || '').trim();
-        const clientRequirements = String(source.client_requirements || '').trim();
         const category = String(source.category || '').trim();
         const tier = String(source.tier || 'basic').trim().toLowerCase();
         const price = Number(source.price);
@@ -2103,15 +2100,6 @@
         }
         if (description.length < 20) {
             throw new Error('Describe the package in at least 20 characters.');
-        }
-        if (deliverables.length < 20 || deliverables.length > 3000) {
-            throw new Error('List the included deliverables in 20 to 3,000 characters.');
-        }
-        if (exclusions.length > 2000) {
-            throw new Error('Keep exclusions within 2,000 characters.');
-        }
-        if (clientRequirements.length > 2000) {
-            throw new Error('Keep client requirements within 2,000 characters.');
         }
         if (!category) throw new Error('Choose a category for the package.');
         if (!CATALOG_TIERS.includes(tier)) {
@@ -2130,9 +2118,6 @@
         return {
             title: title.slice(0, 120),
             description: description.slice(0, 4000),
-            deliverables: deliverables.slice(0, 3000),
-            exclusions: exclusions ? exclusions.slice(0, 2000) : null,
-            client_requirements: clientRequirements ? clientRequirements.slice(0, 2000) : null,
             category: category.slice(0, 60),
             tier,
             price: Math.round(price * 100) / 100,
@@ -2249,7 +2234,7 @@
             const payload = {};
             if (patch && typeof patch === 'object') {
                 if ('is_active' in patch) payload.is_active = !!patch.is_active;
-                const editable = ['title', 'description', 'deliverables', 'exclusions', 'client_requirements', 'category', 'tier', 'price', 'delivery_days', 'revisions', 'skills'];
+                const editable = ['title', 'description', 'category', 'tier', 'price', 'delivery_days', 'revisions', 'skills'];
                 if (editable.some((key) => key in patch)) {
                     const merged = sanitizePackage(Object.assign({}, patch));
                     for (const key of editable) payload[key] = merged[key];
@@ -2381,17 +2366,353 @@
     // so a message cannot be addressed to a stranger. The schema policy
     // re-checks that the sender is one of the two contract parties.
     const Messages = {
+        async startConversation(jobId, otherUserId, firstMessage = '') {
+            const client = await getClient();
+            if (!client) throw new Error('The marketplace is not configured yet.');
+            const userId = await currentUserId(client);
+            if (!userId) throw new Error('Please sign in to start a private chat.');
+            if (!jobId || !otherUserId) throw new Error('Choose a project and the other participant.');
+
+            const { data: job, error: jobError } = await client
+                .from('jobs')
+                .select('id, client_id, title, status')
+                .eq('id', jobId)
+                .maybeSingle();
+            if (jobError) throw jobError;
+            if (!job) throw new Error('This project could not be found.');
+
+            const { data: profile, error: profileError } = await client
+                .from('profiles')
+                .select('id, role')
+                .eq('id', userId)
+                .maybeSingle();
+            if (profileError) throw profileError;
+
+            let clientId;
+            let freelancerId;
+            if (profile?.role === 'client') {
+                clientId = userId;
+                freelancerId = otherUserId;
+                if (job.client_id !== userId) throw new Error('You can only start a chat for your own project.');
+            } else if (profile?.role === 'freelancer') {
+                clientId = job.client_id;
+                freelancerId = userId;
+                if (otherUserId !== clientId) throw new Error('The selected client does not own this project.');
+            } else {
+                throw new Error('Only a client or freelancer can start a project conversation.');
+            }
+
+            if (!['open', 'in_progress'].includes(job.status)) {
+                const { data: linkedContracts, error: linkedContractError } = await client
+                    .from('contracts')
+                    .select('id')
+                    .eq('job_id', job.id)
+                    .eq('client_id', clientId)
+                    .eq('freelancer_id', freelancerId)
+                    .limit(1);
+                if (linkedContractError) throw linkedContractError;
+                if (!linkedContracts?.length) {
+                    throw new Error('This project is closed. Only its existing contract parties can continue the conversation.');
+                }
+            }
+
+            const payload = {
+                job_id: job.id,
+                client_id: clientId,
+                freelancer_id: freelancerId
+            };
+            let conversation;
+            const { data: created, error: createError } = await client
+                .from('conversations')
+                .insert(payload)
+                .select('*')
+                .single();
+            if (!createError) {
+                conversation = created;
+            } else if (createError.code === '23505') {
+                const { data: existing, error: existingError } = await client
+                    .from('conversations')
+                    .select('*')
+                    .eq('job_id', job.id)
+                    .eq('client_id', clientId)
+                    .eq('freelancer_id', freelancerId)
+                    .maybeSingle();
+                if (existingError) throw existingError;
+                if (!existing) throw createError;
+                conversation = existing;
+            } else {
+                throw createError;
+            }
+
+            const opening = String(firstMessage || '').trim();
+            if (opening) await this.sendToConversation(conversation.id, opening);
+            return conversation;
+        },
+
+        async listConversations() {
+            const client = await getClient();
+            if (!client) return [];
+            const userId = await currentUserId(client);
+            if (!userId) return [];
+            const [conversationResult, contractResult] = await Promise.all([
+                client.from('conversations')
+                    .select('id, job_id, client_id, freelancer_id, status, last_message_at, last_message_preview, created_at')
+                    .order('last_message_at', { ascending: false }).limit(100),
+                client.from('contracts')
+                    .select('id, job_id, client_id, freelancer_id, created_at')
+                    .or('client_id.eq.' + userId + ',freelancer_id.eq.' + userId)
+                    .order('created_at', { ascending: false }).limit(100)
+            ]);
+            if (conversationResult.error) throw conversationResult.error;
+            if (contractResult.error) throw contractResult.error;
+            const conversations = conversationResult.data || [];
+            const contracts = contractResult.data || [];
+            const existingPairs = new Set(conversations.map((row) =>
+                [row.job_id, row.client_id, row.freelancer_id].join(':')));
+            const legacyContracts = contracts.filter((row) =>
+                !existingPairs.has([row.job_id, row.client_id, row.freelancer_id].join(':')));
+            const legacyIds = legacyContracts.map((row) => row.id);
+            let legacyMessages = [];
+            if (legacyIds.length) {
+                const { data, error } = await client.from('messages')
+                    .select('id, contract_id, sender_id, recipient_id, body, read_at, created_at')
+                    .in('contract_id', legacyIds)
+                    .order('created_at', { ascending: false }).limit(500);
+                if (error) throw error;
+                legacyMessages = data || [];
+            }
+            const latestLegacy = new Map();
+            legacyMessages.forEach((row) => {
+                if (!latestLegacy.has(row.contract_id)) latestLegacy.set(row.contract_id, row);
+            });
+            const activeLegacyContracts = legacyContracts.filter((row) => latestLegacy.has(row.id));
+            const combined = conversations.concat(activeLegacyContracts.map((row) => {
+                const last = latestLegacy.get(row.id);
+                return {
+                    id: 'contract:' + row.id,
+                    contract_id: row.id,
+                    is_legacy: true,
+                    job_id: row.job_id,
+                    client_id: row.client_id,
+                    freelancer_id: row.freelancer_id,
+                    status: 'active',
+                    last_message_at: last.created_at,
+                    last_message_preview: last.body,
+                    created_at: row.created_at
+                };
+            }));
+            if (!combined.length) return [];
+
+            const otherIds = [...new Set(combined.map((row) =>
+                row.client_id === userId ? row.freelancer_id : row.client_id
+            ))];
+            const jobIds = [...new Set(combined.map((row) => row.job_id))];
+            const conversationIds = conversations.map((row) => row.id);
+            const [peopleResult, jobsResult, unreadConversationResult] = await Promise.all([
+                client.from('public_profiles').select('id, full_name, avatar_url, title, role').in('id', otherIds),
+                client.from('jobs').select('id, title').in('id', jobIds),
+                conversationIds.length
+                    ? client.from('messages').select('id, conversation_id').eq('recipient_id', userId)
+                        .is('read_at', null).in('conversation_id', conversationIds).limit(1000)
+                    : Promise.resolve({ data: [], error: null })
+            ]);
+            if (peopleResult.error) throw peopleResult.error;
+            if (jobsResult.error) throw jobsResult.error;
+            if (unreadConversationResult.error) throw unreadConversationResult.error;
+            const people = new Map((peopleResult.data || []).map((row) => [row.id, row]));
+            const jobs = new Map((jobsResult.data || []).map((row) => [row.id, row]));
+            const unread = new Map();
+            (unreadConversationResult.data || []).forEach((row) => {
+                unread.set(row.conversation_id, (unread.get(row.conversation_id) || 0) + 1);
+            });
+            legacyMessages.forEach((row) => {
+                if (row.recipient_id === userId && !row.read_at) {
+                    unread.set('contract:' + row.contract_id, (unread.get('contract:' + row.contract_id) || 0) + 1);
+                }
+            });
+            return combined.map((row) => {
+                const otherId = row.client_id === userId ? row.freelancer_id : row.client_id;
+                return Object.assign({}, row, {
+                    other_user: people.get(otherId) || { id: otherId, full_name: 'Marketplace member' },
+                    job: jobs.get(row.job_id) || { id: row.job_id, title: 'Project discussion' },
+                    unread_count: unread.get(row.id) || 0
+                });
+            }).sort((a, b) => new Date(b.last_message_at) - new Date(a.last_message_at));
+        },
+
+        async getConversation(conversationId) {
+            const client = await getClient();
+            if (!client || !conversationId) return null;
+            const { data, error } = await client
+                .from('conversations')
+                .select('id, job_id, client_id, freelancer_id, status, last_message_at, last_message_preview, created_at')
+                .eq('id', conversationId)
+                .maybeSingle();
+            if (error) throw error;
+            if (!data) return null;
+            const userId = await currentUserId(client);
+            const otherId = data.client_id === userId ? data.freelancer_id : data.client_id;
+            const [person, job] = await Promise.all([
+                client.from('public_profiles').select('id, full_name, avatar_url, title, role').eq('id', otherId).maybeSingle(),
+                client.from('jobs').select('id, title').eq('id', data.job_id).maybeSingle()
+            ]);
+            if (person.error) throw person.error;
+            if (job.error) throw job.error;
+            return Object.assign({}, data, {
+                other_user: person.data || { id: otherId, full_name: 'Marketplace member' },
+                job: job.data || { id: data.job_id, title: 'Project discussion' }
+            });
+        },
+
+        async getConversationForContract(contractId) {
+            const client = await getClient();
+            if (!client || !contractId) return null;
+            const { data: contract, error: contractError } = await client
+                .from('contracts')
+                .select('id, job_id, client_id, freelancer_id')
+                .eq('id', contractId)
+                .maybeSingle();
+            if (contractError) throw contractError;
+            if (!contract) return null;
+            const { data, error } = await client
+                .from('conversations')
+                .select('id')
+                .eq('job_id', contract.job_id)
+                .eq('client_id', contract.client_id)
+                .eq('freelancer_id', contract.freelancer_id)
+                .maybeSingle();
+            if (error && !['PGRST205', '42P01'].includes(error.code)) throw error;
+            return data || null;
+        },
+
+        async listForConversation(conversationId) {
+            const client = await getClient();
+            if (!client || !conversationId) return [];
+            const conversation = await this.getConversation(conversationId);
+            if (!conversation) return [];
+            const { data, error } = await client.from('messages')
+                .select('*').eq('conversation_id', conversationId)
+                .order('created_at', { ascending: true }).limit(500);
+            if (error) throw error;
+            const { data: contracts, error: contractError } = await client.from('contracts')
+                .select('id').eq('job_id', conversation.job_id)
+                .eq('client_id', conversation.client_id)
+                .eq('freelancer_id', conversation.freelancer_id).limit(1);
+            if (contractError) throw contractError;
+            let legacyRows = [];
+            if (contracts?.[0]?.id) {
+                const legacy = await client.from('messages').select('*')
+                    .eq('contract_id', contracts[0].id).is('conversation_id', null)
+                    .order('created_at', { ascending: true }).limit(500);
+                if (legacy.error) throw legacy.error;
+                legacyRows = legacy.data || [];
+            }
+            await this.markConversationRead(conversationId);
+            const rows = new Map();
+            [...(data || []), ...legacyRows].forEach((row) => rows.set(row.id, row));
+            return [...rows.values()].sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+        },
+
+        async markConversationRead(conversationId) {
+            const client = await getClient();
+            if (!client || !conversationId) return false;
+            const userId = await currentUserId(client);
+            if (!userId) return false;
+            const { error } = await client
+                .from('messages')
+                .update({ read_at: new Date().toISOString() })
+                .eq('conversation_id', conversationId)
+                .eq('recipient_id', userId)
+                .is('read_at', null);
+            if (error && !['42703', 'PGRST204'].includes(error.code)) throw error;
+            const conversation = await this.getConversation(conversationId);
+            if (conversation) {
+                const { data: contracts } = await client.from('contracts').select('id')
+                    .eq('job_id', conversation.job_id).eq('client_id', conversation.client_id)
+                    .eq('freelancer_id', conversation.freelancer_id).limit(1);
+                if (contracts?.[0]?.id) {
+                    const { error: legacyError } = await client.from('messages')
+                        .update({ read_at: new Date().toISOString() })
+                        .eq('contract_id', contracts[0].id).is('conversation_id', null)
+                        .eq('recipient_id', userId).is('read_at', null);
+                    if (legacyError && !['42703', 'PGRST204'].includes(legacyError.code)) throw legacyError;
+                }
+            }
+            return !error;
+        },
+
         async list(contractId) {
             const client = await getClient();
             if (!client || !contractId) return [];
-            const { data, error } = await client
+            const { data: legacyRows, error } = await client
                 .from('messages')
                 .select('*')
                 .eq('contract_id', contractId)
                 .order('created_at', { ascending: true })
-                .limit(200);
+                .limit(500);
             if (error) throw error;
-            return data || [];
+            let conversationRows = [];
+            try {
+                const conversation = await this.getConversationForContract(contractId);
+                if (conversation?.id) conversationRows = await this.listForConversation(conversation.id);
+            } catch (err) {
+                if (!['PGRST205', '42P01'].includes(err?.code)) throw err;
+            }
+            const rows = new Map();
+            [...(legacyRows || []), ...conversationRows].forEach((row) => rows.set(row.id, row));
+            const userId = await currentUserId(client);
+            if (userId) {
+                const unreadIds = (legacyRows || []).filter((row) => row.recipient_id === userId && !row.read_at).map((row) => row.id);
+                if (unreadIds.length) {
+                    const { error: readError } = await client.from('messages')
+                        .update({ read_at: new Date().toISOString() })
+                        .in('id', unreadIds)
+                        .eq('recipient_id', userId);
+                    if (readError && !['42703', 'PGRST204'].includes(readError.code)) throw readError;
+                }
+            }
+            return [...rows.values()].sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+        },
+
+        async sendToConversation(conversationId, body) {
+            const client = await getClient();
+            if (!client) throw new Error('The marketplace is not configured yet.');
+            const userId = await currentUserId(client);
+            if (!userId) throw new Error('Please sign in to send a message.');
+            const text = String(body || '').trim();
+            if (!text) throw new Error('Write a message first.');
+            if (text.length > 2000) throw new Error('Keep the message under 2000 characters.');
+
+            const { data: conversation, error: conversationError } = await client
+                .from('conversations')
+                .select('id, client_id, freelancer_id')
+                .eq('id', conversationId)
+                .maybeSingle();
+            if (conversationError) throw conversationError;
+            if (!conversation) throw new Error('This conversation could not be found.');
+            const recipientId = conversation.client_id === userId
+                ? conversation.freelancer_id
+                : conversation.freelancer_id === userId ? conversation.client_id : null;
+            if (!recipientId) throw new Error('You are not a participant in this conversation.');
+
+            const { data: contracts, error: contractError } = await client.from('contracts')
+                .select('id').eq('job_id', conversation.job_id)
+                .eq('client_id', conversation.client_id)
+                .eq('freelancer_id', conversation.freelancer_id).limit(1);
+            if (contractError) throw contractError;
+            const { data, error } = await client
+                .from('messages')
+                .insert({
+                    conversation_id: conversationId,
+                    contract_id: contracts?.[0]?.id || null,
+                    sender_id: userId,
+                    recipient_id: recipientId,
+                    body: text
+                })
+                .select('*')
+                .single();
+            if (error) throw error;
+            return data;
         },
 
         async send(contractId, body) {
@@ -2404,6 +2725,12 @@
             const text = String(body || '').trim();
             if (!text) throw new Error('Write a message first.');
             if (text.length > 2000) throw new Error('Keep the message under 2000 characters.');
+            try {
+                const conversation = await this.getConversationForContract(contractId);
+                if (conversation?.id) return await this.sendToConversation(conversation.id, text);
+            } catch (err) {
+                if (!['PGRST205', '42P01'].includes(err?.code)) throw err;
+            }
 
             const { data: contract, error: contractError } = await client
                 .from('contracts')
@@ -2412,20 +2739,101 @@
                 .maybeSingle();
             if (contractError) throw contractError;
             if (!contract) throw new Error('This contract could not be found.');
-
+            if (contract.client_id !== userId && contract.freelancer_id !== userId) {
+                throw new Error('Only the two contract parties can send messages.');
+            }
             const recipientId = contract.client_id === userId ? contract.freelancer_id : contract.client_id;
             const { data, error } = await client
                 .from('messages')
-                .insert({
-                    contract_id: contractId,
-                    sender_id: userId,
-                    recipient_id: recipientId,
-                    body: text
-                })
-                .select()
+                .insert({ contract_id: contractId, sender_id: userId, recipient_id: recipientId, body: text })
+                .select('*')
                 .single();
             if (error) throw error;
             return data;
+        },
+
+        async subscribeInbox(onUpdate) {
+            const client = await getClient();
+            const userId = client ? await currentUserId(client) : null;
+            if (!client || !userId || typeof client.channel !== 'function') return null;
+            const channel = client.channel('marketplace-inbox:' + userId)
+                .on('postgres_changes', {
+                    event: '*', schema: 'public', table: 'conversations'
+                }, () => onUpdate && onUpdate())
+                .on('postgres_changes', {
+                    event: 'INSERT', schema: 'public', table: 'messages'
+                }, () => onUpdate && onUpdate())
+                .subscribe();
+            return {
+                unsubscribe: async () => { await client.removeChannel(channel); }
+            };
+        },
+
+        async subscribe(conversationId, { onMessage, onPresence, onTyping, onStatus } = {}) {
+            const client = await getClient();
+            const userId = client ? await currentUserId(client) : null;
+            if (!client || !userId || !conversationId || typeof client.channel !== 'function') return null;
+            const legacyContractId = String(conversationId).startsWith('contract:')
+                ? String(conversationId).slice('contract:'.length) : null;
+            const messageFilter = legacyContractId
+                ? 'contract_id=eq.' + legacyContractId
+                : 'conversation_id=eq.' + conversationId;
+            const messageChannel = client.channel('messages:' + conversationId)
+                .on('postgres_changes', {
+                    event: '*',
+                    schema: 'public',
+                    table: 'messages',
+                    filter: messageFilter
+                }, (payload) => onMessage && onMessage(payload.new))
+                .subscribe((status, error) => onStatus && onStatus(status, error));
+
+            if (legacyContractId) {
+                return {
+                    sendTyping: async () => {},
+                    unsubscribe: async () => { await client.removeChannel(messageChannel); }
+                };
+            }
+
+            const presenceChannel = client.channel('conversation-presence:' + conversationId, {
+                config: { private: true, presence: { key: userId } }
+            })
+                .on('presence', { event: 'sync' }, () => {
+                    if (onPresence) onPresence(presenceChannel.presenceState());
+                })
+                .on('broadcast', { event: 'typing' }, (payload) => {
+                    if (onTyping) onTyping(payload.payload || payload);
+                })
+                .subscribe(async (status, error) => {
+                    if (status === 'SUBSCRIBED') {
+                        try {
+                            await presenceChannel.track({ user_id: userId, online_at: new Date().toISOString() });
+                        } catch (trackError) {
+                            if (onStatus) onStatus('PRESENCE_ERROR', trackError);
+                        }
+                    } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+                        if (onStatus) onStatus('PRESENCE_ERROR', error);
+                    }
+                });
+
+            return {
+                sendTyping: async (typing) => {
+                    try {
+                        await presenceChannel.send({
+                            type: 'broadcast',
+                            event: 'typing',
+                            payload: { user_id: userId, typing: !!typing }
+                        });
+                    } catch (err) {
+                        if (onStatus) onStatus('PRESENCE_ERROR', err);
+                    }
+                },
+                unsubscribe: async () => {
+                    await Promise.all([
+                        client.removeChannel(messageChannel),
+                        client.removeChannel(presenceChannel)
+                    ]);
+                }
+            };
         }
     };
 
