@@ -87,11 +87,13 @@ The first Marketplace CI run installed dependencies, passed lint and build, then
 | 11 Dec 2026 | `scripts/check-a11y.mjs` | Updated the mobile CTA wrap assertion to follow the renamed homepage CTA component |
 | 11 Dec 2026 | `index.html` | Restored the `mobile-menu-container` integration ID so `auth.js` can inject mobile Sign In / Sign Out controls |
 | 11 Dec 2026 | `scripts/check-homepage-rebrand.mjs` | Added a regression assertion for the auth/mobile-menu integration ID |
+| 11 Dec 2026 | `.github/workflows/pages-school.yml` | Removed the redundant automatic Pages deploy trigger; retained manual dispatch to prevent race/failing duplicate deploys |
 | 11 Dec 2026 | `docs/HOMEPAGE-REBRAND-REPORT-2026-12-11.md` | Implementation, evidence, limitations and release record |
 
 ## Safety and scope
 
 - No Supabase schema, RLS, authentication rules, payment logic, storage, Cloudflare Worker, secrets or production data were changed.
+- Follow-up CI correction: the legacy `.github/workflows/pages-school.yml` was found to duplicate the built-in GitHub Pages deploy on every main push. Its duplicate `push` trigger was removed; manual `workflow_dispatch` remains available and the built-in Pages deployment remains automatic.
 - Existing project form handling remains on `contact.html`; the homepage only links to it.
 - No external paid APIs, browser credits or paid scanners were used.
 - The seven-day support statement is presented with an explicit approved-scope limitation. Confirm that this matches the current business support policy before release.
@@ -130,7 +132,7 @@ If a regression is found after merge, revert the homepage-rebrand merge commit. 
 - **Merge commit:** `c556e4ac7c61d1e86f1ed769b465e56c96ef9a83`
 - **Final-head PR CI:** Marketplace CI #1290 passed.
 - **Main-branch CI:** Marketplace CI #1291 passed (lint, build and full test suite).
-- **GitHub Pages:** built-in Pages build/deploy run #450 passed, and custom Publish GitHub Pages run #122 passed. Earlier custom run #121 failed because its deploy step could not retrieve artifact metadata, although the artifact upload step succeeded.
+- **GitHub Pages:** built-in Pages build/deploy run #451 passed, and custom Publish GitHub Pages run #122 passed on the original homepage release. Later legacy custom runs #123 and #125 failed to retrieve their uploaded artifact metadata; this was traced to a duplicate automatic publisher running alongside the built-in deployment. Its automatic push trigger has now been removed; manual dispatch remains.
 - **Live production fetch:** Firecrawl fetched the production homepage with HTTP 200 and extracted the updated title, hero, four services, three process steps, marketplace links, CTAs, footer contacts and current DOM. This is content/DOM verification, not a screenshot-based visual acceptance test.
 - **Mobile account integration:** live DOM review exposed the `auth.js` mobile menu target requirement; the ID integration fix and regression assertion were added to main. The subsequent main CI and Pages workflows are running/required before considering that follow-up fully released.
 - **Visual verification:** no pixel-level screenshot review or browser interaction walkthrough is claimed.
@@ -140,3 +142,8 @@ If a regression is found after merge, revert the homepage-rebrand merge commit. 
 ## Post-deployment integration correction
 
 A fresh production DOM scrape returned HTTP 200 and confirmed the new homepage copy and sections. The injected desktop Sign In / Join control was present, but inspection of `auth.js` showed its mobile account controls are appended only to `#mobile-menu-container`. The new responsive menu initially had a different ID. On 11 December, `index.html` was corrected to restore the expected ID and `scripts/check-homepage-rebrand.mjs` now guards that integration. This is a small follow-up commit on main; confirm its new CI and Pages workflow before calling the mobile sign-in correction deployed.
+
+
+## Duplicate Pages publisher correction
+
+The repo was running two automatic GitHub Pages publishers on every main push: GitHub's built-in `pages-build-deployment` and the legacy `Publish GitHub Pages` workflow. The latter successfully uploaded its artifact but its `deploy-pages@v4` step reported zero discoverable artifacts. This duplicated deploy path can race the built-in publisher. On 11 December, `.github/workflows/pages-school.yml` was changed to manual-only (`workflow_dispatch`); the repository's built-in GitHub Pages workflow remains automatic. Verify the next built-in Pages run after this workflow-only correction.
