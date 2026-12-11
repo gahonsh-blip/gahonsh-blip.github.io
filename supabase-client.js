@@ -520,6 +520,14 @@
     }
 
     const Profiles = {
+        async getResumeMetadata(userId) {
+            const client = await getClient();
+            if (!client) return { resume_name: null, resume_size_bytes: null, resume_updated_at: null, has_resume: false };
+            const { data, error } = await client.rpc('get_resume_metadata', { p_user_id: userId });
+            if (error) throw error;
+            return data || { resume_name: null, resume_size_bytes: null, resume_updated_at: null, has_resume: false };
+        },
+
         async getMyProfile() {
             const client = await getClient();
             if (!client) return null;
@@ -530,12 +538,11 @@
             // or portfolio migration still reads its profile, minus that column.
             const baseSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, created_at, updated_at';
             const portfolioSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, portfolio_url, created_at, updated_at';
-            const resumeSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, portfolio_url, created_at, updated_at';
-            const companySelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, portfolio_url, email_notifications, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
+            const companySelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, portfolio_url, email_notifications, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
             // A project can have the company columns without the email-outbox
             // grant. Keep the business profile readable in that state instead
             // of falling all the way back to the column list without company.
-            const companyNoFlagSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, portfolio_url, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
+            const companyNoFlagSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, portfolio_url, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
 
             let { data, error } = await client
                 .from('profiles')
@@ -543,7 +550,7 @@
                 .eq('id', user.id)
                 .single();
 
-            for (const select of [companyNoFlagSelect, resumeSelect, portfolioSelect, baseSelect]) {
+            for (const select of [companyNoFlagSelect, portfolioSelect, baseSelect]) {
                 if (!error || !isResumeSchemaGap(error)) break;
                 ({ data, error } = await client
                     .from('profiles')
@@ -553,7 +560,8 @@
             }
 
             if (error) throw error;
-            return data;
+            const resume = await Profiles.getResumeMetadata(user.id);
+            return { ...data, ...resume };
         },
 
         async updateMyProfile(updates) {
@@ -567,9 +575,8 @@
                 throw new Error('No editable profile fields were provided.');
             }
 
-            const fullSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, portfolio_url, email_notifications, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
-            const companyNoFlagSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, portfolio_url, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
-            const resumeSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, resume_name, resume_size_bytes, resume_updated_at, portfolio_url, created_at, updated_at';
+            const fullSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, portfolio_url, email_notifications, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
+            const companyNoFlagSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, portfolio_url, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
             const portfolioSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, portfolio_url, created_at, updated_at';
             const baseSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, created_at, updated_at';
 
@@ -593,8 +600,7 @@
 
             for (const [payload, select] of [
                 [withoutFlag, companyNoFlagSelect],
-                [withoutCompany, resumeSelect],
-                [withoutFlagAndPortfolio, portfolioSelect],
+                [withoutCompany, portfolioSelect],
                 [withoutFlagAndPortfolio, baseSelect]
             ]) {
                 if (!error || !isResumeSchemaGap(error)) break;
@@ -621,7 +627,8 @@
                 throw new Error('Client business fields are not available on this project yet. Ask the owner to run the latest marketplace schema.');
             }
             if (error) throw error;
-            return data;
+            const resume = await Profiles.getResumeMetadata(user.id);
+            return { ...data, ...resume };
         },
 
         async getPublicFreelancers(filters = {}) {
@@ -704,16 +711,15 @@
                 throw uploadError;
             }
 
-            const { data, error } = await client
+            const { error } = await client
                 .from('profiles')
                 .update({
                     resume_name: Files.safeName(file.name),
                     resume_size_bytes: file.size || 0,
-                    resume_updated_at: new Date().toISOString()
+                    resume_updated_at: new Date().toISOString(),
+                    has_resume: true
                 })
-                .eq('id', user.id)
-                .select('id, resume_name, resume_size_bytes, resume_updated_at')
-                .single();
+                .eq('id', user.id);
 
             if (error) {
                 if (isResumeSchemaGap(error)) {
@@ -721,7 +727,7 @@
                 }
                 throw error;
             }
-            return data;
+            return await Profiles.getResumeMetadata(user.id);
         },
 
         async getResume(userId) {
@@ -734,13 +740,8 @@
                 throw err;
             }
 
-            const { data: profile, error } = await client
-                .from('public_profiles')
-                .select('resume_name')
-                .eq('id', userId)
-                .maybeSingle();
-            if (error) throw error;
-            if (!profile || !profile.resume_name) return null;
+            const profile = await Profiles.getResumeMetadata(userId);
+            if (!profile || !profile.has_resume || !profile.resume_name) return null;
 
             const { data: signed, error: signError } = await client.storage
                 .from(RESUME_BUCKET)
@@ -766,15 +767,13 @@
                 // The metadata clear below is what actually hides the resume.
             }
 
-            const { data, error } = await client
+            const { error } = await client
                 .from('profiles')
-                .update({ resume_name: null, resume_size_bytes: null, resume_updated_at: null })
-                .eq('id', user.id)
-                .select('id, resume_name, resume_size_bytes, resume_updated_at')
-                .single();
+                .update({ resume_name: null, resume_size_bytes: null, resume_updated_at: null, has_resume: false })
+                .eq('id', user.id);
 
             if (error) throw error;
-            return data;
+            return await Profiles.getResumeMetadata(user.id);
         },
 
         // Bulk aggregate for the talent directory's match score and the New
@@ -1144,7 +1143,7 @@
                 .eq('job_id', jobId)
                 .order('created_at', { ascending: false });
 
-            let { data, error } = await query(selectFor(baseFreelancer + ', resume_name'));
+            let { data, error } = await query(selectFor(baseFreelancer + ', has_resume'));
             if (error && isResumeSchemaGap(error)) {
                 ({ data, error } = await query(selectFor(baseFreelancer)));
             }
@@ -2081,14 +2080,18 @@
     // ========================================================================
     // 4c. PROJECT CATALOG — FIXED-PRICE SERVICE PACKAGES
     // ========================================================================
-    // Prices are the freelancer's own quote. The platform charges no commission
-    // and holds no funds, so ordering a package opens a normal job brief.
+    // Package listing and request are free for clients. Current published terms
+    // are 0% client platform fee and 2% freelancer fee on an agreed contract.
+    // A catalog request creates a project brief and invitation; it is not a payment.
     const CATALOG_TIERS = ['basic', 'standard', 'premium'];
 
     function sanitizePackage(pkg) {
         const source = pkg && typeof pkg === 'object' ? pkg : {};
         const title = String(source.title || '').trim();
         const description = String(source.description || '').trim();
+        const deliverables = String(source.deliverables || '').trim();
+        const exclusions = String(source.exclusions || '').trim();
+        const clientRequirements = String(source.client_requirements || '').trim();
         const category = String(source.category || '').trim();
         const tier = String(source.tier || 'basic').trim().toLowerCase();
         const price = Number(source.price);
@@ -2100,6 +2103,15 @@
         }
         if (description.length < 20) {
             throw new Error('Describe the package in at least 20 characters.');
+        }
+        if (deliverables.length < 20 || deliverables.length > 3000) {
+            throw new Error('List the included deliverables in 20 to 3,000 characters.');
+        }
+        if (exclusions.length > 2000) {
+            throw new Error('Keep exclusions within 2,000 characters.');
+        }
+        if (clientRequirements.length > 2000) {
+            throw new Error('Keep client requirements within 2,000 characters.');
         }
         if (!category) throw new Error('Choose a category for the package.');
         if (!CATALOG_TIERS.includes(tier)) {
@@ -2118,6 +2130,9 @@
         return {
             title: title.slice(0, 120),
             description: description.slice(0, 4000),
+            deliverables: deliverables.slice(0, 3000),
+            exclusions: exclusions ? exclusions.slice(0, 2000) : null,
+            client_requirements: clientRequirements ? clientRequirements.slice(0, 2000) : null,
             category: category.slice(0, 60),
             tier,
             price: Math.round(price * 100) / 100,
@@ -2234,7 +2249,7 @@
             const payload = {};
             if (patch && typeof patch === 'object') {
                 if ('is_active' in patch) payload.is_active = !!patch.is_active;
-                const editable = ['title', 'description', 'category', 'tier', 'price', 'delivery_days', 'revisions', 'skills'];
+                const editable = ['title', 'description', 'deliverables', 'exclusions', 'client_requirements', 'category', 'tier', 'price', 'delivery_days', 'revisions', 'skills'];
                 if (editable.some((key) => key in patch)) {
                     const merged = sanitizePackage(Object.assign({}, patch));
                     for (const key of editable) payload[key] = merged[key];

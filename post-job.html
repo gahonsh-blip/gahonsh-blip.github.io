@@ -328,7 +328,10 @@
 
             <noscript><p class="sub-label" style="margin-bottom:14px;">Posting a project needs JavaScript. Enable it, or email <a href="mailto:gahonsh@gmail.com">gahonsh@gmail.com</a> with the brief.</p></noscript>
             <form id="postJobForm" style="display:none">
+                <input type="hidden" id="catalogPackageId" value="">
+                <input type="hidden" id="catalogFreelancerId" value="">
                 <div id="catalogPrefillBanner" style="display:none; margin-bottom:18px; padding:12px 16px; background:rgba(0,255,204,0.07); border:1px solid rgba(0,255,204,0.35); border-radius:10px; font-size:0.9rem; color:var(--text-main);"></div>
+                <div id="catalogFeePreview" hidden style="margin-bottom:18px; padding:12px 16px; background:rgba(0,119,255,0.07); border:1px solid rgba(0,119,255,0.28); border-radius:10px; font-size:0.84rem; color:var(--text-main);"></div>
                 <div class="form-group">
                     <label for="jobTitle">Project Title *</label>
                     <span class="sub-label">Write a clear, descriptive headline summarizing the scope of work.</span>
@@ -374,7 +377,7 @@
                 <div class="grid-2-col" id="budgetRowFixed">
                     <div class="form-group">
                         <label for="budgetMin">Total Budget (USD $) *</label>
-                        <input type="number" id="budgetMin" class="form-control" placeholder="e.g. 500" min="20" required>
+                        <input type="number" id="budgetMin" class="form-control" placeholder="e.g. 500" min="20" step="0.01" required>
                     </div>
 
                     <div class="form-group">
@@ -528,8 +531,9 @@
     <script src="theme.js?v=1"></script>
     <script src="supabase-config.js?v=10"></script>
     <script src="marketplace-local.js?v=19"></script>
-    <script src="supabase-client.js?v=30"></script>
+    <script src="supabase-client.js?v=31"></script>
     <script src="auth.js?v=4"></script>
+    <script src="catalog-pricing.js?v=1"></script>
 
     <script>
         // Skills selection handling
@@ -681,6 +685,15 @@
                 return;
             }
 
+            const packageIdField = document.getElementById('catalogPackageId');
+            const packageFreelancerField = document.getElementById('catalogFreelancerId');
+            const requestedPackageId = new URLSearchParams(window.location.search).get('package');
+            const isCatalogRequest = Boolean(packageIdField?.value);
+            if (requestedPackageId && (!packageIdField?.value || !packageFreelancerField?.value)) {
+                window.GahonshAuthUI.showToast('❌ This package could not be loaded. Return to the Project Catalog and try again.');
+                return;
+            }
+
             const jobType = jobTypeSelect.value;
             const isHourly = jobType === 'hourly';
 
@@ -692,13 +705,20 @@
                     window.GahonshAuthUI.showToast('❌ Please enter a valid hourly range (the maximum must be at least the minimum).');
                     return;
                 }
-            } else if (!budgetMinInput.value || parseFloat(budgetMinInput.value) < 20) {
-                window.GahonshAuthUI.showToast('❌ Please enter a total budget of at least $20.');
-                return;
+            } else {
+                const minimumBudget = isCatalogRequest ? 0.01 : 20;
+                if (!budgetMinInput.value || parseFloat(budgetMinInput.value) < minimumBudget) {
+                    window.GahonshAuthUI.showToast(isCatalogRequest
+                        ? '❌ Please enter a valid package request amount.'
+                        : '❌ Please enter a total budget of at least $20.');
+                    return;
+                }
             }
 
             btn.disabled = true;
-            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Posting job...';
+            btn.innerHTML = isCatalogRequest
+                ? '<i class="fa-solid fa-spinner fa-spin"></i> Sending package request...'
+                : '<i class="fa-solid fa-spinner fa-spin"></i> Posting job...';
 
             const payload = {
                 title: document.getElementById('jobTitle').value.trim(),
@@ -715,10 +735,24 @@
 
             try {
                 const newJob = await window.GahonshDB.Jobs.createJob(payload);
-                window.GahonshAuthUI.showToast('🎉 Job posted successfully!');
+                let successMessage = '🎉 Job posted successfully!';
+                if (isCatalogRequest && packageFreelancerField.value) {
+                    try {
+                        await window.GahonshDB.Invitations.send(
+                            newJob.id,
+                            packageFreelancerField.value,
+                            'A client has requested your ' + (document.getElementById('catalogPackageId').value ? 'published Project Catalog package' : 'service') + '. Review the project brief for the final scope, price and delivery expectations. This request is not a paid order.'
+                        );
+                        successMessage = '🎉 Package request posted and the freelancer has been invited!';
+                    } catch (inviteError) {
+                        console.warn('[Post Job] package invitation failed after job creation:', inviteError);
+                        successMessage = 'Project posted, but the package invitation could not be sent. You can invite the freelancer from the project page.';
+                    }
+                }
+                window.GahonshAuthUI.showToast(successMessage);
                 setTimeout(() => {
                     window.location.href = `job-details.html?id=${newJob.id}`;
-                }, 1200);
+                }, 1600);
             } catch (err) {
                 console.error(err);
                 let message = err.message || 'Failed to publish job.';
@@ -751,19 +785,52 @@
         // A "Request this package" link from the Project Catalog arrives as
         // ?package=<id>. The brief is prefilled from the package so the client
         // starts from the freelancer's published scope instead of a blank form.
+        function renderCatalogFeePreview() {
+            const packageId = document.getElementById('catalogPackageId')?.value;
+            const box = document.getElementById('catalogFeePreview');
+            if (!box || !packageId) {
+                if (box) box.hidden = true;
+                return;
+            }
+            const preview = window.GahonshCatalogPricing?.calculateFeePreview(budgetMinInput.value);
+            if (!preview) {
+                box.textContent = 'Enter a valid package amount to see the fee estimate.';
+                box.hidden = false;
+                return;
+            }
+            const format = window.GahonshCatalogPricing.formatMoney;
+            box.textContent = 'Fee estimate — client platform fee: 0% (' + format(preview.clientFee)
+                + '); client total: ' + format(preview.clientTotal)
+                + '; freelancer platform fee: 2% (' + format(preview.freelancerFee)
+                + '); estimated freelancer net: ' + format(preview.freelancerNet)
+                + '. No payment is collected when you submit this request. Fees apply under the published policy to the agreed contract.';
+            box.hidden = false;
+        }
+
+        budgetMinInput.addEventListener('input', renderCatalogFeePreview);
+
+        // A catalog request opens a scoped project brief and sends an invitation
+        // to the freelancer who published the selected package.
         async function prefillFromCatalogPackage() {
             const packageId = new URLSearchParams(window.location.search).get('package');
-            if (!packageId || !window.isMarketplaceReady()) return;
+            if (!packageId) return;
+
+            const packageIdField = document.getElementById('catalogPackageId');
+            const packageFreelancerField = document.getElementById('catalogFreelancerId');
+            packageIdField.value = packageId;
+
+            if (!window.isMarketplaceReady()) return;
 
             try {
                 const pkg = await window.GahonshDB.Catalog.getById(packageId);
-                if (!pkg) return;
+                if (!pkg || !pkg.is_active || !pkg.freelancer_id) {
+                    throw new Error('The package is unavailable or has been paused.');
+                }
 
+                packageFreelancerField.value = pkg.freelancer_id;
                 document.getElementById('jobTitle').value = pkg.title || '';
-                // A package can carry a category this form does not list.
-                // Keeping the first option would publish the brief under
-                // "Excel Automation" whatever the package was, and the feed
-                // filter and the saved-search alert both match on category.
+                document.getElementById('jobTitle').minLength = 5;
+
                 let categoryMatched = true;
                 const categorySelect = document.getElementById('jobCategory');
                 if (categorySelect && pkg.category) {
@@ -771,21 +838,69 @@
                     if (match) categorySelect.value = pkg.category;
                     else { categorySelect.value = ''; categoryMatched = false; }
                 }
-                const budget = document.getElementById('budgetMin');
-                if (budget) budget.value = Math.round(Number(pkg.price) || 0);
-                document.getElementById('jobDescription').value =
-                    `${pkg.description}\n\nCatalog package: ${pkg.tier} tier, ${pkg.delivery_days} day delivery, ${pkg.revisions} revision(s).\nFreelancer: ${pkg.freelancer?.full_name || 'see catalog'}.`;
+
+                jobTypeSelect.value = 'fixed';
+                jobTypeSelect.disabled = true;
+                syncPricingModel();
+                budgetMinInput.min = '0.01';
+                budgetMinInput.step = '0.01';
+                budgetMinInput.value = Number(pkg.price).toFixed(2);
+
+                const included = pkg.deliverables || pkg.description || '';
+                const briefParts = [
+                    pkg.description || '',
+                    'Catalog package: ' + (pkg.tier || 'basic') + ' tier; ' + (Number(pkg.delivery_days) || 0) + ' day delivery; ' + (Number(pkg.revisions) || 0) + ' included revision(s).',
+                    'Included deliverables:\n' + included,
+                    pkg.exclusions ? 'Not included:\n' + pkg.exclusions : '',
+                    pkg.client_requirements ? 'Client must provide:\n' + pkg.client_requirements : '',
+                    'Package freelancer: ' + (pkg.freelancer?.full_name || 'see Project Catalog') + '.',
+                    'The client and freelancer must confirm the final scope and terms before a contract starts.'
+                ].filter(Boolean);
+                document.getElementById('jobDescription').value = briefParts.join('\n\n');
 
                 const banner = document.getElementById('catalogPrefillBanner');
                 if (banner) {
-                    banner.textContent = `Prefilled from the catalog package "${pkg.title}". `
+                    banner.textContent = 'Prefilled from "' + pkg.title + '". '
                         + (categoryMatched
-                            ? 'Review the scope, then publish.'
-                            : `The package category "${pkg.category}" is not a job category — choose one for the brief before publishing.`);
+                            ? 'Review the deliverables, exclusions and client requirements, then publish the request.'
+                            : 'The package category "' + pkg.category + '" is not a job category. Choose the correct project category before publishing.');
                     banner.style.display = 'block';
                 }
+
+                renderCatalogFeePreview();
+                const publishButton = document.getElementById('btnPublishJob');
+                if (publishButton) publishButton.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Publish request & invite freelancer';
+
+                selectedSkills.clear();
+                (pkg.skills || []).forEach((skill) => selectedSkills.add(skill));
+                document.querySelectorAll('.skill-chip').forEach((chip) => {
+                    chip.classList.toggle('active', selectedSkills.has(chip.dataset.skill));
+                });
+                const skillsPicker = document.getElementById('skillsPicker');
+                const knownSkills = new Set(Array.from(skillsPicker.querySelectorAll('.skill-chip')).map((chip) => chip.dataset.skill));
+                (pkg.skills || []).filter((skill) => !knownSkills.has(skill)).forEach((skill) => {
+                    const chip = document.createElement('span');
+                    chip.className = 'skill-chip active';
+                    chip.dataset.skill = skill;
+                    chip.textContent = skill;
+                    chip.onclick = () => {
+                        if (selectedSkills.has(skill)) {
+                            selectedSkills.delete(skill);
+                            chip.classList.remove('active');
+                        } else {
+                            selectedSkills.add(skill);
+                            chip.classList.add('active');
+                        }
+                    };
+                    skillsPicker.appendChild(chip);
+                });
             } catch (err) {
                 console.warn('[Post Job] catalog prefill failed:', err);
+                const banner = document.getElementById('catalogPrefillBanner');
+                if (banner) {
+                    banner.textContent = 'This package could not be loaded. Return to the Project Catalog and choose an active package.';
+                    banner.style.display = 'block';
+                }
             }
         }
 

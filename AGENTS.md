@@ -323,14 +323,14 @@ must be kept in sync manually. The shared behaviour lives in `theme.css`
     their own profile row, so `role`, `email` and `is_verified` are guarded by
     `trg_protect_profile_fields`, and a project missing that trigger lets any
     client become an admin.
-  - `npm run check:sql` — loads `docs/marketplace-schema.sql` into a real
-    PostgreSQL (PGlite in WASM) and drives the outbox, verification, timesheet,
+  - `npm run check:sql` — loads `docs/marketplace-schema.sql` into a disposable PostgreSQL 16
+    database and drives the outbox, verification, timesheet,
     dispute and job-report rules: who may approve a badge, whether hours can be
     logged twice on one day, whether a stranded email claim comes back, whether
     a stranger can open or resolve a case, and whether a report queue is
-    admin-only. Needs
-    `npm i --no-save @electric-sql/pglite`; without it the script says so and
-    exits 0. Run it after touching a policy, trigger or RPC.
+    admin-only. Needs `npm i --no-save pg` and `DATABASE_URL`; CI provisions
+    PostgreSQL 16. Without DATABASE_URL the script skips cleanly. Run it after
+    touching a policy, trigger or RPC.
   - `npm run test:local` — runs `marketplace-local.js` in a sandbox and asserts
     it enforces the same access rules as the SQL policies (who may hire,
     withdraw, shortlist, list proposals, read a contract, change a job status,
@@ -411,7 +411,8 @@ Freelancers attach a CV from the profile editor (`auth.js` → Edit Profile).
 The file goes to the private `resumes` Storage bucket at
 `<user id>/resume.pdf`; only metadata (`resume_name`, `resume_size_bytes`,
 `resume_updated_at`) is stored on `profiles`, and `public_profiles` exposes
-`has_resume` plus the display name. Clients view it from the Resume button in
+only the `has_resume` boolean; private resume metadata is returned by an
+owner/client-authorized RPC. Clients view it from the Resume button in
 `find-talent.html` and on proposal cards in `job-details.html`. Viewing needs a
 signed-in user because the bucket is private; anonymous visitors get a sign-in
 prompt. The offline engine keeps the bytes in IndexedDB under

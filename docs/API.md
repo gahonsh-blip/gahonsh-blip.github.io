@@ -66,6 +66,21 @@ Public profile reads use `public_profiles`. The private `profiles` table grants 
 
 **Readiness.** The code and offline SQL/JavaScript regression suites cover the state machine. A provider account, merchant KYC, test keys, webhook registration and a real test-mode transaction are still required before describing checkout or escrow as live on the production site. See [PAYMENTS-GO-LIVE.md](PAYMENTS-GO-LIVE.md) and [RAZORPAY-TEST-MODE.md](RAZORPAY-TEST-MODE.md).
 
+### Project Catalog API (`window.GahonshDB.Catalog`)
+
+| Function | Table | Description |
+|---|---|---|
+| `list(filters)` | `service_packages` | Lists active packages with category, tier, price and text filters. Public visitors can read active packages. |
+| `getById(packageId)` | `service_packages` | Loads one active package for a public request; the owner can also read their paused package. |
+| `listMine()` | `service_packages` | Lists the signed-in freelancer's own packages, including paused packages. |
+| `create(package)` | `INSERT service_packages` | Freelancer-only. Validates title, summary, included deliverables, exclusions, client requirements, tier, price, delivery days, revisions and skills. |
+| `update(packageId, patch)` | `UPDATE service_packages` | Owner-only package edit or activation/pause. |
+| `remove(packageId)` | `DELETE service_packages` | Owner-only package removal. |
+
+A package contains a summary plus explicit `deliverables`, optional `exclusions` and optional `client_requirements`. A client request opens a fixed-price job brief, pre-fills that scope and sends an invitation to the package owner. It is not an instant purchase or a payment. The brief remains editable before publishing.
+
+The catalog fee preview uses the published policy: **0% client platform fee and 2% freelancer platform fee**. It is an estimate, not a charge or proof of payout. No money is collected when the request is submitted.
+
 ### Contract Milestone API (`window.GahonshDB.Milestones`)
 
 A written delivery plan the two parties keep on the contract. **A milestone status change does not itself move money.** `delivered` is the freelancer saying the work is ready and `accepted` is the client confirming they checked it. When provider checkout is configured, escrow is funded separately by a signature-verified payment webhook; an accepted milestone is required before the owner can approve release. Payout confirmation is a separate state.

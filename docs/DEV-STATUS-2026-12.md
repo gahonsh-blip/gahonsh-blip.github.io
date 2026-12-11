@@ -66,7 +66,7 @@ live project), **Test pending** (no end-to-end run against the deployment).
 
 ```bash
 npm test                 # a11y, security, schema, local engine, content, chat, email, leads
-npm run check:sql        # needs: npm i --no-save @electric-sql/pglite
+npm run check:sql        # needs DATABASE_URL and npm i --no-save pg; CI provisions PostgreSQL 16
 npm run build            # lint, pages, sitemap, SQL parse
 ```
 
@@ -417,7 +417,7 @@ live table still accepts writes.
 # Cycle 6 — the live E2E run, and what stopped it at step one
 
 The owner allowed two disposable production accounts, so the flow could be
-exercised against the deployed project instead of only in PGlite.
+exercised against the deployed project instead of only in a local SQL emulator.
 
 ## The run
 

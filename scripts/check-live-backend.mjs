@@ -171,7 +171,7 @@ for (const name of PUBLIC_READ_SURFACES) {
     file: 'supabase-client.js',
     missing: denied,
     detail: denied
-      ? `HTTP ${r.status} — apply supabase/migrations/20261219000000_repair_public_directory_grants.sql`
+      ? `HTTP ${r.status} — apply supabase/migrations/20261211122248_repair_public_directory_grants.sql`
       : `HTTP ${r.status}`,
   });
 }

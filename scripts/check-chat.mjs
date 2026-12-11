@@ -425,10 +425,12 @@ const withChat = pages.filter((name) => fs.readFileSync(path.join(root, name), '
 const missingBell = withChat.filter((name) => !fs.readFileSync(path.join(root, name), 'utf8').includes('notification-bell.js'));
 check('every page with the chat also loads the bell', withChat.length > 0 && missingBell.length === 0,
     missingBell.join(', '));
-check('no page loads the bell twice', pages.every((name) => {
+const duplicateBellPages = pages.filter((name) => {
     const text = fs.readFileSync(path.join(root, name), 'utf8');
-    return text.split('notification-bell.js').length <= 2;
-}));
+    return text.split('notification-bell.js').length > 2;
+});
+check('no page loads the bell twice', duplicateBellPages.length === 0,
+    duplicateBellPages.join(', '));
 
 // Both proposal submit paths must raise the alert: the page form and the chat.
 const flow = fs.readFileSync(path.join(root, 'assets/js/job-details-flow.js'), 'utf8');

@@ -18,9 +18,14 @@ assert.doesNotMatch(payload, /scan_engine:\s*['"`]/,
   "new Supabase uploads must not name a scan engine before the scan runs");
 
 const schema = readFileSync("docs/marketplace-schema.sql", "utf8");
-const policyStart = schema.indexOf('CREATE POLICY "Participants can upload project files"');
-assert.notEqual(policyStart, -1, "the file_transfers insert policy must exist");
-const policy = schema.slice(policyStart, schema.indexOf(");", policyStart));
+// The canonical schema has historically used the descriptive policy name;
+// the production-readiness branch normalizes it to file_transfers_insert.
+// Accept both names while still checking the exact INSERT policy body.
+const policyMatch = schema.match(
+  /CREATE POLICY (?:"Participants can upload project files"|file_transfers_insert)\s+ON public\.file_transfers FOR INSERT[\s\S]*?\);/
+);
+assert.ok(policyMatch, "the file_transfers insert policy must exist");
+const policy = policyMatch[0];
 assert.match(policy, /scan_engine IS NULL/,
   "the insert policy must keep requiring scan_engine IS NULL");
 assert.match(policy, /scan_status = 'pending'/,
@@ -47,7 +52,6 @@ for (const rule of [
   /storage_path LIKE job_id::TEXT \|\| '\/%'/,
   /REVOKE UPDATE ON public\.file_transfers FROM authenticated/
 ]) assert.match(migration, rule, `migration must enforce ${rule}`);
-
 
 // The R2 Worker creates only pending metadata. The structural engine is recorded
 // later by the signed finalize RPC, after the object has been inspected.

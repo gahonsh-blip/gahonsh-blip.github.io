@@ -28,7 +28,7 @@ browser-local fallback.
 | Field | Visibility |
 | :--- | :--- |
 | `id`, `full_name`, `avatar_url`, `role`, `location`, `bio`, `title`, `hourly_rate`, `skills`, `is_verified`, `created_at` | Public directory (`public_profiles`) |
-| `resume_name`, `resume_size_bytes`, `resume_updated_at`, `has_resume` | Public directory metadata. The PDF bytes stay in the private `resumes` bucket and need a signed URL. |
+| `has_resume` | Public directory boolean only. Filename, size and update timestamp are private; `get_resume_metadata()` allows the owner, an admin, or a client with a submitted, shortlisted or accepted proposal. The PDF stays in the private `resumes` bucket and needs an authorized signed URL. |
 | `email` | Admin only, through `admin_profiles`; the signed-in user also sees their own email from Supabase Auth. |
 | `phone_number` | Not granted to public roles. |
 | Password salt/hash | Supabase Auth internal; offline engine internal, never returned. |

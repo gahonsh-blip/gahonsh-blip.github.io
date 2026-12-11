@@ -421,6 +421,37 @@ if (!/categorySelect\.value = '';/.test(postJobPage)) {
     fail('post-job.html', 'an unlisted package category must clear the category select, not keep the first option');
 }
 
+// Project Catalog scope, fee transparency and package-to-invitation flow.
+const packageClient = read('supabase-client.js');
+const packagePricing = read('catalog-pricing.js');
+if (!/id="packageDeliverables"[^>]*required/.test(catalogPage)) {
+    fail('catalog.html', 'freelancers must specify included deliverables before publishing a package');
+}
+if (!/id="packageExclusions"/.test(catalogPage) || !/id="packageRequirements"/.test(catalogPage)) {
+    fail('catalog.html', 'packages must support exclusions and client-provided requirements');
+}
+if (!/package-fee-preview/.test(catalogPage) || !/calculateFeePreview/.test(catalogPage)) {
+    fail('catalog.html', 'package cards must show the current fee split before a client requests a package');
+}
+if (!packagePricing.includes('freelancerFeeRate: 2') || !packagePricing.includes('clientFeeRate: 0')) {
+    fail('catalog-pricing.js', 'fee preview must use the published 0% client / 2% freelancer rates');
+}
+if (!packageClient.includes('deliverables: deliverables') || !packageClient.includes('client_requirements: clientRequirements')) {
+    fail('supabase-client.js', 'package create/update must persist the complete scope fields');
+}
+if (!postJobPage.includes('Invitations.send') || !postJobPage.includes('catalogFreelancerId')) {
+    fail('post-job.html', 'a package request must invite the freelancer who published the package');
+}
+if (!postJobPage.includes('budgetMinInput.value = Number(pkg.price).toFixed(2)')) {
+    fail('post-job.html', 'package price must preserve cents when prefilled into the project brief');
+}
+if (!postJobPage.includes('minimumBudget = isCatalogRequest ? 0.01 : 20')) {
+    fail('post-job.html', 'catalog requests must preserve package prices below the standard $20 job minimum');
+}
+if (!/id="packagePrice" min="0\.01" step="0\.01"/.test(catalogPage)) {
+    fail('catalog.html', 'package prices must accept cents, not whole dollars only');
+}
+
 // 18. A failed directory read is not an empty directory. `getPublicFreelancers`
 //     answered 42501 on the deployed project (the view runs as the caller and
 //     `anon` has no SELECT on `profiles`), and the catch only logged a warning,

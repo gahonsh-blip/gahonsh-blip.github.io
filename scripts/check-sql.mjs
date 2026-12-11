@@ -7,32 +7,40 @@
  * verification, that hours can only be logged by the freelancer on an hourly
  * contract, that a stranded email claim comes back. Those need a database.
  *
- * PGlite is a WASM build of PostgreSQL, so no server is required. It is not a
- * dependency of this repository — install it when you want to run this check:
+ * The suite runs against a disposable PostgreSQL database so PL/pgSQL,
+ * triggers, RLS and migration behavior are tested by the real engine.
  *
- *   npm i --no-save @electric-sql/pglite
- *   npm run check:sql
+ *   npm i --no-save pg
+ *   DATABASE_URL=postgresql://postgres:postgres@localhost:5432/gahonsh_test npm run check:sql
  *
- * Without the package the script says so and exits 0, so `npm test` stays green
- * on a machine that has not installed it.
+ * Without DATABASE_URL the script skips cleanly; CI provisions PostgreSQL 16.
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import pg from 'pg';
 
-let PGlite;
-try {
-    ({ PGlite } = await import('@electric-sql/pglite'));
-} catch {
-    console.log('sql check skipped: npm i --no-save @electric-sql/pglite');
+const { Client } = pg;
+const DATABASE_URL = process.env.DATABASE_URL;
+if (!DATABASE_URL) {
+    console.log('sql check skipped: set DATABASE_URL to a disposable PostgreSQL database');
     process.exit(0);
 }
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const db = new PGlite();
+const pgClient = new Client({ connectionString: DATABASE_URL });
+await pgClient.connect();
+const db = {
+    exec: (sql) => pgClient.query(sql),
+    query: (sql, params) => pgClient.query(sql, params),
+    close: () => pgClient.end(),
+};
+await db.exec('CREATE EXTENSION IF NOT EXISTS plpgsql;');
+await db.exec('CREATE EXTENSION IF NOT EXISTS pgcrypto;');
+await db.exec('CREATE EXTENSION IF NOT EXISTS "uuid-ossp";');
 
-// Supabase provides these; PGlite does not, so they are stubbed to the smallest
-// shape the schema touches. auth.uid() reads the claim GUC exactly as Supabase
+// Supabase provides these; the disposable PostgreSQL database stubs only the
+// platform-owned auth/storage objects that the schema touches. auth.uid() reads the claim GUC exactly as Supabase
 // does, which is what lets the tests act as different members.
 await db.exec(`
   create schema if not exists auth;
@@ -69,6 +77,8 @@ await db.exec(`
 
 const SCHEMA_SQL = readFileSync(join(ROOT, 'docs', 'marketplace-schema.sql'), 'utf8')
     .replace(/CREATE EXTENSION[^;]*;/gi, '');
+
+
 await db.exec(SCHEMA_SQL);
 
 // Supabase gives service_role full privileges and BYPASSRLS. The stub roles need
@@ -168,6 +178,96 @@ const otherJob = await one(
     `insert into public.jobs (client_id, title, description, category, budget_min, status)
      values ($1, 'Another file project', 'A second project used to test path binding.', 'Web Development', 100, 'open')
      returning id`, [other]);
+const draftJob = await as(client, () => one(
+    `insert into public.jobs (client_id, title, description, category, budget_min, status)
+     values ($1, 'Private draft project', 'A private draft used to test anonymous feed visibility.', 'Web Development', 25, 'draft')
+     returning id`, [client]));
+const publicProfiles = await asAnon(() => db.query(`select id from public.public_profiles`));
+check('anonymous visitors can read the safe public profile directory after explicit column grants',
+    publicProfiles.rows.length >= 1);
+const anonOpenJobs = await asAnon(() => db.query(`select id from public.jobs where status = 'open'`));
+check('anonymous visitors can read public open jobs without calling is_admin()', anonOpenJobs.rows.length >= 2);
+const anonDraftJobs = await asAnon(() => db.query(`select id from public.jobs where id = $1`, [draftJob.id]));
+check('anonymous visitors cannot read private draft jobs', anonDraftJobs.rows.length === 0);
+const clientDraftJobs = await as(client, () => db.query(`select id from public.jobs where id = $1`, [draftJob.id]));
+check('a client can still read their own private draft job', clientDraftJobs.rows.length === 1);
+
+const resumePrivacy = await one(`select
+    has_column_privilege('anon', 'public.profiles', 'resume_name', 'SELECT') as anon_name,
+    has_column_privilege('authenticated', 'public.profiles', 'resume_name', 'SELECT') as auth_name,
+    exists (select 1 from information_schema.columns where table_schema = 'public'
+            and table_name = 'public_profiles' and column_name = 'has_resume') as public_flag,
+    exists (select 1 from information_schema.columns where table_schema = 'public'
+            and table_name = 'public_profiles'
+            and column_name in ('resume_name', 'resume_size_bytes', 'resume_updated_at')) as public_metadata`);
+check('resume metadata is not selectable from the public profiles table',
+    resumePrivacy.anon_name === false && resumePrivacy.auth_name === false);
+check('the public profile exposes only the has_resume boolean',
+    resumePrivacy.public_flag === true && resumePrivacy.public_metadata === false);
+
+await as(freelancer, () => db.query(
+    `update public.profiles
+        set resume_name = 'resume.pdf', resume_size_bytes = 1234,
+            resume_updated_at = now(), has_resume = true
+      where id = $1`, [freelancer]));
+const ownerResumeMetadata = await as(freelancer, () => one(
+    'select public.get_resume_metadata($1) as data', [freelancer]));
+check('a freelancer can read their own private resume metadata',
+    ownerResumeMetadata.data?.resume_name === 'resume.pdf'
+        && ownerResumeMetadata.data?.has_resume === true);
+const hiringClientResumeMetadata = await as(client, () => one(
+    'select public.get_resume_metadata($1) as data', [freelancer]));
+check('a client with an accepted proposal can read the resume metadata',
+    hiringClientResumeMetadata.data?.resume_name === 'resume.pdf');
+const unrelatedResumeError = await expectError(() => as(other, () => db.query(
+    'select public.get_resume_metadata($1)', [freelancer])));
+check('an unrelated member cannot read another freelancer resume metadata',
+    /Not authorized/i.test(unrelatedResumeError || ''), unrelatedResumeError || '');
+const anonResumeError = await expectError(() => asAnon(() => db.query(
+    'select public.get_resume_metadata($1)', [freelancer])));
+check('anonymous visitors cannot execute the private resume metadata RPC',
+    /permission denied/i.test(anonResumeError || ''), anonResumeError || '');
+const anonResumeColumnError = await expectError(() => asAnon(() => db.query(
+    'select resume_name from public.profiles limit 1')));
+check('anonymous visitors cannot select a resume filename',
+    /permission denied/i.test(anonResumeColumnError || ''), anonResumeColumnError || '');
+
+const activeCatalogPackage = await as(freelancer, () => one(
+    `insert into public.service_packages
+        (freelancer_id, title, description, deliverables, exclusions, client_requirements,
+         category, tier, price, delivery_days, revisions, skills, is_active)
+     values ($1, 'QA dashboard package', 'A scoped QA and dashboard delivery package.',
+         'A tested dashboard, source workbook and a short handover guide.',
+         'Paid third-party licences and new scope after approval.',
+         'Provide the source workbook and a list of required metrics.',
+         'Data & Analytics', 'standard', 125.50, 7, 2, ARRAY['Excel','QA'], true)
+     returning id`, [freelancer]));
+const pausedCatalogPackage = await as(freelancer, () => one(
+    `insert into public.service_packages
+        (freelancer_id, title, description, deliverables, category, tier, price, delivery_days, revisions, is_active)
+     values ($1, 'Paused service package', 'A package retained for owner editing and reactivation.',
+         'A scoped service deliverable with documented outputs.',
+         'Web Engineering', 'basic', 80, 5, 1, false)
+     returning id`, [freelancer]));
+const anonActivePackages = await asAnon(() => db.query(
+    `select id from public.service_packages where is_active = true`));
+check('anonymous visitors can read active catalog packages without calling is_admin()',
+    anonActivePackages.rows.some((row) => row.id === activeCatalogPackage.id));
+const anonPausedPackages = await asAnon(() => db.query(
+    `select id from public.service_packages where id = $1`, [pausedCatalogPackage.id]));
+check('anonymous visitors cannot read paused packages', anonPausedPackages.rows.length === 0);
+const ownerPausedPackages = await as(freelancer, () => db.query(
+    `select id from public.service_packages where id = $1`, [pausedCatalogPackage.id]));
+check('a freelancer can still read their own paused package', ownerPausedPackages.rows.length === 1);
+check('is_admin remains unavailable to anon',
+    (await one(`select has_function_privilege('anon', 'public.is_admin()', 'execute') ok`)).ok === false);
+const anonPoliciesCallingAdmin = await db.query(`select tablename, policyname
+    from pg_policies where schemaname = 'public' and 'anon' = any(roles)
+      and (coalesce(qual, '') ilike '%is_admin%' or coalesce(with_check, '') ilike '%is_admin%')`);
+check('no anonymous RLS policy invokes the admin-only helper',
+    anonPoliciesCallingAdmin.rows.length === 0,
+    anonPoliciesCallingAdmin.rows.map((row) => row.tablename + '.' + row.policyname).join(','));
+
 const goodPath = `${transferJob.id}/deliverable.pdf`;
 check('a file row cannot be inserted already clean', /row-level security|violates/i.test(await expectError(() => as(client, () => db.query(
     `insert into public.file_transfers (job_id, uploaded_by, file_name, storage_path, scan_status)
@@ -1242,15 +1342,15 @@ check('a signed-out visitor cannot read payout accounts',
 
 // ------------------------------------------- 5. drift repair (live project) --
 // The live project (evdpmombgymthzqegqwr) had lost `profiles.email` and
-// `profiles.phone_number`, so `admin_profiles` and `admin_overview()` could not
-// be created, and the profile immutability trigger was not attached. This
-// reproduces that exact state and proves the committed schema repairs it.
+// `profiles.phone_number`, so the admin RPCs and profile immutability trigger
+// could not be created. Recreate the missing columns, admin RPCs and trigger
+// from the committed schema, then assert their guards and grants.
 await db.exec('reset role');
 await db.exec(`
-  drop function if exists public.admin_profiles();
-  drop function if exists public.admin_overview();
   drop trigger if exists trg_protect_profile_fields on public.profiles;
   drop function if exists public.protect_profile_immutable_fields() cascade;
+  drop function if exists public.admin_profiles();
+  drop function if exists public.admin_overview();
   alter table public.profiles drop column if exists email;
   alter table public.profiles drop column if exists phone_number;
   alter table public.disputes drop column if exists resolved_by;
@@ -1267,6 +1367,18 @@ check('the fixture really dropped the private columns', drifted.n === 0, String(
 const replayError = await expectError(() => db.exec(SCHEMA_SQL));
 check('the committed schema re-runs on a drifted project without error',
     replayError === null, replayError || '');
+check('admin_profiles() is recreated after the profile columns return',
+    (await one(`select to_regprocedure('public.admin_profiles()') is not null ok`)).ok === true);
+check('admin_overview() is recreated after the profile columns return',
+    (await one(`select to_regprocedure('public.admin_overview()') is not null ok`)).ok === true);
+for (const functionName of ['admin_profiles', 'admin_overview']) {
+    const definition = SCHEMA_SQL.slice(
+        SCHEMA_SQL.indexOf(`CREATE OR REPLACE FUNCTION public.${functionName}()`),
+        SCHEMA_SQL.indexOf(`REVOKE ALL ON FUNCTION public.${functionName}()`)
+    );
+    check(`canonical ${functionName} function is explicitly admin-gated`,
+        definition.includes('public.is_admin()') && definition.includes('SET search_path = public, pg_temp'));
+}
 
 const restored = await one(`select count(*)::int n from information_schema.columns
     where table_schema = 'public' and table_name = 'profiles'
@@ -1281,10 +1393,6 @@ const restoredReports = await one(`select count(*)::int n from information_schem
     where table_schema = 'public' and table_name = 'job_reports'
       and column_name in ('reviewed_by', 'reviewed_at', 'updated_at')`);
 check('the schema restores the report repair columns', restoredReports.n === 3, String(restoredReports.n));
-check('admin_profiles() is created once the columns exist',
-    (await one(`select to_regprocedure('public.admin_profiles()') is not null ok`)).ok === true);
-check('admin_overview() is created once the columns exist',
-    (await one(`select to_regprocedure('public.admin_overview()') is not null ok`)).ok === true);
 const immutability = await one(`select count(*)::int n from pg_trigger
     where tgrelid = 'public.profiles'::regclass and tgname = 'trg_protect_profile_fields'`);
 check('the profile immutability trigger is attached again', immutability.n === 1, String(immutability.n));
@@ -1317,8 +1425,22 @@ const badPortfolio = await expectError(() => db.query(
 check('a javascript: portfolio link is refused by the database',
     /portfolio_url_safe|violates check constraint/i.test(badPortfolio || ''), badPortfolio || '');
 
-const adminDef = await one(`select prosrc def from pg_proc where oid = 'public.admin_profiles()'::regprocedure`);
-check('admin_profiles() gates its own rows on is_admin()', /is_admin\(\)/.test(adminDef.def));
+for (const functionName of ['admin_profiles', 'admin_overview']) {
+    const definition = await one(
+        `select pg_get_functiondef(${`'public.${functionName}()'`}::regprocedure) def`
+    );
+    check(`${functionName}() is admin-gated and pins search_path`,
+        definition.def.includes('public.is_admin()')
+            && /SET search_path/i.test(definition.def));
+    const anonCan = await one(
+        `select has_function_privilege('anon', ${`'public.${functionName}()'`}, 'execute') ok`
+    );
+    const authCan = await one(
+        `select has_function_privilege('authenticated', ${`'public.${functionName}()'`}, 'execute') ok`
+    );
+    check(`anon cannot execute ${functionName}()`, anonCan.ok === false);
+    check(`authenticated can execute ${functionName}()`, authCan.ok === true);
+}
 
 for (const fn of [
     'public.provision_admin_user(uuid)',
@@ -1330,7 +1452,6 @@ for (const fn of [
     'public.open_contract_dispute(uuid, text)',
     'public.resolve_dispute(uuid, text, text)',
     'public.raise_contract_dispute(uuid)',
-    'public.admin_profiles()',
 ]) {
     const can = await one(`select has_function_privilege('anon', $1, 'execute') ok`, [fn]);
     check(`anon cannot execute ${fn}`, can.ok === false);
@@ -1350,7 +1471,6 @@ for (const fn of [
 }
 
 for (const fn of [
-    'public.is_admin()',
     'public.get_worker_record(uuid)',
     'public.get_client_record(uuid)',
     'public.can_access_job_files(text)',
@@ -1358,23 +1478,25 @@ for (const fn of [
     const can = await one(`select has_function_privilege('anon', $1, 'execute') ok`, [fn]);
     check(`anon can execute ${fn}`, can.ok === true);
 }
+const anonAdminHelper = await one(`select has_function_privilege('anon', 'public.is_admin()', 'execute') ok`);
+check('anon cannot execute the admin-only is_admin helper', anonAdminHelper.ok === false);
 
 // The list is what the client calls through `.rpc(...)`; a grant that goes
 // missing here is a button that fails in the browser with a 404.
 for (const fn of [
     'public.accept_proposal_and_create_contract(uuid)',
-    'public.admin_overview()',
     'public.cancel_contract(uuid)',
     'public.complete_contract(uuid)',
     'public.decide_verification(uuid, boolean, text)',
     'public.get_client_record(uuid)',
     'public.get_my_record()',
     'public.get_worker_record(uuid)',
+    'public.admin_profiles()',
+    'public.admin_overview()',
     'public.raise_contract_dispute(uuid)',
     'public.open_contract_dispute(uuid, text)',
     'public.resolve_dispute(uuid, text, text)',
     'public.set_proposal_status(uuid, public.proposal_status)',
-    'public.admin_profiles()',
 ]) {
     const can = await one(`select has_function_privilege('authenticated', $1, 'execute') ok`, [fn]);
     check(`a signed-in member can execute ${fn}`, can.ok === true);
@@ -1383,20 +1505,22 @@ for (const fn of [
 const viewer = await member('Viewer Rao');
 const boss = await member('Boss Rao', 'admin');
 await as(viewer, async () => {
-    const rows = await db.query('select * from public.admin_profiles()');
-    check('a non-admin sees no rows in admin_profiles()', rows.rows.length === 0, String(rows.rows.length));
-});
-await as(boss, async () => {
-    const rows = await db.query('select * from public.admin_profiles()');
-    check('an admin sees the directory, email included',
-        rows.rows.length > 0 && rows.rows.every((r) => typeof r.email === 'string'),
-        String(rows.rows.length));
-});
-await as(viewer, async () => {
+    const adminRows = await db.query('select * from public.admin_profiles()');
+    check('a non-admin sees no rows in admin_profiles()', adminRows.rows.length === 0, String(adminRows.rows.length));
+    const deniedOverview = await expectError(() => db.query('select public.admin_overview()'));
+    check('a non-admin cannot read the admin overview', /owner-only|Only an admin/i.test(deniedOverview || ''), deniedOverview || '');
     const rows = await db.query('select full_name from public.public_profiles');
     check('a signed-in member still reads the public directory through the view', rows.rows.length > 0);
     const denied = await expectError(() => db.query('select email from public.profiles limit 1'));
     check('a signed-in member cannot read another email from the table', denied !== null);
+});
+await as(boss, async () => {
+    const adminRows = await db.query('select * from public.admin_profiles()');
+    check('an admin can read the directory including email',
+        adminRows.rows.length > 0 && adminRows.rows.every((row) => typeof row.email === 'string'),
+        String(adminRows.rows.length));
+    const overview = await db.query('select public.admin_overview() as data');
+    check('an admin can read the overview', !!overview.rows[0]?.data);
 });
 await db.exec('reset role');
 
@@ -1508,6 +1632,13 @@ let failedMigration = '';
 let migrationError = null;
 for (const file of migrationFiles) {
     const sql = readFileSync(join(migrationDir, file), 'utf8');
+    // pg_cron is Supabase-managed and unavailable in the disposable PostgreSQL
+    // test container. Keep its schedule contract checked, but do not execute it here.
+    if (file === '20261206090000_add_daily_security_posture_cron.sql') {
+        check('the pg_cron scheduler migration is recognized as Supabase-only',
+            sql.includes('cron.schedule') && sql.includes('30 2,14 * * *'));
+        continue;
+    }
     const err = await expectError(() => db.exec(sql));
     if (err) {
         failedMigration = file;
@@ -1517,8 +1648,24 @@ for (const file of migrationFiles) {
 }
 check('every migration applies on top of the committed schema',
     migrationError === null, `${failedMigration}: ${migrationError}`);
-check('admin_profiles() survives the migrations',
-    (await one(`select to_regprocedure('public.admin_profiles()') is not null ok`)).ok === true);
+
+const finalResumePrivacy = await one(`select
+    has_column_privilege('anon', 'public.profiles', 'resume_name', 'SELECT') as anon_name,
+    has_column_privilege('authenticated', 'public.profiles', 'resume_name', 'SELECT') as auth_name,
+    exists (select 1 from information_schema.columns where table_schema = 'public'
+            and table_name = 'public_profiles' and column_name = 'has_resume') as public_flag,
+    exists (select 1 from information_schema.columns where table_schema = 'public'
+            and table_name = 'public_profiles'
+            and column_name in ('resume_name', 'resume_size_bytes', 'resume_updated_at')) as public_metadata,
+    has_function_privilege('anon', 'public.get_resume_metadata(uuid)', 'execute') as anon_rpc,
+    has_function_privilege('authenticated', 'public.get_resume_metadata(uuid)', 'execute') as auth_rpc`);
+check('the final migration state keeps resume metadata private',
+    finalResumePrivacy.anon_name === false
+    && finalResumePrivacy.auth_name === false
+    && finalResumePrivacy.public_flag === true
+    && finalResumePrivacy.public_metadata === false
+    && finalResumePrivacy.anon_rpc === false
+    && finalResumePrivacy.auth_rpc === true);
 check('worker_ratings is still a table after the migrations',
     (await one(`select relkind from pg_class where oid = 'public.worker_ratings'::regclass`)).relkind === 'r');
 const postViews = await db.query(`select c.relname, coalesce(array_to_string(c.reloptions, ','), '') opts
@@ -1559,11 +1706,13 @@ const postMultiPolicies = await db.query(`select tablename, cmd, count(*)::int n
 check('the migrations leave no two permissive policies for one command',
     postMultiPolicies.rows.length === 0,
     postMultiPolicies.rows.map((r) => `${r.tablename}.${r.cmd}`).join(','));
+check('admin_profiles() survives the migration sequence',
+    (await one(`select to_regprocedure('public.admin_profiles()') is not null ok`)).ok === true);
+check('authenticated retains admin_profiles() execution after migrations',
+    (await one(`select has_function_privilege('authenticated', 'public.admin_profiles()', 'execute') ok`)).ok === true);
 check('a member still manages their own saved searches after the migrations',
     (await one(`select has_table_privilege('authenticated', 'public.job_alerts', 'select') ok`)).ok === true);
 
-check('a signed-in member can still call admin_profiles() after the migrations',
-    (await one(`select has_function_privilege('authenticated', 'public.admin_profiles()', 'execute') ok`)).ok === true);
 
 // --- the ratings aggregate is public to read, server-written ---------------
 // Supabase grants INSERT/UPDATE/DELETE on every new table in `public` to anon

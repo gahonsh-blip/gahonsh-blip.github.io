@@ -98,6 +98,7 @@ CREATE TABLE IF NOT EXISTS public.profiles (
     resume_name TEXT,
     resume_size_bytes BIGINT CHECK (resume_size_bytes IS NULL OR resume_size_bytes >= 0),
     resume_updated_at TIMESTAMPTZ,
+    has_resume BOOLEAN NOT NULL DEFAULT FALSE,
     -- Availability lets a client see who can start now before inviting them.
     -- It is a self-declared status, not a booking system.
     availability TEXT NOT NULL DEFAULT 'available'
@@ -112,6 +113,8 @@ CREATE TABLE IF NOT EXISTS public.profiles (
 -- without touching the rows.
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS availability TEXT NOT NULL DEFAULT 'available';
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS availability_note TEXT;
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS has_resume BOOLEAN NOT NULL DEFAULT FALSE;
+UPDATE public.profiles SET has_resume = (resume_name IS NOT NULL) WHERE has_resume IS DISTINCT FROM (resume_name IS NOT NULL);
 
 -- A freelancer's own portfolio site. Optional and public, and restricted to
 -- http(s) so a saved value can never become a javascript: link on a card.
@@ -253,10 +256,7 @@ SELECT
     skills,
     is_verified,
     created_at,
-    resume_name,
-    resume_size_bytes,
-    resume_updated_at,
-    (resume_name IS NOT NULL) AS has_resume,
+    has_resume,
     availability,
     availability_note,
     portfolio_url,
@@ -291,14 +291,11 @@ GRANT SELECT (
     id, full_name, avatar_url, role, location, bio, title, hourly_rate,
     skills, is_verified, created_at, updated_at, availability, availability_note,
     portfolio_url, company_name, company_industry, company_size,
-    company_website, company_description
+    company_website, company_description, has_resume
 ) ON public.profiles TO anon, authenticated;
 
--- The resume display name/size are part of the owner's editable profile.
--- This grant keeps them readable after the column-privilege hardening
--- migration revokes table-level SELECT on `profiles`.
-GRANT SELECT (resume_name, resume_size_bytes, resume_updated_at)
-ON public.profiles TO anon, authenticated;
+REVOKE SELECT (resume_name, resume_size_bytes, resume_updated_at)
+ON public.profiles FROM anon, authenticated;
 
 -- ----------------------------------------------------------------------------
 -- 3b. CONTACT MESSAGES TABLE (PUBLIC LEAD INTAKE - WRITE-ONLY FOR ANON)
@@ -720,15 +717,18 @@ CREATE INDEX IF NOT EXISTS invitations_job_idx
 -- ----------------------------------------------------------------------------
 -- 7e. PROJECT CATALOG (FIXED-PRICE SERVICE PACKAGES)
 -- ----------------------------------------------------------------------------
--- A freelancer publishes up to three tiers of one service. Prices are what the
--- freelancer quotes; the platform takes no commission and moves no money, so
--- ordering a package opens a normal job brief the client and the freelancer
--- agree on in writing.
+-- A freelancer publishes fixed-price tiers. Requests create a project brief
+-- and invitation, not a paid order. Current published fees are 0% client and
+-- 2% freelancer on an agreed contract.
 CREATE TABLE IF NOT EXISTS public.service_packages (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     freelancer_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
     title TEXT NOT NULL CHECK (char_length(TRIM(title)) BETWEEN 5 AND 120),
     description TEXT NOT NULL CHECK (char_length(TRIM(description)) >= 20),
+    deliverables TEXT NOT NULL DEFAULT 'Confirm exact deliverables in the project brief before contract acceptance.'
+        CHECK (char_length(TRIM(deliverables)) BETWEEN 20 AND 3000),
+    exclusions TEXT CHECK (exclusions IS NULL OR char_length(TRIM(exclusions)) <= 2000),
+    client_requirements TEXT CHECK (client_requirements IS NULL OR char_length(TRIM(client_requirements)) <= 2000),
     category TEXT NOT NULL,
     tier TEXT NOT NULL DEFAULT 'basic' CHECK (tier IN ('basic', 'standard', 'premium')),
     price NUMERIC(10, 2) NOT NULL CHECK (price > 0),
@@ -1068,6 +1068,58 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp;
 
+-- The admin predicate is used by authenticated policies, never by anon.
+REVOKE ALL ON FUNCTION public.is_admin() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.is_admin() FROM anon;
+GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated;
+
+-- Resume filenames and file metadata are private. Public profiles expose only
+-- the boolean has_resume; this RPC returns the metadata to the owner, an admin,
+-- or a client who has submitted/shortlisted/accepted a proposal for the worker.
+CREATE OR REPLACE FUNCTION public.get_resume_metadata(p_user_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_uid UUID := auth.uid();
+    v_result JSONB;
+BEGIN
+    IF v_uid IS NULL THEN
+        RAISE EXCEPTION 'Not authenticated.' USING ERRCODE = '28000';
+    END IF;
+
+    IF v_uid <> p_user_id
+       AND NOT public.is_admin()
+       AND NOT EXISTS (
+           SELECT 1
+           FROM public.proposals p
+           JOIN public.jobs j ON j.id = p.job_id
+           WHERE p.freelancer_id = p_user_id
+             AND j.client_id = v_uid
+             AND p.status IN ('submitted', 'shortlisted', 'accepted')
+       ) THEN
+        RAISE EXCEPTION 'Not authorized to view this resume.' USING ERRCODE = '42501';
+    END IF;
+
+    SELECT jsonb_build_object(
+        'resume_name', resume_name,
+        'resume_size_bytes', resume_size_bytes,
+        'resume_updated_at', resume_updated_at,
+        'has_resume', has_resume
+    )
+    INTO v_result
+    FROM public.profiles
+    WHERE id = p_user_id;
+
+    RETURN v_result;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.get_resume_metadata(UUID) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.get_resume_metadata(UUID) FROM anon;
+
 -- Admin-only profile directory, as a function rather than a view. A view that
 -- reads `email` cannot run as the caller (`email` is not granted to anon or
 -- authenticated), and a view that runs as its owner is the "Security Definer
@@ -1102,7 +1154,6 @@ BEGIN
     ORDER BY p.created_at DESC;
 END;
 $$;
-
 REVOKE ALL ON FUNCTION public.admin_profiles() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.admin_profiles() FROM anon;
 GRANT EXECUTE ON FUNCTION public.admin_profiles() TO authenticated;
@@ -2086,6 +2137,7 @@ END;
 $$;
 
 GRANT EXECUTE ON FUNCTION public.get_my_record() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_resume_metadata(UUID) TO authenticated;
 
 -- Client sign-off. Completing the contract closes the job and moves both
 -- records forward atomically. Only the client (or an admin) may call it.
@@ -2500,13 +2552,24 @@ TO authenticated
 USING ((select auth.uid()) = id OR (select public.is_admin()))
 WITH CHECK ((select auth.uid()) = id OR (select public.is_admin()));
 
--- Jobs RLS
+-- Public visitors can read public job states without invoking an admin-only
+-- helper. Signed-in members can additionally read their own private jobs and
+-- admins can review all jobs.
+DROP POLICY IF EXISTS jobs_read ON public.jobs;
 DROP POLICY IF EXISTS "Viewable jobs policy" ON public.jobs;
-CREATE POLICY "Viewable jobs policy" 
-ON public.jobs FOR SELECT 
+DROP POLICY IF EXISTS jobs_public_read ON public.jobs;
+DROP POLICY IF EXISTS jobs_member_read ON public.jobs;
+CREATE POLICY jobs_public_read
+ON public.jobs FOR SELECT
+TO anon
+USING (status IN ('open', 'in_progress', 'completed'));
+
+CREATE POLICY jobs_member_read
+ON public.jobs FOR SELECT
+TO authenticated
 USING (
     status IN ('open', 'in_progress', 'completed')
-    OR ((select auth.uid()) = client_id)
+    OR client_id = (select auth.uid())
     OR (select public.is_admin())
 );
 
@@ -2588,7 +2651,7 @@ USING (uploaded_by = (select auth.uid()) OR public.can_access_job_files(job_id::
 
 DROP POLICY IF EXISTS file_transfers_insert ON public.file_transfers;
 DROP POLICY IF EXISTS "Participants can upload project files" ON public.file_transfers;
-CREATE POLICY "Participants can upload project files"
+CREATE POLICY file_transfers_insert
 ON public.file_transfers FOR INSERT
 TO authenticated
 WITH CHECK (
@@ -2873,13 +2936,25 @@ ON public.invitations FOR DELETE
 TO authenticated
 USING (client_id = (select auth.uid()) OR (select public.is_admin()));
 
--- Project Catalog: an active package is public so a visitor can browse and a
--- signed-out reader can see prices. Only the owning freelancer may write.
+-- Public visitors read active packages only. Authenticated members can
+-- additionally read their own paused packages and admins can review all rows.
 DROP POLICY IF EXISTS "Active packages are public" ON public.service_packages;
-CREATE POLICY "Active packages are public"
+DROP POLICY IF EXISTS "Active packages and owners can read" ON public.service_packages;
+DROP POLICY IF EXISTS service_packages_public_read ON public.service_packages;
+DROP POLICY IF EXISTS service_packages_member_read ON public.service_packages;
+CREATE POLICY service_packages_public_read
 ON public.service_packages FOR SELECT
-TO anon, authenticated
-USING (is_active = TRUE OR freelancer_id = (select auth.uid()) OR (select public.is_admin()));
+TO anon
+USING (is_active = TRUE);
+
+CREATE POLICY service_packages_member_read
+ON public.service_packages FOR SELECT
+TO authenticated
+USING (
+    is_active = TRUE
+    OR freelancer_id = (select auth.uid())
+    OR (select public.is_admin())
+);
 
 DROP POLICY IF EXISTS "Freelancers manage their own packages" ON public.service_packages;
 CREATE POLICY "Freelancers manage their own packages"
@@ -3477,7 +3552,7 @@ BEGIN
 END $$;
 
 -- Read by row policies and storage policies, which run as the caller.
-GRANT EXECUTE ON FUNCTION public.is_admin() TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.can_access_job_files(TEXT) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.can_upload_job_files(TEXT) TO anon, authenticated;
 
@@ -3488,6 +3563,7 @@ GRANT EXECUTE ON FUNCTION public.get_client_record(UUID) TO anon, authenticated;
 
 -- Signed-in member actions.
 GRANT EXECUTE ON FUNCTION public.get_my_record() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_resume_metadata(UUID) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.accept_proposal_and_create_contract(UUID) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.set_proposal_status(UUID, proposal_status) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.complete_contract(UUID) TO authenticated;

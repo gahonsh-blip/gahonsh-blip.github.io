@@ -1363,10 +1363,9 @@
                     'Your bio has enough detail.', 'आपका bio ठीक है.'));
             }
 
-            var resumeKnown = profile.has_resume !== undefined ||
-                profile.resume_name !== undefined || profile.resume_size_bytes !== undefined;
+            var resumeKnown = profile.has_resume !== undefined;
             if (resumeKnown) {
-                var hasResume = profile.has_resume === true || !!profile.resume_name;
+                var hasResume = profile.has_resume === true;
                 items.push(auditItem('resume', 'Resume / CV', 'Resume / CV', 10,
                     hasResume ? 'ok' : 'missing',
                     hasResume ? 'A PDF resume is on your profile.' : 'Upload a PDF resume so clients can review your CV.',

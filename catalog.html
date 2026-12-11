@@ -116,7 +116,15 @@
             display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.82rem;
             color: var(--text-slate); margin-bottom: 12px;
         }
-        .package-desc { color: var(--text-slate); font-size: 0.92rem; margin-bottom: 16px; flex: 1; }
+        .package-desc { color: var(--text-slate); font-size: 0.92rem; margin-bottom: 12px; }
+        .package-scope { display: grid; gap: 10px; margin: 0 0 14px; padding: 13px; border: 1px solid var(--border-color); border-radius: 10px; background: rgba(255,255,255,0.025); }
+        .package-scope h3 { color: var(--text-main); font-size: 0.78rem; margin-bottom: 3px; }
+        .package-scope p { color: var(--text-slate); font-size: 0.82rem; white-space: pre-line; overflow-wrap: anywhere; }
+        .package-fee-preview { display: grid; gap: 6px; padding: 12px 13px; margin: 0 0 16px; border-radius: 10px; background: rgba(0,255,204,0.045); border: 1px solid rgba(0,255,204,0.18); font-size: 0.78rem; }
+        .package-fee-row { display: flex; justify-content: space-between; gap: 12px; }
+        .package-fee-row span { color: var(--text-slate); }
+        .package-fee-row strong { color: var(--text-main); text-align: right; }
+        .package-fee-note { color: var(--text-slate); font-size: 0.72rem; margin-top: 3px; }
         .package-skills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
         .package-skill {
             background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border-color);
@@ -334,7 +342,7 @@
                 <div class="row">
                     <div>
                         <label for="packagePrice">Price (USD)</label>
-                        <input type="number" id="packagePrice" min="1" step="1" required placeholder="e.g. 320">
+                        <input type="number" id="packagePrice" min="0.01" step="0.01" required placeholder="e.g. 320.00">
                     </div>
                     <div>
                         <label for="packageDelivery">Delivery (days)</label>
@@ -350,8 +358,20 @@
                     <input type="text" id="packageSkills" placeholder="Excel VBA, Power Query, Dashboards">
                 </div>
                 <div>
-                    <label for="packageDescription">What the client receives</label>
-                    <textarea id="packageDescription" minlength="20" maxlength="4000" required placeholder="Describe the deliverable, the file formats and what is included."></textarea>
+                    <label for="packageDescription">Package summary</label>
+                    <textarea id="packageDescription" minlength="20" maxlength="4000" required placeholder="Give clients a short, clear overview of this service."></textarea>
+                </div>
+                <div>
+                    <label for="packageDeliverables">Included deliverables *</label>
+                    <textarea id="packageDeliverables" minlength="20" maxlength="3000" required placeholder="List exact files, pages, dashboards, formats, integrations or other outputs the client receives."></textarea>
+                </div>
+                <div>
+                    <label for="packageExclusions">Not included (optional)</label>
+                    <textarea id="packageExclusions" maxlength="2000" placeholder="List work, costs, licences or extra features outside this package."></textarea>
+                </div>
+                <div>
+                    <label for="packageRequirements">What the client must provide (optional)</label>
+                    <textarea id="packageRequirements" maxlength="2000" placeholder="List access, source files, content, credentials or decisions needed before work starts. Never ask clients to paste passwords here."></textarea>
                 </div>
                 <div class="seller-form-actions">
                     <button type="submit" class="btn-primary" id="packageSubmit"><i class="fa-solid fa-plus"></i> Publish package</button>
@@ -366,7 +386,7 @@
     <!-- STATIC SEO CONTENT (crawlable without JavaScript) -->
     <section class="page-info" aria-labelledby="catalog-info">
         <h2 id="catalog-info">Fixed-Price Freelance Packages with a Clear Scope</h2>
-        <p>The Gahonsh Project Catalog lists services that independent specialists have already priced and scoped. Instead of writing a brief and waiting for bids, you can read exactly what a package includes, how many days delivery takes, how many revisions are included and what it costs. If the package matches what you need, request it and the conversation starts from an agreed scope rather than a blank page.</p>
+        <p>The Gahonsh Project Catalog lists services that independent specialists have already priced and scoped. Compare included deliverables, exclusions, client inputs, delivery days, revision limits and the estimated fee split before you request a package. The request creates a project brief and invitation; it does not collect payment.</p>
         <p>Every package is published by the freelancer who delivers it. There is no account manager between you and the person doing the work, so a question about the deliverable reaches the specialist directly. Prices are the freelancer's own quote. Gahonsh does not add a commission on top of the agreed amount, and the platform does not hold or move funds &mdash; you agree payment terms with the freelancer and settle them directly.</p>
 
         <h3>How the catalog works</h3>
@@ -439,8 +459,9 @@
     <script src="theme.js?v=1"></script>
     <script src="supabase-config.js?v=10"></script>
     <script src="marketplace-local.js?v=19"></script>
-    <script src="supabase-client.js?v=30"></script>
+    <script src="supabase-client.js?v=31"></script>
     <script src="auth.js?v=4"></script>
+    <script src="catalog-pricing.js?v=1"></script>
 
     <script>
         function escapeHtml(value) {
@@ -451,8 +472,8 @@
 
         function money(value) {
             const amount = Number(value);
-            if (!Number.isFinite(amount)) return '$0';
-            return '$' + amount.toLocaleString('en-US', { maximumFractionDigits: 0 });
+            if (!Number.isFinite(amount)) return '$0.00';
+            return '
         }
 
         function initialsOf(name) {
@@ -505,12 +526,30 @@
                 return;
             }
 
+            if (loadError) {
+                grid.innerHTML = `
+                    <div class="catalog-empty">
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                        <h2 style="font-size:1.1rem; margin-bottom:6px;">We couldn't load the Project Catalog</h2>
+                        <p>This is a loading error, not proof that there are no packages. Please retry.</p>
+                        <button type="button" class="btn-ghost" data-catalog-retry style="margin-top:16px;">Try again</button>
+                    </div>`;
+                return;
+            }
+
             if (!packages || packages.length === 0) {
+                const hasFilters = Boolean(filters.search) || filters.category !== 'all' || filters.tier !== 'all';
                 grid.innerHTML = `
                     <div class="catalog-empty">
                         <i class="fa-regular fa-folder-open"></i>
-                        <h2 style="font-size:1.1rem; margin-bottom:6px;">No package matches those filters</h2>
-                        <p>Try clearing the search, or <a href="post-job.html" style="color:var(--accent-cyan);">post a project</a> and let specialists quote for exactly what you need.</p>
+                        <h2 style="font-size:1.1rem; margin-bottom:6px;">${hasFilters ? 'No package matches those filters' : 'No packages have been published yet'}</h2>
+                        <p>${hasFilters
+                            ? 'Clear a filter or try a broader search.'
+                            : 'Freelancers can publish scoped Basic, Standard and Premium services here. Clients can still post a project and receive proposals.'}</p>
+                        <div class="package-actions" style="justify-content:center; margin-top:16px;">
+                            <button type="button" class="btn-primary" data-publish-first-package>Publish a package</button>
+                            <a href="post-job.html" class="btn-ghost">Post a project</a>
+                        </div>
                     </div>`;
                 return;
             }
@@ -524,6 +563,21 @@
                     ? 'Available now'
                     : availability === 'busy' ? 'Currently busy' : 'Not taking work';
                 const requestHref = `post-job.html?package=${encodeURIComponent(pkg.id)}`;
+                const fee = window.GahonshCatalogPricing?.calculateFeePreview(pkg.price);
+                const scopeHtml = `
+                    <div class="package-scope">
+                        <div><h3>Included deliverables</h3><p>${escapeHtml(pkg.deliverables || pkg.description)}</p></div>
+                        ${pkg.exclusions ? `<div><h3>Not included</h3><p>${escapeHtml(pkg.exclusions)}</p></div>` : ''}
+                        ${pkg.client_requirements ? `<div><h3>What the client must provide</h3><p>${escapeHtml(pkg.client_requirements)}</p></div>` : ''}
+                    </div>`;
+                const feeHtml = fee ? `
+                    <div class="package-fee-preview" aria-label="Package fee estimate">
+                        <div class="package-fee-row"><span>Client platform fee (0%)</span><strong>${money(fee.clientFee)}</strong></div>
+                        <div class="package-fee-row"><span>Client total</span><strong>${money(fee.clientTotal)}</strong></div>
+                        <div class="package-fee-row"><span>Freelancer platform fee (2%)</span><strong>${money(fee.freelancerFee)}</strong></div>
+                        <div class="package-fee-row"><span>Estimated freelancer net</span><strong>${money(fee.freelancerNet)}</strong></div>
+                        <p class="package-fee-note">Estimate under the published fee policy. A package request does not collect payment; fees apply to the agreed contract.</p>
+                    </div>` : '';
 
                 return `
                     <article class="package-card">
@@ -538,6 +592,8 @@
                             <span><i class="fa-solid fa-layer-group"></i> ${escapeHtml(pkg.category || 'General')}</span>
                         </div>
                         <p class="package-desc">${escapeHtml(pkg.description)}</p>
+                        ${scopeHtml}
+                        ${feeHtml}
                         <div class="package-skills">${skills}</div>
                         <div class="package-owner">
                             <div class="avatar">${escapeHtml(initialsOf(owner.full_name))}</div>
@@ -565,6 +621,9 @@
             document.getElementById('packageRevisions').value = pkg ? pkg.revisions : 1;
             document.getElementById('packageSkills').value = pkg ? (pkg.skills || []).join(', ') : '';
             document.getElementById('packageDescription').value = pkg ? pkg.description : '';
+            document.getElementById('packageDeliverables').value = pkg ? (pkg.deliverables || pkg.description) : '';
+            document.getElementById('packageExclusions').value = pkg ? (pkg.exclusions || '') : '';
+            document.getElementById('packageRequirements').value = pkg ? (pkg.client_requirements || '') : '';
             document.getElementById('packageSubmit').innerHTML = pkg
                 ? '<i class="fa-solid fa-floppy-disk"></i> Save changes'
                 : '<i class="fa-solid fa-plus"></i> Publish package';
@@ -579,7 +638,10 @@
                 delivery_days: document.getElementById('packageDelivery').value,
                 revisions: document.getElementById('packageRevisions').value,
                 skills: document.getElementById('packageSkills').value.split(',').map((s) => s.trim()).filter(Boolean),
-                description: document.getElementById('packageDescription').value
+                description: document.getElementById('packageDescription').value,
+                deliverables: document.getElementById('packageDeliverables').value,
+                exclusions: document.getElementById('packageExclusions').value,
+                client_requirements: document.getElementById('packageRequirements').value
             };
         }
 
@@ -595,10 +657,17 @@
 
             panel.hidden = false;
             let mine = [];
+            let mineError = null;
             try {
                 mine = await window.GahonshDB.Catalog.listMine();
             } catch (err) {
                 console.warn('[Catalog] my packages failed:', err);
+                mineError = err;
+            }
+
+            if (mineError) {
+                list.innerHTML = '<p style="color:var(--text-slate);">Could not load your packages. <button type="button" data-retry-my-packages>Try again</button></p>';
+                return;
             }
 
             if (!mine.length) {
@@ -623,6 +692,27 @@
         document.getElementById('catalogSearch').addEventListener('input', loadCatalog);
         ['catalogCategory', 'catalogTier', 'catalogSort'].forEach((id) => {
             document.getElementById(id).addEventListener('change', loadCatalog);
+        });
+        document.getElementById('catalogGrid').addEventListener('click', async (event) => {
+            if (event.target.closest('[data-catalog-retry]')) {
+                await loadCatalog();
+                return;
+            }
+            if (!event.target.closest('[data-publish-first-package]')) return;
+            const user = currentUser();
+            if (!user) {
+                notify('Create or sign in to a Freelancer account to publish a package.');
+                window.GahonshAuthUI?.openAuthModal('signup');
+                document.getElementById('roleCardFreelancer')?.click();
+                return;
+            }
+            if (user.profile?.role !== 'freelancer' && user.profile?.role !== 'admin') {
+                notify('Only Freelancer accounts can publish Project Catalog packages.');
+                return;
+            }
+            const panel = document.getElementById('sellerPanel');
+            panel.hidden = false;
+            panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
         });
 
         document.getElementById('packageReset').onclick = () => fillPackageForm(null);
@@ -657,6 +747,10 @@
         };
 
         document.getElementById('myPackages').addEventListener('click', async (event) => {
+            if (event.target.closest('[data-retry-my-packages]')) {
+                await loadMyPackages();
+                return;
+            }
             const editBtn = event.target.closest('[data-edit-package]');
             const toggleBtn = event.target.closest('[data-toggle-package]');
             const deleteBtn = event.target.closest('[data-delete-package]');

@@ -2311,8 +2311,8 @@ hit `getJobById()` and `SavedJobs.list()`.
 - `npm run test:jobs` drives the real `getOpenJobs()` / `getJobById()` with a
   fake SDK that returns `42501` for `public_profiles`, and asserts the job and
   the client name still arrive through `get_client_record()`.
-- `supabase/migrations/20261219000000_repair_public_directory_grants.sql`
-  re-grants the safe directory columns for projects that missed
+- `supabase/migrations/20261211122248_repair_public_directory_grants.sql`
+  was applied to production on 11 December 2026 and re-grants the safe directory columns for projects that missed
   `20261216000000_add_portfolio_and_client_business_profile.sql`. It also
   repairs `public_profiles` for the talent directory, which had the same
   `42501` symptom.
