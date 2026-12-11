@@ -23,8 +23,12 @@ import { fileURLToPath } from 'node:url';
 let PGlite;
 try {
     ({ PGlite } = await import('@electric-sql/pglite'));
-} catch {
-    console.log('sql check skipped: npm i --no-save @electric-sql/pglite');
+} catch (error) {
+    if (process.env.CI === 'true') {
+        console.error('PGlite is required in CI; install @electric-sql/pglite before running SQL/RLS checks.', error);
+        process.exit(1);
+    }
+    console.log('sql check skipped locally: npm i --no-save @electric-sql/pglite');
     process.exit(0);
 }
 
