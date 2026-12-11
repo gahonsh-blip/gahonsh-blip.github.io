@@ -2434,6 +2434,8 @@ EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 -- Recreate the public view so the link reaches the talent directory. The view
 -- must stay security_invoker so it runs with the caller's privileges.
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS has_resume BOOLEAN NOT NULL DEFAULT FALSE;
+UPDATE public.profiles SET has_resume = (resume_name IS NOT NULL) WHERE has_resume IS DISTINCT FROM (resume_name IS NOT NULL);
 CREATE OR REPLACE VIEW public.public_profiles AS
 SELECT
     id,
@@ -2458,7 +2460,7 @@ GRANT SELECT ON public.public_profiles TO anon, authenticated;
 
 -- The view runs as the caller, so the caller needs a column grant for the new
 -- column. Without this the whole public directory answers "permission denied".
-GRANT SELECT (portfolio_url) ON public.profiles TO anon, authenticated;
+GRANT SELECT (portfolio_url, has_resume) ON public.profiles TO anon, authenticated;
 
 
 -- ==========================================================================
@@ -4354,7 +4356,8 @@ CREATE TRIGGER trg_validate_portfolio_item
     FOR EACH ROW EXECUTE FUNCTION public.validate_portfolio_item();
 REVOKE ALL ON FUNCTION public.validate_portfolio_item() FROM PUBLIC, anon, authenticated;
 
-CREATE OR REPLACE VIEW public.public_profiles AS
+DROP VIEW IF EXISTS public.public_profiles;
+CREATE VIEW public.public_profiles AS
 SELECT
     id,
     full_name,
@@ -4367,10 +4370,7 @@ SELECT
     skills,
     is_verified,
     created_at,
-    resume_name,
-    resume_size_bytes,
-    resume_updated_at,
-    (resume_name IS NOT NULL) AS has_resume,
+    has_resume,
     availability,
     availability_note,
     portfolio_url,
@@ -4388,10 +4388,48 @@ GRANT SELECT (
     id, full_name, avatar_url, role, location, bio, title, hourly_rate,
     skills, is_verified, created_at, updated_at, availability, availability_note,
     portfolio_url, company_name, company_industry, company_size,
-    company_website, company_description
+    company_website, company_description, has_resume
 ) ON public.profiles TO anon, authenticated;
-GRANT SELECT (resume_name, resume_size_bytes, resume_updated_at)
-ON public.profiles TO anon, authenticated;
+REVOKE SELECT (resume_name, resume_size_bytes, resume_updated_at)
+ON public.profiles FROM anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.get_resume_metadata(p_user_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_uid UUID := auth.uid();
+    v_result JSONB;
+BEGIN
+    IF v_uid IS NULL THEN
+        RAISE EXCEPTION 'Not authenticated.' USING ERRCODE = '28000';
+    END IF;
+    IF v_uid <> p_user_id
+       AND NOT public.is_admin()
+       AND NOT EXISTS (
+           SELECT 1 FROM public.proposals p
+           JOIN public.jobs j ON j.id = p.job_id
+           WHERE p.freelancer_id = p_user_id
+             AND j.client_id = v_uid
+             AND p.status IN ('submitted', 'shortlisted', 'accepted')
+       ) THEN
+        RAISE EXCEPTION 'Not authorized to view this resume.' USING ERRCODE = '42501';
+    END IF;
+    SELECT jsonb_build_object(
+        'resume_name', resume_name,
+        'resume_size_bytes', resume_size_bytes,
+        'resume_updated_at', resume_updated_at,
+        'has_resume', has_resume
+    ) INTO v_result
+    FROM public.profiles WHERE id = p_user_id;
+    RETURN v_result;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.get_resume_metadata(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_resume_metadata(UUID) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.get_worker_record(p_worker_id UUID)
 RETURNS JSONB
