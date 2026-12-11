@@ -46,3 +46,8 @@ Read-only inspection of the current default-branch files and Cloudflare's deploy
 ## Release decision
 
 No code, schema, secret, Worker binding or production deployment was changed in this checkpoint. Do not declare end-to-end file transfer fixed until the browser/account acceptance cases above pass.
+
+
+## Follow-up code correction — 12 December 2026
+
+A focused review of the Worker scanner found a content-validation gap: the browser classifies `.ps1` and `.psm1` as text and rejects NUL-containing content, but the Worker text-signature list omitted both extensions. A binary payload renamed to a PowerShell source suffix could therefore pass the Worker's text-specific NUL check (known executable magic signatures were still rejected). The Worker text-validation list now includes both suffixes, and `scripts/check-r2-file-transfer.mjs` asserts this invariant. This does not execute PowerShell; legitimate source remains inert downloadable data. The change is on this PR branch only and is not deployed. Browser/account E2E and live R2 transfer remain unverified.
