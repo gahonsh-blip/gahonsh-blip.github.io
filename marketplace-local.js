@@ -2423,6 +2423,14 @@
                 };
                 rows.push(conversation);
                 writeTable('conversations', rows);
+                const recipient = profile.role === 'client' ? freelancerId : clientId;
+                pushNotification(
+                    recipient,
+                    'message',
+                    'New interview conversation',
+                    'A project participant has started a private conversation.',
+                    'messages.html?conversation=' + encodeURIComponent(conversation.id)
+                );
             }
 
             const opening = String(firstMessage || '').trim();
@@ -2626,13 +2634,15 @@
                 });
                 writeTable('conversations', conversations);
             }
-            pushNotification(
-                recipient,
-                'message',
-                'New private message',
-                'You have a new private message.',
-                'messages.html?conversation=' + encodeURIComponent(conversationId)
-            );
+            if (messages.filter((row) => row.conversation_id === conversationId).length > 1) {
+                pushNotification(
+                    recipient,
+                    'message',
+                    'New private message',
+                    'You have a new private message.',
+                    'messages.html?conversation=' + encodeURIComponent(conversationId)
+                );
+            }
             return clone(message);
         },
 
