@@ -532,7 +532,7 @@
                         <i class="fa-solid fa-triangle-exclamation"></i>
                         <h2 style="font-size:1.1rem; margin-bottom:6px;">We couldn't load the Project Catalog</h2>
                         <p>This is a loading error, not proof that there are no packages. Please retry.</p>
-                        <button type="button" class="btn-ghost" id="catalogRetry" style="margin-top:16px;">Try again</button>
+                        <button type="button" class="btn-ghost" data-catalog-retry style="margin-top:16px;">Try again</button>
                     </div>`;
                 return;
             }
@@ -547,7 +547,7 @@
                             ? 'Clear a filter or try a broader search.'
                             : 'Freelancers can publish scoped Basic, Standard and Premium services here. Clients can still post a project and receive proposals.'}</p>
                         <div class="package-actions" style="justify-content:center; margin-top:16px;">
-                            <button type="button" class="btn-primary" id="publishFirstPackage">Publish a package</button>
+                            <button type="button" class="btn-primary" data-publish-first-package>Publish a package</button>
                             <a href="post-job.html" class="btn-ghost">Post a project</a>
                         </div>
                     </div>`;
@@ -694,11 +694,11 @@
             document.getElementById(id).addEventListener('change', loadCatalog);
         });
         document.getElementById('catalogGrid').addEventListener('click', async (event) => {
-            if (event.target.closest('#catalogRetry')) {
+            if (event.target.closest('[data-catalog-retry]')) {
                 await loadCatalog();
                 return;
             }
-            if (!event.target.closest('#publishFirstPackage')) return;
+            if (!event.target.closest('[data-publish-first-package]')) return;
             const user = currentUser();
             if (!user) {
                 notify('Create or sign in to a Freelancer account to publish a package.');
@@ -865,7 +865,7 @@
                         <i class="fa-solid fa-triangle-exclamation"></i>
                         <h2 style="font-size:1.1rem; margin-bottom:6px;">We couldn't load the Project Catalog</h2>
                         <p>This is a loading error, not proof that there are no packages. Please retry.</p>
-                        <button type="button" class="btn-ghost" id="catalogRetry" style="margin-top:16px;">Try again</button>
+                        <button type="button" class="btn-ghost" data-catalog-retry style="margin-top:16px;">Try again</button>
                     </div>`;
                 return;
             }
@@ -880,7 +880,7 @@
                             ? 'Clear a filter or try a broader search.'
                             : 'Freelancers can publish scoped Basic, Standard and Premium services here. Clients can still post a project and receive proposals.'}</p>
                         <div class="package-actions" style="justify-content:center; margin-top:16px;">
-                            <button type="button" class="btn-primary" id="publishFirstPackage">Publish a package</button>
+                            <button type="button" class="btn-primary" data-publish-first-package>Publish a package</button>
                             <a href="post-job.html" class="btn-ghost">Post a project</a>
                         </div>
                     </div>`;
