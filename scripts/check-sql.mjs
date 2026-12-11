@@ -28,12 +28,12 @@ if (!DATABASE_URL) {
 }
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const client = new Client({ connectionString: DATABASE_URL });
-await client.connect();
+const pgClient = new Client({ connectionString: DATABASE_URL });
+await pgClient.connect();
 const db = {
-    exec: (sql) => client.query(sql),
-    query: (sql, params) => client.query(sql, params),
-    close: () => client.end(),
+    exec: (sql) => pgClient.query(sql),
+    query: (sql, params) => pgClient.query(sql, params),
+    close: () => pgClient.end(),
 };
 await db.exec('CREATE EXTENSION IF NOT EXISTS plpgsql;');
 await db.exec('CREATE EXTENSION IF NOT EXISTS pgcrypto;');
