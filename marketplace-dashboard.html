@@ -1027,6 +1027,9 @@
                         </div>
                         <div class="mini-actions">
                             ${inv.job?.id ? `<a href="job-details.html?id=${encodeURIComponent(inv.job.id)}">View project</a>` : ''}
+                            ${inv.job?.id && (inv.status === 'invited' || inv.status === 'accepted') && (inv.client?.id || inv.client_id)
+                                ? `<button type="button" data-invitation-message data-job-id="${escapeHtml(inv.job.id)}" data-client-id="${escapeHtml(inv.client?.id || inv.client_id)}">Message client</button>`
+                                : ''}
                             ${pending ? `<button type="button" data-invitation-accept="${escapeHtml(inv.id)}">Accept</button>
                                          <button type="button" data-invitation-decline="${escapeHtml(inv.id)}">Decline</button>` : ''}
                         </div>
@@ -1853,6 +1856,22 @@
                 } catch (err) {
                     window.GahonshAuthUI.showToast('Could not update your shortlist: ' + (err.message || 'please try again.'));
                     unsaveTalentBtn.disabled = false;
+                }
+                return;
+            }
+
+            const invitationMessageBtn = e.target.closest('[data-invitation-message]');
+            if (invitationMessageBtn) {
+                invitationMessageBtn.disabled = true;
+                try {
+                    const conversation = await window.GahonshDB.Messages.startConversation(
+                        invitationMessageBtn.dataset.jobId,
+                        invitationMessageBtn.dataset.clientId
+                    );
+                    window.location.href = 'messages.html?conversation=' + encodeURIComponent(conversation.id);
+                } catch (err) {
+                    window.GahonshAuthUI.showToast('Could not start the private chat: ' + (err.message || 'please try again.'));
+                    invitationMessageBtn.disabled = false;
                 }
                 return;
             }
