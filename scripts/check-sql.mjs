@@ -1636,7 +1636,7 @@ for (const file of migrationFiles) {
     // test container. Keep its schedule contract checked, but do not execute it here.
     if (file === '20261206090000_add_daily_security_posture_cron.sql') {
         check('the pg_cron scheduler migration is recognized as Supabase-only',
-            /cron\\.schedule/.test(sql) && /30 2,14 \\* \\* \\*/.test(sql));
+            sql.includes('cron.schedule') && sql.includes('30 2,14 * * *'));
         continue;
     }
     const err = await expectError(() => db.exec(sql));
