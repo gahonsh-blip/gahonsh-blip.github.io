@@ -55,6 +55,17 @@ await db.exec(`
   alter table storage.objects enable row level security;
   grant usage on schema storage to anon, authenticated;
   grant select on storage.objects to anon, authenticated;
+  -- Supabase Realtime is managed by the platform. Stub its authorization
+  -- relation in PGlite so the same private-channel RLS policy can be replayed.
+  create schema if not exists realtime;
+  create table if not exists realtime.messages (
+    topic text, extension text, payload jsonb, event text, private boolean,
+    inserted_at timestamptz default now());
+  alter table realtime.messages enable row level security;
+  grant usage on schema realtime to authenticated;
+  grant select, insert, update, delete on realtime.messages to authenticated;
+  create or replace function realtime.topic() returns text language sql stable as $$
+    select current_setting('realtime.topic', true) $$;
 `);
 
 // Supabase grants table privileges by default and lets RLS filter the rows. The
