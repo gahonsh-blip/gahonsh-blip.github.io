@@ -49,12 +49,26 @@ The application integrates with Supabase via the client-side JavaScript SDK (`@s
 
 Public profile reads use `public_profiles`. The private `profiles` table grants only the safe directory columns to `anon`/`authenticated`; email and phone number are not granted. The admin page reads email through the `admin_profiles()` function, which returns rows only when `public.is_admin()` is true.
 
+### Provider Checkout, Escrow & Payout API (`window.GahonshDB.Payments`)
+
+| Function | Endpoint / Table | Description |
+|---|---|---|
+| `checkoutStatus()` | GET `create-payment-order` Edge Function | Reports whether checkout is configured and whether the provider key is in test or live mode. The function also checks that required payment tables/columns exist. |
+| `startCheckout(contractId)` | POST `create-payment-order` + Razorpay Checkout | Browser sends only the contract id. The server verifies the signed-in client, reads the agreed amount from the contract and creates the provider order. A browser success callback is not proof of funding. |
+| `waitForEscrow(contractId)` | `contracts.escrow_state` | Waits for the signed webhook to confirm a state change; it does not mark an escrow funded itself. |
+| `releaseEscrow({contractId, note})` | `rpc('release_escrow')` | Owner-only. Requires funded escrow, a written reason and at least one accepted milestone. Records release approval and a pending payout; it does not itself transfer money. |
+| `refundEscrow({contractId, note})` | `rpc('refund_escrow')` | Owner-only record of a refund decision with a written reason. It does not itself call the provider; provider refund events are verified separately. |
+| `confirmPayout({contractId, reference, note})` | `rpc('confirm_payout')` | Owner-only record of a payout made outside the provider flow. A reference and written note are required; this records proof and does not move money. |
+| `paymentIssues()` | `rpc('admin_payment_issues')` | Owner-only reconciliation queue for pending/failed payouts, refunds after payout, stale checkout reservations and related exceptions. |
+| `myPayoutAccount()` | `SELECT ... FROM payout_accounts` | Reads the signed-in freelancer's own linked payout account. Only the owner can change the provider account id. |
+
+**Webhook boundary.** `payment-webhook` verifies the provider's HMAC signature over the raw request body, then calls the service-role-only `record_payment_event()`. Events are idempotent by provider/event id. Only a captured payment with matching contract amount/currency can fund escrow; only processed refund/transfer events can move the corresponding state. Pending/failed refunds and failed/reversed transfers do not count as successful money movement.
+
+**Readiness.** The code and offline SQL/JavaScript regression suites cover the state machine. A provider account, merchant KYC, test keys, webhook registration and a real test-mode transaction are still required before describing checkout or escrow as live on the production site. See [PAYMENTS-GO-LIVE.md](PAYMENTS-GO-LIVE.md) and [RAZORPAY-TEST-MODE.md](RAZORPAY-TEST-MODE.md).
+
 ### Contract Milestone API (`window.GahonshDB.Milestones`)
 
-A written delivery plan the two parties keep on the contract. **Nothing here
-moves money.** `delivered` is the freelancer saying the work is ready and
-`accepted` is the client confirming they checked it; payment still happens
-directly between the two of them, as `terms.html` §6 states.
+A written delivery plan the two parties keep on the contract. **A milestone status change does not itself move money.** `delivered` is the freelancer saying the work is ready and `accepted` is the client confirming they checked it. When provider checkout is configured, escrow is funded separately by a signature-verified payment webhook; an accepted milestone is required before the owner can approve release. Payout confirmation is a separate state.
 
 | Function | Endpoint / Table | Description |
 | :--- | :--- | :--- |

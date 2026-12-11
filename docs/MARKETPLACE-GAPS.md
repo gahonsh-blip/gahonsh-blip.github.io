@@ -1,91 +1,84 @@
-# Gahonsh vs Upwork: what is missing, measured 4 December 2026
+# Gahonsh Freelancing marketplace benchmark and current gaps
 
-## The end-to-end test could not run, and that is the finding
+**Audit date:** 11 December 2026  
+**Repository:** [gahonsh-blip/gahonsh-blip.github.io](https://github.com/gahonsh-blip/gahonsh-blip.github.io)  
+**Production site:** https://gahonsh-blip.github.io/  
+**Benchmark detail:** [COMPETITOR-BENCHMARK-2026-12-11.md](COMPETITOR-BENCHMARK-2026-12-11.md)
 
-`scripts/e2e-marketplace.py` walks the whole flow: client signs up, posts a job,
-worker signs up, proposes, client accepts (contract RPC), worker uploads the
-deliverable, client downloads it.
+> This replaces the 4 December snapshot. Earlier notes about job alerts, catalog packages, timesheets and the payment state machine were stale or incomplete by this audit date.
 
-Step 1 fails today:
+## Executive assessment
 
-```
-POST /auth/v1/signup -> 429
-{"error_code":"over_email_send_rate_limit","msg":"email rate limit exceeded"}
-```
+Gahonsh already has a substantial two-sided marketplace foundation. It is not starting from zero and does not need a ground-up rewrite. The next step is to close the gaps between a feature being present in source code and a feature being proven in production with real users, provider credentials and end-to-end browser tests.
 
-The project still uses Supabase's built-in mailer. That mailer allows only a
-small number of auth emails per hour, so **a new client or worker cannot
-register at all** once the hourly budget is gone. Nothing else in the flow can
-be exercised until this is fixed, and a launch that invites 100 workers would
-hit it within minutes.
+The strongest product direction is a lightweight, low-fee marketplace combining:
+- Upwork-style job posts, proposals, talent search and longer contracts.
+- Fiverr-style fixed-price packages through the Project Catalog.
+- Contra-style freelancer portfolios, proposals, contracts and project workspace.
+- India-first UPI/INR operations, with international support added only where payment and compliance rails are available.
 
-### The fix (owner, 2 minutes, dashboard only)
+## Current feature inventory from repository review
 
-1. Supabase -> Authentication -> Emails -> SMTP settings: add a real SMTP
-   provider (Brevo, Resend, Gmail SMTP all have free tiers).
-2. Or, if you want instant signup without confirmation mail:
-   Authentication -> Providers -> Email -> turn off "Confirm email".
-3. Re-run `python3 scripts/e2e-marketplace.py` and expect 9/9 PASS.
+| Capability | Current implementation | Readiness / qualification |
+|---|---|---|
+| Client and freelancer accounts | Supabase Auth, role-aware profiles | Source implemented; production signup and email delivery must be re-tested before a launch campaign |
+| Job marketplace | Job posting, search, category/type/experience filters, job details | Implemented |
+| Proposals and hiring | Proposals, shortlist/reject/withdraw, atomic hire-to-contract RPC | Implemented |
+| Talent discovery | Public freelancer profiles, skills, rates, availability, verification indicator, saved talent, invitations | Implemented; availability is self-declared and verification is owner review, not automated identity proof |
+| Freelancer Project Catalog | Fixed-price packages with Basic/Standard/Premium tiers, price, delivery days, revisions and skills | Implemented; requesting a package opens a project brief rather than an instant paid order |
+| Saved jobs and job alerts | Saved jobs, saved searches and alert notifications | Implemented; no paid-connects system |
+| Contract workspace | Contracts, milestones, private messages, file transfers and status actions | Implemented; milestone rows are work-approval records and must not be confused with funds held |
+| Hourly work | Daily timesheet submission and client approval | Implemented as a record of hours; not a screenshot-based desktop work diary or automatic billing |
+| Reviews and trust | Contract-linked reviews, ratings, reports, verification requests and disputes | Implemented; manual review capacity is required |
+| Support | Private support tickets and owner replies | Implemented |
+| Admin operations | Owner dashboard, dispute review and payment reconciliation surfaces | Implemented in source; test with a real owner session before launch |
+| Payment checkout | Razorpay order Edge Function, server-derived contract amount, test/live key-mode guard | Code implemented; provider account, keys and live checkout are not verified in this audit |
+| Escrow state | Signature-verified webhook, idempotent provider events, amount/currency checks, processed-refund and processed-transfer handling | Database logic and offline PGlite regression checks exist; a real provider transaction is still required |
+| Payout proof | Separate pending/paid/failed state; provider transfer event or owner-recorded bank reference | State and reconciliation logic exist; automatic Route transfer must not be claimed until connected and tested |
+| Realtime messaging | Private contract messaging page | Do not advertise realtime delivery until a live multi-session test proves it |
 
-## What the site already has
+## Competitor-derived gaps to prioritize
 
-- jobs, proposals, contracts, contract milestones, messages, notifications
-- storage bucket `job-attachments` with signed downloads
-- file_transfers rows, VirusTotal scanning rule, magic-byte and size checks
-- ratings, success score, verification requests, timesheets (SQL pending apply)
-- fees page with calculator, dispute policy, job reporting
-- admin dashboard for the owner
+1. **Production payment proof:** run Razorpay test checkout, capture, refund, milestone release and payout confirmation against the connected merchant test account. Then complete KYC and a controlled live test before advertising protected payments.
+2. **Fee-policy reconciliation:** current Fees and Terms pages publish 0% client fee and 2% freelancer fee. The previously discussed business direction was 2% on both sides. The current `platform_fee()` and payout calculations implement only the freelancer-side 2%. Before enabling live payments, decide and implement one consistent policy across checkout amount, escrow amount, payout net, calculator, Terms, catalog and invoice.
+3. **Package ordering:** keep the current scope-first request flow, but improve it with a clear package summary, included deliverables, exclusions, revision limits, client requirements and a transparent fee preview before the client submits the brief.
+4. **Trust and verification:** distinguish owner-reviewed documents from verified identity, validate portfolio claims, and make profile completeness and completed-contract history visible without exposing private data.
+5. **Collaboration:** prove message delivery and notification reliability in two browser sessions; add realtime subscriptions only if they materially improve the current polling design and remain secure.
+6. **Hourly work diary:** consider richer time logs and approval history after fixed-price payment protection is proven. Screenshot capture should require explicit, transparent consent and a clear privacy policy.
+7. **Liquidity and growth:** seed real, permissioned job listings and freelancer portfolios. The live public job-feed scrape on 11 December showed zero listed opportunities at capture time; this is a marketplace supply/demand issue, not a reason to invent sample jobs.
+8. **Operational readiness:** support tickets, dispute evidence, refund records, payout references, admin audit trails and support response targets need real operational ownership.
 
-## What Upwork has that Gahonsh still does not
+## Important discrepancies found
 
-| Capability | Why it matters | State |
-| --- | --- | --- |
-| Working signup at volume | Without it nothing else is reachable | **Broken (429)** |
-| Funded escrow + milestone release | The trust core of every paid contract | Built 5 Dec: webhook-only funding, owner release/refund, accepted-milestone gate; not live (no provider keys) |
-| Payment gateway (UPI/card) | Money cannot move today | Built 5 Dec: `create-payment-order` + gated **Fund escrow** button; needs owner keys/KYC |
-| Automatic payout to worker | Worker waits on a manual transfer | Partial: `payout_accounts` + `release_escrow` record; transfer API not connected |
-| Hourly timesheet approval | Needed for hourly contracts | SQL written, not applied |
-| Skill tests / verified badges | Client confidence | Partial (verification requests only) |
-| Saved searches + job alerts | Worker retention | Missing |
-| Proposal templates, availability calendar | Reduces friction | Missing |
-| Connects/limits (deliberately skipped) | Upwork charges to apply; Gahonsh chose not to | By design |
-| Talent matching / invites | Faster hire | Partial (invitations table exists) |
-| Dispute review console | Owner decides with evidence | Built (admin **Disputes** tab) |
+- `catalog.html` claimed “no commission” although package requests enter the normal job/contract flow and the Fees/Terms pages publish a freelancer marketplace fee. The catalog copy has been corrected in this change.
+- This file was still a 4 December snapshot and incorrectly listed job alerts as missing, timesheets as unapplied and signup 429 as the current blocker. The inventory above reflects newer repository implementation; the last documented live end-to-end file-transfer run was 9/9 on 5 December, so it must be repeated before launch.
+- Current public fee copy is 0% client + 2% freelancer, while the newer business direction discussed was 2% client + 2% freelancer. This is a business-rule migration, not a cosmetic text change; no code here silently changes the fee.
+- A milestone marked accepted is not proof that money has been paid. `escrow_state` and `payout_state` are separate for this reason.
+- The payment state machine has later hardening migrations after the initial escrow migration. Do not evaluate the initial migration in isolation; the consolidated schema and `npm run check:sql` exercise the hardened final state.
 
-## Order that actually unblocks a launch
+## Recommended delivery sequence
 
-1. Fix signup (SMTP or confirmations off) and re-run the e2e test to 9/9.
-2. Apply `supabase/migrations/20261211000000_add_escrow_and_payouts.sql`,
-   `supabase/migrations/20261212000000_harden_payment_event_statuses.sql` and
-   `supabase/migrations/20261213000000_add_payment_order_reservations.sql` and the
-   earlier verification/timesheet migrations.
-3. Set the Razorpay test keys and deploy `create-payment-order` +
-   `payment-webhook`; then run the test-mode escrow flow in
-   `docs/PAYMENTS-GO-LIVE.md` Step 4.
-4. Only then invite workers and agencies: an invite to a site whose signup
-   returns 429 costs the relationship.
+### P0 — before taking real payments
+- Reconcile the fee policy and add database regression coverage for both fee components.
+- Run the full Razorpay test-mode flow with the owner's test credentials and verify provider webhooks.
+- Test refund, partial refund, failed transfer, retry and payout-reference paths.
+- Re-run live schema/RLS probes and a real client-to-freelancer browser journey.
+- Keep all payment claims gated until the provider reports the relevant state.
 
-## Verified 4 December 2026 — 9/9 end to end
+### P1 — marketplace conversion and trust
+- Improve package detail/request flow and the package fee preview.
+- Add clear portfolio case studies and structured deliverable examples.
+- Add profile completeness, verification status explanations and better search facets.
+- Validate messaging, notifications and dispute evidence UX across client and freelancer sessions.
 
-Real accounts on the live project, real bytes in storage:
+### P2 — scale only after real usage
+- Skill assessments, stronger matching, agency/team accounts, richer hourly work diary, invoices/tax exports, PWA and additional currencies.
+- Add AI matching only with explainable relevance signals and user control; do not present an untested score as verified quality.
 
-1. client signup - PASS
-2. worker signup - PASS
-3. client posts a job - PASS
-4. worker sends a proposal - PASS
-5. client accepts, contract created with status active - PASS
-6. worker uploads the deliverable to job-attachments - PASS
-7. file_transfers row written - PASS
-8. client creates a signed download link - PASS
-9. client downloads the file, 22 bytes, byte-for-byte match - PASS
+## Validation completed for this audit
 
-Run it again with: python3 scripts/e2e-marketplace.py
-
-## Re-verified 5 December 2026 — 9/9 again
-
-The same `python3 scripts/e2e-marketplace.py` run against the live project
-passed 9/9 again (job `7e5abadd-525e-4057-8f4d-373dae6810a6`, contract
-`01a7d98d-1a21-4378-8a40-5d359c1c1769`, 22-byte download byte-for-byte).
-`npm run check:live` found all 41 objects and 197 columns, and
-`npm run audit:live` found 0 structural problems on 16 pages. Full evidence in
-[TEST-REPORT-2026-12-05.md](TEST-REPORT-2026-12-05.md).
+- Repository tree and current `main` source reviewed.
+- Competitor official product/help pages researched; source links and comparison matrix are in the benchmark report.
+- Live public routes `catalog.html`, `jobs.html`, `find-talent.html`, `marketplace-dashboard.html` and `fees.html` returned readable page content during a fresh scrape.
+- Public page retrieval is not a substitute for authenticated browser E2E. The marketplace feed showed 0 opportunities in the retrieved page at capture time; the private dashboard correctly requires sign-in.
+- Payment secrets, live payment credentials, KYC data and production money movement were not accessed or changed in this audit.

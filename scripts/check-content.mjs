@@ -398,6 +398,14 @@ function selectValues(html, id) {
     return [...block.matchAll(/<option value="([^"]*)"/g)].map((m) => m[1]);
 }
 const jobCategories = selectValues(postJobPage, 'jobCategory');
+// Catalog copy must not promise commission-free work when requested packages
+// become ordinary marketplace jobs and the published fee policy applies.
+if (/no commission|takes no commission|no platform commission/i.test(catalogPage)) {
+    fail('catalog.html', 'do not promise commission-free work; link to the published fee policy');
+}
+if (!/href="fees\.html"/.test(catalogPage) || !/published fee policy|Review marketplace fees/i.test(catalogPage)) {
+    fail('catalog.html', 'package buyers must be able to review the fee policy before requesting a package');
+}
 const packageCategories = selectValues(catalogPage, 'packageCategory');
 for (const value of packageCategories) {
     if (!jobCategories.includes(value)) {
