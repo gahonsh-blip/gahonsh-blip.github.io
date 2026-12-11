@@ -2434,31 +2434,51 @@
             const profile = currentUserRecord();
             if (!profile) return [];
             const messages = readTable('messages');
-            return readTable('conversations')
-                .filter((row) => row.client_id === profile.id || row.freelancer_id === profile.id)
-                .map((row) => {
-                    const otherId = row.client_id === profile.id ? row.freelancer_id : row.client_id;
-                    const other = findProfile(otherId);
-                    const job = readTable('jobs').find((item) => item.id === row.job_id);
-                    const unread = messages.filter((message) =>
-                        message.conversation_id === row.id &&
-                        message.recipient_id === profile.id &&
-                        !message.read_at
-                    ).length;
-                    return Object.assign({}, row, {
-                        other_user: other ? {
-                            id: other.id,
-                            full_name: other.full_name,
-                            avatar_url: other.avatar_url || null,
-                            title: other.title || '',
-                            role: other.role
-                        } : { id: otherId, full_name: 'Marketplace member' },
-                        job: job ? { id: job.id, title: job.title } : { id: row.job_id, title: 'Project discussion' },
-                        unread_count: unread
-                    });
-                })
-                .sort((a, b) => new Date(b.last_message_at) - new Date(a.last_message_at))
-                .map(clone);
+            const jobs = readTable('jobs');
+            const conversations = readTable('conversations')
+                .filter((row) => row.client_id === profile.id || row.freelancer_id === profile.id);
+            const pairs = new Set(conversations.map((row) =>
+                [row.job_id, row.client_id, row.freelancer_id].join(':')));
+            const legacy = readTable('contracts')
+                .filter((contract) => (contract.client_id === profile.id || contract.freelancer_id === profile.id) &&
+                    !pairs.has([contract.job_id, contract.client_id, contract.freelancer_id].join(':')))
+                .map((contract) => {
+                    const rows = messages.filter((message) => message.contract_id === contract.id);
+                    if (!rows.length) return null;
+                    const latest = rows.slice().sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
+                    return {
+                        id: 'contract:' + contract.id,
+                        contract_id: contract.id,
+                        is_legacy: true,
+                        job_id: contract.job_id,
+                        client_id: contract.client_id,
+                        freelancer_id: contract.freelancer_id,
+                        status: 'active',
+                        last_message_at: latest.created_at,
+                        last_message_preview: latest.body,
+                        created_at: contract.created_at
+                    };
+                }).filter(Boolean);
+            return conversations.concat(legacy).map((row) => {
+                const otherId = row.client_id === profile.id ? row.freelancer_id : row.client_id;
+                const other = findProfile(otherId);
+                const job = jobs.find((item) => item.id === row.job_id);
+                const unread = messages.filter((message) =>
+                    (row.is_legacy
+                        ? message.contract_id === row.contract_id
+                        : message.conversation_id === row.id || message.contract_id === (readTable('contracts').find((c) =>
+                            c.job_id === row.job_id && c.client_id === row.client_id && c.freelancer_id === row.freelancer_id)?.id)) &&
+                    message.recipient_id === profile.id && !message.read_at
+                ).length;
+                return Object.assign({}, row, {
+                    other_user: other ? {
+                        id: other.id, full_name: other.full_name, avatar_url: other.avatar_url || null,
+                        title: other.title || '', role: other.role
+                    } : { id: otherId, full_name: 'Marketplace member' },
+                    job: job ? { id: job.id, title: job.title } : { id: row.job_id, title: 'Project discussion' },
+                    unread_count: unread
+                });
+            }).sort((a, b) => new Date(b.last_message_at) - new Date(a.last_message_at)).map(clone);
         },
 
         async getConversation(conversationId) {
@@ -2500,13 +2520,17 @@
             const conversation = readTable('conversations').find((row) => row.id === conversationId);
             if (!profile || !conversation ||
                 (conversation.client_id !== profile.id && conversation.freelancer_id !== profile.id)) return [];
+            const contract = readTable('contracts').find((row) =>
+                row.job_id === conversation.job_id &&
+                row.client_id === conversation.client_id &&
+                row.freelancer_id === conversation.freelancer_id);
             const rows = readTable('messages');
             const visible = rows.filter((message) =>
-                message.conversation_id === conversationId &&
+                (message.conversation_id === conversationId || (contract && message.contract_id === contract.id)) &&
                 (message.sender_id === profile.id || message.recipient_id === profile.id));
             let changed = false;
             rows.forEach((message) => {
-                if (message.conversation_id === conversationId &&
+                if ((message.conversation_id === conversationId || (contract && message.contract_id === contract.id)) &&
                     message.recipient_id === profile.id && !message.read_at) {
                     message.read_at = nowIso();
                     changed = true;
@@ -2518,11 +2542,16 @@
 
         async markConversationRead(conversationId) {
             const profile = currentUserRecord();
-            if (!profile || !conversationId) return false;
+            const conversation = readTable('conversations').find((row) => row.id === conversationId);
+            if (!profile || !conversation) return false;
+            const contract = readTable('contracts').find((row) =>
+                row.job_id === conversation.job_id &&
+                row.client_id === conversation.client_id &&
+                row.freelancer_id === conversation.freelancer_id);
             const rows = readTable('messages');
             let changed = false;
             rows.forEach((message) => {
-                if (message.conversation_id === conversationId &&
+                if ((message.conversation_id === conversationId || (contract && message.contract_id === contract.id)) &&
                     message.recipient_id === profile.id && !message.read_at) {
                     message.read_at = nowIso();
                     changed = true;
@@ -2570,9 +2599,13 @@
             const recipient = conversation.client_id === profile.id
                 ? conversation.freelancer_id : conversation.client_id;
             const now = nowIso();
+            const linkedContract = readTable('contracts').find((row) =>
+                row.job_id === conversation.job_id &&
+                row.client_id === conversation.client_id &&
+                row.freelancer_id === conversation.freelancer_id);
             const message = {
                 id: newId('message'),
-                contract_id: null,
+                contract_id: linkedContract?.id || null,
                 conversation_id: conversationId,
                 sender_id: profile.id,
                 recipient_id: recipient,
