@@ -36,7 +36,7 @@ check('the inbox displays online and typing state without exposing message paylo
 check('the remote service can start and reuse a private conversation', /async startConversation\(/.test(files.remote) && /23505/.test(files.remote));
 check('the remote service lists new and legacy contract threads', /async listConversations\(/.test(files.remote) && /is_legacy/.test(files.remote));
 check('the remote service sends only to the conversation participant', /async sendToConversation\(/.test(files.remote) && /recipientId/.test(files.remote));
-check('the remote service supports read receipts and realtime presence', /async markConversationRead\(/.test(files.remote) && /conversation-presence:/.test(files.remote) && /subscribeInbox/.test(files.remote));
+check('the remote service supports read receipts and persisted realtime updates while Presence fails closed', /async markConversationRead\(/.test(files.remote) && /PRESENCE_ERROR/.test(files.remote) && /subscribeInbox/.test(files.remote));
 check('the local engine mirrors interview conversations and inbox behavior', /async startConversation\(/.test(files.local) && /async listConversations\(/.test(files.local) && /async sendToConversation\(/.test(files.local));
 check('the talent directory offers a private interview entry point', /data-message-talent/.test(files.talent) && /Messages\.startConversation/.test(files.talent));
 check('a client can start an interview from a received proposal card', files.jobFlow.includes('data-start-interview-chat') && files.jobFlow.includes('Messages.startConversation'));
@@ -47,7 +47,7 @@ check('the canonical schema defines unique conversations per project pair', /con
 check('the canonical schema restricts conversation creation to job relationships', /conversations_start_related_project/.test(files.schema));
 check('the canonical schema validates message sender and recipient', /validate_marketplace_message/.test(files.schema) && /two conversation participants/.test(files.schema));
 check('message content is immutable after insert; recipient can set read_at', /Messages are immutable/.test(files.schema) && /messages_mark_read/.test(files.schema));
-check('private presence topics are participant-scoped', /conversation_participants_private_presence/.test(files.schema) && /realtime\.topic\(\)/.test(files.schema));
+check('the migration does not attempt to mutate Supabase-managed realtime.messages', !/ALTER TABLE realtime\.messages|CREATE POLICY conversation_participants_private_presence ON realtime\.messages/.test(files.migration) && /Presence\/Broadcast is deferred/.test(files.docs));
 check('the migration preserves old contract messages and publishes inbox updates', files.migration.includes('ADD COLUMN IF NOT EXISTS conversation_id') && files.migration.includes('ALTER PUBLICATION supabase_realtime ADD TABLE public.messages') && files.migration.includes('ALTER PUBLICATION supabase_realtime ADD TABLE public.conversations'));
 check('the documentation distinguishes the website assistant from private marketplace chat', /site-wide/.test(files.docs) && /not a/.test(files.docs));
 
