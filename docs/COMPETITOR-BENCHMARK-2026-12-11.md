@@ -73,7 +73,7 @@ Official references: [Upwork payment protection](https://support.upwork.com/hc/e
 
 ### 2. Fee policy needs one source of truth
 
-Current live Terms and Fees copy states **0% client platform fee and 2% freelancer fee**. The previously discussed Gahonsh business direction was **2% client fee + 2% freelancer fee**. The current database `platform_fee()`, escrow payout calculations and fee calculator are not yet a complete implementation of a two-sided 2% policy.
+Current live Terms and Fees copy states **0% client platform fee and 2% freelancer fee**. The current database `platform_fee()`, escrow payout calculations and fee calculator follow that same 0%/2% policy. This audit does not change the published fee.
 
 Before the next payment release, reconcile the approved policy across:
 - Client checkout total and client fee.
@@ -82,7 +82,7 @@ Before the next payment release, reconcile the approved policy across:
 - Fees calculator, Terms, Project Catalog, invoices and notifications.
 - Refunds, partial refunds and payout reconciliation.
 
-This is a business-rule/database migration, not a copy-only edit. The current live policy must not be changed in one page while backend calculations still use another policy.
+If the owner changes the published policy later, it must be a coordinated business-rule/database migration, not a copy-only edit.
 
 ### 3. Productized services
 
@@ -120,7 +120,7 @@ The fresh public page retrieval showed zero job opportunities in the visible fee
 
 | Priority | Workstream | Exit condition |
 |---|---|---|
-| P0 | Fee-policy reconciliation | One approved fee rule matches UI, terms, database, checkout, ledger and payout tests |
+| P0 | Fee-policy reconciliation | Published 0% client / 2% freelancer rule matches UI, Terms, database, checkout, ledger and payout tests |
 | P0 | Razorpay test mode and payout proof | Test checkout, webhook, refund and payout evidence pass against the provider test account |
 | P0 | Production trust verification | Live RLS/schema probes and client-to-freelancer E2E pass; payment claims remain gated until configured |
 | P1 | Catalog conversion | Package request captures requirements, exclusions, revisions, timeline and fee preview |
