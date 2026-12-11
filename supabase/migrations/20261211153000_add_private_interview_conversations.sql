@@ -266,7 +266,7 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 BEGIN
-    IF auth.uid() IS NULL OR auth.uid() <> NEW.sender_id THEN
+    IF auth.uid() IS NULL OR NEW.sender_id IS DISTINCT FROM auth.uid() THEN
         RAISE EXCEPTION 'Message notification requires the authenticated sender.' USING ERRCODE = '42501';
     END IF;
 
