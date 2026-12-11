@@ -1,7 +1,8 @@
 name: Publish GitHub Pages
+# GitHub Pages is deployed by the repository's built-in pages-build-deployment workflow.
+# Keep this legacy publisher manual-only: a second automatic deploy races the built-in
+# deployment and its custom artifact name is not discoverable by deploy-pages@v4.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
