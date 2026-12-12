@@ -237,8 +237,8 @@ check('a chat attachment runs the shared safety scan before it is held',
     /async function scanBriefFile\(/.test(src) &&
     src.indexOf('var scan = await scanBriefFile(file);') < src.indexOf('pendingJobFile = file;', src.indexOf('var scan = await scanBriefFile(file);')));
 const dashboardSrc = fs.readFileSync(path.join(root, 'marketplace-dashboard.html'), 'utf8');
-const dashboardTransferVersion = dashboardSrc.match(/assets\\/js\\/file-transfer\\.js\\?v=(\\d+)/);
-const chatTransferVersion = src.match(/assets\\/js\\/file-transfer\\.js\\?v=(\\d+)/);
+const dashboardTransferVersion = dashboardSrc.match(/assets\/js\/file-transfer\.js\?v=(\d+)/);
+const chatTransferVersion = src.match(/assets\/js\/file-transfer\.js\?v=(\d+)/);
 check('chat lazy-loads the same file-transfer cache version as the marketplace panel',
     Boolean(dashboardTransferVersion && chatTransferVersion &&
         dashboardTransferVersion[1] === chatTransferVersion[1]));
