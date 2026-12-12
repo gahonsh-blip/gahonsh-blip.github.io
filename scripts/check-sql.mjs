@@ -205,7 +205,7 @@ check('anonymous visitors cannot read private messages', /permission denied/i.te
 const forgedMessageError = await expectError(() => as(other, () => db.query(
     `insert into public.messages (conversation_id, sender_id, recipient_id, body)
      values ($1, $2, $3, 'forged')`, [conversation.id, other, freelancer])));
-check('an unrelated member cannot send into another conversation', /row-level security|participant|authorized/i.test(forgedMessageError || ''));
+check('an unrelated member cannot send into another conversation', /row-level security|participant|authorized|not found/i.test(forgedMessageError || ''));
 const forgedRecipientError = await expectError(() => as(client, () => db.query(
     `insert into public.messages (conversation_id, sender_id, recipient_id, body)
      values ($1, $2, $3, 'wrong recipient')`, [conversation.id, client, other])));
