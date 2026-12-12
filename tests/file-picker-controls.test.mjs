@@ -30,4 +30,6 @@ assert.doesNotMatch(browserBlocked[1], /['"]ps1['"]/, '.ps1 must not be blocked 
 assert.match(worker, /"lock","ps1","psm1"\]\.includes\(ext\).*head\.subarray\(0,512\)\.includes\(0\)/, 'Worker must reject NUL-containing .ps1/.psm1 payloads');
 // Explicit ZIP directory records count toward structural entry limits, not file totals.
 assert.match(worker, /if\(!isDirectory\)\s*\{\s*fileCount\+\+;/, 'ZIP directory entries must not increment the file count');
+// The browser's large-ZIP scanner must also exclude directory records from per-file size and ratio checks.
+assert.match(source, /const isDirectory = entry\.endsWith\('\/'\)[\s\S]*?if \(!isDirectory && uncompressed > 100 \* 1024 \* 1024\)[\s\S]*?if \(!isDirectory && compressed > 0 && uncompressed \/ compressed > 100\)/, 'ZIP directory entries must not be evaluated as file payloads');
 console.log('File picker activation and browser/Worker blocked-extension parity checks passed.');
