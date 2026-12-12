@@ -3847,6 +3847,7 @@ END $$;
 
 -- Read by row policies and storage policies, which run as the caller.
 GRANT EXECUTE ON FUNCTION public.is_admin() TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_resume_metadata(UUID) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.can_access_job_files(TEXT) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.can_upload_job_files(TEXT) TO anon, authenticated;
 
