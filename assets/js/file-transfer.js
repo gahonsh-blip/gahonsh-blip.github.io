@@ -416,8 +416,9 @@
             if (flags & 1) return 'Encrypted ZIP entries are not accepted.';
             if (![0, 8].includes(method)) return 'ZIP uses an unsupported compression method.';
             if (compressed === 0xffffffff || uncompressed === 0xffffffff) return 'ZIP64 entries are not supported.';
-            if (uncompressed > 100 * 1024 * 1024) return 'An archive entry exceeds the 100 MiB safety limit.';
-            if (compressed > 0 && uncompressed / compressed > 100) return 'Archive compression ratio is too high (possible ZIP bomb).';
+            // Directory records are metadata, not file payloads; retain archive-level structural checks.
+            if (!isDirectory && uncompressed > 100 * 1024 * 1024) return 'An archive entry exceeds the 100 MiB safety limit.';
+            if (!isDirectory && compressed > 0 && uncompressed / compressed > 100) return 'Archive compression ratio is too high (possible ZIP bomb).';
             if (!isDirectory) {
                 expanded += uncompressed;
                 fileEntries += 1;
