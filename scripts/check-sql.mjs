@@ -47,8 +47,8 @@ await db.exec(`
   create role anon; create role authenticated; create role service_role bypassrls;
   create table if not exists auth.users (
     id uuid primary key, email text, raw_user_meta_data jsonb default '{}'::jsonb);
-  create or replace function auth.uid() returns uuid language sql stable as $
-    select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $;
+  create or replace function auth.uid() returns uuid language sql stable as $auth$
+    select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $auth$;
   grant usage on schema auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
   create or replace function public.uuid_generate_v4() returns uuid language sql as $$
