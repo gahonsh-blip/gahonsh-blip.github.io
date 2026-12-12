@@ -51,3 +51,10 @@ No code, schema, secret, Worker binding or production deployment was changed in 
 ## Follow-up code correction — 12 December 2026
 
 A focused review of the Worker scanner found a content-validation gap: the browser classifies `.ps1` and `.psm1` as text and rejects NUL-containing content, but the Worker text-signature list omitted both extensions. A binary payload renamed to a PowerShell source suffix could therefore pass the Worker's text-specific NUL check (known executable magic signatures were still rejected). The Worker text-validation list now includes both suffixes, and `scripts/check-r2-file-transfer.mjs` asserts this invariant. This does not execute PowerShell; legitimate source remains inert downloadable data. The change is on this PR branch only and is not deployed. Browser/account E2E and live R2 transfer remain unverified.
+
+
+## Follow-up ZIP directory-entry correction — 12 December 2026
+
+A parity defect was confirmed in the browser's large-ZIP scanner: unlike the primary ZIP parser and Worker, it applied the 100 MiB per-entry and compression-ratio checks to directory records. Directory entries are structural metadata and must not be treated as file payloads. Updated `scanLargeZip()` to apply those two per-file checks only when `!isDirectory`; directory records remain subject to archive-level entry-count, bounds, encryption, compression-method, ZIP64, path and symlink checks. Added a regression assertion in `tests/file-picker-controls.test.mjs`. This is a browser-side ZIP validation consistency fix; it does not relax actual file-entry limits or claim antivirus scanning.
+
+Verification in this run: source change and regression assertion committed to branch `fix/zip-directory-entry-parity-2026-12-12`; CI is requested through the focused PR. No production deployment, Supabase migration, customer-file access, or authenticated browser acceptance was performed. The native file-picker issue and cross-account delivery remain open.
