@@ -227,6 +227,33 @@ const outsiderStartError = await expectError(() => as(other, () => db.query(
     `insert into public.conversations (job_id, client_id, freelancer_id)
      values ($1, $2, $3)`, [chatJob.id, client, other])));
 check('a freelancer without a proposal or invitation cannot start an interview', /row-level security/i.test(outsiderStartError || ''));
+
+const proposalChatJob = await one(
+    `insert into public.jobs (client_id, title, description, category, budget_min, status)
+     values ($1, 'Proposal interview project', 'A project used to verify freelancer-initiated chat.', 'Web Development', 300, 'open')
+     returning id`, [client]);
+await as(freelancer, () => one(
+    `insert into public.proposals (job_id, freelancer_id, bid_amount, delivery_time_days, cover_letter, status)
+     values ($1, $2, 300, 7, 'I can deliver this project.', 'submitted') returning id`,
+    [proposalChatJob.id, freelancer]));
+const proposalConversation = await as(freelancer, () => one(
+    `insert into public.conversations (job_id, client_id, freelancer_id)
+     values ($1, $2, $3) returning id`, [proposalChatJob.id, client, freelancer]));
+check('a freelancer with an eligible proposal can start a private interview', !!proposalConversation.id);
+
+const invitationChatJob = await one(
+    `insert into public.jobs (client_id, title, description, category, budget_min, status)
+     values ($1, 'Invitation interview project', 'A project used to verify invitation chat.', 'Web Development', 350, 'open')
+     returning id`, [client]);
+await as(client, () => one(
+    `insert into public.invitations (job_id, client_id, freelancer_id, message)
+     values ($1, $2, $3, 'Please discuss this project.') returning id`,
+    [invitationChatJob.id, client, other]));
+const invitationConversation = await as(other, () => one(
+    `insert into public.conversations (job_id, client_id, freelancer_id)
+     values ($1, $2, $3) returning id`, [invitationChatJob.id, client, other]));
+check('an invited freelancer can start a private interview with the client', !!invitationConversation.id);
+
 const legacyContractMessage = await as(client, () => one(
     `insert into public.messages (contract_id, sender_id, recipient_id, body)
      values ($1, $2, $3, 'Legacy contract thread remains available.') returning id`,
