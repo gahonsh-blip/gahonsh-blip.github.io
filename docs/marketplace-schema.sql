@@ -2575,11 +2575,20 @@ WITH CHECK ((select auth.uid()) = id OR (select public.is_admin()));
 
 -- Jobs RLS
 DROP POLICY IF EXISTS "Viewable jobs policy" ON public.jobs;
-CREATE POLICY "Viewable jobs policy" 
-ON public.jobs FOR SELECT 
+DROP POLICY IF EXISTS "Viewable jobs policy" ON public.jobs;
+DROP POLICY IF EXISTS jobs_public_read ON public.jobs;
+DROP POLICY IF EXISTS jobs_member_read ON public.jobs;
+CREATE POLICY jobs_public_read
+ON public.jobs FOR SELECT
+TO anon
+USING (status IN ('open', 'in_progress', 'completed'));
+
+CREATE POLICY jobs_member_read
+ON public.jobs FOR SELECT
+TO authenticated
 USING (
     status IN ('open', 'in_progress', 'completed')
-    OR ((select auth.uid()) = client_id)
+    OR client_id = (select auth.uid())
     OR (select public.is_admin())
 );
 
