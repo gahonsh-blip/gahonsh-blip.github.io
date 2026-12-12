@@ -555,6 +555,45 @@
             host.hidden = true;
             return null;
         }
+
+        // A local/demo Auth session is not a Supabase identity and has no JWT
+        // accepted by the private R2 Worker. In a configured production
+        // deployment, never render controls that can only fail after selection.
+        // Require a live Supabase session for the same user before showing
+        // project files or upload buttons. Unconfigured demo deployments retain
+        // their intentionally local-only behavior.
+        const supabaseConfigured = typeof window.isSupabaseConfigured === 'function'
+            && window.isSupabaseConfigured();
+        if (supabaseConfigured) {
+            let remoteSession = null;
+            try {
+                const dbClient = await window.GahonshDB?.getClient?.();
+                if (dbClient) {
+                    const sessionResult = await dbClient.auth.getSession();
+                    remoteSession = sessionResult?.data?.session || null;
+                }
+            } catch (sessionError) {
+                console.warn('[file-transfer] secure session check failed:', sessionError);
+            }
+
+            if (!remoteSession?.access_token || remoteSession.user?.id !== currentUser.id) {
+                if (host.__gftMountToken !== mountToken || !host.isConnected) return null;
+                host.textContent = '';
+                const notice = el(
+                    'p',
+                    'gft-locked',
+                    'Secure project files need an active GAHONSH account session. Your current session is offline/demo-only or could not be verified with Supabase. Reconnect to the marketplace and sign in again; no files have been uploaded.'
+                );
+                notice.setAttribute('role', 'status');
+                notice.setAttribute('aria-live', 'polite');
+                host.appendChild(notice);
+                host.hidden = false;
+                host.setAttribute('data-gft-auth-state', 'remote-session-required');
+                return null;
+            }
+        }
+
+        host.removeAttribute('data-gft-auth-state');
         host.hidden = false;
 
         injectStyles();
