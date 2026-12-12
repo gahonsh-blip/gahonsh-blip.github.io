@@ -199,9 +199,9 @@ check('an unrelated member cannot read a private conversation', outsiderConversa
 const outsiderMessage = await as(other, () => db.query(
     `select id from public.messages where id = $1`, [firstChatMessage.id]));
 check('an unrelated member cannot read private message bodies', outsiderMessage.rows.length === 0);
-const anonymousMessage = await asAnon(() => db.query(
-    `select id from public.messages where id = $1`, [firstChatMessage.id]));
-check('anonymous visitors cannot read private messages', anonymousMessage.rows.length === 0);
+const anonymousMessageError = await expectError(() => asAnon(() => db.query(
+    `select id from public.messages where id = $1`, [firstChatMessage.id])));
+check('anonymous visitors cannot read private messages', /permission denied/i.test(anonymousMessageError || ''));
 const forgedMessageError = await expectError(() => as(other, () => db.query(
     `insert into public.messages (conversation_id, sender_id, recipient_id, body)
      values ($1, $2, $3, 'forged')`, [conversation.id, other, freelancer])));
