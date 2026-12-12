@@ -1219,6 +1219,7 @@
                             <button type="button" class="btn-save-talent${isSaved ? ' is-saved' : ''}" data-save-talent="${escapeHtml(t.id)}" aria-pressed="${isSaved ? 'true' : 'false'}">
                                 <i class="fa-${isSaved ? 'solid' : 'regular'} fa-bookmark"></i> ${isSaved ? 'Saved' : 'Save'}
                             </button>
+                            <button type="button" class="btn-invite-talent" data-message-talent="${escapeHtml(t.id)}" data-invite-name="${name}"><i class="fa-solid fa-comments"></i> Message</button>
                             <button type="button" class="btn-invite-talent" data-invite-talent="${escapeHtml(t.id)}" data-invite-name="${name}">
                                 <i class="fa-solid fa-envelope-open-text"></i> Invite
                             </button>
@@ -1248,10 +1249,15 @@
         // delegated listener, so a re-render never leaves a stale inline handler.
         const inviteModal = document.getElementById('inviteModal');
         let inviteTargetId = null;
+        let inviteMode = 'invite';
 
         function closeInviteModal() {
             inviteTargetId = null;
+            inviteMode = 'invite';
             document.getElementById('inviteMessage').value = '';
+            document.getElementById('inviteModalTitle').innerHTML = '<i class="fa-solid fa-paper-plane"></i> Invite a freelancer';
+            document.getElementById('inviteSend').textContent = 'Send invitation';
+            document.getElementById('inviteMessage').placeholder = 'Tell them why you think they are a fit for this project.';
             if (inviteModal) inviteModal.classList.remove('active');
         }
 
@@ -1263,8 +1269,9 @@
             return false;
         }
 
-        async function openInviteModal(freelancerId, name) {
-            if (!requireSignedIn('Sign in as a client to invite a freelancer.')) return;
+        async function openInviteModal(freelancerId, name, mode = 'invite') {
+            inviteMode = mode === 'message' ? 'message' : 'invite';
+            if (!requireSignedIn(inviteMode === 'message' ? 'Sign in as a client to message a freelancer.' : 'Sign in as a client to invite a freelancer.')) return;
             if (!window.isMarketplaceReady()) {
                 notify('The marketplace is still starting up. Please try again in a moment.');
                 return;
@@ -1274,7 +1281,7 @@
             try {
                 const me = await window.GahonshDB.Profiles.getMyProfile();
                 if (!me || me.role !== 'client') {
-                    notify('Only a client account can invite a freelancer. Switch to a client account first.');
+                    notify(inviteMode === 'message' ? 'Only a client account can start an interview with a freelancer.' : 'Only a client account can invite a freelancer. Switch to a client account first.');
                     return;
                 }
                 jobs = await window.GahonshDB.Jobs.getMyJobs();
@@ -1291,10 +1298,21 @@
 
             const hint = document.getElementById('inviteHint');
             const sendBtn = document.getElementById('inviteSend');
+            const title = document.getElementById('inviteModalTitle');
+            const messageMode = inviteMode === 'message';
+            title.innerHTML = messageMode
+                ? '<i class="fa-solid fa-comments"></i> Start private interview'
+                : '<i class="fa-solid fa-paper-plane"></i> Invite a freelancer';
+            sendBtn.textContent = messageMode ? 'Open private chat' : 'Send invitation';
+            document.getElementById('inviteMessage').placeholder = messageMode
+                ? 'Optional opening message for this private interview.'
+                : 'Tell them why you think they are a fit for this project.';
             if (openJobs.length) {
-                hint.textContent = `Invite ${name} to one of your open projects. They can accept or decline.`;
+                hint.textContent = messageMode
+                    ? `Choose one of your open projects to start a private interview with ${name}.`
+                    : `Invite ${name} to one of your open projects. They can accept or decline.`;
             } else {
-                hint.innerHTML = `You have no open project to invite ${escapeHtml(name)} to. `
+                hint.innerHTML = `You have no open project to ${messageMode ? 'start a chat with' : 'invite'} ${escapeHtml(name)}. `
                     + '<a href="post-job.html">Post a job</a> first.';
             }
             sendBtn.disabled = openJobs.length === 0;
@@ -1317,6 +1335,16 @@
                     saveBtn.disabled = false;
                     loadTalent();
                 }
+                return;
+            }
+
+            const messageBtn = event.target.closest('[data-message-talent]');
+            if (messageBtn) {
+                openInviteModal(
+                    messageBtn.getAttribute('data-message-talent'),
+                    messageBtn.getAttribute('data-invite-name') || 'this freelancer',
+                    'message'
+                );
                 return;
             }
 
@@ -1346,6 +1374,11 @@
             const sendBtn = document.getElementById('inviteSend');
             sendBtn.disabled = true;
             try {
+                if (inviteMode === 'message') {
+                    const conversation = await window.GahonshDB.Messages.startConversation(jobId, inviteTargetId, message);
+                    window.location.href = `messages.html?conversation=${encodeURIComponent(conversation.id)}`;
+                    return;
+                }
                 await window.GahonshDB.Invitations.send(jobId, inviteTargetId, message);
                 notify('Invitation sent. You will see their answer in your portal.');
                 closeInviteModal();
