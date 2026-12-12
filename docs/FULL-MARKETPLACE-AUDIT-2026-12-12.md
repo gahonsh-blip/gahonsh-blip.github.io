@@ -76,7 +76,7 @@ Live project status is `ACTIVE_HEALTHY`, PostgreSQL 17.6, region `ap-southeast-2
 - Supabase returned no current performance or health warnings at warning severity in this check.
 - Leaked-password protection remains disabled. The organization is on the Free plan; confirm current plan availability before treating this as a code defect.
 - Payment Edge Function `payment-webhook` has platform JWT verification off, but its source requires a raw-body HMAC signature and event ID before recording an event. `send-email` also has JWT verification off but requires a non-empty shared drain secret and Resend key. These are valid service-endpoint patterns only while those secrets remain configured and are rotated; secrets were not read.
-- `create-payment-order` v4 requires JWT, checks that the caller is the contract client, derives amount from the contract and reserves one open checkout. Its CORS response currently uses `Access-Control-Allow-Origin: *`; restrict this to the intended production/preview origins as a hardening improvement.
+- `create-payment-order` v5 requires JWT, checks that the caller is the contract client, derives amount from the contract and reserves one open checkout. Its CORS allow-origin is now restricted to `https://gahonsh-blip.github.io` with `Vary: Origin`; PR #188 was merged and Edge Function v5 was deployed. A real browser preflight/checkout test from production remains outstanding.
 
 ## 5. Payments and commercial readiness
 
@@ -90,13 +90,14 @@ Live project status is `ACTIVE_HEALTHY`, PostgreSQL 17.6, region `ap-southeast-2
 ## 6. Messaging gap and open PRs
 
 - Main `messages.html` is explicitly titled “Contract messages” and loads messages by contract ID. It is not the full pre-hire interview inbox.
-- PR #182 ([integrated private messaging](https://github.com/gahonsh-blip/gahonsh-blip.github.io/pull/182)) remains draft. Its latest CI run [48829717226](https://github.com/gahonsh-blip/gahonsh-blip.github.io/actions/runs/48829717226) failed in `check-content`: 19 pages still reference `marketplace-local.js?v=19` while `about.html` uses v20. Lint and build passed, but the test suite stopped at the content check. The PR base SHA is older than current Main and must be rebased/reconciled before review.
+- PR #182 ([integrated private messaging](https://github.com/gahonsh-blip/gahonsh-blip.github.io/pull/182)) remains draft. The stale `marketplace-local.js?v=19` references were corrected across the marketplace pages; the migration was sequenced as `20261212090000_add_private_interview_conversations.sql`; and the disposable-Postgres suite now replays the migration and tests participant-only access, forged-recipient denial, read receipts, immutable message bodies and legacy contract-message continuity. CI has also exposed and prompted fixes for missing `get_resume_metadata()` grants and public RLS policies calling the admin-only `is_admin()` helper. Latest CI run [48951875731](https://github.com/gahonsh-blip/gahonsh-blip.github.io/actions/runs/48951875731) is pending. Supabase Preview is skipped because the PR is not associated with a Supabase Branch. Do not merge/deploy until CI passes, migration history is reconciled, the production migration is reviewed/applied, and two-account browser acceptance passes.
 - PR #179 ([original private messaging](https://github.com/gahonsh-blip/gahonsh-blip.github.io/pull/179)) remains draft and GitHub reports it is not mergeable. Avoid merging both overlapping chat PRs.
 - Until a reviewed chat PR is merged, the marketplace has contract messages but not the promised full client/freelancer pre-hire interview workflow. Two-account message, unread/read receipt, post-hire continuity and stranger-denial tests remain release gates.
 
 ## 7. Migration reconciliation — do not push blindly
 
 The live migration ledger contains payment/portfolio/file operations under versions such as `20261205080449`, `20261205094112`, `20261205125253`, `20261206003902`, `20261206071959` and `20261206073718`. Main contains similarly named migration files with later filename prefixes (`20261213000000`, `20261214000000`, `20261215000000`, `20261216000000`, `20261218000000`, `20261219000000`). This is a **local-file vs remote-ledger version mismatch** that must be reconciled before running `supabase db push` or another bulk migration command; otherwise the CLI may report already-applied schema changes as pending or attempt idempotent replays.
+- The messaging migration is now named `20261212090000_add_private_interview_conversations.sql`, which is later than the latest observed live-ledger version `20261211162120`. This avoids adding a new out-of-order version, but does not resolve the older local-file vs remote-ledger mismatches above. Do not apply it until full history reconciliation and review are complete.
 - Main also contains `20261217000000_add_media_library.sql`, but the live migration ledger and live public table list do not contain `media_library`. The migration should be applied only if the associated admin/Super Agent feature is actually ready and its policies are reviewed; otherwise mark it planned/deferred.
 - Do not run migrations until the local/remote history is reconciled and the intended migration order is reviewed.
 
@@ -121,7 +122,7 @@ The live migration ledger contains payment/portfolio/file operations under versi
 7. Publish real, owner-authorized Project Catalog packages; current active count is zero.
 8. Run client/freelancer/stranger tests for job posting, proposals, hiring, contract lifecycle, milestones, reviews, invitations, saved jobs, notifications, support and disputes.
 9. Verify email outbox delivery, retries and bounce handling using a controlled recipient; do not infer delivery from an active Edge Function.
-10. Restrict payment Edge Function CORS to known origins.
+10. Payment Edge Function CORS hardening is merged and deployed (Edge Function v5); still perform a production-origin browser preflight and checkout smoke test.
 11. Capture mobile/desktop accessibility, Lighthouse and India-region latency measurements.
 12. Document route ownership and release boundaries for the additional finance and school sub-apps.
 
@@ -132,4 +133,13 @@ File upload, folder upload, file listing, R2/Supabase transfer, file scanner, an
 
 **Implementation status: substantial, but not complete.** The strongest areas are the job/proposal/contract data model, role-aware RLS foundation, public-profile privacy boundary, payment event validation design and passing Main CI. The most important unfinished areas are branch governance, migration history reconciliation, pre-hire messaging, real provider-connected money movement, owner security settings and real authenticated browser acceptance.
 
-No application code, production database, migration, Edge Function, secret, DNS record or customer record was changed during this audit. Live queries were aggregate/catalog/security metadata only.
+The original audit pass was read-only. Follow-up remediation subsequently merged the audit documentation (PR #187) and payment CORS source/test change (PR #188), and deployed only `create-payment-order` Edge Function v5. No production database migration, secret, DNS record or customer record was changed. Live DB reads remained aggregate/catalog/security metadata only.
+
+
+## 11. Follow-up remediation — 12 December 2026
+
+- PR #187 merged the original audit report into Main.
+- PR #188 merged the payment checkout CORS allowlist and regression assertion. The production `create-payment-order` Edge Function is now **ACTIVE v5**, `verify_jwt=true`; deployed source was re-read and confirms the production-origin allowlist, `Vary: Origin`, and no wildcard origin.
+- PR #182 remains draft. Its cache-token mismatch, migration filename order, canonical schema grants/policies and messaging SQL regression coverage have been worked on. It is not production-released: CI is pending, Supabase Preview is skipped, and no live database migration or two-account browser acceptance has been performed.
+- During the PR #182 SQL review, the canonical schema's merged version had also broadened anonymous access to `is_admin()` and combined public jobs/packages policies with admin checks. Those policies/grants were restored to the safer split: public readers see only public rows; authenticated members use the admin-gated policy. The file-transfer insert policy was restored to its pre-existing name and logic; file-transfer behavior was not changed.
+- Main at the end of the follow-up: `b464c4fe772c3175f42166ccfe03b99b87666ff4`. Marketplace CI [48951258728](https://github.com/gahonsh-blip/gahonsh-blip.github.io/actions/runs/48951258728) and Pages deployment [48951257059](https://github.com/gahonsh-blip/gahonsh-blip.github.io/actions/runs/48951257059) both succeeded after PR #188.
