@@ -55,6 +55,10 @@ check('the order handler answers the mode on GET',
     /enabled: true, mode: modeCheck\.mode/.test(ORDER_HANDLER));
 check('the order handler refuses a mode mismatch with 503',
     /if \(!modeCheck\.ok\)/.test(ORDER_HANDLER) && /503/.test(ORDER_HANDLER));
+check('the payment endpoint restricts CORS to the production origin',
+    ORDER_HANDLER.includes("'Access-Control-Allow-Origin': 'https://gahonsh-blip.github.io'")
+    && !ORDER_HANDLER.includes("'Access-Control-Allow-Origin': '*'")
+    && ORDER_HANDLER.includes("'Vary': 'Origin'"));
 check('the order function reports a reservation it could not release',
     /reservation could not be released/.test(ORDER_HANDLER)
     && /cancelError/.test(ORDER_HANDLER));

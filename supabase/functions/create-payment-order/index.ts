@@ -10,7 +10,8 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.7';
 import { buildOrderBody, publicOrder, resolvePaymentMode } from './order.mjs';
 
 const CORS = {
-    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Origin': 'https://gahonsh-blip.github.io',
+    'Vary': 'Origin',
     'Access-Control-Allow-Headers': 'authorization, content-type, apikey',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS'
 };
