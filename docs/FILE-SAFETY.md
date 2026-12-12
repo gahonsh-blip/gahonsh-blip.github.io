@@ -86,3 +86,24 @@ Current main-branch source inspection found:
 A follow-up implementation is still required to reconcile the Worker extension policy, browser content-family checks, Supabase bucket MIME constraints and SQL constraints for legitimate audio/video/design/dataset formats. It must add positive and negative fixtures for each new family, retain path/ZIP protections, and prove the same authorization gate for individual and bulk downloads. Do not widen the server allow-list without matching validation and tests.
 
 Last source review: 8 December 2026. This is a repository-source reconciliation, not a live account, bucket or deployed-Worker verification.
+
+---
+
+## Production file-transfer authentication gate — 13 December 2026
+
+The marketplace Auth service can intentionally fall back to a browser-local demo session when Supabase cannot be reached. A local/demo identity is **not** a Supabase JWT and must never be treated as permission to use the private R2 Worker or private Supabase Storage.
+
+The file-transfer panel now checks, before rendering upload controls or listing project files, that:
+
+1. Supabase is configured for this deployment;
+2. the Supabase SDK client is available;
+3. auth.getSession() returns an access token; and
+4. the verified remote session user ID matches the user hydrated by the marketplace UI.
+
+If any check fails in a configured deployment, the panel shows an accessible status explaining that secure project files require a verified online session. It does not render upload controls and does not claim that a file was uploaded. Intentionally unconfigured/demo deployments retain their local-only behavior.
+
+This prevents a local sign-in success from being mistaken for a remote project identity. The Worker continues to independently verify the Supabase JWT and project/contract authorization; the browser check is a UX guard, not an authorization boundary.
+
+Regression coverage: tests/file-picker-controls.test.mjs verifies that the remote-session gate runs before upload controls are created and that the visible offline/demo message is present. This static regression test does not replace a real authenticated browser upload.
+
+**Remaining acceptance requirement:** use two real Supabase accounts on the deployed site to test file picker activation, R2 upload, client delivery and third-party denial. Do not use local/demo sessions for this test.
