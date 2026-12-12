@@ -1743,6 +1743,25 @@
         });
 
         document.getElementById('tabListingsContainer').addEventListener('click', async (e) => {
+            const invitationMessageBtn = e.target.closest('[data-invitation-message]');
+            if (invitationMessageBtn) {
+                invitationMessageBtn.disabled = true;
+                try {
+                    if (!window.isMarketplaceReady() || !window.GahonshDB?.Messages?.startConversation) {
+                        throw new Error('Private messaging is not available yet. Please try again shortly.');
+                    }
+                    const conversation = await window.GahonshDB.Messages.startConversation(
+                        invitationMessageBtn.dataset.jobId,
+                        invitationMessageBtn.dataset.clientId
+                    );
+                    window.location.href = `messages.html?conversation=${encodeURIComponent(conversation.id)}`;
+                } catch (err) {
+                    window.GahonshAuthUI?.showToast?.(err.message || 'Could not open the private conversation.');
+                    invitationMessageBtn.disabled = false;
+                }
+                return;
+            }
+
             const downloadBtn = e.target.closest('[data-record-download]');
             if (downloadBtn) {
                 if (!myRecord || !window.GahonshRecords) return;
