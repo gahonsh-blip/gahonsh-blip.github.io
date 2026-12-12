@@ -27,9 +27,9 @@ the same thread after the job closes or completes.
    in the inbox. Creating a conversation sends one generic interview alert;
    later messages send generic private-message alerts without copying message
    text into notifications.
-6. Persisted messages use Supabase Postgres Changes. Private Realtime Presence
-   and Broadcast provide online and typing state when the project permits
-   private channels. The UI degrades gracefully if Presence cannot connect.
+6. Persisted messages use Supabase Postgres Changes. Online and typing
+   Presence/Broadcast are deferred until a supported private-channel policy
+   path is available; the UI fails closed when Presence cannot connect.
 
 ## Data and access control
 
