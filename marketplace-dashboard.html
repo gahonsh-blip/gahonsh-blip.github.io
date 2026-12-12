@@ -534,6 +534,7 @@
             <button class="portal-tab-btn" id="tabContracts">Active Contracts</button>
             <button class="portal-tab-btn" id="tabShortlist">Shortlist</button>
             <button class="portal-tab-btn" id="tabInvitations">Invitations</button>
+            <a class="portal-tab-btn" href="messages.html" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;">Messages</a>
             <button class="portal-tab-btn" id="tabNotifications">Notifications<span class="tab-badge" id="notifBadge" hidden>0</span></button>
             <button class="portal-tab-btn" id="tabSupport">Support</button>
             <button class="portal-tab-btn" id="tabRecords">My Record</button>
@@ -647,7 +648,7 @@
     <script src="script.js?v=1"></script>
     <script src="theme.js?v=1"></script>
     <script src="supabase-config.js?v=10"></script>
-    <script src="marketplace-local.js?v=19"></script>
+    <script src="marketplace-local.js?v=20"></script>
     <script src="supabase-client.js?v=31"></script>
     <script src="auth.js?v=4"></script>
     <script src="records.js?v=7"></script>
@@ -1026,6 +1027,9 @@
                         </div>
                         <div class="mini-actions">
                             ${inv.job?.id ? `<a href="job-details.html?id=${encodeURIComponent(inv.job.id)}">View project</a>` : ''}
+                            ${inv.job?.id && (inv.status === 'invited' || inv.status === 'accepted') && (inv.client?.id || inv.client_id)
+                                ? `<button type="button" data-invitation-message data-job-id="${escapeHtml(inv.job.id)}" data-client-id="${escapeHtml(inv.client?.id || inv.client_id)}">Message client</button>`
+                                : ''}
                             ${pending ? `<button type="button" data-invitation-accept="${escapeHtml(inv.id)}">Accept</button>
                                          <button type="button" data-invitation-decline="${escapeHtml(inv.id)}">Decline</button>` : ''}
                         </div>
@@ -1739,6 +1743,25 @@
         });
 
         document.getElementById('tabListingsContainer').addEventListener('click', async (e) => {
+            const invitationMessageBtn = e.target.closest('[data-invitation-message]');
+            if (invitationMessageBtn) {
+                invitationMessageBtn.disabled = true;
+                try {
+                    if (!window.isMarketplaceReady() || !window.GahonshDB?.Messages?.startConversation) {
+                        throw new Error('Private messaging is not available yet. Please try again shortly.');
+                    }
+                    const conversation = await window.GahonshDB.Messages.startConversation(
+                        invitationMessageBtn.dataset.jobId,
+                        invitationMessageBtn.dataset.clientId
+                    );
+                    window.location.href = `messages.html?conversation=${encodeURIComponent(conversation.id)}`;
+                } catch (err) {
+                    window.GahonshAuthUI?.showToast?.(err.message || 'Could not open the private conversation.');
+                    invitationMessageBtn.disabled = false;
+                }
+                return;
+            }
+
             const downloadBtn = e.target.closest('[data-record-download]');
             if (downloadBtn) {
                 if (!myRecord || !window.GahonshRecords) return;

@@ -320,6 +320,9 @@ function proposalCardHtml(p) {
     const resumeHtml = p.freelancer?.has_resume
         ? `<button type="button" class="btn-resume" data-resume-uid="${escapeHtml(p.freelancer.id)}" aria-label="View ${escapeHtml(p.freelancer.full_name || 'freelancer')} resume"><i class="fa-solid fa-file-pdf"></i> Resume</button>`
         : '';
+    const messageHtml = p.freelancer?.id && ['submitted', 'shortlisted', 'accepted'].includes(p.status)
+        ? `<button type="button" class="btn-shortlist" data-start-interview-chat="${escapeHtml(p.freelancer.id)}"><i class="fa-solid fa-comments"></i> Message</button>`
+        : '';
 
     return `
         <div class="proposal-card" id="prop-${escapeHtml(p.id)}">
@@ -328,7 +331,7 @@ function proposalCardHtml(p) {
                     <strong>${escapeHtml(p.freelancer?.full_name) || 'Freelancer'}</strong>
                     <span style="color:var(--accent-cyan); margin-left:8px;">Bid: $${Number(p.bid_amount) || 0}</span> &bull; <span>${Number(p.delivery_time_days) || 0} days</span> &bull; <span>${new Date(p.created_at).toLocaleDateString()}</span>
                 </div>
-                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">${recordHtml}${resumeHtml}${actionHtml}</div>
+                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">${recordHtml}${resumeHtml}${messageHtml}${actionHtml}</div>
             </div>
             <p style="font-size:0.9rem; color:var(--text-slate);">${escapeHtml(p.cover_letter)}</p>
         </div>
@@ -461,6 +464,9 @@ function renderMyProposalStatus(proposal) {
     const withdrawHtml = canWithdraw
         ? `<button type="button" class="btn-withdraw" data-withdraw-proposal="${escapeHtml(proposal.id)}">Withdraw proposal</button>`
         : '';
+    const messageClientHtml = currentJob?.client_id && ['submitted', 'shortlisted', 'accepted'].includes(proposal.status)
+        ? `<button type="button" class="btn-shortlist" data-start-client-chat="${escapeHtml(currentJob.client_id)}"><i class="fa-solid fa-comments"></i> Message client</button>`
+        : '';
     const hint = proposal.status === 'shortlisted'
         ? 'The client shortlisted your proposal. They have not hired yet.'
         : (proposal.status === 'rejected'
@@ -476,7 +482,7 @@ function renderMyProposalStatus(proposal) {
             </div>
             <p style="color:var(--text-slate); font-size:0.85rem; margin-top:6px;">Submitted on ${new Date(proposal.created_at).toLocaleDateString()} &bull; Estimated delivery: ${Number(proposal.delivery_time_days) || 0} days</p>
             ${hint ? `<p style="color:var(--text-slate); font-size:0.85rem; margin-top:4px;">${escapeHtml(hint)}</p>` : ''}
-            ${withdrawHtml ? `<div style="margin-top:10px;">${withdrawHtml}</div>` : ''}
+            ${withdrawHtml || messageClientHtml ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">${withdrawHtml}${messageClientHtml}</div>` : ''}
         </div>
     `;
 }
@@ -635,7 +641,30 @@ document.getElementById('proposalForm').onsubmit = async (e) => {
 
 // Delegated hire button. The proposal id is read from a data attribute so it
 // can never break out of an inline onclick attribute.
-document.addEventListener('click', (e) => {
+document.addEventListener('click', async (e) => {
+    const chatBtn = e.target.closest && e.target.closest('[data-start-interview-chat], [data-start-client-chat]');
+    if (chatBtn) {
+        const user = await ensureUser();
+        if (!user) {
+            window.GahonshAuthUI?.openAuthModal?.('signin');
+            return;
+        }
+        if (!window.isMarketplaceReady() || !window.GahonshDB?.Messages?.startConversation) {
+            window.GahonshAuthUI?.showToast?.('Private messaging is not available yet. Please try again shortly.');
+            return;
+        }
+        const otherUserId = chatBtn.dataset.startInterviewChat || chatBtn.dataset.startClientChat;
+        chatBtn.disabled = true;
+        try {
+            const conversation = await window.GahonshDB.Messages.startConversation(currentJob.id, otherUserId);
+            window.location.href = `messages.html?conversation=${encodeURIComponent(conversation.id)}`;
+        } catch (err) {
+            window.GahonshAuthUI?.showToast?.(err.message || 'Could not open the private conversation.');
+            chatBtn.disabled = false;
+        }
+        return;
+    }
+
     // Shortlist / decline first: they share the data-proposal-id attribute with
     // the hire button, so they must be matched before it.
     const reviewBtn = e.target.closest && e.target.closest('[data-proposal-action]');
