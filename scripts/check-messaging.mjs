@@ -15,7 +15,7 @@ const files = {
   remote: read('supabase-client.js'),
   local: read('marketplace-local.js'),
   schema: read('docs/marketplace-schema.sql'),
-  migration: read('supabase/migrations/20261211153000_add_private_interview_conversations.sql'),
+  migration: read('supabase/migrations/20261212090000_add_private_interview_conversations.sql'),
   talent: read('find-talent.html'),
   jobFlow: read('assets/js/job-details-flow.js'),
   dashboard: read('marketplace-dashboard.html'),
