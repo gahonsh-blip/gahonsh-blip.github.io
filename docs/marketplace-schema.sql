@@ -2578,6 +2578,7 @@ WITH CHECK ((select auth.uid()) = id OR (select public.is_admin()));
 
 -- Jobs RLS
 DROP POLICY IF EXISTS "Viewable jobs policy" ON public.jobs;
+DROP POLICY IF EXISTS jobs_read ON public.jobs;
 DROP POLICY IF EXISTS "Viewable jobs policy" ON public.jobs;
 DROP POLICY IF EXISTS jobs_public_read ON public.jobs;
 DROP POLICY IF EXISTS jobs_member_read ON public.jobs;
