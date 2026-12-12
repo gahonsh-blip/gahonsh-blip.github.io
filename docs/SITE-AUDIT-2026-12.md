@@ -732,3 +732,94 @@ typeof loadCatalog: function   typeof money: function
 | --- | --- |
 | `media_library` missing on the live project (`PGRST205`) | Needs `docs/marketplace-schema.sql` applied in the SQL editor. The production database is paused; a `.sql` change is outside the merge gate. |
 | Direct pushes to `main` on 2026-12-11 | `c45db044`, `04675b5c`, `7b0baa2c`, `0936904c`, `5cc190b1`, `daa809cb`, `f2487a27` carry committer `Gopinath Patar`, are not the head of a merged PR, and touched `index.html`, `scripts/check-homepage-rebrand.mjs` and `.github/workflows/pages-school.yml`. Not reverted: the `index.html` change renames the mobile drawer to `id="mobile-menu-container"` to match `auth.js`, no stale `home-mobile-nav` reference remains, and `7b0baa2c` adds the guard that holds it — reverting the push would delete a shipped fix and its regression test. The durable fix is the branch ruleset in `AGENTS.md`. |
+
+# Daily run — 2026-12-12 (second entry)
+
+## 1. What was broken
+
+Sign-up and sign-in dead-ended whenever the browser could not reach Supabase,
+even though every other service degraded to the local engine.
+
+Reproduction (real Chromium, local preview server, requests intercepted):
+
+```
+A: CDN blocked (no SDK)
+  isMarketplaceReady: true  SDK loaded: undefined
+  GahonshDB.Auth.signUp(...): THREW: Supabase is not configured yet. Please configure your project credentials.
+  UI signup: {"modalOpen":true,"session":null,"user":null,"visibleError":[]}
+
+B: project unreachable, CDN allowed
+  isMarketplaceReady: true  SDK loaded: object
+  GahonshDB.Auth.signUp(...): THREW: Failed to fetch
+  UI signup: {"modalOpen":true,"session":null,"user":null,"visibleError":[]}
+```
+
+`window.isMarketplaceReady()` answered **true** in both runs, so the page
+rendered the feed, the post-job form and the proposal box; every write then
+failed at the sign-in step. A visitor on a blocked CDN or a paused project saw
+a marketplace they could browse and never join.
+
+Root cause: `withAuthRouting()` — the wrapper `GahonshDB.Auth` is built with —
+routed on `isSupabaseConfigured()`, which only means "a URL and key are on the
+page". It stays true when the SDK never loaded (blocked CDN) and when the
+project does not answer. The other 24 services go through `withFallback()`,
+which asks `remoteReachable()` and retries locally on a network error; Auth
+never asked, so `marketplace-local.js` `Auth` (signUp / signIn / getSession /
+getCurrentUser / signOut / onAuthStateChange — all implemented) was unreachable.
+
+Fix, in `supabase-client.js`:
+- remote first **only when `getClient()` actually returned a client**, so the
+  live path is unchanged and the flaky `/auth/v1/health` preflight is still not
+  trusted (a false negative must never send a real member to a demo account);
+- fall back to the local engine when the SDK is absent, or when the remote call
+  fails at the network layer (`isNetworkError`), never on a validation/RLS error;
+- after such a failure, keep auth local for 60 s on that page. Without it,
+  sign-up degraded locally and the very next `getSession()` went remote again and
+  answered "no session" — signed in, then signed out one call later.
+
+This refines, rather than reverses, the 2026-12-11 note that Auth must not use
+the generic reachability probe: it still does not. The decision is made on facts
+that cannot flake — does a client exist, and did the call fail at the network
+layer.
+
+After the fix, same probe:
+
+```
+A: CDN blocked        Auth.signUp: {"ok":true,"role":"client","session":true,"local":true}
+                      UI signup: {"modalOpen":false,"signedInAs":"client","session":true}
+                      post-job → job-details.html?id=job-… renders the brief
+B: project unreachable Auth.signUp ok; getSession + getCurrentUser return the local member
+                      UI signup: {"modalOpen":false,"role":"client","session":true}
+```
+
+Guard: `scripts/check-local-engine.mjs` loads `marketplace-local.js` and
+`supabase-client.js` into one sandbox with the SDK absent and the project
+configured, then asserts a sign-up, a session and a sign-in all succeed. Against
+the old routing it fails three cases with the production wording
+(`Supabase is not configured yet…`); with the fix, 290 cases pass.
+`check-auth-routing.mjs` and `check-auth-state.mjs` now assert the new routing
+facts instead of the old unconditional remote call.
+
+## 2. Verified, not assumed
+
+- `npm test` — exit 0 (29 suites; `test:local` 290 authorization cases,
+  `test:content` 26 pages, `test:chat` 102, `test:email` 27, `test:voice` 190,
+  `test:social` 13, `test:a11y` 26 pages).
+- `npm run lint` — 0 errors (2 standing warnings on the Google verification file).
+- `npm run build` — lint, pages, sitemap and shipped SQL verified.
+- `npm run audit:live` — 16 pages, 0 structural problems.
+- `npm run check:live` — read-only: 322 of 323 objects answer; `media_library`
+  is still missing (`PGRST205`). No write was issued by this run.
+- `npm run check:sql` — skipped (no `DATABASE_URL` in this sandbox); not a pass.
+- Real Chromium at 390 px and 320 px on index, jobs, find-talent, catalog,
+  marketplace-dashboard, post-job, job-details, messages and fees:
+  `scrollWidth === innerWidth`, one `h1`, no page errors.
+- jsdom pass over all 24 pages with local scripts only: no uncaught errors.
+
+## 3. Still open
+
+| Item | Why it is open |
+| --- | --- |
+| `media_library` missing on the live project (`PGRST205`) | Needs `docs/marketplace-schema.sql` applied. A `.sql` change is outside the merge gate. |
+| Direct pushes to `main` | None in the window checked: every commit since 2026-12-11 carries committer `GitHub <noreply@github.com>` and is the squash head of a merged PR (#185–#192). Nothing reverted. |
+| `npm test` in a fresh clone | `test:sql` imports `pg` at the top of `check-sql.mjs`, so it crashes with `ERR_MODULE_NOT_FOUND` before its "skip cleanly without DATABASE_URL" branch. CI installs `pg` first, so only a local clone is affected; `npm i --no-save pg` is documented. Not changed today: the fix is a dynamic import, a change to the suite runner rather than the site. |

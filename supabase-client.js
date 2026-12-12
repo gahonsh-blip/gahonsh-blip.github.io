@@ -3514,19 +3514,46 @@
     // Authentication must not depend on the generic reachability preflight.
     // A false-negative /auth/v1/health probe used to route real production
     // members into browser-local demo accounts, where their Supabase password
-    // could never authenticate. When production is configured, send Auth calls
-    // directly to Supabase; use local auth only in an intentionally unconfigured
-    // development/demo environment.
+    // could never authenticate. So the decision is made on facts that cannot
+    // flake: does a client actually exist, and did the call fail at the network
+    // layer? A configured project with a loaded SDK still goes to Supabase
+    // first; only a missing SDK (blocked CDN) or an unreachable project uses
+    // the local engine.
     function withAuthRouting(remoteService, localService) {
+        // A network failure means the project is not answering right now, so the
+        // rest of the page has to keep using the engine that just worked.
+        // Without this, sign-up degraded to the local engine and the next read
+        // went remote again and answered "no session": signed in, then signed
+        // out one call later.
+        let localUntil = 0;
+        const LOCAL_TTL_MS = 60000;
         const wrapped = {};
         Object.keys(remoteService).forEach(function (name) {
             wrapped[name] = async function () {
                 const args = Array.prototype.slice.call(arguments);
-                if (window.isSupabaseConfigured && window.isSupabaseConfigured()) {
-                    return remoteService[name].apply(remoteService, args);
+                const localMethod = localService && typeof localService[name] === 'function'
+                    ? localService[name]
+                    : null;
+                // `isSupabaseConfigured()` only says a URL and key are on the
+                // page. It stays true when the SDK cannot load (blocked CDN) or
+                // the project does not answer, and routing on it alone sent
+                // sign-in and sign-up to a remote service that can only throw.
+                // The rest of the client asks the same question before every
+                // call; auth has to ask it too or the marketplace dead-ends at
+                // its own front door.
+                if (Date.now() >= localUntil && window.isSupabaseConfigured && window.isSupabaseConfigured()) {
+                    if (await getClient()) {
+                        try {
+                            return await remoteService[name].apply(remoteService, args);
+                        } catch (err) {
+                            if (!localMethod || !isNetworkError(err)) throw err;
+                            localUntil = Date.now() + LOCAL_TTL_MS;
+                            console.warn('[GahonshDB] Auth.' + name + ' network failure — falling back locally:', err && err.message);
+                        }
+                    }
                 }
-                if (localService && typeof localService[name] === 'function') {
-                    return localService[name].apply(localService, args);
+                if (localMethod) {
+                    return localMethod.apply(localService, args);
                 }
                 return remoteService[name].apply(remoteService, args);
             };
