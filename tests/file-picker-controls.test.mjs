@@ -35,17 +35,18 @@ assert.match(source, /const isDirectory = entry\.endsWith\('\/'\)[\s\S]*?if \(!i
 console.log('File picker activation and browser/Worker blocked-extension parity checks passed.');
 
 
+
 test('configured deployments require a verified Supabase session before rendering project-file controls', () => {
-    assert.match(source, /const supabaseConfigured = typeof window\\.isSupabaseConfigured === 'function'/);
-    assert.match(source, /const dbClient = await window\\.GahonshDB\\?\\.getClient\\?\\.\\(\\)/);
-    assert.match(source, /const sessionResult = await dbClient\\.auth\\.getSession\\(\\)/);
-    assert.match(source, /remoteSession\\?\\.user\\?\\.id !== currentUser\\.id/);
-    assert.match(source, /data-gft-auth-state', 'remote-session-required'/);
+    assert.ok(source.includes("const supabaseConfigured = typeof window.isSupabaseConfigured === 'function'"));
+    assert.ok(source.includes('const dbClient = await window.GahonshDB?.getClient?.()'));
+    assert.ok(source.includes('const sessionResult = await dbClient.auth.getSession()'));
+    assert.ok(source.includes('remoteSession?.user?.id !== currentUser.id'));
+    assert.ok(source.includes("data-gft-auth-state', 'remote-session-required'"));
 });
 
 test('offline/demo auth cannot expose upload controls in a configured production deployment', () => {
     const guard = source.indexOf('const supabaseConfigured = typeof window.isSupabaseConfigured');
-    const controls = source.indexOf("if (options.canUpload)");
+    const controls = source.indexOf('if (options.canUpload)');
     assert.ok(guard >= 0 && controls > guard, 'remote-session gate must run before upload controls are created');
-    assert.match(source, /no files have been uploaded/);
+    assert.ok(source.includes('no files have been uploaded'));
 });
