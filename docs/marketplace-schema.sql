@@ -3245,10 +3245,22 @@ USING (client_id = (select auth.uid()) OR (select public.is_admin()));
 -- Project Catalog: an active package is public so a visitor can browse and a
 -- signed-out reader can see prices. Only the owning freelancer may write.
 DROP POLICY IF EXISTS "Active packages are public" ON public.service_packages;
-CREATE POLICY "Active packages are public"
+DROP POLICY IF EXISTS "Active packages are public" ON public.service_packages;
+DROP POLICY IF EXISTS service_packages_public_read ON public.service_packages;
+DROP POLICY IF EXISTS service_packages_member_read ON public.service_packages;
+CREATE POLICY service_packages_public_read
 ON public.service_packages FOR SELECT
-TO anon, authenticated
-USING (is_active = TRUE OR freelancer_id = (select auth.uid()) OR (select public.is_admin()));
+TO anon
+USING (is_active = TRUE);
+
+CREATE POLICY service_packages_member_read
+ON public.service_packages FOR SELECT
+TO authenticated
+USING (
+    is_active = TRUE
+    OR freelancer_id = (select auth.uid())
+    OR (select public.is_admin())
+);
 
 DROP POLICY IF EXISTS "Freelancers manage their own packages" ON public.service_packages;
 CREATE POLICY "Freelancers manage their own packages"
@@ -3846,7 +3858,7 @@ BEGIN
 END $$;
 
 -- Read by row policies and storage policies, which run as the caller.
-GRANT EXECUTE ON FUNCTION public.is_admin() TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_resume_metadata(UUID) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.can_access_job_files(TEXT) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.can_upload_job_files(TEXT) TO anon, authenticated;
