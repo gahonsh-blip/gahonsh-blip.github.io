@@ -32,6 +32,10 @@ Repository guide for AI agents and human contributors working on the
      every later call threw `Cannot read properties of undefined (reading
      'createClient')` and the marketplace rendered blank instead of degrading.
      `npm run test:local` loads the client with the SDK absent and asserts this.
+     Auth follows the same rule: `withAuthRouting()` sends sign-in and sign-up to
+     Supabase only when `getClient()` returned a client and the call did not fail
+     at the network layer, so a blocked CDN or a paused project cannot dead-end
+     the one page every other flow starts from.
 8. **Every `contract_status` value must be reachable.** `active` moves to
    `completed`, `cancelled` or `disputed`, and each transition is an RPC
    (`complete_contract`, `cancel_contract`, `raise_contract_dispute`) mirrored

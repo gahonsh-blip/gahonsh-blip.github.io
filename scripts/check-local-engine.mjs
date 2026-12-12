@@ -110,6 +110,39 @@ function makeContext() {
  * takes the same path a browser does when the CDN is blocked. The script tag it
  * appends fires `onerror`, which is what a 404 or a firewall produces.
  */
+function makeClientContextWithEngine() {
+  const data = new Map();
+  const sandbox = {
+    console: { log: () => {}, info: () => {}, warn: () => {}, error: () => {} },
+    setTimeout,
+    clearTimeout,
+    URL,
+    crypto: webcrypto,
+    localStorage: {
+      getItem: (k) => (data.has(k) ? data.get(k) : null),
+      setItem: (k, v) => data.set(k, String(v)),
+      removeItem: (k) => data.delete(k)
+    }
+  };
+  sandbox.window = sandbox;
+  sandbox.self = sandbox;
+  sandbox.isSupabaseConfigured = () => true;
+  sandbox.GAHONSH_CONFIG = { SUPABASE_URL: 'https://example.invalid', SUPABASE_ANON_KEY: 'test-key' };
+  sandbox.document = {
+    createElement: () => ({ set src(value) { this._src = value; }, get src() { return this._src; } }),
+    head: {
+      appendChild: (node) => {
+        setTimeout(() => { if (node.onerror) node.onerror(new Error('blocked')); }, 0);
+      }
+    }
+  };
+  sandbox.fetch = () => Promise.reject(new TypeError('Failed to fetch'));
+  vm.createContext(sandbox);
+  vm.runInContext(readFileSync(ENGINE, 'utf8'), sandbox, { filename: ENGINE });
+  vm.runInContext(readFileSync(CLIENT, 'utf8'), sandbox, { filename: CLIENT });
+  return sandbox;
+}
+
 function makeClientContext(warnings) {
   const sandbox = {
     console: {
@@ -1525,6 +1558,26 @@ async function refuse(fn) {
   check('a blocked SDK reports the final CDN failure once',
     warnings.filter((w) => /could not be loaded from either CDN/.test(w)).length === 1,
     warnings.join(' | '));
+
+  // Auth must degrade with everything else. `isSupabaseConfigured()` is still
+  // true here, so the old routing sent sign-up to a remote service that could
+  // only throw "Supabase is not configured yet" — the marketplace was ready to
+  // browse and impossible to join.
+  const offline = makeClientContextWithEngine();
+  await offline.GahonshLocal.ready();
+  let authThrew = null;
+  let signedUp = null;
+  try {
+    signedUp = await offline.GahonshDB.Auth.signUp('blocked-sdk@example.com', 'demo1234', 'Blocked SDK', 'client');
+  } catch (e) { authThrew = e.message || String(e); }
+  check('a blocked SDK can still sign up through the local engine',
+    authThrew === null && !!(signedUp && signedUp.profile), authThrew || 'no profile returned');
+  check('the account a blocked SDK created is signed in locally',
+    offline.GahonshLocal.Auth && (await offline.GahonshDB.Auth.getSession()) !== null);
+  let signInThrew = null;
+  try { await offline.GahonshDB.Auth.signIn('blocked-sdk@example.com', 'demo1234'); }
+  catch (e) { signInThrew = e.message || String(e); }
+  check('a blocked SDK can still sign in through the local engine', signInThrew === null, signInThrew || '');
 
   if (failures.length) {
     console.error('\nlocal engine check failed: ' + failures.length + ' case(s).');
