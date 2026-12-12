@@ -1087,14 +1087,14 @@ ALTER TABLE public.job_reports
 
 -- Check if current authenticated user is an admin
 CREATE OR REPLACE FUNCTION public.is_admin()
-RETURNS BOOLEAN AS $$
+RETURNS BOOLEAN AS $admin$
 BEGIN
     RETURN EXISTS (
         SELECT 1 FROM public.profiles 
         WHERE id = auth.uid() AND role = 'admin'
     );
 END;
-$ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp;
+$admin$ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp;
 REVOKE ALL ON FUNCTION public.is_admin() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.is_admin() FROM anon;
 GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated;
