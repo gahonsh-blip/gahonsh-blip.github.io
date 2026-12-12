@@ -236,6 +236,12 @@ check('the selected file is attached through the Files service',
 check('a chat attachment runs the shared safety scan before it is held',
     /async function scanBriefFile\(/.test(src) &&
     src.indexOf('var scan = await scanBriefFile(file);') < src.indexOf('pendingJobFile = file;', src.indexOf('var scan = await scanBriefFile(file);')));
+const dashboardSrc = fs.readFileSync(path.join(root, 'marketplace-dashboard.html'), 'utf8');
+const dashboardTransferVersion = dashboardSrc.match(/assets\/js\/file-transfer\.js\?v=(\d+)/);
+const chatTransferVersion = src.match(/assets\/js\/file-transfer\.js\?v=(\d+)/);
+check('chat lazy-loads the same file-transfer cache version as the marketplace panel',
+    Boolean(dashboardTransferVersion && chatTransferVersion &&
+        dashboardTransferVersion[1] === chatTransferVersion[1]));
 const transferSrc = fs.readFileSync(path.join(root, 'assets/js/file-transfer.js'), 'utf8');
 check('the shared scanner is exported at IIFE scope, not inside mount()',
     /async function scanFile\(/.test(transferSrc) &&
