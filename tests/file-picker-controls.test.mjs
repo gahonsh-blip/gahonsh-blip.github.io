@@ -26,4 +26,8 @@ const parseExtensions = (body) => new Set(Array.from(body.matchAll(/['"]([a-z0-9
 assert.deepEqual([...parseExtensions(browserBlocked[1])].sort(), [...parseExtensions(workerBlocked[1])].sort(), 'browser and Worker must reject exactly the same blocked extensions');
 assert.match(source, /ps1:\s*'text'/, '.ps1 remains classified as inert text data');
 assert.doesNotMatch(browserBlocked[1], /['"]ps1['"]/, '.ps1 must not be blocked by extension alone');
+// Server-side content checks must match the browser's inert-text treatment.
+assert.match(worker, /"lock","ps1","psm1"\]\.includes\(ext\).*head\.subarray\(0,512\)\.includes\(0\)/, 'Worker must reject NUL-containing .ps1/.psm1 payloads');
+// Explicit ZIP directory records count toward structural entry limits, not file totals.
+assert.match(worker, /if\(!isDirectory\)\s*\{\s*fileCount\+\+;/, 'ZIP directory entries must not increment the file count');
 console.log('File picker activation and browser/Worker blocked-extension parity checks passed.');
