@@ -47,7 +47,7 @@ check('the canonical schema defines unique conversations per project pair', /con
 check('the canonical schema restricts conversation creation to job relationships', /conversations_start_related_project/.test(files.schema));
 check('the canonical schema validates message sender and recipient', /validate_marketplace_message/.test(files.schema) && /two conversation participants/.test(files.schema));
 check('message content is immutable after insert; recipient can set read_at', /Messages are immutable/.test(files.schema) && /messages_mark_read/.test(files.schema));
-check('the migration does not attempt to mutate Supabase-managed realtime.messages', !/ALTER TABLE realtime\.messages|CREATE POLICY conversation_participants_private_presence ON realtime\.messages/.test(files.migration) && /Online\/typing Presence is deferred/.test(files.docs));
+check('the migration does not attempt to mutate Supabase-managed realtime.messages', !/ALTER TABLE realtime\.messages|CREATE POLICY conversation_participants_private_presence ON realtime\.messages/.test(files.migration) && /Online and typing\s+Presence\/Broadcast are deferred/.test(files.docs));
 check('the migration preserves old contract messages and publishes inbox updates', files.migration.includes('ADD COLUMN IF NOT EXISTS conversation_id') && files.migration.includes('ALTER PUBLICATION supabase_realtime ADD TABLE public.messages') && files.migration.includes('ALTER PUBLICATION supabase_realtime ADD TABLE public.conversations'));
 check('the documentation distinguishes the website assistant from private marketplace chat', /site-wide/.test(files.docs) && /not a/.test(files.docs));
 
