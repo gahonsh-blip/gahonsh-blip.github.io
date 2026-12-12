@@ -1094,7 +1094,10 @@ BEGIN
         WHERE id = auth.uid() AND role = 'admin'
     );
 END;
-$$ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp;
+$ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp;
+REVOKE ALL ON FUNCTION public.is_admin() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.is_admin() FROM anon;
+GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated;
 
 -- Admin-only profile directory, as a function rather than a view. A view that
 -- reads `email` cannot run as the caller (`email` is not granted to anon or
@@ -2670,7 +2673,9 @@ USING (uploaded_by = (select auth.uid()) OR public.can_access_job_files(job_id::
 
 DROP POLICY IF EXISTS file_transfers_insert ON public.file_transfers;
 DROP POLICY IF EXISTS "Participants can upload project files" ON public.file_transfers;
-CREATE POLICY "Participants can upload project files"
+DROP POLICY IF EXISTS "Participants can upload project files" ON public.file_transfers;
+DROP POLICY IF EXISTS file_transfers_insert ON public.file_transfers;
+CREATE POLICY file_transfers_insert
 ON public.file_transfers FOR INSERT
 TO authenticated
 WITH CHECK (
@@ -3255,6 +3260,7 @@ USING (client_id = (select auth.uid()) OR (select public.is_admin()));
 -- signed-out reader can see prices. Only the owning freelancer may write.
 DROP POLICY IF EXISTS "Active packages are public" ON public.service_packages;
 DROP POLICY IF EXISTS "Active packages are public" ON public.service_packages;
+DROP POLICY IF EXISTS "Active packages and owners can read" ON public.service_packages;
 DROP POLICY IF EXISTS service_packages_public_read ON public.service_packages;
 DROP POLICY IF EXISTS service_packages_member_read ON public.service_packages;
 CREATE POLICY service_packages_public_read
