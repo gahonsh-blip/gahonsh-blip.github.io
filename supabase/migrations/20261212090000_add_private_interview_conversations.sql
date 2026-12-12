@@ -1,5 +1,5 @@
--- Private client/freelancer interview conversations, inbox read receipts and
--- scoped realtime presence. Existing contract messages remain readable.
+-- Private client/freelancer interview conversations, read receipts and
+-- persisted Realtime inbox updates. Existing contract messages remain readable.
 BEGIN;
 
 CREATE TABLE IF NOT EXISTS public.conversations (
