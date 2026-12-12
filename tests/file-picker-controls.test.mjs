@@ -33,3 +33,19 @@ assert.match(worker, /if\(!isDirectory\)\s*\{\s*fileCount\+\+;/, 'ZIP directory 
 // The range-based large-ZIP scanner must apply per-file size and ratio limits only to files.
 assert.match(source, /const isDirectory = entry\.endsWith\('\/'\)[\s\S]*?if \(!isDirectory && uncompressed > 100 \* 1024 \* 1024\)[\s\S]*?if \(!isDirectory && compressed > 0 && uncompressed \/ compressed > 100\)/, 'large-ZIP directory records must not be evaluated as file payloads');
 console.log('File picker activation and browser/Worker blocked-extension parity checks passed.');
+
+
+test('configured deployments require a verified Supabase session before rendering project-file controls', () => {
+    assert.match(source, /const supabaseConfigured = typeof window\\.isSupabaseConfigured === 'function'/);
+    assert.match(source, /const dbClient = await window\\.GahonshDB\\?\\.getClient\\?\\.\\(\\)/);
+    assert.match(source, /const sessionResult = await dbClient\\.auth\\.getSession\\(\\)/);
+    assert.match(source, /remoteSession\\?\\.user\\?\\.id !== currentUser\\.id/);
+    assert.match(source, /data-gft-auth-state', 'remote-session-required'/);
+});
+
+test('offline/demo auth cannot expose upload controls in a configured production deployment', () => {
+    const guard = source.indexOf('const supabaseConfigured = typeof window.isSupabaseConfigured');
+    const controls = source.indexOf("if (options.canUpload)");
+    assert.ok(guard >= 0 && controls > guard, 'remote-session gate must run before upload controls are created');
+    assert.match(source, /no files have been uploaded/);
+});
