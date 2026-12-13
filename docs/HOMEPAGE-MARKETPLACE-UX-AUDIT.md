@@ -17,7 +17,7 @@ A concrete mobile-navigation defect was also found: the menu button's `aria-cont
 |---|---|---|---|
 | HOME-01 | High | Mobile menu script selected a non-existent element ID; button and nav IDs also disagreed. | Point both `aria-controls` and the script selector at `mobile-menu-container`; add regression assertions. |
 | HOME-02 | High | Marketplace was secondary to agency messaging; the hero's main action sent users to a studio contact form. | Reposition the hero around client/freelancer marketplace tasks and make Post a Project, Find Talent and Find Work the primary actions. |
-| HOME-03 | Medium | Main desktop navigation hid Find Work, Find Talent and Post a Job inside a Marketplace dropdown. | Promote Find Work and Find Talent to the primary navigation and use the header CTA for Post a Project. |
+| HOME-03 | Medium | Main desktop navigation hid Find Work, Find Talent and Post a Job inside a Marketplace dropdown. | Promote Find Work and Find Talent to the desktop and mobile primary navigation and use the header CTA for Post a Project. |
 | HOME-04 | Medium | No immediate role/task choice existed near the top of the page. | Add a four-card first-step panel: hire, discover talent, find work, and browse service packages. |
 | HOME-05 | Medium | The lower marketplace panel duplicated the new primary marketplace path and mixed marketplace and studio journeys. | Reframe the lower panel as a separate direct-studio-services route. |
 
@@ -41,7 +41,7 @@ The benchmark is based on public official homepage content, not private account 
 
 ## Deliberately not fabricated
 
-No fake marketplace totals, active-user counts, review scores, client logos, testimonials, earnings claims, escrow/payment-protection claims or "verified" badges were added. Those should be surfaced only when backed by live records and a defined verification process.
+Marketplace routes are first in both desktop and mobile navigation. No fake marketplace totals, active-user counts, review scores, client logos, testimonials, earnings claims, escrow/payment-protection claims or "verified" badges were added. Those should be surfaced only when backed by live records and a defined verification process.
 
 ## Remaining recommendations
 
