@@ -51,14 +51,14 @@ test('browser and Worker retain the same explicit blocked executable families', 
     const workerSet = worker.slice(workerStart, workerEnd);
     for (const ext of ['exe', 'msi', 'bat', 'cmd', 'vbs', 'vbe', 'wsh', 'hta', 'lnk']) {
         assert.ok(browserSet.includes("'" + ext + "'"), 'browser policy must block .' + ext);
-        assert.ok(workerSet.includes("'" + ext + "'"), 'Worker policy must block .' + ext);
+        assert.ok(workerSet.includes('"' + ext + '"'), 'Worker policy must block .' + ext);
     }
     assert.ok(!browserSet.includes("'ps1'"), '.ps1 must remain inert downloadable project data');
-    assert.ok(!workerSet.includes("'ps1'"), 'Worker must not block .ps1 by extension alone');
+    assert.ok(!workerSet.includes('"ps1"'), 'Worker must not block .ps1 by extension alone');
 });
 
 test('ZIP folder paths are normalized and folder upload remains bounded', () => {
-    assert.ok(source.includes("part==='..'"));
+    assert.ok(source.includes("p==='..'"));
     assert.ok(source.includes('entries.length>500'));
     assert.ok(source.includes('expanded>250*1024*1024'));
     assert.ok(worker.includes('fileCount++;'));
