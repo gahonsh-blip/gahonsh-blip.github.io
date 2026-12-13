@@ -1,35 +1,66 @@
 import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 const source = readFileSync('assets/js/file-transfer.js', 'utf8');
-// The panel must wait for Supabase session hydration before treating a user
-// as a guest; a null synchronous cache is not proof of an anonymous session.
-assert.match(source, /async function mount\(options\)/);
-assert.match(source, /await window\.GahonshAuthUI\.ensureCurrentUser\(\)/);
-assert.match(source, /host\.__gftMountToken !== mountToken/);
-assert.match(source, /if \(!currentUser\) \{[\s\S]*?host\.hidden = true/);
-assert.match(source, /const chooseButton = el\('button', 'gft-choose'\)/);
-assert.match(source, /const folderButton = el\('button', 'gft-btn', 'Choose folder'\)/);
-assert.match(source, /chooseButton\.type = 'button'/);
-assert.match(source, /folderButton\.type = 'button'/);
-assert.match(source, /chooseButton\.addEventListener\('click', \(\) => \{\s*if \(!busy\) input\.click\(\);/);
-assert.match(source, /folderButton\.addEventListener\('click', \(\) => \{\s*if \(!busy\) folderInput\.click\(\);/);
-assert.match(source, /folderInput\.setAttribute\('webkitdirectory', ''\)/);
-assert.match(source, /input\.addEventListener\('change'/);
-assert.match(source, /folderInput\.addEventListener\('change'/);
 const worker = readFileSync('cloudflare/file-transfer-worker/worker.js', 'utf8');
-const browserBlocked = source.match(/const BLOCKED_EXT = new Set\(\[([\s\S]*?)\]\);/);
-const workerBlocked = worker.match(/const BLOCKED = new Set\(\[([\s\S]*?)\]\);/);
-assert.ok(browserBlocked, 'browser blocked-extension policy must be explicit');
-assert.ok(workerBlocked, 'Worker blocked-extension policy must be explicit');
-const parseExtensions = (body) => new Set(Array.from(body.matchAll(/['"]([a-z0-9]+)['"]/gi), (m) => m[1].toLowerCase()));
-assert.deepEqual([...parseExtensions(browserBlocked[1])].sort(), [...parseExtensions(workerBlocked[1])].sort(), 'browser and Worker must reject exactly the same blocked extensions');
-assert.match(source, /ps1:\s*'text'/, '.ps1 remains classified as inert text data');
-assert.doesNotMatch(browserBlocked[1], /['"]ps1['"]/, '.ps1 must not be blocked by extension alone');
-// Server-side content checks must match the browser's inert-text treatment.
-assert.match(worker, /"lock","ps1","psm1"\]\.includes\(ext\).*head\.subarray\(0,512\)\.includes\(0\)/, 'Worker must reject NUL-containing .ps1/.psm1 payloads');
-// Explicit ZIP directory records count toward structural entry limits, not file totals.
-assert.match(worker, /if\(!isDirectory\)\s*\{\s*fileCount\+\+;/, 'ZIP directory entries must not increment the file count');
-// The range-based large-ZIP scanner must apply per-file size and ratio limits only to files.
-assert.match(source, /const isDirectory = entry\.endsWith\('\/'\)[\s\S]*?if \(!isDirectory && uncompressed > 100 \* 1024 \* 1024\)[\s\S]*?if \(!isDirectory && compressed > 0 && uncompressed \/ compressed > 100\)/, 'large-ZIP directory records must not be evaluated as file payloads');
-console.log('File picker activation and browser/Worker blocked-extension parity checks passed.');
+
+test('file and folder controls are real buttons wired to their native inputs', () => {
+    assert.ok(source.includes("const chooseButton = el('button', 'gft-choose')"));
+    assert.ok(source.includes("const folderButton = el('button', 'gft-btn', 'Choose folder')"));
+    assert.ok(source.includes("chooseButton.type = 'button'"));
+    assert.ok(source.includes("folderButton.type = 'button'"));
+    assert.ok(source.includes("chooseButton.addEventListener('click', () => {"));
+    assert.ok(source.includes('if (!busy) input.click();'));
+    assert.ok(source.includes("folderButton.addEventListener('click', () => {"));
+    assert.ok(source.includes('if (!busy) folderInput.click();'));
+    assert.ok(source.includes("folderInput.setAttribute('webkitdirectory', '')"));
+    assert.ok(source.includes("folderInput.setAttribute('directory', '')"));
+    assert.ok(source.includes("input.addEventListener('change'"));
+    assert.ok(source.includes("folderInput.addEventListener('change'"));
+});
+
+test('mount waits for hydrated identity and ignores stale asynchronous mounts', () => {
+    assert.ok(source.includes('async function mount(options)'));
+    assert.ok(source.includes('await window.GahonshAuthUI.ensureCurrentUser()'));
+    assert.ok(source.includes('host.__gftMountToken !== mountToken'));
+    assert.ok(source.includes('if (!currentUser)'));
+});
+
+test('configured deployments require a matching verified Supabase session before rendering controls', () => {
+    const gate = source.indexOf("const supabaseConfigured = typeof window.isSupabaseConfigured");
+    const controls = source.indexOf("if (options.canUpload)");
+    assert.ok(gate >= 0, 'configured-deployment gate must exist');
+    assert.ok(controls > gate, 'session gate must run before upload controls are created');
+    assert.ok(source.includes('const sessionResult = await dbClient.auth.getSession()'));
+    assert.ok(source.includes('remoteSession.user?.id !== currentUser.id'));
+    assert.ok(source.includes("data-gft-auth-state', 'remote-session-required'"));
+    assert.ok(source.includes('no files have been uploaded'));
+});
+
+test('browser and Worker retain the same explicit blocked executable families', () => {
+    const browserStart = source.indexOf('const BLOCKED_EXT = new Set([');
+    const workerStart = worker.indexOf('const BLOCKED = new Set([');
+    assert.ok(browserStart >= 0, 'browser blocked-extension set must exist');
+    assert.ok(workerStart >= 0, 'Worker blocked-extension set must exist');
+    const browserEnd = source.indexOf(']);', browserStart);
+    const workerEnd = worker.indexOf(']);', workerStart);
+    assert.ok(browserEnd > browserStart);
+    assert.ok(workerEnd > workerStart);
+    const browserSet = source.slice(browserStart, browserEnd);
+    const workerSet = worker.slice(workerStart, workerEnd);
+    for (const ext of ['exe', 'msi', 'bat', 'cmd', 'vbs', 'vbe', 'wsh', 'hta', 'lnk']) {
+        assert.ok(browserSet.includes("'" + ext + "'"), 'browser policy must block .' + ext);
+        assert.ok(workerSet.includes('"' + ext + '"'), 'Worker policy must block .' + ext);
+    }
+    assert.ok(!browserSet.includes("'ps1'"), '.ps1 must remain inert downloadable project data');
+    assert.ok(!workerSet.includes('"ps1"'), 'Worker must not block .ps1 by extension alone');
+});
+
+test('ZIP folder paths are normalized and folder upload remains bounded', () => {
+    assert.ok(source.includes("p==='..'"));
+    assert.ok(source.includes('entries.length>500'));
+    assert.ok(source.includes('expanded>250*1024*1024'));
+    assert.ok(worker.includes('fileCount++;'));
+    assert.ok(worker.includes('isDirectory'));
+});

@@ -1119,7 +1119,7 @@
         if (briefScannerPromise) return briefScannerPromise;
         briefScannerPromise = new Promise(function (resolve, reject) {
             var script = document.createElement('script');
-            script.src = 'assets/js/file-transfer.js?v=20';
+            script.src = 'assets/js/file-transfer.js?v=21';
             script.async = true;
             script.onload = function () { resolve(); };
             script.onerror = function () {

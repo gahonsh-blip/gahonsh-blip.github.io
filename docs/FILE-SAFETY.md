@@ -86,3 +86,43 @@ Current main-branch source inspection found:
 A follow-up implementation is still required to reconcile the Worker extension policy, browser content-family checks, Supabase bucket MIME constraints and SQL constraints for legitimate audio/video/design/dataset formats. It must add positive and negative fixtures for each new family, retain path/ZIP protections, and prove the same authorization gate for individual and bulk downloads. Do not widen the server allow-list without matching validation and tests.
 
 Last source review: 8 December 2026. This is a repository-source reconciliation, not a live account, bucket or deployed-Worker verification.
+
+---
+
+## Production file-transfer authentication gate — 13 December 2026
+
+The marketplace Auth service can intentionally fall back to a browser-local demo session when Supabase cannot be reached. A local/demo identity is **not** a Supabase JWT and must never be treated as permission to use the private R2 Worker or private Supabase Storage.
+
+The file-transfer panel now checks, before rendering upload controls or listing project files, that:
+
+1. Supabase is configured for this deployment;
+2. the Supabase SDK client is available;
+3. auth.getSession() returns an access token; and
+4. the verified remote session user ID matches the user hydrated by the marketplace UI.
+
+If any check fails in a configured deployment, the panel shows an accessible status explaining that secure project files require a verified online session. It does not render upload controls and does not claim that a file was uploaded. Intentionally unconfigured/demo deployments retain their local-only behavior.
+
+This prevents a local sign-in success from being mistaken for a remote project identity. The Worker continues to independently verify the Supabase JWT and project/contract authorization; the browser check is a UX guard, not an authorization boundary.
+
+Regression coverage: tests/file-picker-controls.test.mjs verifies that the remote-session gate runs before upload controls are created and that the visible offline/demo message is present. This static regression test does not replace a real authenticated browser upload.
+
+**Remaining acceptance requirement:** use two real Supabase accounts on the deployed site to test file picker activation, R2 upload, client delivery and third-party denial. Do not use local/demo sessions for this test.
+
+
+---
+
+## Marketplace file-sharing benchmark — 13 December 2026
+
+Official help pages checked on 13 December 2026. Limits below are the limits stated by those pages at access time; they are competitor-specific and are not GAHONSH capacity promises.
+
+| Product | Official documentation and observed behavior | GAHONSH application |
+| --- | --- | --- |
+| Upwork | [How to submit work and milestones](https://support.upwork.com/hc/en-us/articles/211068368-How-to-submit-work-and-milestones-to-your-client) states that deliverables and files sent through Messages may be 1 GB or less. [Share documents, files and more](https://support.upwork.com/hc/en-us/articles/360049608113-How-to-share-documents-files-and-more-on-Upwork) describes message attachments and Dropbox sharing. | Keep contract/project-scoped delivery and private access. Offer external cloud links only as an explicit alternative; never silently publish a private storage URL. |
+| Fiverr | [Using your inbox effectively](https://help.fiverr.com/hc/en-us/articles/37552118241809-Using-your-inbox-effectively) states that Inbox attachments can be up to 1 GB and recommends a cloud service such as Google Drive for larger files. | Keep in-site attachments for normal deliverables; for files exceeding configured GAHONSH limits, offer a clearly labelled external-link workflow with user-controlled permissions. |
+| Freelancer.com | A targeted search of Freelancer.com official support/help pages did not return an authoritative current attachment-size or folder-upload specification. Public project pages are not reliable evidence of platform limits. | Do not copy or assume a limit. Verify official support documentation before publishing a benchmark figure. |
+
+The current GAHONSH source limit remains 150 MiB per file for the R2 Worker route (subject to independent verification of deployed Worker, bucket and database configuration). It must not be described as equivalent to the 1 GB limits stated by Upwork or Fiverr.
+
+The benchmark is about workflow patterns, not competitor UI: project-scoped access, message/order attachments, resumable or external alternatives for oversized files, visible transfer status, and permission-aware delivery. GAHONSH must preserve its own UI and security model.
+
+Sources accessed: 13 December 2026. This benchmark records official help-page statements found in search excerpts; it does not establish any undocumented behavior such as folder upload, version history, or preview support.
