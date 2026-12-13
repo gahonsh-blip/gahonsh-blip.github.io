@@ -63,7 +63,7 @@ a{color:inherit;text-underline-offset:4px}a:focus-visible,button:focus-visible,s
 @media(max-width:1000px){.home-service-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-marketplace{grid-template-columns:1fr}.home-market-links{justify-content:flex-start}}
 @media(max-width:760px){.home-header-inner{min-height:70px}.home-nav,.home-header-cta{display:none}.home-menu-toggle{display:inline-flex;align-items:center;justify-content:center;gap:8px}.home-mobile-nav:not([hidden]){display:block}.home-trust,.home-process{grid-template-columns:1fr;max-width:560px;margin-inline:auto}.home-portfolio-panel{align-items:flex-start;flex-direction:column}.home-footer-grid{grid-template-columns:1fr 1fr}.home-info-details{grid-template-columns:1fr}}
 @media(max-width:520px){.home-container{width:calc(100% - 32px)}.home-hero{padding-top:84px}.home-hero h1{font-size:clamp(2.35rem,11vw,3.3rem)}.home-cta-row{flex-direction:column;align-items:stretch}.home-cta-row .home-btn{width:100%}.home-service-grid,.home-footer-grid{grid-template-columns:1fr}.home-card p{min-height:0}.home-footer-bottom{flex-direction:column}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+.home-marketplace-entry-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}.home-marketplace-entry-grid .home-card{display:flex;flex-direction:column;align-items:flex-start}.home-marketplace-entry-grid .home-card p{min-height:96px}.home-marketplace-entry-grid .home-text-link{margin-top:auto;padding-top:12px}@media(max-width:1000px){.home-marketplace-entry-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.home-marketplace-entry-grid{grid-template-columns:1fr}.home-marketplace-entry-grid .home-card p{min-height:0}}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 </style>
 <link rel="stylesheet" href="theme.css?v=11">
 <link rel="stylesheet" href="assets/css/ui-v2.css?v=1">
@@ -74,28 +74,37 @@ a{color:inherit;text-underline-offset:4px}a:focus-visible,button:focus-visible,s
 <div class="home-container home-header-inner">
 <a class="home-brand" href="index.html" aria-label="Gahonsh Freelancing home"><span class="home-brand-main">GAHONSH</span><span class="home-brand-accent">FREELANCING</span></a>
 <nav class="home-nav" aria-label="Main navigation">
-<a href="#services">Services</a><a href="#portfolio">Portfolio</a><a href="#how-it-works">How It Works</a><a href="#contact">Contact</a>
+<a href="jobs.html">Find Work</a><a href="find-talent.html">Find Talent</a><a href="#services">Services</a><a href="portfolio.html">Portfolio</a>
 <details class="home-more"><summary>Marketplace <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary><div class="home-more-panel">
 <a href="jobs.html">Find Work</a><a href="find-talent.html">Find Talent</a><a href="post-job.html">Post a Job</a><a href="marketplace-dashboard.html">Portal</a><a href="about.html">About</a><a href="pricing.html">Pricing</a><a href="fees.html">Fees &amp; payouts</a><a href="services.html">All Services</a><a href="portfolio.html">Portfolio page</a><a href="contact.html">Contact page</a>
 </div></details></nav>
-<a class="home-btn home-btn-primary home-header-cta" href="contact.html#project-contact-form">Start Your Project <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
-<button class="home-menu-toggle" id="home-menu-toggle" type="button" aria-controls="home-mobile-nav" aria-expanded="false" aria-label="Open navigation menu"><i class="fa-solid fa-bars" aria-hidden="true"></i><span>Menu</span></button>
+<a class="home-btn home-btn-primary home-header-cta" href="post-job.html">Post a Project <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+<button class="home-menu-toggle" id="home-menu-toggle" type="button" aria-controls="mobile-menu-container" aria-expanded="false" aria-label="Open navigation menu"><i class="fa-solid fa-bars" aria-hidden="true"></i><span>Menu</span></button>
 </div>
 <nav class="home-mobile-nav home-container" id="mobile-menu-container" aria-label="Mobile navigation" hidden>
-<a href="#services">Services</a><a href="#portfolio">Portfolio</a><a href="#how-it-works">How It Works</a><a href="#contact">Contact</a>
-<a href="jobs.html">Find Work</a><a href="find-talent.html">Find Talent</a><a href="post-job.html">Post a Job</a><a href="marketplace-dashboard.html">Portal</a><a href="about.html">About</a><a href="pricing.html">Pricing</a><a href="fees.html">Fees &amp; payouts</a><a href="services.html">All Services</a><a href="portfolio.html">Portfolio page</a><a href="contact.html">Contact page</a><a class="home-btn home-btn-primary" href="contact.html#project-contact-form">Start Your Project</a>
+<a href="jobs.html">Find Work</a><a href="find-talent.html">Find Talent</a><a href="post-job.html">Post a Project</a><a href="marketplace-dashboard.html">Portal</a>
+<a href="#services">Services</a><a href="portfolio.html">Portfolio</a><a href="#how-it-works">How It Works</a><a href="#contact">Contact</a>
+<a href="about.html">About</a><a href="pricing.html">Pricing</a><a href="fees.html">Fees &amp; payouts</a><a href="services.html">All Services</a><a href="portfolio.html">Portfolio page</a><a href="contact.html">Contact page</a>
 </nav>
 </header>
 <main>
 <section class="home-hero"><div class="home-container">
-<div class="home-eyebrow"><span class="home-dot"></span> FIXED-PRICE DIGITAL STUDIO <span aria-hidden="true">•</span> DIRECT DELIVERY</div>
-<h1>Smart Digital Solutions<br>Built for <span class="home-gradient">Speed &amp; Clarity</span></h1>
-<p class="home-hero-copy">Move beyond manual spreadsheets, scattered documents and slow workflows. We build fixed-price Excel automation, print-ready PDF catalogs, modern websites and practical AI workflows for small and growing businesses—with a clear written scope before work begins.<span class="home-hi" lang="hi">मैनुअल स्प्रेडशीट, बिखरे दस्तावेज़ और धीमे वर्कफ़्लो से छुटकारा पाएं। हम छोटे और बढ़ते बिज़नेस के लिए Excel ऑटोमेशन, प्रिंट-रेडी PDF कैटलॉग, आधुनिक वेबसाइट और व्यावहारिक AI वर्कफ़्लो तैयार करते हैं।</span></p>
-<div class="home-cta-row"><a class="home-btn home-btn-primary" href="contact.html#project-contact-form">Start Your Project <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a><a class="home-btn home-btn-secondary" href="#portfolio">Explore Portfolio</a></div>
-<div class="home-trust" aria-label="Project commitments">
-<div class="home-trust-item"><i class="fa-solid fa-file-signature" aria-hidden="true"></i><div><strong>Written Fixed-Price Quotes</strong><span>Scope, deliverables and budget agreed before work starts.</span></div></div>
-<div class="home-trust-item"><i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i><div><strong>7-Day Free Bug-Fix Support</strong><span>Post-handover fixes for issues within the approved scope.</span></div></div>
-<div class="home-trust-item"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i><div><strong>Direct WhatsApp &amp; Call</strong><span>Talk directly with the team about your project requirements.</span></div></div>
+<div class="home-eyebrow"><span class="home-dot"></span> FREELANCE MARKETPLACE <span aria-hidden="true">•</span> CLIENTS &amp; INDEPENDENT TALENT</div>
+<h1>Find the Right Talent.<br>Make Great Work <span class="home-gradient">Happen.</span></h1>
+<p class="home-hero-copy">Post a project, discover freelancer profiles, review proposals, or find your next freelance opportunity. Gahonsh brings clients and independent professionals together for digital and business projects.<span class="home-hi" lang="hi">प्रोजेक्ट पोस्ट करें, फ्रीलांसर की प्रोफाइल देखें, प्रस्तावों की समीक्षा करें या अपने लिए अगला फ्रीलांस काम खोजें। GAHONSH पर क्लाइंट और स्वतंत्र प्रोफेशनल डिजिटल तथा बिज़नेस प्रोजेक्ट्स के लिए जुड़ सकते हैं।</span></p>
+<div class="home-cta-row"><a class="home-btn home-btn-primary" href="post-job.html">Post a Project <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a><a class="home-btn home-btn-secondary" href="find-talent.html">Find Talent</a><a class="home-btn home-btn-secondary" href="jobs.html">Find Work</a></div>
+<div class="home-trust" aria-label="Marketplace pathways">
+<div class="home-trust-item"><i class="fa-solid fa-briefcase" aria-hidden="true"></i><div><strong>For Clients</strong><span>Publish a project brief and review proposals from interested freelancers.</span></div></div>
+<div class="home-trust-item"><i class="fa-solid fa-user-tie" aria-hidden="true"></i><div><strong>For Freelancers</strong><span>Explore available projects and submit proposals that fit your skills.</span></div></div>
+<div class="home-trust-item"><i class="fa-solid fa-folder-open" aria-hidden="true"></i><div><strong>Project Workspace</strong><span>Access project activity and deliverables through your marketplace portal.</span></div></div>
+</div></div></section>
+<section class="home-section home-marketplace-start" aria-labelledby="home-marketplace-start-title"><div class="home-container">
+<div class="home-heading"><span class="home-kicker">Start here</span><h2 id="home-marketplace-start-title">What Would You Like to Do?</h2><p>Choose the path that matches your goal. You can switch roles as your work requires.</p></div>
+<div class="home-marketplace-entry-grid">
+<article class="home-card"><div class="home-icon"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i></div><h3>Hire a Freelancer</h3><p>Describe your project, set the scope and budget, then review incoming proposals.</p><a class="home-text-link" href="post-job.html">Post a Project <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></article>
+<article class="home-card"><div class="home-icon"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></div><h3>Discover Talent</h3><p>Browse freelancer profiles, skills and service experience before you reach out.</p><a class="home-text-link" href="find-talent.html">Find Talent <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></article>
+<article class="home-card"><div class="home-icon"><i class="fa-solid fa-laptop-file" aria-hidden="true"></i></div><h3>Find Freelance Work</h3><p>Explore project opportunities and submit a proposal for work that matches your skills.</p><a class="home-text-link" href="jobs.html">Browse Jobs <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></article>
+<article class="home-card"><div class="home-icon"><i class="fa-solid fa-layer-group" aria-hidden="true"></i></div><h3>Explore Service Packages</h3><p>Review fixed-scope service listings and choose an offer that fits your requirement.</p><a class="home-text-link" href="catalog.html">Browse Catalog <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></article>
 </div></div></section>
 <section class="home-section" id="services" aria-labelledby="home-services-title"><div class="home-container">
 <div class="home-heading"><span class="home-kicker">What we deliver</span><h2 id="home-services-title">Practical Services for Everyday Business Work</h2><p>Focused digital work with clear deliverables, useful documentation and a handover you can understand.</p></div>
@@ -117,8 +126,8 @@ a{color:inherit;text-underline-offset:4px}a:focus-visible,button:focus-visible,s
 <article class="home-step"><div class="home-step-number">03</div><h3>Build, Review &amp; Handover</h3><p>We build and check the agreed deliverables, review them with you and hand over the final files with the applicable 7-day in-scope bug-fix window.</p></article>
 </div></div></section>
 <section class="home-section" aria-labelledby="home-marketplace-title"><div class="home-container"><div class="home-marketplace">
-<div><span class="home-kicker">Marketplace collaboration</span><h2 id="home-marketplace-title">Need Dedicated Project Support or Custom Collaboration?</h2><p>For larger or multi-skill projects, Gahonsh Freelancing also provides access to a freelance marketplace where clients can publish a brief, discover independent talent and coordinate project requirements. Marketplace work follows its own agreed scope and participant terms.</p></div>
-<div class="home-market-links"><a href="post-job.html">Post a Project <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a><a href="find-talent.html">Find Talent</a><a href="jobs.html">Find Work</a><a href="marketplace-dashboard.html">Open Portal</a></div>
+<div><span class="home-kicker">Direct studio services</span><h2 id="home-marketplace-title">Need a Complete Digital Solution?</h2><p>For a managed delivery from the Gahonsh studio, explore our Excel automation, PDF engineering, website and workflow services, or review completed portfolio samples.</p></div>
+<div class="home-market-links"><a href="services.html">Explore Services <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a><a href="portfolio.html">View Portfolio</a><a href="contact.html#project-contact-form">Contact the Studio</a></div>
 </div></div></section>
 <section class="home-section" id="contact" aria-labelledby="home-contact-title"><div class="home-container"><div class="home-final">
 <span class="home-kicker">Start with a clear brief</span><h2 id="home-contact-title">Ready to Upgrade Your Business Workflow?</h2><p>Tell us what is slowing your team down. We will review the requirement and respond with questions or a clear project estimate.</p>
@@ -149,7 +158,7 @@ a{color:inherit;text-underline-offset:4px}a:focus-visible,button:focus-visible,s
 </div><div class="home-footer-bottom"><span>© 2026 Gahonsh Freelancing. All rights reserved.</span><span><a href="privacy-policy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="dispute-policy.html">Disputes</a></span></div></div></footer>
 
 <script>
-(function(){const toggle=document.getElementById('home-menu-toggle');const menu=document.getElementById('home-mobile-nav');if(!toggle||!menu)return;const close=()=>{menu.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label','Open navigation menu')};toggle.addEventListener('click',()=>{const opening=menu.hidden;menu.hidden=!opening;toggle.setAttribute('aria-expanded',String(opening));toggle.setAttribute('aria-label',opening?'Close navigation menu':'Open navigation menu');if(opening)menu.querySelector('a')?.focus()});menu.addEventListener('click',e=>{if(e.target.closest('a'))close()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){close();toggle.focus()}})})();
+(function(){const toggle=document.getElementById('home-menu-toggle');const menu=document.getElementById('mobile-menu-container');if(!toggle||!menu)return;const close=()=>{menu.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label','Open navigation menu')};toggle.addEventListener('click',()=>{const opening=menu.hidden;menu.hidden=!opening;toggle.setAttribute('aria-expanded',String(opening));toggle.setAttribute('aria-label',opening?'Close navigation menu':'Open navigation menu');if(opening)menu.querySelector('a')?.focus()});menu.addEventListener('click',e=>{if(e.target.closest('a'))close()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){close();toggle.focus()}})})();
 </script>
 <script src="script.js?v=1"></script><script src="theme.js?v=1"></script><script src="supabase-config.js?v=10"></script><script src="marketplace-local.js?v=19"></script><script src="supabase-client.js?v=32"></script><script src="auth.js?v=4"></script><script src="chat-widget.js?v=14" defer></script><script src="notification-bell.js?v=1" defer></script>
 </body></html>
