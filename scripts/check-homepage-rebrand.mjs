@@ -17,7 +17,7 @@ assert.equal((html.match(/class="home-card"/g) || []).length, 8, 'homepage must 
 assert.equal((html.match(/class="home-step"/g) || []).length, 3, 'homepage must show three process steps');
 assert.equal((html.match(/class="home-trust-item"/g) || []).length, 3, 'homepage must show three marketplace pathways');
 assert.match(html, /7-day post-handover bug-fix window/i);
-assert.match(html, /issues within the approved scope/);
+assert.match(html, /defects where the delivered work does not match the approved scope/);
 assert.match(html, /No extra scope is started or billed until its revised quote is approved/);
 const primaryNav = (html.match(/<nav class="home-nav"[\s\S]*?<\/nav>/i) || [''])[0];
 const primaryLinks = (primaryNav.split('<details class="home-more">')[0].match(/<a href=/g) || []);
