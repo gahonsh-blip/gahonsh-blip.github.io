@@ -7,8 +7,8 @@ const pageInfo = (html.match(/<section class="page-info"[\s\S]*?<\/section>/i) |
 const words = pageInfo.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
 
 assert.match(html, /<title>Gahonsh Freelancing \| Fixed-Price Digital Studio &amp; Freelance Marketplace<\/title>/);
-assert.match(html, /<h1>Smart Digital Solutions<br>Built for <span class="home-gradient">Speed &amp; Clarity<\/span><\/h1>/);
-assert.match(html, /FIXED-PRICE DIGITAL STUDIO/);
+assert.match(html, /<h1>Find the Right Talent\.<br>Make Great Work <span class="home-gradient">Happen\.<\/span><\/h1>/);
+assert.match(html, /FREELANCE MARKETPLACE/);
 assert.match(html, /id="services"/);
 assert.match(html, /id="portfolio"/);
 assert.match(html, /id="how-it-works"/);
