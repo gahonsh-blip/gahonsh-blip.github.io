@@ -443,15 +443,6 @@ const flow = fs.readFileSync(path.join(root, 'assets/js/job-details-flow.js'), '
 check('the page form raises the proposal alert', /GahonshAlerts\.proposalSubmitted\(/.test(flow));
 check('the chat raises the proposal alert', /GahonshAlerts\.proposalSubmitted\(/.test(src));
 
-// ---------------------------------------------------------------------- report
-results.forEach((r) => {
-    console.log((r.ok ? 'ok   ' : 'FAIL ') + r.name + (r.ok || !r.detail ? '' : ' (' + r.detail + ')'));
-});
-if (failures) {
-    console.error('\nchat check failed: ' + failures + ' case(s)');
-    process.exit(1);
-}
-console.log('\nchat check passed: ' + results.length + ' case(s) verified.');
 
 
 // ---------------------------------------------------- file-transfer help accuracy
@@ -466,3 +457,14 @@ check('file upload help distinguishes structural checks from antivirus',
     /not antivirus or ClamAV/.test(fileUploadHelp.en) && /antivirus या ClamAV नहीं हैं/.test(fileUploadHelp.hi));
 check('file upload help describes PowerShell as inert data, not executable content',
     /\.ps1\/.psm1 are inert downloadable project data/.test(fileUploadHelp.en) && /\.ps1\/.psm1 केवल inert downloadable project data/.test(fileUploadHelp.hi));
+
+
+// ---------------------------------------------------------------------- report
+results.forEach((r) => {
+    console.log((r.ok ? 'ok   ' : 'FAIL ') + r.name + (r.ok || !r.detail ? '' : ' (' + r.detail + ')'));
+});
+if (failures) {
+    console.error('\nchat check failed: ' + failures + ' case(s)');
+    process.exit(1);
+}
+console.log('\nchat check passed: ' + results.length + ' case(s) verified.');
