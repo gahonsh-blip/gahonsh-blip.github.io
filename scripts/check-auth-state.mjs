@@ -9,8 +9,8 @@ const config = fs.readFileSync(new URL('../supabase-config.js', import.meta.url)
 assert.match(client, /client\.auth\.onAuthStateChange\(\(event, session\) =>/);
 assert.match(client, /function withAuthRouting\(remoteService, localService\)/,
     'production auth must have a dedicated routing path');
-assert.match(client, /if \(await getClient\(\)\) \{[\s\S]*?return await remoteService\[name\]\.apply\(remoteService, args\);/,
-    'configured production auth must reach Supabase first, without the flaky health probe');
+assert.match(client, /if \(await getClient\(\)\) \{[\s\S]*?const answer = await remoteService\[name\]\.apply\(remoteService, args\);[\s\S]*?if \(await remoteReachable\(\)\) return answer;/,
+    'configured production auth must reach Supabase first; the health probe may only confirm an empty answer');
 assert.match(client, /if \(!localMethod \|\| !isNetworkError\(err\)\) throw err;/,
     'only a network failure may send Auth to the local engine');
 assert.match(client, /const AuthProxy = withAuthRouting\(Auth, _local && _local\.Auth\)/,
