@@ -107,3 +107,22 @@ This prevents a local sign-in success from being mistaken for a remote project i
 Regression coverage: tests/file-picker-controls.test.mjs verifies that the remote-session gate runs before upload controls are created and that the visible offline/demo message is present. This static regression test does not replace a real authenticated browser upload.
 
 **Remaining acceptance requirement:** use two real Supabase accounts on the deployed site to test file picker activation, R2 upload, client delivery and third-party denial. Do not use local/demo sessions for this test.
+
+
+---
+
+## Marketplace file-sharing benchmark — 13 December 2026
+
+Official help pages checked on 13 December 2026. Limits below are the limits stated by those pages at access time; they are competitor-specific and are not GAHONSH capacity promises.
+
+| Product | Official documentation and observed behavior | GAHONSH application |
+| --- | --- | --- |
+| Upwork | [How to submit work and milestones](https://support.upwork.com/hc/en-us/articles/211068368-How-to-submit-work-and-milestones-to-your-client) states that deliverables and files sent through Messages may be 1 GB or less. [Share documents, files and more](https://support.upwork.com/hc/en-us/articles/360049608113-How-to-share-documents-files-and-more-on-Upwork) describes message attachments and Dropbox sharing. | Keep contract/project-scoped delivery and private access. Offer external cloud links only as an explicit alternative; never silently publish a private storage URL. |
+| Fiverr | [Using your inbox effectively](https://help.fiverr.com/hc/en-us/articles/37552118241809-Using-your-inbox-effectively) states that Inbox attachments can be up to 1 GB and recommends a cloud service such as Google Drive for larger files. | Keep in-site attachments for normal deliverables; for files exceeding configured GAHONSH limits, offer a clearly labelled external-link workflow with user-controlled permissions. |
+| Freelancer.com | A targeted search of Freelancer.com official support/help pages did not return an authoritative current attachment-size or folder-upload specification. Public project pages are not reliable evidence of platform limits. | Do not copy or assume a limit. Verify official support documentation before publishing a benchmark figure. |
+
+The current GAHONSH source limit remains 150 MiB per file for the R2 Worker route (subject to independent verification of deployed Worker, bucket and database configuration). It must not be described as equivalent to the 1 GB limits stated by Upwork or Fiverr.
+
+The benchmark is about workflow patterns, not competitor UI: project-scoped access, message/order attachments, resumable or external alternatives for oversized files, visible transfer status, and permission-aware delivery. GAHONSH must preserve its own UI and security model.
+
+Sources accessed: 13 December 2026. This benchmark records official help-page statements found in search excerpts; it does not establish any undocumented behavior such as folder upload, version history, or preview support.
