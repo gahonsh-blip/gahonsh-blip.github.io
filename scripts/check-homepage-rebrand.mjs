@@ -30,6 +30,15 @@ for (const network of ['linkedin.com/in/gahonsh-company-b05528311', 'instagram.c
 }
 assert.match(html, /prefers-reduced-motion:\s*reduce/);
 assert.match(html, /aria-expanded="false"/);
+assert.match(html, /aria-controls="mobile-menu-container"/, 'mobile menu control must reference the actual navigation element');
+assert.match(html, /getElementById\('mobile-menu-container'\)/, 'mobile menu script must select the rendered navigation element');
+assert.doesNotMatch(html, /getElementById\('home-mobile-nav'\)/, 'stale mobile menu selector must not return null');
+assert.match(html, /href="post-job\.html">Post a Project/, 'homepage must expose the marketplace posting route');
+assert.match(html, /href="find-talent\.html">Find Talent/, 'homepage must expose talent discovery');
+assert.match(html, /href="jobs\.html">Find Work/, 'homepage must expose job discovery');
+assert.match(html, /id="home-marketplace-start-title"/, 'marketplace action choices must appear near the top of the homepage');
+assert.equal((html.match(/class="home-marketplace-entry-grid"/g) || []).length, 1, 'homepage must contain one marketplace action grid');
+assert.equal((html.match(/<article class="home-card">/g) || []).length, 8, 'homepage must show four service cards and four marketplace action cards');
 assert.match(html, /id="mobile-menu-container"/, 'mobile navigation must retain the ID used by auth.js for mobile sign-in/sign-out');
 assert.match(html, /addEventListener\('keydown'/);
 assert.ok(words >= 500, `homepage .page-info has ${words} words; expected at least 500 crawlable words`);
