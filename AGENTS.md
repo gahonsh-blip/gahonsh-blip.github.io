@@ -35,7 +35,11 @@ Repository guide for AI agents and human contributors working on the
      Auth follows the same rule: `withAuthRouting()` sends sign-in and sign-up to
      Supabase only when `getClient()` returned a client and the call did not fail
      at the network layer, so a blocked CDN or a paused project cannot dead-end
-     the one page every other flow starts from.
+     the one page every other flow starts from. An empty `getSession()` /
+     `getCurrentUser()` answer is only conclusive when the project answers: an
+     unreachable project returns "no session" without throwing, so the local
+     session must win there or the member is signed out after every reload.
+     `signOut()` clears both engines for the same reason.
 8. **Every `contract_status` value must be reachable.** `active` moves to
    `completed`, `cancelled` or `disputed`, and each transition is an RPC
    (`complete_contract`, `cancel_contract`, `raise_contract_dispute`) mirrored

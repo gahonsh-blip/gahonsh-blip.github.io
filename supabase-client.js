@@ -3544,7 +3544,27 @@
                 if (Date.now() >= localUntil && window.isSupabaseConfigured && window.isSupabaseConfigured()) {
                     if (await getClient()) {
                         try {
-                            return await remoteService[name].apply(remoteService, args);
+                            const answer = await remoteService[name].apply(remoteService, args);
+                            // Signing out of a project that never held the
+                            // session must also clear the local one, or the
+                            // offline session returns on the next page load.
+                            if (name === 'signOut' && localMethod) {
+                                try { await localMethod.apply(localService, args); } catch (e) { /* local session already gone */ }
+                            }
+                            // A paused or unreachable project answers "no session"
+                            // instead of throwing, so a member who signed up on
+                            // the local engine was a guest again after every
+                            // reload — their account still in this browser, the
+                            // header saying "Sign in". Only when the remote
+                            // answered empty *and* the project does not answer
+                            // is the local session the true one; a remote
+                            // session always wins.
+                            if (answer || (name !== 'getSession' && name !== 'getCurrentUser') || !localMethod) {
+                                return answer;
+                            }
+                            if (await remoteReachable()) return answer;
+                            const localAnswer = await localMethod.apply(localService, args);
+                            return localAnswer || answer;
                         } catch (err) {
                             if (!localMethod || !isNetworkError(err)) throw err;
                             localUntil = Date.now() + LOCAL_TTL_MS;

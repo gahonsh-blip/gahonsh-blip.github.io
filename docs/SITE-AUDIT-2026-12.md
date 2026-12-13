@@ -823,3 +823,49 @@ facts instead of the old unconditional remote call.
 | `media_library` missing on the live project (`PGRST205`) | Needs `docs/marketplace-schema.sql` applied. A `.sql` change is outside the merge gate. |
 | Direct pushes to `main` | None in the window checked: every commit since 2026-12-11 carries committer `GitHub <noreply@github.com>` and is the squash head of a merged PR (#185–#192). Nothing reverted. |
 | `npm test` in a fresh clone | `test:sql` imports `pg` at the top of `check-sql.mjs`, so it crashes with `ERR_MODULE_NOT_FOUND` before its "skip cleanly without DATABASE_URL" branch. CI installs `pg` first, so only a local clone is affected; `npm i --no-save pg` is documented. Not changed today: the fix is a dynamic import, a change to the suite runner rather than the site. |
+
+# Daily run — 2026-12-13
+
+## 1. Findings
+
+| Defect | Why it mattered | Fix |
+| --- | --- | --- |
+| A member who signed up while the Supabase project was unreachable was a guest again after every page load. `GahonshDB.Auth.getSession()` answered `null` while `GahonshLocal.Auth.getSession()` still held the session in `localStorage`. | The header showed "Sign In / Join" and `marketplace-dashboard.html` rendered "Please sign in to view your posted projects", so the offline engine's own account could not reach its own projects, proposals or contracts. This is the identity split `AGENTS.md` warns about, in the offline direction. | `withAuthRouting()` now treats an empty `getSession()` / `getCurrentUser()` answer as conclusive only when the project answers. If the remote returns nothing **and** `remoteReachable()` is false, the local engine's answer is used. A remote session always wins, so a real production member is never routed to a browser-local account. `signOut()` also clears the local session so it cannot return on the next load. |
+
+Reproduction (real Chromium, `fetch` rejecting, project unreachable):
+
+```js
+// localStorage still holds the member:
+session raw: {"userId":"user-9a4ab898-…"}
+// old client (HEAD 5266983):
+DB.Auth.getSession: null          DB.Auth.getCurrentUser: null
+// fixed client, identical conditions:
+DB.Auth.getSession: {"user":{"id":"user-9a4ab898-…","email":"free-…@example.com"}}
+DB.Auth.getCurrentUser: user-9a4ab898-…
+```
+
+The same page then renders the portal as the signed-in member instead of the
+guest prompt. `scripts/check-auth-routing.mjs` drives the real client in a
+sandbox with a fake SDK that loads but holds no session: sign-up on the local
+engine, then `getSession()` / `getCurrentUser()` must answer the member, and
+`signOut()` must clear `gahonsh_mkt_v1_session`. Against the old client the
+behavioural cases fail.
+
+## 2. Verified, not assumed
+
+- `npm test` — exit 0 after the change (see the numbers below).
+- `npm run lint` — 0 errors.
+- `npm run build` — lint, pages, sitemap and shipped SQL verified.
+- Real Chromium at `127.0.0.1:8001` with `fetch` rejecting: probe page prints
+  the local session, the old client prints `null`, the fixed client prints the
+  member (output above).
+- `npm run check:sql` — not run: `DATABASE_URL` is unset in this sandbox.
+- `npm run audit:live` / `npm run check:live` — read-only, run earlier in the
+  cycle; no write was issued and the project stays paused.
+
+## 3. Still open
+
+| Item | Why it is open |
+| --- | --- |
+| `media_library` missing on the live project (`PGRST205`) | Needs `docs/marketplace-schema.sql` applied. A `.sql` change is outside the merge gate and the database is paused. |
+| A paused-but-answering project | If `/auth/v1/health` answers 200 while the data API is paused, `remoteReachable()` is true and the remote empty answer still wins. Distinguishing "auth answers, PostgREST is paused" needs a data-API probe, a product decision about which engine owns identity. |
