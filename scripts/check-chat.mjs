@@ -443,6 +443,22 @@ const flow = fs.readFileSync(path.join(root, 'assets/js/job-details-flow.js'), '
 check('the page form raises the proposal alert', /GahonshAlerts\.proposalSubmitted\(/.test(flow));
 check('the chat raises the proposal alert', /GahonshAlerts\.proposalSubmitted\(/.test(src));
 
+
+
+// ---------------------------------------------------- file-transfer help accuracy
+const fileUploadHelp = KB.find((intent) => intent.id === 'fileUpload');
+check('file upload help states the configured R2 per-file ceiling',
+    !!fileUploadHelp && /150 MiB per file/.test(fileUploadHelp.en) && /150 MiB/.test(fileUploadHelp.hi));
+check('file upload help explains folder packaging and its safety ceilings',
+    /Choose folder/.test(fileUploadHelp.en) && /500 files/.test(fileUploadHelp.en) && /250 MiB expanded/.test(fileUploadHelp.en));
+check('file upload help no longer advertises stale 25 MB / 10-file limits',
+    !/25 MB|10 files per selection/.test(fileUploadHelp.en) && !/25 MB|10 file/.test(fileUploadHelp.hi));
+check('file upload help distinguishes structural checks from antivirus',
+    /not antivirus or ClamAV/.test(fileUploadHelp.en) && /antivirus या ClamAV नहीं हैं/.test(fileUploadHelp.hi));
+check('file upload help describes PowerShell as inert data, not executable content',
+    /\.ps1\/.psm1 are inert downloadable project data/.test(fileUploadHelp.en) && /\.ps1\/.psm1 केवल inert downloadable project data/.test(fileUploadHelp.hi));
+
+
 // ---------------------------------------------------------------------- report
 results.forEach((r) => {
     console.log((r.ok ? 'ok   ' : 'FAIL ') + r.name + (r.ok || !r.detail ? '' : ' (' + r.detail + ')'));
