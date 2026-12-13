@@ -64,3 +64,32 @@ test('ZIP folder paths are normalized and folder upload remains bounded', () => 
     assert.ok(worker.includes('fileCount++;'));
     assert.ok(worker.includes('isDirectory'));
 });
+
+test('browser and Worker blocked-extension policies remain exactly in sync', () => {
+    const extractSet = (text, declaration) => {
+        const start = text.indexOf(declaration);
+        assert.ok(start >= 0, declaration + ' must exist');
+        const end = text.indexOf(']);', start);
+        assert.ok(end > start, declaration + ' must be a closed Set');
+        const body = text.slice(start, end);
+        return [...body.matchAll(/["']([a-z0-9]+)["']/gi)]
+            .map((match) => match[1].toLowerCase())
+            .sort();
+    };
+
+    const browserBlocked = extractSet(source, 'const BLOCKED_EXT = new Set([');
+    const workerBlocked = extractSet(worker, 'const BLOCKED = new Set([');
+
+    assert.deepEqual(
+        browserBlocked,
+        workerBlocked,
+        'browser pre-validation and authoritative Worker rejection policy must match exactly'
+    );
+
+    const workerAllowedStart = worker.indexOf('const ALLOWED = new Set([');
+    const workerAllowedEnd = worker.indexOf(']);', workerAllowedStart);
+    assert.ok(workerAllowedStart >= 0 && workerAllowedEnd > workerAllowedStart);
+    const workerAllowed = worker.slice(workerAllowedStart, workerAllowedEnd);
+    assert.ok(workerAllowed.includes('"ps1"'), '.ps1 must remain permitted as inert downloadable project data');
+    assert.ok(workerAllowed.includes('"psm1"'), '.psm1 must remain permitted as inert downloadable project data');
+});
