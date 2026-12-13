@@ -33,7 +33,7 @@ test('configured deployments require a matching verified Supabase session before
     assert.ok(gate >= 0, 'configured-deployment gate must exist');
     assert.ok(controls > gate, 'session gate must run before upload controls are created');
     assert.ok(source.includes('const sessionResult = await dbClient.auth.getSession()'));
-    assert.ok(source.includes('remoteSession?.user?.id !== currentUser.id'));
+    assert.ok(source.includes('remoteSession.user?.id !== currentUser.id'));
     assert.ok(source.includes("data-gft-auth-state', 'remote-session-required'"));
     assert.ok(source.includes('no files have been uploaded'));
 });
