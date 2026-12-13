@@ -30,6 +30,9 @@ for (const network of ['linkedin.com/in/gahonsh-company-b05528311', 'instagram.c
 }
 assert.match(html, /prefers-reduced-motion:\s*reduce/);
 assert.match(html, /aria-expanded="false"/);
+const mobileNav = (html.match(/<nav class="home-mobile-nav"[\\s\\S]*?<\\/nav>/i) || [''])[0];
+assert.ok(mobileNav.indexOf('href="jobs.html"') < mobileNav.indexOf('href="#services"'), 'mobile navigation must prioritize marketplace routes');
+assert.ok(mobileNav.includes('href="post-job.html">Post a Project'), 'mobile navigation must expose project posting');
 assert.match(html, /aria-controls="mobile-menu-container"/, 'mobile menu control must reference the actual navigation element');
 assert.match(html, /getElementById\('mobile-menu-container'\)/, 'mobile menu script must select the rendered navigation element');
 assert.doesNotMatch(html, /getElementById\('home-mobile-nav'\)/, 'stale mobile menu selector must not return null');
