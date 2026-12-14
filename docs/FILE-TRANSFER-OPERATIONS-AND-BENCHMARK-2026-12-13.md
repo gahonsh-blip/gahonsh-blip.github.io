@@ -1,8 +1,8 @@
 # GAHONSH Project File Transfer — Operations & Benchmark
 
-**Reviewed:** 13 December 2026  
-**Repository baseline:** `main` at `b0dd6e54a5458fdaa299afae97dd313523b019c6`  
-**Production:** `https://gahonsh-blip.github.io/`
+**Reviewed:** 14 December 2026  
+**Repository baseline:** `main` at merge commit `e52355b505d6713a3e63608ebf891628f6d8f6cc` (PR #198)  
+**Production:** https://gahonsh-blip.github.io/
 
 ## Current GAHONSH behavior and configured limits
 
@@ -32,11 +32,13 @@ The limits above are implementation/configuration values, not a promise of unlim
 - Download responses are attachments with safe response headers; do not expose R2 object keys or long-lived public URLs.
 - File names are sanitized, folder paths normalized, uploaded HTML/scripts/binaries are inert data, and ZIP structural protections must not be weakened without regression evidence.
 
-## Current issue fixed in this release candidate
+## MIME constraint fix — merged and applied
 
-The live `file_transfers_type_allowed` database CHECK constraint was narrower than the MIME values emitted by `supabase-client.js` and accepted by the Worker/bucket configuration. Audio, video, TIFF/HEIC and dataset uploads could therefore fail while inserting `file_transfers` metadata, before multipart bytes were transferred.
+PR #198 merged to `main` as `e52355b505d6713a3e63608ebf891628f6d8f6cc`. Marketplace CI run #1764 completed successfully: lint, build, and the full test suite all passed.
 
-PR #198 adds the missing MIME values and a regression test that compares every MIME in `FILE_MIME_BY_EXT` against the migration. The migration is not applied to production until CI passes and the change is reviewed.
+The migration `20261213110000_expand_file_transfer_metadata_mime_types.sql` was applied to Supabase project `evdpmombgymthzqegqwr`. The migration ledger now contains version `20261213115903` (`expand_file_transfer_metadata_mime_types_20261213`). A read-only query of `pg_constraint` confirmed that `file_transfers_type_allowed` now includes the audio, video, TIFF/HEIC and dataset MIME values added by the migration. The database project status was `ACTIVE_HEALTHY`.
+
+The migration changes the metadata CHECK constraint only. It does not change RLS, bucket privacy, Worker bindings, file-size limits, multipart behavior or ZIP protections.
 
 ## Product benchmark (official help pages; accessed 13 Dec 2026)
 
@@ -51,9 +53,9 @@ PR #198 adds the missing MIME values and a regression test that compares every M
 ### Fiverr
 
 - [Using your inbox effectively](https://help.fiverr.com/hc/en-us/articles/37030193818257-Using-your-inbox-effectively): inbox attachments up to 1 GB; cloud storage links are suggested for larger files; the help page describes attachment retention.
-- [Freelancer order process](https://help.fiverr.com/hc/en-us/articles/360010639617-A-freelancer-s-guide-to-the-fiverr-order-process): formal order delivery includes uploaded work plus a written delivery description; single-file limit 1 GB and Dropbox alternative for oversized deliverables.
+- [Freelancer order process](https://help.fiverr.com/hc/en-us/articles/360010639617-A-freelancer-s-guide-to-the-fiverr-order-process): formal order delivery includes a summary and uploaded work; external cloud links are an alternative for oversized deliverables.
 
-**Appropriate for GAHONSH:** delivery records should include a summary, the selected final files and a timestamp; external links must be permission-checked and should not replace private platform storage by default.
+**Appropriate for GAHONSH:** delivery records should include a summary, selected final files and a timestamp; external links must be permission-checked and should not replace private platform storage by default.
 
 ### Freelancer.com
 
@@ -72,11 +74,14 @@ Do not copy competitor branding or assume their attachment limits apply to GAHON
 - No two-account client/freelancer production upload and download acceptance has been completed in this audit.
 - The legacy Supabase Storage proposal-file read policy may not match the broader `file_transfers_read` metadata policy; see issue #136. Validate before modifying it.
 - No verified ClamAV scanner is active based on the evidence recorded here.
+- Live anonymous dashboard inspection found no mounted project file panel for a guest session, as expected: the portal requests sign-in before project content. This is not evidence of the picker working or failing for an authenticated project member.
 
-## Verification and release notes
+## Verification and release notes — 14 Dec 2026
 
-- Main Marketplace CI run #1757 passed lint, build and full test suite for commit `b0dd6e54a5458fdaa299afae97dd313523b019c6`.
-- Production dashboard serves `supabase-client.js?v=32` and `assets/js/file-transfer.js?v=21`; the live file-transfer asset returned HTTP 200 and contains both picker click handlers and the folder input configuration. This is source/asset verification, not a browser chooser test.
-- The current Worker deployment metadata was read-only checked on 13 Dec 2026; the deployed Worker version is recorded in the audit run and no Worker configuration was changed.
-- Live Supabase project status was `ACTIVE_HEALTHY`; migration history includes the 11 Dec binary MIME bucket migration. The private bucket is capped at 25 MiB, while the R2 Worker source ceiling is 150 MiB.
-- PR #198 CI and production migration verification are pending. Do not apply the migration or claim the MIME fix is live until PR CI passes, it is merged, the migration is applied, and the live CHECK constraint is queried again.
+- PR #198 Marketplace CI run #1764 passed lint, build and full test suite.
+- Merge commit: `e52355b505d6713a3e63608ebf891628f6d8f6cc`.
+- A subsequent push-triggered CI run #1765 was cancelled; do not count it as a second passing run.
+- Supabase migration version `20261213115903` is present in the live migration ledger; the live CHECK constraint was queried after application and includes the expanded MIME list.
+- Live marketplace dashboard loads `supabase-client.js?v=33` and `assets/js/file-transfer.js?v=21`. In an unauthenticated browser session the portal shows the sign-in gate and no project file host is mounted. The browser session has no customer cookies; no login, upload or download was attempted.
+- Production Pages deployment following the PR #198 merge has not been independently confirmed in this run.
+- Native picker activation, mobile directory selection, actual R2 multipart transfer, two-account client/freelancer delivery and unauthorized download denial remain unverified.
