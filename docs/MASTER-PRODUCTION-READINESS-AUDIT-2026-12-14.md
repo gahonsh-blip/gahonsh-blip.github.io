@@ -1,0 +1,201 @@
+# GAHONSH Freelancing — Master Production Readiness Audit
+
+**Audit date:** 14 December 2026 (IST)  
+**Repository:** `gahonsh-blip/gahonsh-blip.github.io`  
+**Audited Main commit:** `c29926dde862a1889848e7c1370f2bfcf1e813eb`  
+**Production URL:** https://gahonsh-blip.github.io/  
+**Supabase project:** `evdpmombgymthzqegqwr` (ACTIVE_HEALTHY; ap-southeast-2)  
+**Method:** GitHub source/PR/CI inspection; read-only Supabase schema, migration, aggregate, advisor and Edge Function checks; read-only Cloudflare Worker/Queue inventory and deployed Worker source inspection.
+
+> This is a readiness audit, not a claim that every feature is production-ready. “Implemented” means source/schema exists. “Verified” is reserved for an observed test or live state. No customer file content, provider secret, private payment credential or message body was read. No production database, Worker, DNS, Queue, secret, payment or customer record was changed.
+
+## 1. Executive decision
+
+**Overall status: NOT YET 100% PRODUCTION READY.**
+
+The platform is substantial and should be completed incrementally, not rewritten. The main branch is currently green in CI and Pages deployment, and the live Supabase project is healthy. However, several critical user journeys have not been verified with real authenticated client/freelancer sessions; no provider payment transactions exist in the live database; pre-hire interview messaging is still in unmerged pull requests; and the deployed file scanner is structural-only, not antivirus.
+
+The release decision should remain **controlled beta / acceptance testing**, not “all features complete”.
+
+## 2. What is present in the repository
+
+The repository README, architecture documentation, package scripts and current source inventory show these implemented feature areas:
+
+| Area | Source implementation | Production proof / qualification |
+|---|---|---|
+| Company website: home, about, services, portfolio, pricing, contact | Present | Main CI and Pages deploy pass; full visual and conversion QA is not measured here |
+| Client and freelancer signup / sign-in / profiles | Present | Auth routing regression suite passes; real inbox/email and two-role signup acceptance still required |
+| Jobs, search/filter, job details and posting | Present | Live database has jobs and active states; authenticated client/freelancer journey not re-run |
+| Proposals, shortlist/status and hire-to-contract | Present | Live records exist; full acceptance journey not re-run |
+| Talent directory, public profiles, resume metadata, saved talent and invitations | Present | Public profile view excludes email/phone fields; resume object authorization still needs dedicated negative tests |
+| Fixed-price Project Catalog and Basic/Standard/Premium packages | Present | **0 live service package rows**; supply activation is required |
+| Contract workspace, milestones and hourly timesheets | Present | Live contracts exist; milestone approval must not be represented as escrow funding |
+| Contract chat/messages | Existing contract-message table and UI | 5 message rows live; pre-hire unified conversation implementation is not merged; live `public.conversations` table is absent |
+| Reviews, reports, disputes and support | Present in source/schema | Live disputes and support-ticket counts are currently zero; owner workflow needs test accounts |
+| Admin dashboard and admin RPCs | Present | Source exists; owner-session authorization and UI E2E still needed |
+| Payment order/webhook/payout state code | Edge Functions and schema present | No live payment orders or events; no provider transaction/payout proof |
+| R2 file exchange and ZIP structure checks | Browser, Worker and storage/database code present | R2 configuration exists; structural checks are not antivirus; native picker and two-account exchange acceptance remain open |
+
+## 3. Current live Supabase snapshot — 14 December 2026
+
+Read-only aggregate counts:
+
+| Metric | Live value |
+|---|---:|
+| Client profiles | 17 |
+| Freelancer profiles | 18 |
+| Total profiles | 35 |
+| Jobs: open | 5 |
+| Jobs: in progress | 9 |
+| Jobs: completed | 1 |
+| Proposals | 11 |
+| Contracts: active | 9 |
+| Contracts: completed | 1 |
+| Service packages | 0 |
+| Messages (legacy contract messages table) | 5 |
+| Conversations table | **Absent** |
+| Payment orders | 0 |
+| Payment events | 0 |
+| File-transfer metadata rows | 7 |
+| Support tickets | 0 |
+| Disputes | 0 |
+
+All 10 contract rows currently have `escrow_state = none` and `payout_state = none`. Therefore the existence of payment code and payout columns is not evidence that money has been collected, held, refunded or transferred.
+
+The public profile view currently selects public-facing fields such as name, avatar, role, skills, availability and company summary fields, but does not include profile email, phone or resume file contents. Keep private profile data and resume object access separately protected.
+
+## 4. Database security and advisor findings
+
+The live database reports RLS enabled on **30 of 30 public tables**; the read-only check found no public table with RLS disabled.
+
+Current Supabase security advisor results still report:
+
+1. **2 anon-executable SECURITY DEFINER functions:** `get_client_record(uuid)` and `get_worker_record(uuid)`. The current function bodies return a public-profile view plus public marketplace aggregates/recent completed work/portfolio. The review found these are likely intentional public summary endpoints, not by themselves proof of a private-data leak. Nevertheless, document the business need, confirm the public view stays free of private fields, test malformed/unknown IDs and rate behavior, and restrict EXECUTE if the endpoint is not intended to be public.
+2. **27 authenticated-executable SECURITY DEFINER functions.** This is an inventory warning, not 27 confirmed vulnerabilities. Each function must be reviewed for `auth.uid()`, role checks, ownership/party predicates, pinned search_path, and safe mutation boundaries. The inspected examples `admin_overview()`, `admin_profiles()` and `confirm_payout()` check admin role; `finalize_r2_file_scan()` checks authenticated uploader ownership plus HMAC signature and scan state. Continue function-by-function rather than blanket-revoking grants.
+3. **Leaked-password protection is disabled** in Supabase Auth. Verify whether the current project plan supports it; enable and test if available.
+4. `email_outbox`, `payment_events` and `payment_orders` have RLS enabled but no client-facing policies. This is default-deny; confirm service/Edge Function-only grants and prove that anon/authenticated clients cannot read or modify rows while intended service operations still work.
+5. Performance advisor reports **37 unused indexes**. Treat these as informational: do not drop an index solely from a low-volume/early-access usage window. Reassess after representative workload and query-plan review.
+6. Supabase health advisor currently returns no health lint findings.
+
+Relevant live advisor references:
+- Security linter: https://supabase.com/docs/guides/database/database-linter
+- Leaked password protection: https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection
+
+## 5. File-transfer and scanner status
+
+The deployed Cloudflare Worker `gahonsh-freelancing-file-transfer` is present. Its deployed source/settings show:
+
+- Private R2 bucket binding and a scan HMAC secret binding.
+- Supabase URL and publishable key configured.
+- 150 MiB per-object ceiling and 8 MiB multipart parts.
+- Expanded accepted file extension family including audio, video, design and dataset formats.
+- Executable/launcher blocking, binary signature checks and ZIP structural checks.
+- A fetch-only Worker handler. No Queue consumer or scheduled recovery handler is present.
+
+The Cloudflare account inventory at audit time has **0 Queues and 0 DNS zones**. No ClamAV scanner URL/token binding was present. The deployed checker is `gahonsh-r2-structure-v1`. A “clean” result means configured structural checks passed; it is **not an antivirus or malware-clean verdict**.
+
+PR #198's metadata MIME constraint migration is in the live Supabase migration ledger and the repository operations report records its post-apply constraint verification. The legacy Supabase Storage path still has a separately documented 25 MiB ceiling, so do not label 150 MiB as a universal limit for every path.
+
+Outstanding file-transfer acceptance:
+- Real native file and folder picker test in desktop and mobile browsers.
+- Client-to-freelancer and freelancer-to-client upload/list/download tests using two disposable accounts.
+- Single and bulk download authorization parity; unrelated-user denial.
+- Multipart interruption/resume/duplicate completion behavior.
+- Positive and negative file/ZIP fixtures across browser, Worker and database.
+- Keep scanner wording structural-only until genuine ClamAV infrastructure is deployed and EICAR/clean/timeout/infected/fail-closed cases are verified.
+
+Cloudflare queues and scanner services were not provisioned and no Worker was redeployed during this audit.
+
+## 6. Payments and payout readiness
+
+The live Supabase project lists active Edge Functions:
+- `create-payment-order` v5 (JWT verification enabled)
+- `payment-webhook` v2 (provider webhook; JWT verification disabled as expected for signed provider callbacks)
+- `scan-file-transfer` v5
+- `send-email` v1
+
+Payment schema and payout-proof fields exist, and the migration ledger records payment-state and payout-proof migrations. However:
+- Payment orders: 0.
+- Payment events: 0.
+- All current contracts: escrow none / payout none.
+- No Razorpay checkout, capture, refund or transfer transaction was performed in this audit.
+- No provider credentials were read or modified.
+
+Required before payment launch: owner-provided Razorpay test credentials and webhook setup, test-mode checkout/capture, signature validation, wrong amount/currency denial, duplicate-event idempotency, failed checkout retry, full/partial refund, transfer success/failure/reversal, and reconciliation evidence. “Escrow released” must remain distinct from “payout paid”; a provider transfer event or owner-recorded bank reference is required for a paid status.
+
+## 7. Chat and interview readiness
+
+PR #182 (“integrate private interview messaging on current main”) remains **draft and non-mergeable**. PR #179 is an older overlapping draft and is also non-mergeable. PR #182 intentionally leaves conflicting entry-point wiring for separate follow-up. The current live database does not contain `public.conversations`; only the legacy `public.messages` table is present.
+
+Do not merge both implementations or apply a chat migration prematurely. Required path:
+1. Pick PR #182 as the integration starting point and compare with #179 without wholesale merge.
+2. Resolve conflicts in dashboard, job-details and Find Talent entry points against latest Main.
+3. Review SQL/RLS migration and local-engine parity.
+4. Run CI including SQL/RLS regression tests.
+5. Apply migration only after separate schema review and owner approval.
+6. Verify with two authenticated sessions: interview start, reply, unread count, read receipt, persisted messages, contract continuation, nonparticipant denial, refresh/reconnect and mobile behavior.
+
+## 8. GitHub, pull requests and deployment
+
+Current Main: `c29926dde862a1889848e7c1370f2bfcf1e813eb`.
+
+Verified 14 December workflows:
+- Marketplace CI run **#1769**: completed successfully; lint, build and full test-suite steps succeeded.
+- GitHub Pages deployment run **#484**: build and deploy steps succeeded.
+
+Recent merged PRs include #194, #195, #196, #197, #198 and #199. These cover file-transfer authentication/policy parity, homepage marketplace navigation, file-transfer guidance/MIME metadata constraint and auth session fallback.
+
+Open PRs checked:
+- #154 file picker audit documentation — open, mergeable; no fresh browser proof.
+- #145 scanner/live verification documentation — open, mergeable; has a review comment that says HTTP 503 with missing scanner configuration leaves existing file status unchanged (documentation must say that accurately).
+- #182 private interview messaging integration — draft, non-mergeable.
+- #179 older chat implementation — draft, non-mergeable; avoid merging both chat implementations.
+- #162 n8n production hosting profile — open, mergeable; it prepares config but does not provision persistent hosting.
+- #131 scanner documentation recheck — draft, non-mergeable.
+- #121 and #112 older ZIP/.git metadata work — open, non-mergeable; review whether still needed against current Main and close/replace obsolete duplicates only after comparison.
+
+GitHub App access returned 403 when reading Main branch-protection settings. Therefore current protection state could not be independently verified in this run. Owner/admin must confirm required PR reviews and CI checks; do not assume the older disabled-protection snapshot still reflects current configuration.
+
+## 9. Priority plan and acceptance gates
+
+### P0 — stop launch claims until verified
+- Two-account client/freelancer end-to-end journey.
+- Payment test-mode checkout and signed webhook lifecycle.
+- File-transfer authenticated two-account delivery and unauthorized-user denial.
+- Resolve chat integration design, migration and two-account privacy tests before advertising pre-hire messaging.
+- Keep structural file checks accurately labelled; no antivirus claim.
+
+### P1 — security and core release
+- Function-by-function SECURITY DEFINER authorization audit.
+- Confirm service-only table grants and Auth leaked-password protection availability.
+- Resume storage object privacy and eligibility-specific read access.
+- Browser file-picker and multipart recovery acceptance.
+- Resolve open/obsolete PRs, run CI on each candidate, and verify Pages deployment after merge.
+- Dashboard/admin authorization and dispute/support operational checks.
+
+### P2 — adoption and polish
+- Publish authentic freelancer catalog packages with freelancer consent.
+- Complete responsive/mobile visual QA, accessibility, SEO and performance measurement.
+- Reassess unused indexes after representative traffic.
+- Activate clients/jobs and report real conversion KPIs; never seed fictitious jobs, packages, users or reviews.
+
+## 10. Audit actions already taken
+
+- Added fresh 14 December evidence comments to GitHub issues #87 (Supabase security), #151 (scanner mismatch) and #136 (file-type policy/acceptance).
+- Created five Todoist projects: Development, Bug & QA, Security, GitHub & Deployment, and Business Growth.
+- Added 30 prioritized Todoist follow-up tasks across those projects (6 Security, 8 QA, 5 Development, 6 GitHub/Deployment, 5 Business Growth).
+- Created this documentation on a dedicated audit branch for review; Main was not modified by this audit document.
+
+## 11. Not completed / not claimed
+
+The following were not performed in this audit:
+- No source-code bug fixes or application feature code merges.
+- No live database schema/policy/grant/auth configuration changes.
+- No Cloudflare Queue, scanner host, Worker secret or binding changes.
+- No Razorpay payment/refund/payout.
+- No authenticated two-account browser acceptance or mobile visual test.
+- No ClamAV antivirus activation.
+- No deployment triggered by this audit.
+- No declaration of 100% production readiness.
+
+**Final status:** Main CI and Pages deployment are green; database is healthy; core feature code is extensive. Production readiness remains blocked by live two-account acceptance, payment-provider proof, pre-hire chat integration, and explicit security/scanner validation.
