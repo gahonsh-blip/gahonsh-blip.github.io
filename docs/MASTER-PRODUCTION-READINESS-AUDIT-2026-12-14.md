@@ -241,3 +241,50 @@ The 27 authenticated-callable SECURITY DEFINER warnings are not all vulnerabilit
 The three service tables are RLS-enabled with no client policies. Catalog privilege checks confirm anon and authenticated lack SELECT/INSERT, while service_role has SELECT/INSERT. This is the intended service-only layout; verify update/delete permissions and run a service Edge Function smoke test before closure.
 
 No grants, policies, Auth settings or database rows were changed by this refresh.
+
+
+## 14. Deep security validation addendum — 14 December 2026, 14:35 IST
+
+### Live SECURITY DEFINER inventory
+
+A fresh live catalog query confirms 56 SECURITY DEFINER functions in the exposed `public` schema:
+- 2 callable by `anon`: `get_client_record(uuid)`, `get_worker_record(uuid)`.
+- 27 callable by `authenticated`.
+- All 56 have a pinned `search_path` in `proconfig`; none were found without one.
+- The 27 authenticated-callable functions were inventoried by signature and reviewed for identity/admin/ownership checks. Selected higher-impact bodies were inspected in full, including contract acceptance/cancellation/completion, payout/refund/release, dispute resolution, resume metadata, profile record, and R2 scan finalization. Do not interpret the Advisor count as 27 confirmed vulnerabilities; it is a callability lint warning.
+
+The 27 callable names are: `accept_proposal_and_create_contract`, `admin_overview`, `admin_payment_issues`, `admin_profiles`, `can_access_job_files`, `can_upload_job_files`, `cancel_contract`, `close_support_ticket`, `complete_contract`, `confirm_payout`, `decide_verification`, `finalize_r2_file_scan`, `get_client_record`, `get_my_record`, `get_resume_metadata`, `get_worker_record`, `is_admin`, `open_contract_dispute`, `open_support_ticket`, `raise_contract_dispute`, `record_payment`, `refund_escrow`, `release_escrow`, `reply_support_ticket`, `resolve_dispute`, `set_payout_account`, `set_proposal_status`.
+
+### Additional negative tests (database-role simulation; not browser JWT E2E)
+
+- Client role attempting to read another freelancer's resume metadata: rejected with SQLSTATE 42501, `Not authorized to view this resume.`
+- Authenticated caller submitting an invalid HMAC to `finalize_r2_file_scan`: rejected with `Invalid scan signature.`
+- Anon role calling `get_worker_record`: returned the intended public profile subset; the view is `security_invoker=true` and excludes email, phone and resume file content.
+- Client attempt to update protected `role`, `email`, and `is_verified` fields was rejected by the profile protection trigger; test transaction rolled back.
+- Direct anon query of `public.public_profiles` returned 35 public profile rows. This is an explicit public-read design and should be retained only if product policy accepts all listed public fields (name, location, bio, skills, rates, company profile, portfolio metadata and verification status) as public.
+
+### New finding — profile metadata integrity (P1 hardening)
+
+The authenticated profile update grants include writable `has_resume`, `resume_name`, `resume_size_bytes`, `resume_updated_at` and `created_at` columns. A rollback-only test successfully updated these fields on the caller's own profile. This does not grant access to another user's row and does not bypass the private resume object read policy, but it allows a user to forge their own resume-present flag/metadata and backdate their membership timestamp. The existing `protect_profile_immutable_fields()` trigger blocks `role`, `email` and `is_verified`, but does not protect these metadata columns.
+
+Recommended fix: replace broad profile UPDATE grants with an explicit editable-column allowlist; remove authenticated UPDATE for `id`, `role`, `email`, `is_verified`, `created_at`, `updated_at`, `has_resume`, `resume_name`, `resume_size_bytes` and `resume_updated_at`. Keep resume metadata writes in the trusted upload/finalization path. Before applying, cross-check every profile editor form and run profile update regression tests. No production grants were changed during this audit.
+
+### R2 scan verdict semantics — important release blocker
+
+`finalize_r2_file_scan` verifies a time-limited HMAC, checks that the caller uploaded the pending R2 record, and rejects an invalid signature. This protects the RPC against an ordinary authenticated user forging a verdict without the secret. However, the deployed engine identifier is `gahonsh-r2-structure-v1`; it is structural validation, not ClamAV or equivalent malware scanning. A `clean` result from this engine must not be described to users as antivirus-clean. The Cloudflare Queue/ClamAV pipeline remains absent, and the previously observed seven R2 transfer rows remain pending. Keep download restrictions in place until a real scanner pipeline is deployed and tested.
+
+### Leaked password protection — verified plan limitation
+
+Current Supabase Password Security documentation explicitly states that leaked-password protection uses the HaveIBeenPwned Pwned Passwords API and is available on Pro Plan and above. The connected organization is on Free. The warning therefore cannot be cleared from SQL or by toggling a Postgres extension setting; it requires an owner-approved plan upgrade or accepting the documented residual risk. No plan change was made.
+
+### Two-account test status
+
+The SQL tests used separate `authenticated` role contexts with test subject claims for one client and one freelancer. They are useful database authorization tests but do not validate signed JWT issuance, browser storage, refresh/session behavior, actual frontend requests, or two separate browser accounts. Browser E2E remains open. Resume storage object testing is also blocked by the current absence of resume objects.
+
+### Change control
+
+All tests in this addendum were read-only or wrapped in explicit rollback transactions. No production data, grants, RLS policies, Auth settings, Worker bindings, secrets, or plan settings were changed. Main branch and deployment were not modified by this audit addendum.
+
+### Updated readiness decision
+
+Database access controls show good baseline coverage, and selected negative tests were rejected as expected. However, the new P1 profile metadata integrity finding, missing malware scanner, disabled leaked-password protection, and uncompleted browser-level two-account E2E mean the platform is **not yet fully security-production-ready**. Apply the profile column-grant hardening in a reviewed migration, rerun regression tests, then perform signed-JWT browser E2E before sign-off.
