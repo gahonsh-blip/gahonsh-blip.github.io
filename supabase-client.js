@@ -2686,7 +2686,7 @@
 
             const { data: conversation, error: conversationError } = await client
                 .from('conversations')
-                .select('id, client_id, freelancer_id')
+                .select('id, job_id, client_id, freelancer_id')
                 .eq('id', conversationId)
                 .maybeSingle();
             if (conversationError) throw conversationError;
