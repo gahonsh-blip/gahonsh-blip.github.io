@@ -49,4 +49,4 @@ Then, with disposable test accounts only:
 
 ## Release status
 
-**Not production-ready yet.** This document is a source-level review and release gate. No production migration, function, RLS grant, customer message or live data was changed by this review.
+**Not production-ready yet.** This document is a source-level review and release gate. A follow-up inspection of the deployed `scan-file-transfer` Edge Function also found that R2 records return HTTP 409 with the text indicating they are expected to be handled by a Cloudflare Queue, while the connected Cloudflare account has zero Queues and the deployed file-transfer Worker has no Queue consumer. This is a concrete deployment gap, not just a missing UI status. No production migration, function, RLS grant, customer message or live data was changed by this review.
