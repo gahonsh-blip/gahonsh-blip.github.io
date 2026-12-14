@@ -201,3 +201,26 @@ The following were not performed in this audit:
 - No declaration of 100% production readiness.
 
 **Final status:** Main CI and Pages deployment are green; database is healthy; core feature code is extensive. Production readiness remains blocked by live two-account acceptance, payment-provider proof, pre-hire chat integration, and explicit security/scanner validation.
+
+
+## 12. Final CI and live-state addendum — 14 December 2026, 13:10 IST
+
+### New documentation PR CI
+- Master audit PR #200 latest commit: `4864872914e9eb7d5d839e095d4ea640011e4833`; Marketplace CI run **#1775** completed successfully. The job steps (lint, build, PostgreSQL setup and full `npm test`) all succeeded.
+- Chat review documentation PR #201 latest commit: `4b59f08ef62bcadc00abb5d0d04cfba3650ecadc`; Marketplace CI run **#1776** completed successfully. The job steps all succeeded.
+- Both PRs are documentation-only, open, mergeable and still marked Draft; neither is merged to Main. GitHub shows no submitted review approvals for either PR yet.
+
+### More precise live scanner state
+- R2 file-transfer records: 7 total; every row currently has `scan_status='pending'` and `scan_engine='legacy-pending-review'`. No R2 record is evidenced as ClamAV-scanned.
+- Legacy Supabase Storage bucket `job-attachments` is private and has a 25 MiB file-size cap. Its current SELECT policy requires a corresponding file-transfer record with `scan_status='clean'` and uploader/authorized job participant/admin access. Current storage objects aggregate: 28 total, of which 28 are in job-attachments and 0 in resumes. No file contents were opened.
+- The `scan-file-transfer` Edge Function is active v5, but its source explicitly returns HTTP 409 for `storage_provider='r2'` because R2 is expected to be scanned asynchronously through Cloudflare Queues. The Cloudflare account still has zero Queues and the deployed R2 Worker is fetch-only with no queue or scheduled handler. Thus the R2 async AV path is currently not operational. For legacy Supabase Storage, the function returns 503 when ClamAV configuration is missing; actual AV verdict is not evidenced.
+- The 7 current R2 rows are pending/quarantined from normal participant download because download SELECT requires `scan_status='clean'`; this may block legitimate file exchange until scanner path is deployed or owner-approved safe remediation is implemented. Do not loosen download policy as a workaround.
+
+### More precise live security state
+- Current public SECURITY DEFINER inventory: 56 functions; 2 are executable by `anon`, 27 by `authenticated`; remaining functions are not directly callable by those client roles or are trigger/service helpers. Function-level review remains open.
+- The current resume Storage SELECT policy is `Resume owners and hiring parties can read resumes`; it requires the object owner, admin, or a client with an eligible submitted/shortlisted/accepted proposal for that freelancer. The older broad bucket-only SELECT policy is absent from the current policy list. This means the historical broad resume policy finding is fixed in current SQL policy, but no two-account file object test was run to verify behavior end-to-end.
+- For `email_outbox`, `payment_events`, `payment_orders`: `anon` and `authenticated` lack SELECT and INSERT table privileges; `service_role` has the intended service privileges. RLS remains enabled with no client-facing policies. This grant posture is verified at catalog level; an authenticated HTTP negative request and service-function smoke test remain unrun.
+- Supabase Auth leaked-password setting is not exposed through the database SQL catalog available here. Database `pgtle.enable_password_check=off` is a PostgreSQL extension setting and is not equivalent to the Supabase Auth leaked-password protection toggle. The Supabase Security Advisor still reports the Auth warning; enabling it remains an owner dashboard/plan action.
+
+### Current readiness call
+No new production code or data was changed during these checks. Marketplace CI for the two docs PRs is green, but the production blockers remain: payment provider acceptance, chat migration/integration, R2 scanner Queue/ClamAV deployment, pending R2 file status, two-account browser/file acceptance and final visual QA.
