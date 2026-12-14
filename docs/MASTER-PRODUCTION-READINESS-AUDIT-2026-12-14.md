@@ -13,6 +13,8 @@
 
 **Overall status: NOT YET 100% PRODUCTION READY.**
 
+**Audit refresh:** follow-up source/live checks found the live public SECURITY DEFINER ACL count still 2 anon and 27 authenticated (56 total SECURITY DEFINER functions); service-only table grants are explicitly limited to `service_role` plus `postgres`; resume bucket read policy is now owner / eligible hiring-client / admin scoped; `public.conversations` is still absent; ClamAV Queue infrastructure is still absent. The historical finding of broad resume SELECT policy is therefore remediated in the current policy snapshot, but it remains pending a two-account object-access test.
+
 The platform is substantial and should be completed incrementally, not rewritten. The main branch is currently green in CI and Pages deployment, and the live Supabase project is healthy. However, several critical user journeys have not been verified with real authenticated client/freelancer sessions; no provider payment transactions exist in the live database; pre-hire interview messaging is still in unmerged pull requests; and the deployed file scanner is structural-only, not antivirus.
 
 The release decision should remain **controlled beta / acceptance testing**, not “all features complete”.
@@ -73,7 +75,7 @@ Current Supabase security advisor results still report:
 1. **2 anon-executable SECURITY DEFINER functions:** `get_client_record(uuid)` and `get_worker_record(uuid)`. The current function bodies return a public-profile view plus public marketplace aggregates/recent completed work/portfolio. The review found these are likely intentional public summary endpoints, not by themselves proof of a private-data leak. Nevertheless, document the business need, confirm the public view stays free of private fields, test malformed/unknown IDs and rate behavior, and restrict EXECUTE if the endpoint is not intended to be public.
 2. **27 authenticated-executable SECURITY DEFINER functions.** This is an inventory warning, not 27 confirmed vulnerabilities. Each function must be reviewed for `auth.uid()`, role checks, ownership/party predicates, pinned search_path, and safe mutation boundaries. The inspected examples `admin_overview()`, `admin_profiles()` and `confirm_payout()` check admin role; `finalize_r2_file_scan()` checks authenticated uploader ownership plus HMAC signature and scan state. Continue function-by-function rather than blanket-revoking grants.
 3. **Leaked-password protection is disabled** in Supabase Auth. Verify whether the current project plan supports it; enable and test if available.
-4. `email_outbox`, `payment_events` and `payment_orders` have RLS enabled but no client-facing policies. This is default-deny; confirm service/Edge Function-only grants and prove that anon/authenticated clients cannot read or modify rows while intended service operations still work.
+4. `email_outbox`, `payment_events` and `payment_orders` have RLS enabled but no client-facing policies. Follow-up `information_schema.role_table_grants` and `has_table_privilege` checks confirm `service_role` retains table privileges and both `anon` and `authenticated` lack SELECT. This is the intended service-only/default-deny posture; add write-denial proof for all client roles and service-function smoke tests to complete verification.
 5. Performance advisor reports **37 unused indexes**. Treat these as informational: do not drop an index solely from a low-volume/early-access usage window. Reassess after representative workload and query-plan review.
 6. Supabase health advisor currently returns no health lint findings.
 
@@ -168,7 +170,7 @@ GitHub App access returned 403 when reading Main branch-protection settings. The
 ### P1 — security and core release
 - Function-by-function SECURITY DEFINER authorization audit.
 - Confirm service-only table grants and Auth leaked-password protection availability.
-- Resume storage object privacy and eligibility-specific read access.
+- Resume storage object privacy and eligibility-specific read access (current policy now scopes read to owner, admin, or client with submitted/shortlisted/accepted proposal; complete two-account object test).
 - Browser file-picker and multipart recovery acceptance.
 - Resolve open/obsolete PRs, run CI on each candidate, and verify Pages deployment after merge.
 - Dashboard/admin authorization and dispute/support operational checks.
