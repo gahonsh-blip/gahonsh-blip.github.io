@@ -288,3 +288,8 @@ All tests in this addendum were read-only or wrapped in explicit rollback transa
 ### Updated readiness decision
 
 Database access controls show good baseline coverage, and selected negative tests were rejected as expected. However, the new P1 profile metadata integrity finding, missing malware scanner, disabled leaked-password protection, and uncompleted browser-level two-account E2E mean the platform is **not yet fully security-production-ready**. Apply the profile column-grant hardening in a reviewed migration, rerun regression tests, then perform signed-JWT browser E2E before sign-off.
+
+
+## 15. Browser smoke-test execution constraint — 14 December 2026, 14:37 IST
+
+A production unauthenticated browser smoke test was prepared for `marketplace-dashboard.html` and `admin.html`, but the browser automation run was not started: the connected TinyFish wallet reported a negative balance of USD 1.096. No browser session ran, no login was attempted, and no result is claimed for those routes. The database-level authorization tests above remain valid but do not substitute for browser route-guard verification. Resume the browser smoke test only after the owner chooses whether to replenish the external browser-automation wallet; no top-up was made.
