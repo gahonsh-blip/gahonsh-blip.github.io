@@ -711,22 +711,13 @@
                 throw uploadError;
             }
 
-            const { error } = await client
-                .from('profiles')
-                .update({
-                    resume_name: Files.safeName(file.name),
-                    resume_size_bytes: file.size || 0,
-                    resume_updated_at: new Date().toISOString(),
-                    has_resume: true
-                })
-                .eq('id', user.id);
-
-            if (error) {
-                if (isResumeSchemaGap(error)) {
-                    throw new Error('Resume fields are not set up yet. Apply the resume migration in Supabase, then try again.');
-                }
-                throw error;
-            }
+            // The browser may upload the private object, but it must never write
+            // trusted resume metadata directly to profiles. The Edge Function
+            // verifies the authenticated owner and reads object metadata itself.
+            const { error: syncError } = await client.functions.invoke('sync-resume-metadata', {
+                body: { resumeName: Files.safeName(file.name) }
+            });
+            if (syncError) throw syncError;
             return await Profiles.getResumeMetadata(user.id);
         },
 
@@ -761,18 +752,13 @@
             const user = (await client.auth.getUser())?.data?.user;
             if (!user) throw new Error('Please sign in to remove your resume.');
 
-            try {
-                await client.storage.from(RESUME_BUCKET).remove([`${user.id}/resume.pdf`]);
-            } catch (e) {
-                // The metadata clear below is what actually hides the resume.
-            }
+            const { error: removeError } = await client.storage
+                .from(RESUME_BUCKET)
+                .remove([`${user.id}/resume.pdf`]);
+            if (removeError) throw removeError;
 
-            const { error } = await client
-                .from('profiles')
-                .update({ resume_name: null, resume_size_bytes: null, resume_updated_at: null, has_resume: false })
-                .eq('id', user.id);
-
-            if (error) throw error;
+            const { error: syncError } = await client.functions.invoke('sync-resume-metadata');
+            if (syncError) throw syncError;
             return await Profiles.getResumeMetadata(user.id);
         },
 

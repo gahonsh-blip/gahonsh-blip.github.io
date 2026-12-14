@@ -81,6 +81,14 @@ const SCHEMA_SQL = readFileSync(join(ROOT, 'docs', 'marketplace-schema.sql'), 'u
 
 await db.exec(SCHEMA_SQL);
 
+// Apply the production profile-metadata hardening migration to the disposable
+// database too, so the authorization regression checks exercise the real DDL.
+const PROFILE_METADATA_MIGRATION = readFileSync(
+    join(ROOT, 'supabase', 'migrations', '20261214000000_harden_profile_metadata_updates.sql'),
+    'utf8'
+);
+await db.exec(PROFILE_METADATA_MIGRATION);
+
 // Supabase gives service_role full privileges and BYPASSRLS. The stub roles need
 // the same so a test can act as trusted server code.
 await db.exec(`
@@ -205,11 +213,33 @@ check('resume metadata is not selectable from the public profiles table',
 check('the public profile exposes only the has_resume boolean',
     resumePrivacy.public_flag === true && resumePrivacy.public_metadata === false);
 
-await as(freelancer, () => db.query(
+const protectedProfileMetadata = await one(`select
+    has_column_privilege('authenticated', 'public.profiles', 'id', 'UPDATE') as can_update_id,
+    has_column_privilege('authenticated', 'public.profiles', 'created_at', 'UPDATE') as can_update_created_at,
+    has_column_privilege('authenticated', 'public.profiles', 'has_resume', 'UPDATE') as can_update_has_resume,
+    has_column_privilege('authenticated', 'public.profiles', 'resume_name', 'UPDATE') as can_update_resume_name,
+    has_column_privilege('authenticated', 'public.profiles', 'resume_size_bytes', 'UPDATE') as can_update_resume_size,
+    has_column_privilege('authenticated', 'public.profiles', 'resume_updated_at', 'UPDATE') as can_update_resume_updated_at`);
+check('authenticated users cannot directly update identity, creation time, or resume metadata',
+    protectedProfileMetadata.can_update_id === false
+    && protectedProfileMetadata.can_update_created_at === false
+    && protectedProfileMetadata.can_update_has_resume === false
+    && protectedProfileMetadata.can_update_resume_name === false
+    && protectedProfileMetadata.can_update_resume_size === false
+    && protectedProfileMetadata.can_update_resume_updated_at === false);
+const directResumeWriteError = await expectError(() => as(freelancer, () => db.query(
     `update public.profiles
-        set resume_name = 'resume.pdf', resume_size_bytes = 1234,
+        set resume_name = 'forged.pdf', resume_size_bytes = 1234,
             resume_updated_at = now(), has_resume = true
-      where id = $1`, [freelancer]));
+      where id = $1`, [freelancer])));
+check('authenticated users cannot forge resume metadata through direct profile updates',
+    /permission denied/i.test(directResumeWriteError || ''), directResumeWriteError || '');
+await db.exec('set role service_role');
+await db.query(`update public.profiles
+    set resume_name = 'resume.pdf', resume_size_bytes = 1234,
+        resume_updated_at = now(), has_resume = true
+    where id = $1`, [freelancer]);
+await db.exec('reset role');
 const ownerResumeMetadata = await as(freelancer, () => one(
     'select public.get_resume_metadata($1) as data', [freelancer]));
 check('a freelancer can read their own private resume metadata',
