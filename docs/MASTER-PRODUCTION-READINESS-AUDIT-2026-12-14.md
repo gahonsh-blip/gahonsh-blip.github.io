@@ -224,3 +224,20 @@ The following were not performed in this audit:
 
 ### Current readiness call
 No new production code or data was changed during these checks. Marketplace CI for the two docs PRs is green, but the production blockers remain: payment provider acceptance, chat migration/integration, R2 scanner Queue/ClamAV deployment, pending R2 file status, two-account browser/file acceptance and final visual QA.
+
+
+## 13. Final security advisor refresh — 14 December 2026, 13:12 IST
+
+The live Supabase Security Advisor was re-run at 13:41 UTC. Findings remain:
+- `rls_enabled_no_policy`: 3 informational tables — `email_outbox`, `payment_events`, `payment_orders`.
+- `anon_security_definer_function_executable`: 2 warnings — `get_client_record(uuid)`, `get_worker_record(uuid)`.
+- `authenticated_security_definer_function_executable`: 27 warnings.
+- `auth_leaked_password_protection`: 1 warning — Supabase Auth leaked-password protection remains disabled.
+
+The two anon-callable functions' source bodies were inspected: both serialize only the current `public.public_profiles` view plus public job/contract summary, ratings, recent completed-work metadata and portfolio items. The current public view excludes profile email, phone and resume file contents. This makes the public-call intent plausible, but still requires explicit documented approval and endpoint-level unauthenticated test before deciding whether to retain anon EXECUTE.
+
+The 27 authenticated-callable SECURITY DEFINER warnings are not all vulnerabilities. Inspected examples show auth/ownership/admin checks, but a complete review of all callable definitions and negative actor tests is still open. Do not revoke in bulk.
+
+The three service tables are RLS-enabled with no client policies. Catalog privilege checks confirm anon and authenticated lack SELECT/INSERT, while service_role has SELECT/INSERT. This is the intended service-only layout; verify update/delete permissions and run a service Edge Function smoke test before closure.
+
+No grants, policies, Auth settings or database rows were changed by this refresh.
