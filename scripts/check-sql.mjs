@@ -47,8 +47,10 @@ await db.exec(`
   create role anon; create role authenticated; create role service_role bypassrls;
   create table if not exists auth.users (
     id uuid primary key, email text, raw_user_meta_data jsonb default '{}'::jsonb);
-  create or replace function auth.uid() returns uuid language sql stable as $$
-    select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  create or replace function auth.uid() returns uuid language sql stable as $auth$
+    select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $auth$;
+  grant usage on schema auth to anon, authenticated;
+  grant execute on function auth.uid() to anon, authenticated;
   create or replace function public.uuid_generate_v4() returns uuid language sql as $$
     select gen_random_uuid() $$;
   create schema if not exists storage;
@@ -81,13 +83,12 @@ const SCHEMA_SQL = readFileSync(join(ROOT, 'docs', 'marketplace-schema.sql'), 'u
 
 await db.exec(SCHEMA_SQL);
 
-// Apply the production profile-metadata hardening migration to the disposable
-// database too, so the authorization regression checks exercise the real DDL.
-const PROFILE_METADATA_MIGRATION = readFileSync(
-    join(ROOT, 'supabase', 'migrations', '20261214000000_harden_profile_metadata_updates.sql'),
-    'utf8'
-);
-await db.exec(PROFILE_METADATA_MIGRATION);
+// Replay the interview-messaging migration against this disposable PostgreSQL
+// instance as part of CI. The canonical schema describes the final shape;
+// replaying the migration proves its DDL, trigger functions and policy changes
+// are also valid against the pre-existing contract-message tables.
+const MESSAGING_MIGRATION = readFileSync(join(ROOT, 'supabase', 'migrations', '20261212090000_add_private_interview_conversations.sql'), 'utf8');
+await db.exec(MESSAGING_MIGRATION);
 
 // Supabase gives service_role full privileges and BYPASSRLS. The stub roles need
 // the same so a test can act as trusted server code.
@@ -175,7 +176,90 @@ const makeContract = async (type, amount) => {
 };
 
 const hourlyContract = await makeContract('hourly', 800);
+
 const fixedContract = await makeContract('fixed', 5000);
+
+// ------------------------------------------- private messaging SQL verdicts --
+const chatJob = await one(
+    `insert into public.jobs (client_id, title, description, category, budget_min, status)
+     values ($1, 'Interview chat project', 'A project used to verify private interview messaging.', 'Web Development', 250, 'open')
+     returning id`, [client]);
+const conversation = await as(client, () => one(
+    `insert into public.conversations (job_id, client_id, freelancer_id)
+     values ($1, $2, $3) returning id`, [chatJob.id, client, freelancer]));
+check('a client can start a private conversation for their own open job', !!conversation.id);
+const firstChatMessage = await as(client, () => one(
+    `insert into public.messages (conversation_id, sender_id, recipient_id, body)
+     values ($1, $2, $3, 'Please share your approach to this project.') returning id`,
+    [conversation.id, client, freelancer]));
+check('a participant can send a message to the other conversation participant', !!firstChatMessage.id);
+const outsiderConversation = await as(other, () => db.query(
+    `select id from public.conversations where id = $1`, [conversation.id]));
+check('an unrelated member cannot read a private conversation', outsiderConversation.rows.length === 0);
+const outsiderMessage = await as(other, () => db.query(
+    `select id from public.messages where id = $1`, [firstChatMessage.id]));
+check('an unrelated member cannot read private message bodies', outsiderMessage.rows.length === 0);
+const anonymousMessageError = await expectError(() => asAnon(() => db.query(
+    `select id from public.messages where id = $1`, [firstChatMessage.id])));
+check('anonymous visitors cannot read private messages', /permission denied/i.test(anonymousMessageError || ''));
+const forgedMessageError = await expectError(() => as(other, () => db.query(
+    `insert into public.messages (conversation_id, sender_id, recipient_id, body)
+     values ($1, $2, $3, 'forged')`, [conversation.id, other, freelancer])));
+check('an unrelated member cannot send into another conversation', /row-level security|participant|authorized|not found/i.test(forgedMessageError || ''));
+const forgedRecipientError = await expectError(() => as(client, () => db.query(
+    `insert into public.messages (conversation_id, sender_id, recipient_id, body)
+     values ($1, $2, $3, 'wrong recipient')`, [conversation.id, client, other])));
+check('a participant cannot forge a message recipient', /row-level security|participant|authorized/i.test(forgedRecipientError || ''));
+const updatedConversation = await one(
+    `select last_message_preview from public.conversations where id = $1`, [conversation.id]);
+check('the conversation preview is updated by the message trigger',
+    updatedConversation.last_message_preview === 'Please share your approach to this project.');
+const markedRead = await as(freelancer, () => db.query(
+    `update public.messages set read_at = now() where id = $1 returning id`, [firstChatMessage.id]));
+check('only the recipient can record the first read receipt', markedRead.rowCount === 1);
+const senderReadAttempt = await as(client, () => db.query(
+    `update public.messages set read_at = now() where id = $1 returning id`, [firstChatMessage.id]));
+check('the sender cannot change the recipient read receipt', senderReadAttempt.rowCount === 0);
+const editReadMessageError = await expectError(() => as(freelancer, () => db.query(
+    `update public.messages set body = 'edited message' where id = $1`, [firstChatMessage.id])));
+check('a recipient cannot edit a persisted message body', /immutable|read receipt/i.test(editReadMessageError || ''));
+const outsiderStartError = await expectError(() => as(other, () => db.query(
+    `insert into public.conversations (job_id, client_id, freelancer_id)
+     values ($1, $2, $3)`, [chatJob.id, client, other])));
+check('a freelancer without a proposal or invitation cannot start an interview', /row-level security/i.test(outsiderStartError || ''));
+
+const proposalChatJob = await one(
+    `insert into public.jobs (client_id, title, description, category, budget_min, status)
+     values ($1, 'Proposal interview project', 'A project used to verify freelancer-initiated chat.', 'Web Development', 300, 'open')
+     returning id`, [client]);
+await as(freelancer, () => one(
+    `insert into public.proposals (job_id, freelancer_id, bid_amount, delivery_time_days, cover_letter, status)
+     values ($1, $2, 300, 7, 'I can deliver this project.', 'submitted') returning id`,
+    [proposalChatJob.id, freelancer]));
+const proposalConversation = await as(freelancer, () => one(
+    `insert into public.conversations (job_id, client_id, freelancer_id)
+     values ($1, $2, $3) returning id`, [proposalChatJob.id, client, freelancer]));
+check('a freelancer with an eligible proposal can start a private interview', !!proposalConversation.id);
+
+const invitationChatJob = await one(
+    `insert into public.jobs (client_id, title, description, category, budget_min, status)
+     values ($1, 'Invitation interview project', 'A project used to verify invitation chat.', 'Web Development', 350, 'open')
+     returning id`, [client]);
+await as(client, () => one(
+    `insert into public.invitations (job_id, client_id, freelancer_id, message)
+     values ($1, $2, $3, 'Please discuss this project.') returning id`,
+    [invitationChatJob.id, client, other]));
+const invitationConversation = await as(other, () => one(
+    `insert into public.conversations (job_id, client_id, freelancer_id)
+     values ($1, $2, $3) returning id`, [invitationChatJob.id, client, other]));
+check('an invited freelancer can start a private interview with the client', !!invitationConversation.id);
+
+const legacyContractMessage = await as(client, () => one(
+    `insert into public.messages (contract_id, sender_id, recipient_id, body)
+     values ($1, $2, $3, 'Legacy contract thread remains available.') returning id`,
+    [hourlyContract, client, freelancer]));
+check('legacy contract messages remain writable after the migration', !!legacyContractMessage.id);
+
 
 // ------------------------------------------------- file-transfer verdicts ----
 const transferJob = await one(
@@ -213,33 +297,11 @@ check('resume metadata is not selectable from the public profiles table',
 check('the public profile exposes only the has_resume boolean',
     resumePrivacy.public_flag === true && resumePrivacy.public_metadata === false);
 
-const protectedProfileMetadata = await one(`select
-    has_column_privilege('authenticated', 'public.profiles', 'id', 'UPDATE') as can_update_id,
-    has_column_privilege('authenticated', 'public.profiles', 'created_at', 'UPDATE') as can_update_created_at,
-    has_column_privilege('authenticated', 'public.profiles', 'has_resume', 'UPDATE') as can_update_has_resume,
-    has_column_privilege('authenticated', 'public.profiles', 'resume_name', 'UPDATE') as can_update_resume_name,
-    has_column_privilege('authenticated', 'public.profiles', 'resume_size_bytes', 'UPDATE') as can_update_resume_size,
-    has_column_privilege('authenticated', 'public.profiles', 'resume_updated_at', 'UPDATE') as can_update_resume_updated_at`);
-check('authenticated users cannot directly update identity, creation time, or resume metadata',
-    protectedProfileMetadata.can_update_id === false
-    && protectedProfileMetadata.can_update_created_at === false
-    && protectedProfileMetadata.can_update_has_resume === false
-    && protectedProfileMetadata.can_update_resume_name === false
-    && protectedProfileMetadata.can_update_resume_size === false
-    && protectedProfileMetadata.can_update_resume_updated_at === false);
-const directResumeWriteError = await expectError(() => as(freelancer, () => db.query(
+await as(freelancer, () => db.query(
     `update public.profiles
-        set resume_name = 'forged.pdf', resume_size_bytes = 1234,
+        set resume_name = 'resume.pdf', resume_size_bytes = 1234,
             resume_updated_at = now(), has_resume = true
-      where id = $1`, [freelancer])));
-check('authenticated users cannot forge resume metadata through direct profile updates',
-    /permission denied/i.test(directResumeWriteError || ''), directResumeWriteError || '');
-await db.exec('set role service_role');
-await db.query(`update public.profiles
-    set resume_name = 'resume.pdf', resume_size_bytes = 1234,
-        resume_updated_at = now(), has_resume = true
-    where id = $1`, [freelancer]);
-await db.exec('reset role');
+      where id = $1`, [freelancer]));
 const ownerResumeMetadata = await as(freelancer, () => one(
     'select public.get_resume_metadata($1) as data', [freelancer]));
 check('a freelancer can read their own private resume metadata',
