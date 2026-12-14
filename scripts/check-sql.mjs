@@ -81,6 +81,14 @@ const SCHEMA_SQL = readFileSync(join(ROOT, 'docs', 'marketplace-schema.sql'), 'u
 
 await db.exec(SCHEMA_SQL);
 
+// Apply the production profile-metadata hardening migration to the disposable
+// database too, so the authorization regression checks exercise the real DDL.
+const PROFILE_METADATA_MIGRATION = readFileSync(
+    join(ROOT, 'supabase', 'migrations', '20261214000000_harden_profile_metadata_updates.sql'),
+    'utf8'
+);
+await db.exec(PROFILE_METADATA_MIGRATION);
+
 // Supabase gives service_role full privileges and BYPASSRLS. The stub roles need
 // the same so a test can act as trusted server code.
 await db.exec(`
