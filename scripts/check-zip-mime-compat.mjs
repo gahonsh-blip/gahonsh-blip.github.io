@@ -14,7 +14,7 @@ assert.ok(migration.includes("application/zip"), "bucket accepts canonical ZIP M
 assert.ok(migration.includes("application/x-zip-compressed"), "bucket accepts Windows ZIP MIME alias");
 assert.ok(jobPage.includes("supabase-client.js?v=35"), "job page loads the shared Supabase client");
 assert.ok(jobPage.includes("assets/js/file-transfer.js?v=22"), "job page cache-busts file-transfer UI");
-assert.ok(dashboardPage.includes("assets/js/file-transfer.js?v=21"), "dashboard cache-busts file-transfer UI");
+assert.ok(dashboardPage.includes("assets/js/file-transfer.js?v=22"), "dashboard cache-busts file-transfer UI");
 assert.ok(dashboardPage.includes("marketplace-local.js?v=22"), "dashboard loads the current local messaging API");
 assert.ok(dashboardPage.includes("supabase-client.js?v=35"), "dashboard loads the current Supabase messaging API");
 assert.ok(transfer.includes("TEXT_SOURCE_EXT = new Set"), "common project source extensions are explicitly recognized");
