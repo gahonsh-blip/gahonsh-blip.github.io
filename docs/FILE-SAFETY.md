@@ -30,7 +30,7 @@ The active `scan-file-transfer` Supabase Edge Function (JWT verification enabled
 
 Neither browser heuristics nor the Cloudflare R2 Worker structural scan proves that a file is malware-free. Do not label these results “antivirus clean”. The legacy Supabase Storage path can use ClamAV only when its HTTPS scanner is configured and verified.
 
-The unmerged migration `20261207010000_add_clamav_async_quarantine.sql` is deliberately **blocked**: it resets previously clean R2 rows to `pending`, but the Cloudflare account has no Queue/consumer to process them. Applying it now would quarantine existing project files without a working rescan path. Do not apply it until the scanner service, Queue, consumer, retries and clean/infected acceptance tests are deployed.
+The unapplied migration `20261207010000_add_clamav_async_quarantine.sql` is deliberately **blocked**: it resets previously clean R2 rows to `pending`, but the Cloudflare account has no Queue/consumer to process them. Applying it now would quarantine existing project files without a working rescan path. Do not apply it until the scanner service, Queue, consumer, retries and clean/infected acceptance tests are deployed.
 
 ## Storage and access
 
