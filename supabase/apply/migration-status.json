@@ -1,6 +1,6 @@
 {
   "project_id": "evdpmombgymthzqegqwr",
-  "verified_at": "2026-12-15T08:22:30.858Z",
+  "verified_at": "2026-12-15T08:24:27.297Z",
   "applied": [
     "20250913000000_harden_profiles_column_privileges.sql",
     "20261118000000_marketplace_scale_100_workers.sql",
@@ -49,7 +49,7 @@
     "20261218000000_gate_file_downloads_on_server_scan.sql",
     "20261219000000_allow_windows_zip_mime.sql",
     "20261219010000_restrict_public_resume_metadata.sql",
-    "supabase/migrations/20261215081407_add_media_library.sql"
+    "20261215081407_add_media_library.sql"
   ],
   "pending": [
     "supabase/pending/20261206090000_add_daily_security_posture_cron.sql"
