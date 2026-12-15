@@ -1,6 +1,6 @@
-# File Safety and Virus Scanning
+# File Safety and Malware Scanning
 
-GAHONSH accepts ordinary project deliverables and website source-code archives while keeping project files private. The upload flow uses a browser pre-check and a **server-side structural scan** before a new file can be downloaded.
+GAHONSH accepts ordinary project deliverables and website source-code archives while keeping project files private. The browser pre-check is advisory; the authenticated server path is authoritative for access, file policy and download eligibility.
 
 ## ZIP MIME compatibility
 
@@ -12,40 +12,33 @@ A ZIP containing normal website source files such as `.html`, `.htm`, `.css`, `.
 
 ## Browser pre-check
 
-The browser checks file signatures, EICAR test signature, common executable signatures and active PDF markers. For ZIP/Office archives it validates the central directory and rejects:
+The browser performs bounded, local checks for supported file signatures, active PDF markers, ZIP central-directory structure, unsafe paths, symbolic links, private `.git/` metadata, entry counts, expanded sizes and compression ratios. It does not recursively inspect archive contents, recognize the EICAR test string, or provide an antivirus verdict. A browser result of `clean` means only that these local checks did not reject the file.
 
-- executable and script-launcher extensions (EXE, MSI, BAT, CMD, VBS, PowerShell, etc.);
-- VBA macro payloads;
-- encrypted, multi-disk and ZIP64 archives (not supported by this scanner);
-- malformed central directories, symbolic links and path traversal;
-- more than 500 entries, any entry over 25 MB, aggregate expanded size over 100 MB, or compression ratio over 100:1;
-- nested archives, which require separate review.
+## Server-side gates
 
-## Server-side gate
+### Cloudflare R2 route
 
-After a file is uploaded to the private `job-attachments` bucket and its `file_transfers` row is created with `scan_status = pending`, the client invokes the authenticated `scan-file-transfer` Edge Function. The function:
+The deployed `gahonsh-freelancing-file-transfer` Worker independently verifies the Supabase JWT and project access, enforces the 150 MiB upload limit, applies its extension/signature policy, inspects ZIP entries, and rejects prohibited launchers, VBA payloads, nested archives, unsafe paths, symlinks and private Git metadata. It stores bytes in the private R2 bucket and uses the HMAC-protected Supabase finalization RPC to update scan metadata.
 
-1. verifies the caller's JWT and confirms the caller uploaded the referenced file;
-2. rejects a metadata row whose `storage_path` is outside its own `job_id` folder;
-3. downloads the object using the server-only Supabase service key;
-4. repeats file-size and ZIP central-directory checks on the stored bytes;
-5. writes `clean` or `suspicious`, engine name, detail and timestamp to the metadata row.
+For this route, `scan_status = 'clean'` means the Worker structural checks passed. It is **not** an antivirus verdict. The production Worker has an R2 binding and the required Supabase/HMAC bindings; no Cloudflare Queue or antivirus consumer is currently provisioned.
 
-Only the service-role scanner may write those verdict columns; `authenticated` has no `UPDATE` on `file_transfers`, and a new row must be `pending` with a path inside its own project folder. The Storage SELECT policy permits download only when a matching `file_transfers.scan_status = 'clean'` row exists, the path's first segment equals its `job_id`, and the requester is an authorized project participant/uploader/admin. A missing scanner response or a suspicious result leaves the object quarantined; the client removes failed uploads on a normal upload flow.
+### Legacy Supabase Storage route
+
+The active `scan-file-transfer` Supabase Edge Function (JWT verification enabled) verifies the caller and uploader, checks the project-folder path, downloads the private object with server-side credentials, and performs server-side structural checks. It also requires `CLAMAV_SCANNER_URL` and `CLAMAV_AUTH_TOKEN` to call an authenticated HTTPS scanner. Missing configuration, network failures or an unsupported scanner verdict must leave the file unavailable rather than treating it as clean. The presence and successful operation of those scanner settings were not verified in this audit.
 
 ## Security boundary — important
 
-This is a **free structural safety scanner, not a full antivirus engine**. It does not call VirusTotal, ClamAV or a paid scanning API, and it cannot prove that an archive's compressed file contents are malware-free. The current server scanner inspects ZIP structure, names, paths, compression metadata, executable/script-launcher extensions and macro markers; it does not decompress and behaviorally analyze every HTML/JavaScript source file. The browser checks common signatures and known markers as an additional layer.
+Neither browser heuristics nor the Cloudflare R2 Worker structural scan proves that a file is malware-free. Do not label these results “antivirus clean”. The legacy Supabase Storage path can use ClamAV only when its HTTPS scanner is configured and verified.
 
-A 0/63 VirusTotal result is a useful signal but is not a guarantee. Do not label a file "antivirus clean"; the UI should say "Safety scan passed" and explain that the check is heuristic.
+The unmerged migration `20261207010000_add_clamav_async_quarantine.sql` is deliberately **blocked**: it resets previously clean R2 rows to `pending`, but the Cloudflare account has no Queue/consumer to process them. Applying it now would quarantine existing project files without a working rescan path. Do not apply it until the scanner service, Queue, consumer, retries and clean/infected acceptance tests are deployed.
 
 ## Storage and access
 
-- `job-attachments` remains private.
-- Maximum object size remains 25 MB.
-- Only the project owner, authorized freelancer/proposer and admins may upload according to existing Storage RLS policies.
-- Downloads require a clean server verdict and the existing participant authorization.
-- Existing rows that were still `pending` at migration time are retained as `legacy-pending-review` and remain unavailable for download until reviewed/rescanned. They are not silently marked safe.
+- Cloudflare R2 route: 150 MiB maximum per file; multipart uploads use 8 MiB parts.
+- Legacy Supabase Storage `job-attachments` bucket: 25 MiB limit. This is a separate fallback path, not the R2 limit.
+- Both storage paths must remain private. Never expose R2 object keys or long-lived public URLs.
+- Downloads require the existing project-participant/uploader/admin authorization and an eligible server-side status.
+- Untrusted HTML, scripts and binaries are downloadable attachment data only; use safe attachment headers and `X-Content-Type-Options: nosniff`.
 
 ## Test cases
 
