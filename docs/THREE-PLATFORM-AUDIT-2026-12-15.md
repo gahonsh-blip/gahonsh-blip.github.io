@@ -118,7 +118,7 @@ The corrected migration was applied as live version **`20261215081407`** and the
 
 - 58 public SECURITY DEFINER functions were inspected; all have a pinned `search_path`.
 - Two anon-executable SECURITY DEFINER RPCs remain: `get_worker_record` and `get_client_record`. Their outputs are limited to public profile fields, public work summaries, ratings and portfolio data; they do not return email or phone fields.
-- 27 SECURITY DEFINER functions are callable by authenticated users and were reviewed for their guards/role model. Do not blanket-revoke them; several are required by the app.
+- 27 SECURITY DEFINER functions are callable by authenticated users. The inventory confirmed their pinned search paths and recorded auth.uid()/admin-guard usage for triage, but this pass did not complete a manual line-by-line authorization review of all 27. Do not blanket-revoke them; several are required by the app. A dedicated per-function review remains a follow-up.
 - `email_outbox`, `payment_events` and `payment_orders` have RLS enabled with no user-facing policies and no anon/authenticated table grants; they are service-role-only by design.
 - The live `messages` ACL is limited to authenticated SELECT/INSERT/UPDATE; authenticated DELETE/TRUNCATE/REFERENCES/TRIGGER and anon SELECT are false. Conversation, message and file-transfer tables have RLS policies.
 
