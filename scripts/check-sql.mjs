@@ -90,7 +90,7 @@ await db.exec('DROP TABLE IF EXISTS public.media_library CASCADE;');
 const MEDIA_LIBRARY_MIGRATION = readFileSync(join(ROOT, 'supabase', 'migrations', '20261215081407_add_media_library.sql'), 'utf8');
 await db.exec(MEDIA_LIBRARY_MIGRATION);
 
-const SECURITY_POSTURE_MIGRATION = readFileSync(join(ROOT, 'supabase', 'migrations', '20261206090000_add_daily_security_posture_cron.sql'), 'utf8');
+const SECURITY_POSTURE_MIGRATION = readFileSync(join(ROOT, 'supabase', 'pending', '20261206090000_add_daily_security_posture_cron.sql'), 'utf8');
 await db.exec(SECURITY_POSTURE_MIGRATION);
 
 
