@@ -289,6 +289,10 @@ must be kept in sync manually. The shared behaviour lives in `theme.css`
   - A raw PostgREST URL `/rest/v1/rpc/<fn>` names a function, not a table. Both
     collectors must exclude the `rpc` path segment; capturing it invented a
     table that can never exist and made `check:live` fail on every run.
+  - `.storage.from('bucket')` names a Storage bucket, not a PostgREST table. Both
+    collectors must skip a `.from(...)` that follows `.storage` (the chain is
+    often split across lines); capturing the `resumes` bucket invented a table
+    no schema creates and kept `check:live` red on every run.
 - **Automated checks:** `npm test` runs all sixteen suites.
   - `npm run lint` parses every `.js` file **and every inline `<script>` block**.
     A page script that does not parse never runs, so the section it renders stays

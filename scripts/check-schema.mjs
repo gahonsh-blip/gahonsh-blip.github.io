@@ -44,12 +44,39 @@ for (const m of schema.matchAll(/CREATE\s+(?:OR\s+REPLACE\s+)?(?:VIEW|FUNCTION)\
 const CALL_RE = /\.from\(\s*['"`]([a-z_]+)['"`]\s*\)|\.rpc\(\s*['"`]([a-z_]+)['"`]/g;
 const REST_RE = /\/rest\/v1\/(?!rpc(?:\/|$|\?))([a-z_][a-z0-9_]*)/g;
 
+/**
+ * `.storage.from('bucket')` names a Storage bucket, not a PostgREST table. The
+ * chain is often split across lines (`admin.storage\n  .from("resumes")`).
+ */
+function isStorageBucket(text, index) {
+  return /\.storage\s*$/.test(text.slice(Math.max(0, index - 40), index));
+}
+
 // Regression guard: a raw PostgREST RPC URL names a function, not a table.
 // It used to be captured as a table called `rpc` and skipped by name.
 {
   const fixture = 'fetch(url + "/rest/v1/rpc/finalize_r2_file_scan")';
   if ([...fixture.matchAll(REST_RE)].length) {
     console.error('check:schema FAILED — /rest/v1/rpc/ was parsed as a table reference');
+    process.exit(1);
+  }
+}
+
+// Regression guard: a Storage bucket is not a PostgREST table. Reading
+// `admin.storage.from("resumes").list(...)` as a table made `check:live`
+// report a phantom `resumes` table as missing on every run.
+{
+  const fixture = 'const { data } = await admin.storage\n      .from("resumes").list(id);';
+  const captured = [...fixture.matchAll(CALL_RE)]
+    .filter((m) => m[1] && !isStorageBucket(fixture, m.index))
+    .map((m) => m[1]);
+  if (captured.length) {
+    console.error(`check:schema FAILED — a Storage bucket was parsed as a table (${captured.join(', ')})`);
+    process.exit(1);
+  }
+  const liveSrc = readFileSync(join(ROOT, 'scripts', 'check-live-backend.mjs'), 'utf8');
+  if (!liveSrc.includes('isStorageBucket(text, m.index)')) {
+    console.error('check:schema FAILED — check-live-backend.mjs no longer skips Storage buckets');
     process.exit(1);
   }
 }
@@ -73,7 +100,10 @@ for (const file of walk(ROOT)) {
     }
   };
 
-  for (const m of text.matchAll(CALL_RE)) check(m[1] || m[2], m.index);
+  for (const m of text.matchAll(CALL_RE)) {
+    if (m[1] && isStorageBucket(text, m.index)) continue;
+    check(m[1] || m[2], m.index);
+  }
   for (const m of text.matchAll(REST_RE)) check(m[1], m.index);
 }
 

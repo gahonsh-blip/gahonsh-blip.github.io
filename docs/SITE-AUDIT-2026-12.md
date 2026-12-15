@@ -869,3 +869,71 @@ behavioural cases fail.
 | --- | --- |
 | `media_library` missing on the live project (`PGRST205`) | Needs `docs/marketplace-schema.sql` applied. A `.sql` change is outside the merge gate and the database is paused. |
 | A paused-but-answering project | If `/auth/v1/health` answers 200 while the data API is paused, `remoteReachable()` is true and the remote empty answer still wins. Distinguishing "auth answers, PostgREST is paused" needs a data-API probe, a product decision about which engine owns identity. |
+
+# Daily run — 2026-12-15
+
+Date: 2026-12-15
+Scope: the check tooling (`scripts/check-live-backend.mjs`,
+`scripts/check-schema.mjs`), the deployed-site probe, and a jsdom pass over 19
+pages with every external host blocked. The production database was **not**
+touched; `check:live` is read-only.
+
+## 1. What was broken
+
+| # | Finding | Why it mattered | Fix |
+| --- | --- | --- | --- |
+| 1 | `scripts/check-live-backend.mjs` read `admin.storage\n      .from("resumes").list(...)` in `supabase/functions/sync-resume-metadata/index.ts` as a **PostgREST table** named `resumes` | `resumes` is a Storage bucket. No schema can create a table by that name, so `npm run check:live` reported `MISSING table resumes PGRST205` and **failed on every run** — 1 of 336 objects "missing". The owner's one health check for the deployed project was permanently red, and told the operator to apply the schema, which cannot fix it. A genuinely missing table would have been hidden in that noise. This is the same failure `AGENTS.md` records for `/rest/v1/rpc/<fn>` being captured as a table called `rpc`. | `.storage.from('bucket')` is now excluded from the table collector. The chain is often split across lines, so the check looks back over whitespace (`/\.storage\s*$/`) instead of at one line. `check-schema.mjs` applies the same rule, so the two collectors agree. |
+
+Reproduction (before the fix):
+
+```
+$ npm run check:live
+MISSING table resumes                            PGRST205
+check:live FAILED — 1 of 336 object(s) missing on https://evdpmombgymthzqegqwr.supabase.co
+```
+
+Root cause, shown with the collector's own regex:
+
+```js
+// supabase/functions/sync-resume-metadata/index.ts
+const { data: objects } = await admin.storage
+  .from("resumes").list(auth.user.id, { limit: 10 });
+// captured table: resumes | preceding text: "ait admin.storage\n      "
+```
+
+After the fix:
+
+```
+$ npm run check:live
+check:live passed: 60 object(s) and 275 column(s) present on https://evdpmombgymthzqegqwr.supabase.co
+```
+
+## 2. New regression guard
+
+`npm run test:schema` (part of `npm test`, no network needed) now carries a
+fixture with a multi-line `.storage.from("resumes")` chain and fails if a
+Storage bucket is captured as a table. It also fails if
+`check-live-backend.mjs` loses its `isStorageBucket` skip — verified by removing
+that line, which produced
+`check:schema FAILED — check-live-backend.mjs no longer skips Storage buckets`,
+and restoring it.
+
+## 3. Verified, not assumed
+
+- `npm test` — exit 0 (see the run report for the per-suite numbers).
+- `npm run lint` — 0 errors, 67 js files and 31 html pages.
+- `npm run build` — lint, pages, sitemap and shipped SQL verified.
+- `npm run test:schema` — 174 client references resolved against 86 schema objects.
+- `npm run check:live` — read-only, passed: 60 objects and 275 columns.
+- `npm run audit:live` — 16 pages, 0 structural problems.
+- jsdom pass, all external hosts blocked, 19 pages: every page rendered with
+  `isMarketplaceReady() === true` and no page-level exception. Only
+  `dasbord.html` navigated away, which is its redirect.
+- `npm run check:sql` — not run: `DATABASE_URL` is unset in this sandbox.
+
+## 4. Still open
+
+| Item | Why it is open |
+| --- | --- |
+| `npm test` stops at `test:sql` when `pg` is not installed | `scripts/check-sql.mjs` imports `pg` statically, so `ERR_MODULE_NOT_FOUND` fires before its own `DATABASE_URL` skip runs. The suite chain uses `&&`, so the 13 later suites never run for a contributor without `npm i --no-save pg`. Documented as "skips cleanly". Next run: move the import below the `DATABASE_URL` check (`await import('pg')`). |
+| A project that has not run every migration | Still a deployment step for the owner (`docs/SETUP.md`); the database is paused by design. |

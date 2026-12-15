@@ -69,6 +69,15 @@ function declaredColumns() {
   return out;
 }
 
+/**
+ * `.storage.from('bucket')` names a Storage bucket, not a PostgREST table. The
+ * chain is often split across lines (`admin.storage\n  .from("resumes")`), so
+ * look back over whitespace rather than at the same line only.
+ */
+function isStorageBucket(text, index) {
+  return /\.storage\s*$/.test(text.slice(Math.max(0, index - 40), index));
+}
+
 function collect() {
   const tables = new Map();
   const rpcs = new Map();
@@ -79,6 +88,9 @@ function collect() {
     const rel = relative(ROOT, file);
 
     for (const m of text.matchAll(/\.from\(\s*['"`]([a-z_]+)['"`]\s*\)/g)) {
+      // A Storage bucket invented a table called `resumes` that no schema can
+      // create, so every run reported it missing.
+      if (isStorageBucket(text, m.index)) continue;
       if (!tables.has(m[1])) tables.set(m[1], rel);
     }
     // `/rest/v1/<table>` only. A raw RPC path (`/rest/v1/rpc/<fn>`) names a
