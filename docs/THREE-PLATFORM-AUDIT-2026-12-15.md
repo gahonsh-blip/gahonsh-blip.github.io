@@ -21,15 +21,15 @@ The audit identified and corrected code/documentation issues in file safety, mig
 
 ### Open PRs reviewed
 
-The repository had 10 open PRs before the three merges above. The remaining PRs are stale or superseded:
+The repository had 10 open PRs before the three merges above. The remaining seven PRs were closed as stale or superseded:
 
 | PR | Finding | Disposition |
 |---|---|---|
-| #201 | Messaging review predates the merged private-conversation implementation and has stale release claims. | Close as superseded. |
-| #200 | 14 Dec readiness snapshot is outdated against current Main and live Supabase state. | Close; this report replaces it. |
-| #182 | Duplicate/current-main messaging integration; the supported implementation is already in Main via #204. | Close as superseded. |
+| #201 | Messaging review predates the merged private-conversation implementation and has stale release claims. | Closed as superseded. |
+| #200 | 14 Dec readiness snapshot is outdated against current Main and live Supabase state. | Closed; this report replaces it. |
+| #182 | Duplicate/current-main messaging integration; the supported implementation is already in Main via #204. | Closed as superseded. |
 | #179 | Earlier private interview messaging implementation; superseded by #204. | Close as superseded. |
-| #131 | Scanner status report is older than the current R2/legacy-storage split and scanner evidence. | Close; current safety document replaces it. |
+| #131 | Scanner status report is older than the current R2/legacy-storage split and scanner evidence. | Closed; current safety document replaces it. |
 | #121 | The private `.git/` metadata rejection is already in Main. Its useful EICAR wording correction was ported into this remediation. | Close as superseded. |
 | #112 | Duplicate earlier `.git/` ZIP rejection; current Main already contains the protection and regression checks. | Close as superseded. |
 
@@ -62,13 +62,13 @@ No orphan branch in this list was merged wholesale. Where useful fixes were alre
 
 ## Cloudflare: live Worker and R2 findings
 
-- Current production Worker deployment remains version `9768bf28-a78f-4cb8-b48d-8cf6a8f53518`, deployed by Wrangler on **12 Dec 2026**. The audit-branch pushes did not create a Cloudflare deployment; the main-only workflow guard prevented deployment.
+- Before remediation, production Worker version was `9768bf28-a78f-4cb8-b48d-8cf6a8f53518` (12 Dec 2026). After PR #206 merged, the reviewed Main source was deployed successfully as version `ddbaea9c-a921-4b27-a9c1-87a7da1e2d9f` on **15 Dec 2026** with 100% traffic. Audit-branch pushes did not create a production deployment; the main-only workflow guard prevented deployment.
 - The Worker is bound to the private R2 bucket `gahonsh-freelancing-files`, Supabase URL/publishable key and the scan-finalization HMAC secret. No service-role key is bound to the Worker.
 - Current configured limits: **150 MiB per file**, **8 MiB multipart parts**. The legacy Supabase Storage bucket is a separate **25 MiB** path.
 - The Worker enforces JWT/project access, file extension/signature rules, ZIP structure, traversal/symlink/`.git`/nested-archive protections and HMAC-protected scan finalization.
 - **No Cloudflare Queue or antivirus consumer is configured.** A Worker `scan_status = 'clean'` is a structural-safety result, not an antivirus verdict.
 - Worker observability logs/traces are not enabled in the inspected deployment settings.
-- The previous GitHub Worker deploy run on 8 Dec deployed but failed its post-deploy Supabase Auth health probe with HTTP 503. Supabase documents `GET /auth/v1/health` as the valid Auth health endpoint. The workflow now retries and reports the upstream response; the next Main deployment must pass this postflight check.
+- The previous GitHub Worker deploy run on 8 Dec failed its post-deploy Supabase Auth health probe with HTTP 503. The workflow now retries and reports the safe upstream response. The post-merge deployment on 15 Dec passed preflight, deployment, binding verification and public Worker health checks (run #49497309721).
 
 ## Supabase: live project findings
 
@@ -257,3 +257,15 @@ The corrected migration was applied as live version **`20261215081407`** and the
 
 This work does not claim full marketplace acceptance. The next separate test should use the real existing Client and Freelancer accounts for browser-level messaging, upload/download, refresh, read receipts and unauthorized third-account access. That two-account browser E2E was not run as part of this infrastructure audit.
 
+
+## Final merge and deployment verification
+
+The remediation was merged in **PR #206** at **15 Dec 2026 08:26 UTC**.
+
+- **Main commit:** `0dd8e12ead3f74b4f19e18a8f5e9770cfd305d19`
+- **Marketplace CI:** run #49497309744 — success.
+- **GitHub Pages deployment:** run #49497307094 — success.
+- **Cloudflare R2 Worker deployment:** run #49497309721 — success; production version `ddbaea9c-a921-4b27-a9c1-87a7da1e2d9f`, 100% traffic, health checks passed.
+- The seven stale PRs listed above are closed. There are no open PRs after the merge.
+- The live media-library RLS probe was rolled back; the table remains empty. No admin profile exists, so a positive admin-access test remains pending owner-account provisioning.
+- Real Client/Freelancer browser E2E remains the next separate acceptance test; it was not run during this infrastructure remediation.
