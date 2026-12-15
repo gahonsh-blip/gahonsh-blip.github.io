@@ -1,15 +1,17 @@
 -- GAHONSH marketplace: verified pending migrations
--- Generated 2026-12-15T08:15:12.132Z from migration-status.json
+-- Generated 2026-12-15T08:22:43.401Z from migration-status.json
 -- Project: evdpmombgymthzqegqwr
 -- Live migration ledger checked on 2026-12-15.
 -- Re-check the live ledger immediately before applying this file.
--- Blocked (do not apply): 20261207010000_add_clamav_async_quarantine.sql
+-- Only staged files under supabase/pending/ are eligible for application.
+-- Blocked (never auto-apply): supabase/blocked/20261207010000_add_clamav_async_quarantine.sql
 -- It would quarantine existing R2 files while no Cloudflare Queue consumer exists.
--- Pending: 20261206090000_add_daily_security_posture_cron.sql
--- This installs pg_cron and schedules twice-daily security snapshots; owner approval is still required.
+-- Superseded (archived): supabase/archive/superseded/20261124000000_harden_profiles_read_access.sql
+-- Pending: supabase/pending/20261206090000_add_daily_security_posture_cron.sql
+-- This installs pg_cron and schedules twice-daily security snapshots; owner approval is required.
 
 -- =========================================================================
--- 20261206090000_add_daily_security_posture_cron.sql
+-- supabase/pending/20261206090000_add_daily_security_posture_cron.sql
 -- =========================================================================
 -- GAHONSH: private, read-only Supabase security posture snapshots.
 -- Runs twice daily at 02:30 and 14:30 UTC (08:00 and 20:00 Asia/Kolkata).
