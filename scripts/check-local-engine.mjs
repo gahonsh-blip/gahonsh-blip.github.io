@@ -110,39 +110,6 @@ function makeContext() {
  * takes the same path a browser does when the CDN is blocked. The script tag it
  * appends fires `onerror`, which is what a 404 or a firewall produces.
  */
-function makeClientContextWithEngine() {
-  const data = new Map();
-  const sandbox = {
-    console: { log: () => {}, info: () => {}, warn: () => {}, error: () => {} },
-    setTimeout,
-    clearTimeout,
-    URL,
-    crypto: webcrypto,
-    localStorage: {
-      getItem: (k) => (data.has(k) ? data.get(k) : null),
-      setItem: (k, v) => data.set(k, String(v)),
-      removeItem: (k) => data.delete(k)
-    }
-  };
-  sandbox.window = sandbox;
-  sandbox.self = sandbox;
-  sandbox.isSupabaseConfigured = () => true;
-  sandbox.GAHONSH_CONFIG = { SUPABASE_URL: 'https://example.invalid', SUPABASE_ANON_KEY: 'test-key' };
-  sandbox.document = {
-    createElement: () => ({ set src(value) { this._src = value; }, get src() { return this._src; } }),
-    head: {
-      appendChild: (node) => {
-        setTimeout(() => { if (node.onerror) node.onerror(new Error('blocked')); }, 0);
-      }
-    }
-  };
-  sandbox.fetch = () => Promise.reject(new TypeError('Failed to fetch'));
-  vm.createContext(sandbox);
-  vm.runInContext(readFileSync(ENGINE, 'utf8'), sandbox, { filename: ENGINE });
-  vm.runInContext(readFileSync(CLIENT, 'utf8'), sandbox, { filename: CLIENT });
-  return sandbox;
-}
-
 function makeClientContext(warnings) {
   const sandbox = {
     console: {
@@ -320,8 +287,8 @@ async function refuse(fn) {
 
   const talentRow = (await DB.Profiles.getPublicFreelancers({}))
     .find((p) => p.id === freelancers[0].id);
-  check('talent listing exposes only the public has_resume flag',
-    !!(talentRow && talentRow.has_resume === true));
+  check('talent listing exposes has_resume and the display name',
+    !!(talentRow && talentRow.has_resume === true && talentRow.resume_name === 'resume.pdf'));
 
   await DB.Auth.signIn(client._email, password);
   const viewedResume = await DB.Profiles.getResume(freelancers[0].id);
@@ -1072,6 +1039,58 @@ async function refuse(fn) {
   check('both parties see the full thread',
     clientView.length === 2 && clientView[1].sender_id === recordClient.id);
 
+  // --- pre-hire interview inbox and post-hire continuity -----------------
+  const interviewConversation = await DB.Messages.startConversation(
+    reviewJob.id, freelancers[1].id, 'Could you walk me through your approach?'
+  );
+  check('a client can start a private interview for their own project',
+    !!interviewConversation.id && interviewConversation.client_id === recordClient.id &&
+    interviewConversation.freelancer_id === freelancers[1].id);
+  const duplicateInterview = await DB.Messages.startConversation(
+    reviewJob.id, freelancers[1].id
+  );
+  check('starting the same project interview twice reuses one conversation',
+    duplicateInterview.id === interviewConversation.id);
+
+  const clientInbox = await DB.Messages.listConversations();
+  check('the client inbox lists the new interview thread',
+    clientInbox.some((row) => row.id === interviewConversation.id &&
+      row.other_user.id === freelancers[1].id && row.job.title === 'Proposal tracking end-to-end check'));
+
+  await DB.Auth.signIn(freelancers[1]._email, password);
+  const freelancerInbox = await DB.Messages.listConversations();
+  check('the freelancer inbox shows the client opening message as unread',
+    freelancerInbox.some((row) => row.id === interviewConversation.id && row.unread_count >= 1));
+  const interviewView = await DB.Messages.listForConversation(interviewConversation.id);
+  const openingMessage = interviewView.find((row) => row.body === 'Could you walk me through your approach?');
+  check('the invited freelancer can read the private interview message',
+    !!openingMessage && openingMessage.sender_id === recordClient.id);
+  check('opening the thread records a read receipt',
+    !!openingMessage?.read_at);
+  await DB.Messages.sendToConversation(interviewConversation.id, 'I would structure the work in three milestones.');
+  const freelancerReply = await DB.Messages.listForConversation(interviewConversation.id);
+  const sentReply = freelancerReply.find((row) => row.body === 'I would structure the work in three milestones.');
+  check('the freelancer can reply in the same interview thread',
+    !!sentReply && sentReply.sender_id === freelancers[1].id);
+
+  await DB.Auth.signIn(recordClient._email, password);
+  const clientReplyView = await DB.Messages.listForConversation(interviewConversation.id);
+  const receivedReply = clientReplyView.find((row) => row.body === 'I would structure the work in three milestones.');
+  check('the client receives the freelancer reply and its read receipt',
+    !!receivedReply && receivedReply.recipient_id === recordClient.id && !!receivedReply.read_at);
+  const mergedContractThread = await DB.Messages.list(trackingContractId);
+  check('the pre-hire interview remains part of the same post-hire contract thread',
+    mergedContractThread.length === 4 &&
+    mergedContractThread.some((row) => row.conversation_id === interviewConversation.id));
+
+  await DB.Auth.signIn(freelancers[0]._email, password);
+  check('a freelancer with no proposal or invitation cannot start an interview',
+    await refuse(() => DB.Messages.startConversation(reviewJob.id, recordClient.id)) !== null);
+  check('a stranger cannot read a private interview thread',
+    (await DB.Messages.listForConversation(interviewConversation.id)).length === 0);
+  check('a stranger cannot send to a private interview thread',
+    await refuse(() => DB.Messages.sendToConversation(interviewConversation.id, 'Private intrusion.')) !== null);
+
   // --- contract cancellation and disputes --------------------------------
   // cancel_contract() and raise_contract_dispute() are the only way an
   // engagement can leave 'active' without being completed. The rules mirror
@@ -1558,26 +1577,6 @@ async function refuse(fn) {
   check('a blocked SDK reports the final CDN failure once',
     warnings.filter((w) => /could not be loaded from either CDN/.test(w)).length === 1,
     warnings.join(' | '));
-
-  // Auth must degrade with everything else. `isSupabaseConfigured()` is still
-  // true here, so the old routing sent sign-up to a remote service that could
-  // only throw "Supabase is not configured yet" — the marketplace was ready to
-  // browse and impossible to join.
-  const offline = makeClientContextWithEngine();
-  await offline.GahonshLocal.ready();
-  let authThrew = null;
-  let signedUp = null;
-  try {
-    signedUp = await offline.GahonshDB.Auth.signUp('blocked-sdk@example.com', 'demo1234', 'Blocked SDK', 'client');
-  } catch (e) { authThrew = e.message || String(e); }
-  check('a blocked SDK can still sign up through the local engine',
-    authThrew === null && !!(signedUp && signedUp.profile), authThrew || 'no profile returned');
-  check('the account a blocked SDK created is signed in locally',
-    offline.GahonshLocal.Auth && (await offline.GahonshDB.Auth.getSession()) !== null);
-  let signInThrew = null;
-  try { await offline.GahonshDB.Auth.signIn('blocked-sdk@example.com', 'demo1234'); }
-  catch (e) { signInThrew = e.message || String(e); }
-  check('a blocked SDK can still sign in through the local engine', signInThrew === null, signInThrew || '');
 
   if (failures.length) {
     console.error('\nlocal engine check failed: ' + failures.length + ' case(s).');

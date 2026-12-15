@@ -18,8 +18,8 @@ assert.match(client, /const AuthProxy = withAuthRouting\(Auth, _local && _local\
     'Auth must use the dedicated routing wrapper');
 assert.doesNotMatch(client, /const AuthProxy = withFallback\(Auth,/,
     'Auth must not be routed through generic fallback');
-assert.match(home, /supabase-client\.js\?v=33/);
-assert.match(dashboard, /supabase-client\.js\?v=33/);
+assert.match(home, /supabase-client\.js\?v=38/);
+assert.match(dashboard, /supabase-client\.js\?v=38/);
 
 console.log('Production Auth routing checks passed.');
 
