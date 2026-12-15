@@ -87,7 +87,25 @@ jobs:
             exit 1
           fi
           echo "Post-deploy binding verification passed."
-          curl --fail --silent --show-error "https://gahonsh-freelancing-file-transfer.gahonsh.workers.dev/health/supabase" | jq -e '.ok == true and .service == "supabase-auth"'
+          health_body_file="$(mktemp)"
+for attempt in 1 2 3; do
+  if health_status="$(curl --silent --show-error --output "$health_body_file" --write-out '%{http_code}' "https://gahonsh-freelancing-file-transfer.gahonsh.workers.dev/health/supabase")"; then
+    health_body="$(cat "$health_body_file")"
+  else
+    health_status="000"
+    health_body="$(cat "$health_body_file" 2>/dev/null || true)"
+  fi
+  if [[ "$health_status" == "200" ]] && echo "$health_body" | jq -e '.ok == true and .service == "supabase-auth"' >/dev/null; then
+    echo "Supabase Auth health probe passed on attempt ${attempt}/3."
+    rm -f "$health_body_file"
+    exit 0
+  fi
+  echo "::warning::Supabase Auth health probe attempt ${attempt}/3 failed (HTTP ${health_status}): ${health_body}"
+  sleep $((attempt * 5))
+done
+rm -f "$health_body_file"
+echo "::error::Supabase Auth health probe failed after three attempts."
+exit 1
 
 
       - name: Verify public Worker health
