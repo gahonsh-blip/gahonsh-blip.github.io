@@ -5,7 +5,7 @@
 -- pg_cron is available on Supabase but not in the local PGlite test
 -- runtime. Install it only where the extension is offered; the private audit
 -- table remains useful in every environment.
-DO $
+DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'pg_cron') THEN
     EXECUTE 'CREATE EXTENSION IF NOT EXISTS pg_cron WITH SCHEMA pg_catalog';
@@ -14,7 +14,7 @@ BEGIN
     EXECUTE 'GRANT USAGE ON SCHEMA cron TO postgres';
   END IF;
 END
-$;
+$$;
 
 create schema if not exists ops_private;
 revoke all on schema ops_private from public, anon, authenticated;
@@ -36,7 +36,7 @@ revoke all on all sequences in schema ops_private from public, anon, authenticat
 comment on table ops_private.security_audit_snapshots is
   'Private twice-daily catalog-only security posture counts; no customer data.';
 
-DO $
+DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
     PERFORM cron.schedule(
@@ -91,4 +91,4 @@ BEGIN
     RAISE NOTICE 'pg_cron is unavailable in this database; the daily snapshot schedule was not created.';
   END IF;
 END
-$;
+$$;
