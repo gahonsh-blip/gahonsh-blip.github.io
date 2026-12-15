@@ -27,7 +27,7 @@
         // These formats are blocked by the authoritative upload endpoint; reject
         // them here so users receive an immediate, actionable result.
         'exe','msi','com','scr','pif','cpl','dll','sys','vbs','vbe','jse','wsf','wsh',
-        'hta','lnk','reg','msc','bat','cmd','sh','bash','zsh','jar','apk','dmg','deb','rpm','iso','img'
+        'hta','lnk','reg','msc','bat','cmd','sh','bash','zsh','jar','class','apk','dmg','deb','rpm','iso','img
     ]);
 
     function formatBytes(bytes) {
