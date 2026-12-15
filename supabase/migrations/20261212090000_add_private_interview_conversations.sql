@@ -47,7 +47,7 @@ ALTER TABLE public.messages ENABLE ROW LEVEL SECURITY;
 
 REVOKE ALL ON public.conversations FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT ON public.conversations TO authenticated;
-REVOKE ALL ON public.messages FROM PUBLIC, anon;
+REVOKE ALL ON public.messages FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, UPDATE ON public.messages TO authenticated;
 
 DROP POLICY IF EXISTS conversations_read_participant ON public.conversations;
