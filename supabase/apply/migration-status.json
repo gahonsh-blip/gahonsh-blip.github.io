@@ -1,6 +1,6 @@
 {
   "project_id": "evdpmombgymthzqegqwr",
-  "verified_at": "2026-12-15T08:12:08.917Z",
+  "verified_at": "2026-12-15T08:15:08.753Z",
   "applied": [
     "20250913000000_harden_profiles_column_privileges.sql",
     "20261118000000_marketplace_scale_100_workers.sql",
@@ -48,7 +48,8 @@
     "20261216000000_add_portfolio_and_client_business_profile.sql",
     "20261218000000_gate_file_downloads_on_server_scan.sql",
     "20261219000000_allow_windows_zip_mime.sql",
-    "20261219010000_restrict_public_resume_metadata.sql"
+    "20261219010000_restrict_public_resume_metadata.sql",
+    "supabase/migrations/20261215081407_add_media_library.sql"
   ],
   "pending": [
     "20261206090000_add_daily_security_posture_cron.sql",
@@ -67,5 +68,5 @@
     "restore_profiles_column_privacy",
     "enable_worker_ratings_rls_public_read"
   ],
-  "note": "Snapshot reconciled against the live Supabase migration ledger on 2026-12-15. Refresh this file after every production migration. Never apply blocked migrations without their runtime dependencies."
+  "note": "Snapshot reconciled against live Supabase migration ledger after applying media_library on 2026-12-15. Refresh after every production migration. The daily security posture cron remains pending owner approval; ClamAV quarantine remains blocked until a Queue consumer is deployed."
 }
