@@ -694,7 +694,7 @@ const mediaIdDefault = (await one(`
     where d.adrelid = 'public.media_library'::regclass and a.attname = 'id'
 `)).expression;
 check('media library uses PostgreSQL core UUID generation',
-    /gen_random_uuid\\(\\)/i.test(mediaIdDefault));
+    /gen_random_uuid\(\)/i.test(mediaIdDefault));
 check('security posture snapshot table is created',
     !!(await one("select to_regclass('ops_private.security_audit_snapshots') as table_name")).table_name);
 const postureAccess = await one(`
