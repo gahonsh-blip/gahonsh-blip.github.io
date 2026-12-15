@@ -87,7 +87,7 @@ await db.exec(SCHEMA_SQL);
 // The canonical schema includes media_library, so drop it first to exercise the
 // migration's actual CREATE TABLE/default/grant/policy path.
 await db.exec('DROP TABLE IF EXISTS public.media_library CASCADE;');
-const MEDIA_LIBRARY_MIGRATION = readFileSync(join(ROOT, 'supabase', 'migrations', '20261217000000_add_media_library.sql'), 'utf8');
+const MEDIA_LIBRARY_MIGRATION = readFileSync(join(ROOT, 'supabase', 'migrations', '20261215081407_add_media_library.sql'), 'utf8');
 await db.exec(MEDIA_LIBRARY_MIGRATION);
 
 const SECURITY_POSTURE_MIGRATION = readFileSync(join(ROOT, 'supabase', 'migrations', '20261206090000_add_daily_security_posture_cron.sql'), 'utf8');
