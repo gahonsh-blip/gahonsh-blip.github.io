@@ -1,6 +1,6 @@
 {
   "project_id": "evdpmombgymthzqegqwr",
-  "verified_at": "2026-12-15T08:15:08.753Z",
+  "verified_at": "2026-12-15T08:22:30.858Z",
   "applied": [
     "20250913000000_harden_profiles_column_privileges.sql",
     "20261118000000_marketplace_scale_100_workers.sql",
@@ -52,14 +52,13 @@
     "supabase/migrations/20261215081407_add_media_library.sql"
   ],
   "pending": [
-    "20261206090000_add_daily_security_posture_cron.sql",
-    "20261217000000_add_media_library.sql"
+    "supabase/pending/20261206090000_add_daily_security_posture_cron.sql"
   ],
   "blocked": [
-    "20261207010000_add_clamav_async_quarantine.sql"
+    "supabase/blocked/20261207010000_add_clamav_async_quarantine.sql"
   ],
   "superseded": [
-    "20261124000000_harden_profiles_read_access.sql"
+    "supabase/archive/superseded/20261124000000_harden_profiles_read_access.sql"
   ],
   "remote_applied_without_source": [
     "repair_admin_overview_rpc",
@@ -68,5 +67,5 @@
     "restore_profiles_column_privacy",
     "enable_worker_ratings_rls_public_read"
   ],
-  "note": "Snapshot reconciled against live Supabase migration ledger after applying media_library on 2026-12-15. Refresh after every production migration. The daily security posture cron remains pending owner approval; ClamAV quarantine remains blocked until a Queue consumer is deployed."
+  "note": "Verified against live Supabase ledger on 2026-12-15. Only applied migrations remain in supabase/migrations; pending, blocked and superseded SQL are staged outside that directory so supabase db push cannot apply them accidentally."
 }
