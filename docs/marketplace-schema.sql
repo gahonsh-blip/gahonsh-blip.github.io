@@ -5193,7 +5193,7 @@ GRANT EXECUTE ON FUNCTION public.admin_payment_issues() TO authenticated;
 -- the rows. The URL is a reference to an existing image, not an upload, so
 -- this table never holds bytes and never needs a Storage bucket.
 CREATE TABLE IF NOT EXISTS public.media_library (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     url TEXT NOT NULL CHECK (url ~* '^https?://[^[:space:]"<>]+$' AND char_length(url) <= 2048),
     caption TEXT CHECK (caption IS NULL OR char_length(btrim(caption)) BETWEEN 1 AND 300),
     created_by UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,

@@ -9,6 +9,7 @@ vm.runInNewContext(source, context, { filename: "assets/js/file-transfer.js" });
 assert.equal(typeof window.GahonshFileTransfer?.scanFile, "function", "scanner API is exposed");
 assert.equal(typeof window.GahonshFileTransfer?.makeZip, "function", "folder ZIP builder is exposed");
 assert.equal(typeof window.GahonshFileTransfer?.partitionFolderFiles, "function", "folder archive partitioner is exposed");
+assert.doesNotMatch(source, /EICAR_SIGNATURE/, "browser structural scanner must not contain an unused antivirus marker");
 assert.match(source, /\.gft-folder-input\s*\{[^}]*clip:\s*rect\(0,0,0,0\)/, "folder picker must be visually hidden without display:none so its associated label opens the native picker");
 assert.match(source, /\.gft-folder-input:focus-visible\s*\+\s*\.gft-btn/, "folder picker must expose a visible keyboard focus indicator on its label");
 
@@ -103,7 +104,7 @@ const nestedArchive = await scan("project-files.zip", zip([
   { name: "website/index.html", data: "<!doctype html>" },
   { name: "website/themes/theme-backup.zip", data: nestedZipBytes }
 ]));
-assert.equal(nestedArchive.status, "clean", "nested archives are scanned recursively by ClamAV rather than blocked by extension");
+assert.equal(nestedArchive.status, "clean", "browser pre-check does not recursively inspect nested archive contents");
 
 const officeWithEmbeddedArchive = await scan("client-brief.docx", zip([
   { name: "[Content_Types].xml", data: "<Types/>" },
@@ -113,7 +114,7 @@ const officeWithEmbeddedArchive = await scan("client-brief.docx", zip([
 assert.equal(officeWithEmbeddedArchive.status, "clean", "Office Open XML documents are not rejected merely because their package contains ZIP-based embedded content");
 
 const executable = await scan("bad.zip", zip([{ name: "payload.exe", data: "MZ" }]));
-assert.equal(executable.status, "clean", "browser structural checks do not classify executable members; ClamAV performs malware detection");
+assert.equal(executable.status, "clean", "browser pre-check is not the authoritative server-side archive-entry policy");
 
 const traversal = await scan("bad.zip", zip([{ name: "../outside.html", data: "x" }]));
 assert.equal(traversal.status, "suspicious", "path traversal should be blocked");

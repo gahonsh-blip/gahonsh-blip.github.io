@@ -1,0 +1,71 @@
+{
+  "project_id": "evdpmombgymthzqegqwr",
+  "verified_at": "2026-12-15T08:24:27.297Z",
+  "applied": [
+    "20250913000000_harden_profiles_column_privileges.sql",
+    "20261118000000_marketplace_scale_100_workers.sql",
+    "20261123000000_add_freelancer_resumes.sql",
+    "20261125000000_worker_client_records.sql",
+    "20261126000000_harden_file_transfers.sql",
+    "20261127000000_add_milestones_and_review_rules.sql",
+    "20261128000000_add_discovery_catalog_notifications.sql",
+    "20261129000000_restore_profile_pii_columns.sql",
+    "20261130000000_add_contract_cancellation.sql",
+    "20261201000000_add_email_outbox.sql",
+    "20261202000000_add_verification_and_timesheets.sql",
+    "20261203000000_add_disputes_and_job_reports.sql",
+    "20261203010000_p0_security_hardening.sql",
+    "20261204000000_fix_job_attachments_upload.sql",
+    "20261204000000_harden_views_and_definer_guards.sql",
+    "20261205000000_dedupe_indexes_and_policies.sql",
+    "20261206000000_add_job_alerts.sql",
+    "20261206010000_grant_profile_email_preference.sql",
+    "20261206080613_least_privilege_table_grants.sql",
+    "20261206082627_marketplace_advisor_performance_hardening.sql",
+    "20261206082655_restrict_security_definer_trigger_and_storage_helpers.sql",
+    "20261206083251_require_job_participation_for_file_transfer_metadata.sql",
+    "20261206111546_fix_job_proposal_counter_trigger_20261206.sql",
+    "20261207000000_add_r2_large_file_transfer.sql",
+    "20261207000000_add_support_and_payment_ledger.sql",
+    "20261208000000_lock_worker_ratings.sql",
+    "20261208002807_restrict_resume_read_access.sql",
+    "20261208014128_expand_r2_file_transfer_limit_and_octet_stream.sql",
+    "20261208223000_neutral_file_scan_engine_default.sql",
+    "20261209000000_disputes_rpc_only.sql",
+    "20261209094000_harden_file_transfer_scan_insert.sql",
+    "20261210000000_add_portfolio_link.sql",
+    "20261211000000_add_escrow_and_payouts.sql",
+    "20261211070909_expand_job_attachment_binary_mime_types_20261211.sql",
+    "20261211122248_repair_public_directory_grants.sql",
+    "20261211123000_harden_public_feed_and_catalog_scope.sql",
+    "20261212000000_harden_payment_event_statuses.sql",
+    "20261212090000_add_private_interview_conversations.sql",
+    "20261213000000_add_payment_order_reservations.sql",
+    "20261213110000_expand_file_transfer_metadata_mime_types.sql",
+    "20261214000000_harden_profile_metadata_updates.sql",
+    "20261214000000_payment_payout_proof.sql",
+    "20261215000000_payment_failed_checkout.sql",
+    "20261216000000_add_portfolio_and_client_business_profile.sql",
+    "20261218000000_gate_file_downloads_on_server_scan.sql",
+    "20261219000000_allow_windows_zip_mime.sql",
+    "20261219010000_restrict_public_resume_metadata.sql",
+    "20261215081407_add_media_library.sql"
+  ],
+  "pending": [
+    "supabase/pending/20261206090000_add_daily_security_posture_cron.sql"
+  ],
+  "blocked": [
+    "supabase/blocked/20261207010000_add_clamav_async_quarantine.sql"
+  ],
+  "superseded": [
+    "supabase/archive/superseded/20261124000000_harden_profiles_read_access.sql"
+  ],
+  "remote_applied_without_source": [
+    "repair_admin_overview_rpc",
+    "repair_admin_profiles_rpc_prerequisite",
+    "add_contact_messages_admin_only",
+    "restore_profiles_column_privacy",
+    "enable_worker_ratings_rls_public_read"
+  ],
+  "note": "Verified against live Supabase ledger on 2026-12-15. Only applied migrations remain in supabase/migrations; pending, blocked and superseded SQL are staged outside that directory so supabase db push cannot apply them accidentally."
+}

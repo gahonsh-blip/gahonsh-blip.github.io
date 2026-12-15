@@ -4,7 +4,7 @@
 -- both reads and writes; the URL is a reference, so no Storage bucket or file
 -- bytes are involved.
 CREATE TABLE IF NOT EXISTS public.media_library (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     url TEXT NOT NULL CHECK (url ~* '^https?://[^[:space:]"<>]+$' AND char_length(url) <= 2048),
     caption TEXT CHECK (caption IS NULL OR char_length(btrim(caption)) BETWEEN 1 AND 300),
     created_by UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,

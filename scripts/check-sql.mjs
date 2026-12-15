@@ -83,6 +83,17 @@ const SCHEMA_SQL = readFileSync(join(ROOT, 'docs', 'marketplace-schema.sql'), 'u
 
 await db.exec(SCHEMA_SQL);
 
+// Replay the additive production migrations in the disposable CI database.
+// The canonical schema includes media_library, so drop it first to exercise the
+// migration's actual CREATE TABLE/default/grant/policy path.
+await db.exec('DROP TABLE IF EXISTS public.media_library CASCADE;');
+const MEDIA_LIBRARY_MIGRATION = readFileSync(join(ROOT, 'supabase', 'migrations', '20261215081407_add_media_library.sql'), 'utf8');
+await db.exec(MEDIA_LIBRARY_MIGRATION);
+
+const SECURITY_POSTURE_MIGRATION = readFileSync(join(ROOT, 'supabase', 'pending', '20261206090000_add_daily_security_posture_cron.sql'), 'utf8');
+await db.exec(SECURITY_POSTURE_MIGRATION);
+
+
 // Replay the interview-messaging migration against this disposable PostgreSQL
 // instance as part of CI. The canonical schema describes the final shape;
 // replaying the migration proves its DDL, trigger functions and policy changes
@@ -676,6 +687,22 @@ const mediaId = (await as(admin, () => one(
     `insert into public.media_library (url, caption, created_by)
      values ($1, 'Owner card', $2) returning id`, [mediaUrl, admin]))).id;
 check('an admin can add a media row', !!mediaId);
+const mediaIdDefault = (await one(`
+    select pg_get_expr(d.adbin, d.adrelid) as expression
+    from pg_attrdef d
+    join pg_attribute a on a.attrelid = d.adrelid and a.attnum = d.adnum
+    where d.adrelid = 'public.media_library'::regclass and a.attname = 'id'
+`)).expression;
+check('media library uses PostgreSQL core UUID generation',
+    /gen_random_uuid\(\)/i.test(mediaIdDefault));
+check('security posture snapshot table is created',
+    !!(await one("select to_regclass('ops_private.security_audit_snapshots') as table_name")).table_name);
+const postureAccess = await one(`
+    select has_schema_privilege('anon', 'ops_private', 'USAGE') as anon_access,
+           has_schema_privilege('authenticated', 'ops_private', 'USAGE') as member_access
+`);
+check('security posture schema is private to backend roles',
+    !postureAccess.anon_access && !postureAccess.member_access);
 check('a member cannot read the media library',
     (await as(freelancer, () => db.query('select * from public.media_library'))).rows.length === 0);
 check('a member cannot add a media row',

@@ -20,6 +20,7 @@ assert.match(worker, /Binary file signature does not match its extension/);
 assert.match(worker, /X-Content-Type-Options.*nosniff/);
 assert.match(worker, /Content-Disposition.*attachment/);
 assert.match(worker, /BLOCKED\.has\(fileExt\(name\)\)/);
+assert.match(worker, /BLOCKED = new Set\([^\n]*"class"/, 'compiled Java bytecode remains blocked');
 assert.match(migration, /'application\/octet-stream'/);
 assert.match(migration, /'audio\/mpeg'/);
 assert.match(migration, /'video\/mp4'/);
