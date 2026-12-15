@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 /* Build a paste-ready migration bundle only from an explicit, recently
- * verified live migration inventory. A timestamp baseline is unsafe when
- * migrations have been applied through MCP with server-generated versions.
+ * verified live migration inventory. Never infer applied state from timestamps.
  */
-import { readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 const ROOT = process.cwd();
@@ -20,7 +19,6 @@ try {
   console.error(error.message);
   process.exit(1);
 }
-
 if (status.project_id !== PROJECT_ID) {
   console.error(`Refusing to build SQL for unexpected project: ${status.project_id}`);
   process.exit(1);
@@ -31,37 +29,44 @@ if (!Number.isFinite(verifiedAt) || verifiedAt > Date.now() + 60 * 60 * 1000 || 
   process.exit(1);
 }
 
-const groups = ['applied', 'pending', 'blocked', 'superseded'];
-const classified = new Map();
-for (const group of groups) {
+for (const group of ['applied', 'pending', 'blocked', 'superseded']) {
   if (!Array.isArray(status[group])) {
     console.error(`Refusing to build SQL: status.${group} must be an array.`);
     process.exit(1);
   }
+}
+const seen = new Set();
+for (const group of ['applied', 'pending', 'blocked', 'superseded']) {
   for (const file of status[group]) {
-    if (classified.has(file)) {
+    if (seen.has(file)) {
       console.error(`Refusing to build SQL: migration is classified more than once: ${file}`);
       process.exit(1);
     }
-    classified.set(file, group);
+    seen.add(file);
   }
 }
 
-const dir = join(ROOT, 'supabase', 'migrations');
-const all = readdirSync(dir).filter((file) => file.endsWith('.sql')).sort();
-const missing = [...classified.keys()].filter((file) => !all.includes(file));
-const unclassified = all.filter((file) => !classified.has(file));
-if (missing.length || unclassified.length) {
-  console.error('Refusing to build SQL: migration inventory does not exactly cover the repository.');
-  if (missing.length) console.error('Missing files: ' + missing.join(', '));
-  if (unclassified.length) console.error('Unclassified files: ' + unclassified.join(', '));
+const migrationsDir = join(ROOT, 'supabase', 'migrations');
+const activeMigrations = readdirSync(migrationsDir).filter((file) => file.endsWith('.sql')).sort();
+const applied = [...status.applied].sort();
+if (JSON.stringify(activeMigrations) !== JSON.stringify(applied)) {
+  console.error('Refusing to build SQL: supabase/migrations must contain only the exact live-applied migration files.');
+  console.error('Active folder: ' + activeMigrations.join(', '));
+  console.error('Applied inventory: ' + applied.join(', '));
   process.exit(1);
 }
 
-const pending = status.pending;
-if (pending.some((file) => classified.get(file) !== 'pending')) {
-  console.error('Refusing to build SQL: blocked or superseded migration entered pending list.');
-  process.exit(1);
+for (const [group, prefix] of [
+  ['pending', 'supabase/pending/'],
+  ['blocked', 'supabase/blocked/'],
+  ['superseded', 'supabase/archive/']
+]) {
+  for (const file of status[group]) {
+    if (!file.startsWith(prefix) || !existsSync(join(ROOT, file))) {
+      console.error(`Refusing to build SQL: ${group} file must exist under ${prefix}: ${file}`);
+      process.exit(1);
+    }
+  }
 }
 
 let output = `-- GAHONSH marketplace: verified pending migrations
@@ -70,23 +75,24 @@ let output = `-- GAHONSH marketplace: verified pending migrations
 -- Inventory verified at: ${status.verified_at}
 --
 -- Re-check the live migration ledger immediately before applying this file.
--- Do not apply this bundle if any listed migration has since been applied.
--- Blocked migrations are deliberately excluded:
+-- Only files under supabase/pending/ are eligible for this bundle.
+-- Blocked (never auto-apply):
 ${status.blocked.map((file) => `--   BLOCKED: ${file}`).join('\n')}
+-- Superseded/archive (never auto-apply):
+${status.superseded.map((file) => `--   ARCHIVED: ${file}`).join('\n')}
 --
 `;
 
-if (!pending.length) {
+if (!status.pending.length) {
   output += "SELECT 'No verified pending migrations in the current inventory.' AS status;\n";
 } else {
-  for (const file of pending) {
+  for (const file of status.pending) {
     output += `\n-- ==========================================================================
 -- ${file}
 -- ==========================================================================
-${readFileSync(join(dir, file), 'utf8')}\n`;
+${readFileSync(join(ROOT, file), 'utf8')}\n`;
   }
 }
-
 mkdirSync(join(ROOT, 'supabase', 'apply'), { recursive: true });
 writeFileSync(OUTPUT_PATH, output);
-console.log(`wrote ${OUTPUT_PATH} (${pending.length} verified pending, ${status.blocked.length} blocked)`);
+console.log(`wrote ${OUTPUT_PATH} (${status.pending.length} verified pending, ${status.blocked.length} blocked)`);
