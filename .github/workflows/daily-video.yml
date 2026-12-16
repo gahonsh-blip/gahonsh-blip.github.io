@@ -61,6 +61,8 @@ jobs:
           python3 -c "import json,pathlib,sys; m=json.load(open('social/daily.json')); p=pathlib.Path('social/media')/pathlib.Path(m['video_url']).name; print(m['date'], m['bytes'], 'bytes', p); sys.exit(0 if p.exists() and p.stat().st_size>20000 else 1)"
 
       - name: Open a pull request for today's Short
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           git config user.name "GAHONSH autopilot"
