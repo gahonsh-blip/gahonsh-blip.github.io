@@ -188,7 +188,7 @@ async function scanObject(bucket,key,name,size) {
     if(ext==="zip" && ["zip","rar","7z","gz","tar"].includes(entryExt)) return {status:"suspicious",detail:"Nested archive detected: "+entry+". Extract and review this archive, then upload it separately. The outer archive was not approved."};
     cursor=next;
   }
-  return {status:"clean",detail:null};
+  return {status:"pending",detail:"Structural checks passed; awaiting an authenticated ClamAV verdict. Download remains blocked."};
 }
 async function authorizedRecord(env,token,id,userId) {
   const record=await recordFor(env,token,id);
