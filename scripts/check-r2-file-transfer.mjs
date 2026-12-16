@@ -23,7 +23,7 @@ assert.match(worker, /HMAC/);
 assert.match(worker, /createMultipartUpload/);
 assert.match(worker, /scanObject/);
 assert.match(worker, /status:\"pending\",detail:\"Structural checks passed; awaiting an authenticated ClamAV verdict/);
-assert.doesNotMatch(worker, /return \{status:\"clean\",detail:null\}/, "structural-only checks must never issue a clean antivirus verdict");
+assert.doesNotMatch(worker, /status\s*:\s*["']clean["']\s*,\s*detail\s*:\s*null/, "structural-only checks must never issue a clean antivirus verdict");
 assert.doesNotMatch(worker, /EICAR|antivirus test signature/i, "structural scanner must not claim antivirus signature detection");
 assert.match(worker, /Executable file signature detected/);
 assert.match(worker, /path traversal/);
