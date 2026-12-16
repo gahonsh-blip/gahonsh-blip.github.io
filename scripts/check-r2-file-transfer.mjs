@@ -32,6 +32,11 @@ assert.match(worker, /X-Content-Type-Options.*nosniff/);
 assert.match(worker, /SCAN_QUEUE\.send/);
 assert.match(worker, /retry-scan/);
 
+
+const stagedMigration = readFileSync("supabase/blocked/20261216090000_keep_r2_files_quarantined_until_antivirus.sql", "utf8");
+assert.ok(stagedMigration.includes("concat_ws(E'\\n',"),
+    "staged scan RPC must canonicalize HMAC fields with the same newline delimiter as Worker.join");
+
 const client = readFileSync("supabase-client.js", "utf8");
 assert.match(client, /uploadToR2/);
 assert.ok(client.includes("gahonsh:r2-upload:"), "upload part progress is persisted for resume");
