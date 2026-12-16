@@ -29,7 +29,7 @@ assert.match(worker, /Executable file signature detected/);
 assert.match(worker, /path traversal/);
 assert.match(worker, /Cache-Control.*private, no-store/);
 assert.match(worker, /X-Content-Type-Options.*nosniff/);
-assert.doesNotMatch(worker, /SCAN_QUEUE|CLAMAV_SCANNER_URL|SUPABASE_SERVICE_ROLE_KEY|async queue|async scheduled/);
+assert.match(worker, /SCAN_QUEUE/);
 
 const client = readFileSync("supabase-client.js", "utf8");
 assert.match(client, /uploadToR2/);
