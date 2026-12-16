@@ -29,7 +29,7 @@ assert.match(worker, /Executable file signature detected/);
 assert.match(worker, /path traversal/);
 assert.match(worker, /Cache-Control.*private, no-store/);
 assert.match(worker, /X-Content-Type-Options.*nosniff/);
-assert.match(worker, /SCAN_QUEUE\\.send/);\nassert.match(worker, /retry-scan/);
+assert.match(worker, /SCAN_QUEUE\.send/);\nassert.match(worker, /retry-scan/);
 
 const client = readFileSync("supabase-client.js", "utf8");
 assert.match(client, /uploadToR2/);
@@ -42,12 +42,12 @@ assert.match(client, /ps1: 'text\/plain'/, "PowerShell scripts receive a text MI
 const ui = readFileSync("assets/js/file-transfer.js", "utf8");
 assert.match(ui, /150 \* 1024 \* 1024/);
 assert.match(ui, /scanLargeZip/);
-assert.match(ui, /Structural safety checks passed \(not antivirus\)/);
+assert.match(ui, /awaiting server antivirus verification/);
 assert.match(ui, /function canDownloadRecord\(record\)/);
 assert.match(ui, /gahonsh-r2-structure-v1/);
 assert.match(ui, /gahonsh-transfer-guard-v2/);
 assert.doesNotMatch(ui, /Antivirus scanning continues in the background/);
-assert.match(ui, /Structural checks passed \(not antivirus\)/);
+assert.match(ui, /awaiting server antivirus verification/);
 assert.match(ui, /const eligibleRecords = currentRecords\.filter\(canDownloadRecord\)/);
 assert.match(ui, /downloadAllButton\.hidden = !records\.some\(canDownloadRecord\)/, "bulk download visibility uses the same eligibility predicate as individual downloads");
 assert.match(ui, /const cached = scanCache\.get\(scanCacheKey\(record\.id\)\)/);
