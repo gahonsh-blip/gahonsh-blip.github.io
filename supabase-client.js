@@ -3129,7 +3129,7 @@
                     body: JSON.stringify({ fileTransferId: started.fileTransferId, uploadId: started.uploadId, parts })
                 });
                 clearState();
-                if (!verdict || verdict.status !== 'clean') {
+                if (!verdict || !['clean', 'pending'].includes(verdict.status)) {
                     throw new Error((verdict && verdict.detail) || 'The server-side structural safety check did not pass. The file remains quarantined.');
                 }
                 const { data, error } = await client.from('file_transfers').select('*').eq('id', started.fileTransferId).single();
