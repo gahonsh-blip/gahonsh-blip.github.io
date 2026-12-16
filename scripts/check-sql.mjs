@@ -18,14 +18,16 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import pg from 'pg';
-
-const { Client } = pg;
 const DATABASE_URL = process.env.DATABASE_URL;
 if (!DATABASE_URL) {
     console.log('sql check skipped: set DATABASE_URL to a disposable PostgreSQL database');
     process.exit(0);
 }
+
+// Load the optional PostgreSQL driver only when a database is configured.
+// This keeps the documented no-DATABASE_URL skip path dependency-free.
+const pgModule = await import('pg');
+const { Client } = pgModule.default ?? pgModule;
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const pgClient = new Client({ connectionString: DATABASE_URL });
