@@ -23,3 +23,7 @@ Apply the migration before deploying the Worker. Do not deploy the Worker alone:
 - No live Supabase migration or permission change.
 - No Cloudflare Worker deployment or secret/binding change.
 - No production data rewrite.
+
+## Migration inventory correction
+
+The SQL migration is staged under `supabase/blocked/`, not `supabase/migrations/`, and is classified as blocked in `supabase/apply/migration-status.json`. This preserves the repository rule that the active migrations directory contains only migrations confirmed applied to Live Supabase. Do not move it into the active directory or apply it until Preview validation and the coordinated scanner rollout are approved.
