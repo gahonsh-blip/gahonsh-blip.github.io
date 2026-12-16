@@ -27,3 +27,26 @@ Apply the migration before deploying the Worker. Do not deploy the Worker alone:
 ## Migration inventory correction
 
 The SQL migration is staged under `supabase/blocked/`, not `supabase/migrations/`, and is classified as blocked in `supabase/apply/migration-status.json`. This preserves the repository rule that the active migrations directory contains only migrations confirmed applied to Live Supabase. Do not move it into the active directory or apply it until Preview validation and the coordinated scanner rollout are approved.
+
+
+## Independent code-review findings — PR #212
+
+### Finding 1 — Queue producer exists, but no scanner consumer is configured
+
+The branch adds only a `[[queues.producers]]` binding for `gahonsh-r2-scan`. The Worker configuration has no `[[queues.consumers]]` binding, and this PR adds no queue-consumer implementation. A successful `SCAN_QUEUE.send()` therefore proves only that a message was accepted by the queue; it does not prove that ClamAV ever receives or processes it. Without a separately deployed consumer, files remain quarantined indefinitely and downloads stay blocked.
+
+### Finding 2 — Worker and SQL HMAC message canonicalization do not match
+
+The Worker signs the fields joined with an actual newline character (`join("\\n")`). The staged SQL uses `concat_ws(E'\\\\n', ...)`, which in a PostgreSQL escape string represents a literal backslash followed by `n`, not the newline used by the Worker. The resulting HMAC inputs differ, so the RPC signature check will reject the Worker signature. Add a shared test vector and correct the SQL delimiter before this migration is eligible for Preview validation.
+
+### Finding 3 — The staged RPC cannot authenticate a separate ClamAV service
+
+The SQL function hard-codes `p_engine = 'gahonsh-r2-structure-v1'` and requires `auth.uid() = uploaded_by`. A real ClamAV consumer should identify itself as a trusted service and report a ClamAV engine/verdict; it should not impersonate the uploading user or label its result as a structural-only scan. A separate service-to-service identity, narrow authorization, replay protection and explicit allowed scanner engine/status contract are required.
+
+### Finding 4 — Current CI assertions are not end-to-end scanner acceptance
+
+The changed regression script primarily checks source patterns and JavaScript syntax. The passing Marketplace CI run does not demonstrate queue consumption, HMAC agreement between JavaScript and PostgreSQL, a real scanner verdict, or two-account upload/quarantine/download behavior.
+
+## Review disposition
+
+**Do not merge or deploy PR #212 as a completed scanner integration.** The fail-closed source change is directionally safer than treating structural checks as antivirus, but it intentionally leaves R2 downloads unavailable until the above scanner path is implemented and verified. Keep the migration in `supabase/blocked/`; do not apply it to Live Supabase. Re-run CI and the Preview plus two-account E2E acceptance after the authentication and HMAC defects are corrected.
