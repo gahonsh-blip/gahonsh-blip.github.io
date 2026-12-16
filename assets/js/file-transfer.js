@@ -934,7 +934,7 @@
 
             const skipped = all.length - files.length;
             if (uploaded && !failed) {
-                setStatus(uploaded + (uploaded === 1 ? ' file uploaded. Structural checks passed (not antivirus); the file remains private.' : ' files uploaded. Structural checks passed (not antivirus); files remain private.')
+                setStatus(uploaded + (uploaded === 1 ? ' file uploaded. Upload complete; awaiting server antivirus verification. Downloads remain blocked until cleared.' : ' files uploaded. Uploads complete; awaiting server antivirus verification. Downloads remain blocked until cleared.')
                     + (skipped ? ' ' + skipped + ' extra file(s) were not sent — the selection limit is ' + MAX_FILES + ' files.' : ''), 'ok');
                 toast('✅ ' + uploaded + (uploaded === 1 ? ' file uploaded.' : ' files uploaded.'));
             } else if (uploaded && failed) {
