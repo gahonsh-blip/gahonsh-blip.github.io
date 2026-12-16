@@ -55,7 +55,8 @@
     "supabase/pending/20261206090000_add_daily_security_posture_cron.sql"
   ],
   "blocked": [
-    "supabase/blocked/20261207010000_add_clamav_async_quarantine.sql"
+    "supabase/blocked/20261207010000_add_clamav_async_quarantine.sql",
+    "supabase/blocked/20261216090000_keep_r2_files_quarantined_until_antivirus.sql"
   ],
   "superseded": [
     "supabase/archive/superseded/20261124000000_harden_profiles_read_access.sql"

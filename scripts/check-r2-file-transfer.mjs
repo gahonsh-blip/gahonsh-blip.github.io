@@ -23,13 +23,19 @@ assert.match(worker, /HMAC/);
 assert.match(worker, /createMultipartUpload/);
 assert.match(worker, /scanObject/);
 assert.match(worker, /status:\"pending\",detail:\"Structural checks passed; awaiting an authenticated ClamAV verdict/);
-assert.doesNotMatch(worker, /return \{status:\"clean\",detail:null\}/, "structural-only checks must never issue a clean antivirus verdict");
+assert.doesNotMatch(worker, /status\s*:\s*["']clean["']\s*,\s*detail\s*:\s*null/, "structural-only checks must never issue a clean antivirus verdict");
 assert.doesNotMatch(worker, /EICAR|antivirus test signature/i, "structural scanner must not claim antivirus signature detection");
 assert.match(worker, /Executable file signature detected/);
 assert.match(worker, /path traversal/);
 assert.match(worker, /Cache-Control.*private, no-store/);
 assert.match(worker, /X-Content-Type-Options.*nosniff/);
-assert.match(worker, /SCAN_QUEUE\\.send/);\nassert.match(worker, /retry-scan/);
+assert.match(worker, /SCAN_QUEUE\.send/);
+assert.match(worker, /retry-scan/);
+
+
+const stagedMigration = readFileSync("supabase/blocked/20261216090000_keep_r2_files_quarantined_until_antivirus.sql", "utf8");
+assert.ok(stagedMigration.includes("concat_ws(E'\\n',"),
+    "staged scan RPC must canonicalize HMAC fields with the same newline delimiter as Worker.join");
 
 const client = readFileSync("supabase-client.js", "utf8");
 assert.match(client, /uploadToR2/);
@@ -42,12 +48,12 @@ assert.match(client, /ps1: 'text\/plain'/, "PowerShell scripts receive a text MI
 const ui = readFileSync("assets/js/file-transfer.js", "utf8");
 assert.match(ui, /150 \* 1024 \* 1024/);
 assert.match(ui, /scanLargeZip/);
-assert.match(ui, /Structural safety checks passed \(not antivirus\)/);
+assert.match(ui, /awaiting server antivirus verification/);
 assert.match(ui, /function canDownloadRecord\(record\)/);
 assert.match(ui, /gahonsh-r2-structure-v1/);
 assert.match(ui, /gahonsh-transfer-guard-v2/);
 assert.doesNotMatch(ui, /Antivirus scanning continues in the background/);
-assert.match(ui, /Structural checks passed \(not antivirus\)/);
+assert.match(ui, /awaiting server antivirus verification/);
 assert.match(ui, /const eligibleRecords = currentRecords\.filter\(canDownloadRecord\)/);
 assert.match(ui, /downloadAllButton\.hidden = !records\.some\(canDownloadRecord\)/, "bulk download visibility uses the same eligibility predicate as individual downloads");
 assert.match(ui, /const cached = scanCache\.get\(scanCacheKey\(record\.id\)\)/);
@@ -59,7 +65,8 @@ assert.match(wrangler, /binding = "FILES_BUCKET"/);
 assert.match(wrangler, /bucket_name = "gahonsh-freelancing-files"/);
 assert.match(wrangler, /SUPABASE_PUBLISHABLE_KEY = "sb_publishable_[A-Za-z0-9_-]{20,}"/, "Worker uses a configured Supabase publishable key");
 assert.doesNotMatch(wrangler, /SUPABASE_LEGACY_ANON_KEY/);
-assert.match(wrangler, /binding = "SCAN_QUEUE"/);\nassert.match(wrangler, /queue = "gahonsh-r2-scan"/);
+assert.match(wrangler, /binding = "SCAN_QUEUE"/);
+assert.match(wrangler, /queue = "gahonsh-r2-scan"/);
 
 
 function escapeRegExp(value) {

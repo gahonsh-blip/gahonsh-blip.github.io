@@ -150,7 +150,7 @@ async function scanObject(bucket,key,name,size) {
       const sample=text+new TextDecoder().decode(tailBytes);
       if(["/JavaScript","/JS","/Launch","/EmbeddedFile","/OpenAction"].some(marker=>sample.includes(marker))) return {status:"suspicious",detail:"PDF contains active content markers."};
     }
-    return {status:"clean",detail:null};
+    return {status:"pending",detail:"Structural checks passed; awaiting an authenticated ClamAV verdict. Download remains blocked."};
   }
   if(!zipSignature) return {status:"suspicious",detail:"ZIP extension does not match archive signature."};
   const tail=await readRange(bucket,key,Math.max(0,size-65557),Math.min(size,65557));
@@ -188,7 +188,7 @@ async function scanObject(bucket,key,name,size) {
     if(ext==="zip" && ["zip","rar","7z","gz","tar"].includes(entryExt)) return {status:"suspicious",detail:"Nested archive detected: "+entry+". Extract and review this archive, then upload it separately. The outer archive was not approved."};
     cursor=next;
   }
-  return {status:"clean",detail:null};
+  return {status:"pending",detail:"Structural checks passed; awaiting an authenticated ClamAV verdict. Download remains blocked."};
 }
 async function authorizedRecord(env,token,id,userId) {
   const record=await recordFor(env,token,id);
@@ -275,8 +275,24 @@ async function handle(request,env) {
         return response(422,{...verdict,error:verdict.detail},origin);
       }
       const verdict=await scanObject(env.FILES_BUCKET,record.storage_path,record.file_name,completed.size);
+      if(verdict.status==="pending") {
+        if(!env.SCAN_QUEUE) return response(503,{status:"pending",error:"Antivirus queue is not configured. File remains quarantined.",fileTransferId:id},origin);
+        await env.SCAN_QUEUE.send({version:1,fileTransferId:id,storagePath:record.storage_path,fileName:record.file_name,fileSize:completed.size,uploadedBy:user.id});
+        return response(202,{status:"pending",engine:"gahonsh-r2-structure-v1",detail:"Structural checks passed. File is queued for ClamAV; downloads remain blocked.",fileTransferId:id},origin);
+      }
       const saved=await finalizeScan(env,token,id,verdict.status,verdict.detail);
-      return response(verdict.status==="clean"?200:422,{...saved,fileTransferId:id},origin);
+      return response(422,{...saved,fileTransferId:id},origin);
+    }
+    if(request.method==="POST" && path==="/v1/uploads/retry-scan") {
+      const body=await request.json(), id=String(body.fileTransferId || "");
+      if(!/^[0-9a-f-]{36}$/i.test(id)) return response(400,{error:"Invalid file reference."},origin);
+      const record=await authorizedRecord(env,token,id,user.id);
+      if(record.scan_status!=="pending" || record.storage_provider!=="r2") return response(409,{error:"Only quarantined R2 files can be re-queued."},origin);
+      if(!env.SCAN_QUEUE) return response(503,{status:"pending",error:"Antivirus queue is not configured."},origin);
+      const object=await env.FILES_BUCKET.head(record.storage_path);
+      if(!object || object.size!==Number(record.file_size_bytes)) return response(404,{status:"pending",error:"Quarantined object is missing or its size does not match."},origin);
+      await env.SCAN_QUEUE.send({version:1,fileTransferId:id,storagePath:record.storage_path,fileName:record.file_name,fileSize:object.size,uploadedBy:user.id});
+      return response(202,{status:"pending",fileTransferId:id,detail:"File was re-queued for ClamAV. Downloads remain blocked."},origin);
     }
     if(request.method==="POST" && path==="/v1/uploads/cancel") {
       const body=await request.json(), id=String(body.fileTransferId || ""), uploadId=String(body.uploadId || "");
