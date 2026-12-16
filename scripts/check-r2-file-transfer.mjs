@@ -29,7 +29,7 @@ assert.match(worker, /Executable file signature detected/);
 assert.match(worker, /path traversal/);
 assert.match(worker, /Cache-Control.*private, no-store/);
 assert.match(worker, /X-Content-Type-Options.*nosniff/);
-assert.match(worker, /SCAN_QUEUE/);
+assert.match(worker, /SCAN_QUEUE\\.send/);\nassert.match(worker, /retry-scan/);
 
 const client = readFileSync("supabase-client.js", "utf8");
 assert.match(client, /uploadToR2/);
@@ -59,7 +59,7 @@ assert.match(wrangler, /binding = "FILES_BUCKET"/);
 assert.match(wrangler, /bucket_name = "gahonsh-freelancing-files"/);
 assert.match(wrangler, /SUPABASE_PUBLISHABLE_KEY = "sb_publishable_[A-Za-z0-9_-]{20,}"/, "Worker uses a configured Supabase publishable key");
 assert.doesNotMatch(wrangler, /SUPABASE_LEGACY_ANON_KEY/);
-assert.doesNotMatch(wrangler, /queues|crons|SCAN_QUEUE/);
+assert.match(wrangler, /binding = "SCAN_QUEUE"/);\nassert.match(wrangler, /queue = "gahonsh-r2-scan"/);
 
 
 function escapeRegExp(value) {
