@@ -150,7 +150,7 @@ async function scanObject(bucket,key,name,size) {
       const sample=text+new TextDecoder().decode(tailBytes);
       if(["/JavaScript","/JS","/Launch","/EmbeddedFile","/OpenAction"].some(marker=>sample.includes(marker))) return {status:"suspicious",detail:"PDF contains active content markers."};
     }
-    return {status:"clean",detail:null};
+    return {status:"pending",detail:"Structural checks passed; awaiting an authenticated ClamAV verdict. Download remains blocked."};
   }
   if(!zipSignature) return {status:"suspicious",detail:"ZIP extension does not match archive signature."};
   const tail=await readRange(bucket,key,Math.max(0,size-65557),Math.min(size,65557));
