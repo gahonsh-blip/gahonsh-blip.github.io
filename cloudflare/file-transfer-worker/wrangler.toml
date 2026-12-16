@@ -12,3 +12,7 @@ SUPABASE_URL = "https://evdpmombgymthzqegqwr.supabase.co"
 SUPABASE_PUBLISHABLE_KEY = "sb_publishable_2r2qEViIYoChRsXGFvpGqg__PeH8GFy"
 
 # Set FILE_SCAN_HMAC_SECRET as a Worker secret; never commit secret values.
+
+[[queues.producers]]
+binding = "SCAN_QUEUE"
+queue = "gahonsh-r2-scan"
