@@ -35,9 +35,9 @@ The SQL migration is staged under `supabase/blocked/`, not `supabase/migrations/
 
 The branch adds only a `[[queues.producers]]` binding for `gahonsh-r2-scan`. The Worker configuration has no `[[queues.consumers]]` binding, and this PR adds no queue-consumer implementation. A successful `SCAN_QUEUE.send()` therefore proves only that a message was accepted by the queue; it does not prove that ClamAV ever receives or processes it. Without a separately deployed consumer, files remain quarantined indefinitely and downloads stay blocked.
 
-### Finding 2 — Worker and SQL HMAC message canonicalization do not match
+### Finding 2 — Worker and SQL HMAC message canonicalization (fixed in branch)
 
-The Worker signs the fields joined with an actual newline character (`join("\\n")`). The staged SQL uses `concat_ws(E'\\\\n', ...)`, which in a PostgreSQL escape string represents a literal backslash followed by `n`, not the newline used by the Worker. The resulting HMAC inputs differ, so the RPC signature check will reject the Worker signature. Add a shared test vector and correct the SQL delimiter before this migration is eligible for Preview validation.
+The review found that the Worker signs fields joined with an actual newline while the staged SQL used a PostgreSQL escape string that produced a literal backslash followed by `n`. That made the HMAC inputs differ. The SQL delimiter was corrected in commit `850ae38c1216965abae7ce6d5c7de45b6e41ebfb`, and a regression assertion was added in `scripts/check-r2-file-transfer.mjs` in commit `608c917a21c3679cdc216a9e24884f3587cbae24`. This is a source-level fix only: the migration remains blocked and still requires PostgreSQL Preview validation before use.
 
 ### Finding 3 — The staged RPC cannot authenticate a separate ClamAV service
 
