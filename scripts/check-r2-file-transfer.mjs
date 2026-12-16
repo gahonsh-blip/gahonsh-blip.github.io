@@ -22,6 +22,8 @@ assert.match(worker, /finalize_r2_file_scan/);
 assert.match(worker, /HMAC/);
 assert.match(worker, /createMultipartUpload/);
 assert.match(worker, /scanObject/);
+assert.match(worker, /status:\"pending\",detail:\"Structural checks passed; awaiting an authenticated ClamAV verdict/);
+assert.doesNotMatch(worker, /return \{status:\"clean\",detail:null\}/, "structural-only checks must never issue a clean antivirus verdict");
 assert.doesNotMatch(worker, /EICAR|antivirus test signature/i, "structural scanner must not claim antivirus signature detection");
 assert.match(worker, /Executable file signature detected/);
 assert.match(worker, /path traversal/);
@@ -33,7 +35,7 @@ const client = readFileSync("supabase-client.js", "utf8");
 assert.match(client, /uploadToR2/);
 assert.ok(client.includes("gahonsh:r2-upload:"), "upload part progress is persisted for resume");
 assert.ok(client.includes("select the same file again to resume."), "resume guidance is shown after interruption");
-assert.match(client, /verdict\.status !== 'clean'/, "synchronous Worker clean verdict is required before client upload success");
+assert.match(client, /!\['clean', 'pending'\]\.includes\(verdict\.status\)/, "pending quarantine is a successful upload state, not a clean verdict");
 assert.match(client, /R2_FILE_TRANSFER_URL/);
 assert.match(client, /ps1: 'text\/plain'/, "PowerShell scripts receive a text MIME type");
 
