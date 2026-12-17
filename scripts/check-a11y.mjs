@@ -231,6 +231,39 @@ for (const page of pages) {
     }
 }
 
+// A page that paints its own dark surfaces must answer light mode. The
+// homepage declares its own palette (--bg/--card/--text), which theme.css never
+// remaps: turning light mode on whitened the body while every card stayed
+// #070c19 and its inherited text turned #0f172a — 1.09:1, invisible. Any dark
+// custom property a page declares in :root must therefore be remapped by the
+// theme.css light-mode block or by the page's own `body.light-mode` rules.
+const themeCssSource = readFileSync(join(root, 'theme.css'), 'utf8');
+const themeLightVars = new Set(
+    [...themeCssSource.matchAll(/body\.light-mode\s*\{([^}]*)\}/g)]
+        .flatMap((m) => [...m[1].matchAll(/(--[\w-]+)\s*:/g)].map((v) => v[1]))
+);
+const relativeLuminance = (hex) => {
+    const h = hex.replace('#', '');
+    const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+    const channel = (c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+};
+for (const page of pages) {
+    const html = readFileSync(join(root, page), 'utf8');
+    if (!/theme\.css/.test(html)) continue;
+    const css = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]).join('\n');
+    const ownLight = [...css.matchAll(/body\.light-mode[^{]*\{[^}]*\}/g)].map((m) => m[0]).join('\n');
+    const darkVars = [...css.matchAll(/:root\s*\{([^}]*)\}/g)]
+        .flatMap((m) => [...m[1].matchAll(/(--[\w-]+)\s*:\s*(#[0-9a-f]{6})\b/gi)])
+        .filter((m) => relativeLuminance(m[2]) < 0.05)
+        .map((m) => m[1]);
+    for (const name of darkVars) {
+        if (!themeLightVars.has(name) && !ownLight.includes(name)) {
+            fail(page, `dark ${name} needs a body.light-mode remap, or light-mode text disappears on it`);
+        }
+    }
+}
+
 const dashboardHtml = readFileSync(join(root, 'marketplace-dashboard.html'), 'utf8');
 const portalTabs = dashboardHtml.match(/\.portal-tabs\s*\{([^}]*)\}/);
 if (!portalTabs || !/flex-wrap\s*:\s*wrap/.test(portalTabs[1])) {
