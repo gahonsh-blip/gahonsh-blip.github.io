@@ -937,3 +937,74 @@ and restoring it.
 | --- | --- |
 | `npm test` stops at `test:sql` when `pg` is not installed | `scripts/check-sql.mjs` imports `pg` statically, so `ERR_MODULE_NOT_FOUND` fires before its own `DATABASE_URL` skip runs. The suite chain uses `&&`, so the 13 later suites never run for a contributor without `npm i --no-save pg`. Documented as "skips cleanly". Next run: move the import below the `DATABASE_URL` check (`await import('pg')`). |
 | A project that has not run every migration | Still a deployment step for the owner (`docs/SETUP.md`); the database is paused by design. |
+
+---
+
+# Daily run — 2026-12-17
+
+Date: 2026-12-17
+Scope: the sixteen suites, `lint`, `build`, `audit:live`, `check:live` (all
+read-only), then a jsdom pass over the public pages with the Supabase project
+unreachable and with the CDN blocked. The production database was **not**
+touched and no SQL was applied.
+
+## 1. What was broken
+
+| # | Finding | Why it mattered | Fix |
+| --- | --- | --- | --- |
+| 1 | `index.html` has no light-mode answer for its own palette. The page declares `:root{--bg:#030712;--card:#070c19;--text:#f8fafc;--muted:#a8b5c8}` instead of the `theme.css` variables, and `theme.css` only remaps `--bg-dark`/`--bg-card`/`--text-main`. `theme.js` applies `body.light-mode` on **every** page from the saved `localStorage` preference, so a visitor who chose light mode anywhere else met a homepage whose body turned `#f8fafc` while every `.home-card`, `.home-step`, `.home-portfolio-panel`, trust tile, dropdown panel and footer stayed `#070c19`, and the inherited text — body `color:#0f172a !important` — measured **1.09:1** on it. Card titles, step titles, trust headings and footer copy were effectively invisible. | The first page a returning visitor sees was unreadable in the theme the site itself persists. | A `body.light-mode` block in the page's own `<style>` remaps `--bg/--card/--line/--text/--muted/--cyan/--blue` and the hardcoded surfaces (header, dropdown panel, trust tiles, info cards, footer, hover state). After the fix the same card measures `#ffffff` background with `#0f172a` text, **17.8:1**. |
+
+Reproduction (before the fix, jsdom with `body.classList.add('light-mode')`):
+
+```
+$ node .probe5.mjs            # index.html at HEAD
+light-mode rules found: 0
+body bg (theme.css forces): rgb(248, 250, 252)
+card bg: rgb(7, 12, 25) | card color: rgb(15, 23, 42)
+```
+
+After the fix:
+
+```
+light-mode rules found: 12
+body bg (theme.css forces): rgb(248, 250, 252)
+card bg: rgb(255, 255, 255) | card color: rgb(15, 23, 42)
+```
+
+## 2. New regression guard
+
+`npm run test:a11y` now walks every page that loads `theme.css` and collects the
+dark custom properties it declares in `:root` (relative luminance < 0.05). Each
+one must be remapped either by the `theme.css` `body.light-mode` block or by the
+page's own `body.light-mode` rules. The pre-fix homepage reports
+`dark --card needs a body.light-mode remap` and `dark --bg …`; the fixed page
+passes. This is the general form of the rule `AGENTS.md` already states for dark
+surfaces and accent text, and it is what a page with its own palette breaks.
+
+## 3. Verified, not assumed
+
+- `npm test` — every suite passed (a11y 26 pages, content 26 pages, security,
+  schema, local engine, chat, email, leads, payments, razorpay, social, voice,
+  file-transfer, scanner); `test:sql` skipped cleanly (`DATABASE_URL` unset).
+- `npm run lint` — 0 errors (67 JS files, 31 pages). `npm run build` — pages,
+  sitemap and shipped SQL verified.
+- `npm run audit:live` — 16 pages, 0 structural problems.
+- `npm run check:live` — 60 objects and 275 columns present on the deployed
+  project (read-only; the database itself was not touched).
+- jsdom, every external host blocked: `find-talent.html` and `catalog.html`
+  serve their cards from the offline engine and log only the SDK warning;
+  `messages.html` keeps its composer hidden; no page throws.
+- Provenance: one commit on `main` has a non-`GitHub` committer and is not the
+  head of a merged PR — `5411b72` (2026-12-16 07:11 IST, "Restore main branch
+  regression script…"), which changed `scripts/check-r2-file-transfer.mjs` and
+  shipped a literal `\n` in two assertions. PR #212 later rewrote that file
+  (the "Repair escaped newline syntax" commit), so reverting it now would fail
+  the suite; it is reported rather than reverted.
+
+## 4. Still open
+
+| Item | Why it is open |
+| --- | --- |
+| Direct push `5411b72` to `main` | Superseded by PR #212 in the same file; a revert is not safe today. Closing the door needs the owner's branch ruleset (Settings → Rules → *Require a pull request*), as `AGENTS.md` records. |
+| The jobs feed with no client | With the SDK/CDN blocked, `Jobs.getOpenJobs()` surfaces "could not be initialized" and `jobs.html` shows its error card instead of the offline feed. That is deliberate (`liveJobsFeed`, pinned by `check-job-feed.mjs` and `tests/file-transfer-fallback.test.mjs`) — showing browser-local demo jobs on the deployed site was judged worse — but `docs/SITE-AUDIT-2026-12.md` still claims the local engine serves them, so the documentation and the code disagree. Needs a product decision, not a silent change. |
+| Live migrations, payments, escrow, payouts | Unchanged: the project is paused by design and no page claims otherwise. |
