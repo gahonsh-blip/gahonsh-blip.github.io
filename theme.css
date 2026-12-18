@@ -1644,3 +1644,74 @@ body.light-mode .status-badge.status-rejected {
     }
     .details-container { margin-top: 24px; }
 }
+
+
+/* PORTFOLIO + SERVICES: cover page-specific hard-coded dark surfaces in light mode.
+   These selectors intentionally follow the shared theme and use !important where
+   page-local inline styles otherwise override the shared palette. */
+body.light-mode .project-card {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border-color: rgba(15, 23, 42, .12) !important;
+}
+body.light-mode .project-thumb {
+    background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%) !important;
+    border-bottom-color: rgba(15, 23, 42, .1) !important;
+}
+body.light-mode .project-body,
+body.light-mode .project-body h3,
+body.light-mode .project-body p,
+body.light-mode .project-body .file-meta,
+body.light-mode .project-body .source-private {
+    color: #0f172a !important;
+}
+body.light-mode .project-body p,
+body.light-mode .project-body .file-meta,
+body.light-mode .project-body .source-private {
+    color: #475569 !important;
+}
+body.light-mode .project-tag {
+    background: #ffffff !important;
+    color: #0369a1 !important;
+    border-color: rgba(3, 105, 161, .2) !important;
+}
+body.light-mode .marketplace-services {
+    background: #f1f5f9 !important;
+    color: #0f172a !important;
+}
+body.light-mode .marketplace-services .section-title,
+body.light-mode .marketplace-services h2,
+body.light-mode .marketplace-services h3 {
+    color: #0f172a !important;
+}
+body.light-mode .marketplace-services .mkt-lead,
+body.light-mode .marketplace-services .mkt-foot {
+    color: #475569 !important;
+}
+body.light-mode .marketplace-services .mkt-card {
+    background: #ffffff !important;
+    border-color: rgba(15, 23, 42, .14) !important;
+    color: #0f172a !important;
+    box-shadow: 0 4px 18px rgba(15, 23, 42, .05) !important;
+}
+body.light-mode .marketplace-services .mkt-card h3 {
+    color: #0f172a !important;
+}
+body.light-mode .marketplace-services .mkt-card p {
+    color: #475569 !important;
+}
+body.light-mode .marketplace-services .mkt-num,
+body.light-mode .marketplace-services .mkt-link,
+body.light-mode .marketplace-services .mkt-foot a {
+    color: #0369a1 !important;
+}
+body.light-mode .custom-solution-banner,
+body.light-mode .comp-table th {
+    background: #f1f5f9 !important;
+    color: #0f172a !important;
+    border-color: rgba(15, 23, 42, .12) !important;
+}
+body.light-mode .custom-solution-banner p,
+body.light-mode .comp-table td {
+    color: #334155 !important;
+}
