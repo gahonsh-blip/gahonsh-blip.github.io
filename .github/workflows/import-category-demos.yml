@@ -1,0 +1,63 @@
+name: Import GAHONSH category demo pack
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/import-category-demos.yml
+permissions:
+  contents: write
+concurrency:
+  group: import-category-demos
+  cancel-in-progress: false
+jobs:
+  import:
+    if: github.event.head_commit.message != 'chore: remove one-time category demo importer'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Download and validate original demo pack
+        env:
+          PACK_URL: 'https://sdmntprdenmarkeast.oaiusercontent.com/files/00000000-c2c0-8210-8305-711c571d0bb1/raw?se=2026-12-18T07%3A38%3A11Z&sp=r&sv=2026-06-06&sr=b&scid=a1df21d8-0844-5e36-ac24-9cf76c9af4d5&skoid=34268b52-5349-4f34-9be4-e38a5fb9f231&sktid=a48cca56-e6da-484e-a814-9c849652bcb3&skt=2026-12-18T05%3A52%3A49Z&ske=2026-12-19T05%3A52%3A49Z&sks=b&skv=2026-06-06&sig=ol7fjCOMtVyfQF7rb/eWSA/6W7JEaDz1mZDGSM92IFo%3D'
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 "$PACK_URL" -o /tmp/category-demos.zip
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          expected = {
+              "demos/index.html",
+              "demos/clinic-dental.html",
+              "demos/salon-barber.html",
+              "demos/auto-repair.html",
+              "demos/home-trades.html",
+              "demos/restaurant-cafe.html",
+              "demos/hotel-banquet.html",
+              "demos/gym-fitness.html",
+              "demos/README_DEPLOYMENT.md",
+          }
+          with ZipFile("/tmp/category-demos.zip") as z:
+              names = set(z.namelist())
+              missing = expected - names
+              if missing:
+                  raise SystemExit(f"Archive missing expected files: {sorted(missing)}")
+              for name in names:
+                  if name.startswith("/") or ".." in Path(name).parts:
+                      raise SystemExit(f"Unsafe archive path: {name}")
+              z.extractall(".")
+          for name in expected:
+              p = Path(name)
+              if not p.is_file() or p.stat().st_size == 0:
+                  raise SystemExit(f"Missing or empty extracted file: {name}")
+          print("Validated and extracted all 9 expected files.")
+          PY
+      - name: Commit original demo files to main
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add demos/
+          git commit -m "feat(demos): publish category demo hub and 7 pages"
+          git push origin HEAD:main
