@@ -712,7 +712,36 @@
             .job-alerts-save { flex-direction: column; align-items: stretch; }
             .job-alerts-save input { max-width: none; }
         }
-    </style>
+    
+        /* Mobile Find Work: keep the feed visible without removing any filters. */
+        .mobile-filter-panel { display: contents; }
+        .mobile-filter-summary { display: none; }
+        @media (max-width: 600px) {
+            .mobile-filter-panel { display: block; min-width: 0; }
+            .mobile-filter-summary {
+                display: flex; align-items: center; justify-content: space-between;
+                gap: 12px; min-height: 52px; padding: 12px 15px;
+                border: 1px solid var(--border-color); border-radius: 12px;
+                background: var(--bg-card); color: var(--text-main);
+                font-weight: 700; cursor: pointer; list-style: none;
+                touch-action: manipulation;
+            }
+            .mobile-filter-summary::-webkit-details-marker { display: none; }
+            .mobile-filter-summary > span:first-child { display: inline-flex; align-items: center; gap: 10px; }
+            .mobile-filter-summary-hint {
+                display: inline-flex; align-items: center; gap: 8px;
+                color: var(--text-slate); font-size: .76rem; font-weight: 600;
+            }
+            .mobile-filter-panel[open] .mobile-filter-summary {
+                border-color: var(--border-hover); border-radius: 12px 12px 0 0;
+            }
+            .mobile-filter-panel[open] .filters-sidebar {
+                margin-top: 0; border-top: 0; border-radius: 0 0 12px 12px;
+            }
+            .mobile-filter-panel:not([open]) .filters-sidebar { display: none; }
+            .jobs-feed { min-width: 0; }
+        }
+</style>
 <link rel="stylesheet" href="theme.css?v=12">
 <meta property="og:title" content="Find Work & Freelance Jobs | Gahonsh Freelancing">
 <meta property="og:image" content="https://gahonsh-blip.github.io/images/og-image.jpg">
@@ -801,7 +830,12 @@
     <!-- MARKETPLACE CONTAINER -->
     <main class="marketplace-container">
         <!-- SIDEBAR FILTERS -->
-        <aside class="filters-sidebar">
+        <details class="mobile-filter-panel" open>
+            <summary class="mobile-filter-summary">
+                <span><i class="fa-solid fa-sliders" aria-hidden="true"></i> Filters</span>
+                <span class="mobile-filter-summary-hint">Show or hide job filters <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></span>
+            </summary>
+            <aside class="filters-sidebar">
             <div class="filter-section">
                 <p class="filter-label">Category</p>
                 <label class="filter-option"><input type="radio" name="filterCategory" value="all" checked> All Categories</label>
@@ -869,6 +903,7 @@
                 <a href="catalog.html" class="sidebar-link"><i class="fa-solid fa-store"></i> Browse the Project Catalog</a>
             </div>
         </aside>
+        </details>
 
         <!-- JOBS FEED -->
 
@@ -1238,6 +1273,18 @@
                 `;
             }).join('');
         }
+
+        // Keep filters available on desktop/tablet; collapse the long
+        // filter rail on phones so the live jobs feed is visible immediately.
+        const mobileFilterPanel = document.querySelector('.mobile-filter-panel');
+        const mobileFilterMedia = window.matchMedia('(max-width: 600px)');
+        const syncMobileFilterPanel = (event) => {
+            if (!mobileFilterPanel) return;
+            mobileFilterPanel.open = !event.matches;
+        };
+        syncMobileFilterPanel(mobileFilterMedia);
+        if (mobileFilterMedia.addEventListener) mobileFilterMedia.addEventListener('change', syncMobileFilterPanel);
+        else if (mobileFilterMedia.addListener) mobileFilterMedia.addListener(syncMobileFilterPanel);
 
         // Event Bindings
         document.getElementById('btnSearchJobs').onclick = loadJobs;
