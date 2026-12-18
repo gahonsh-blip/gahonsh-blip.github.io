@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Apex Dental & Care Clinic — Demo Website | GAHONSH</title>
+  <meta name="description" content="Fast appointment booking, transparent treatment plans, and 4.9-star local trust — ready to launch for dental clinics, optical stores, and diagnostic labs.">
+  <style>
+:root {
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --text: #0f172a;
+  --muted: #475569;
+  --border: #e2e8f0;
+  --primary: #0369a1;
+  --primary-dark: #075985;
+  --accent: #f59e0b;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.55; }
+a { color: inherit; text-decoration: none; }
+.nav { position: sticky; top: 0; background: rgba(255,255,255,0.95); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; z-index: 20; flex-wrap: wrap; gap: 10px; }
+.brand { font-weight: 800; font-size: 1.1rem; color: var(--primary); }
+.nav-links { display: flex; gap: 18px; align-items: center; font-size: 0.92rem; color: var(--muted); flex-wrap: wrap; }
+.nav-links a:hover { color: var(--primary); }
+.btn { display: inline-block; background: var(--primary); color: #fff; padding: 11px 20px; border-radius: 8px; font-weight: 600; font-size: 0.94rem; transition: 0.2s; }
+.btn:hover { background: var(--primary-dark); }
+.btn-outline { background: transparent; color: var(--primary); border: 1.5px solid var(--primary); }
+.btn-outline:hover { background: var(--primary); color: #fff; }
+.hero { max-width: 1100px; margin: 0 auto; padding: 58px 24px 44px; display: grid; grid-template-columns: 1.3fr 1fr; gap: 36px; align-items: center; }
+.badge { display: inline-block; background: color-mix(in srgb, var(--primary) 12%, white); color: var(--primary); padding: 5px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; margin-bottom: 14px; }
+h1 { font-size: clamp(1.9rem, 4vw, 2.75rem); line-height: 1.15; margin-bottom: 16px; letter-spacing: -0.02em; }
+.lead { color: var(--muted); font-size: 1.05rem; margin-bottom: 24px; }
+.cta-row { display: flex; gap: 12px; flex-wrap: wrap; }
+.hero-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 26px; box-shadow: 0 12px 30px rgba(15,23,42,0.06); }
+.hero-card h3 { margin-bottom: 12px; font-size: 1.05rem; }
+.hero-card ul { list-style: none; display: grid; gap: 9px; font-size: 0.93rem; color: var(--muted); }
+.hero-card li::before { content: "✓ "; color: var(--primary); font-weight: 800; }
+.section { max-width: 1100px; margin: 0 auto; padding: 40px 24px; }
+.section-title { font-size: 1.55rem; margin-bottom: 8px; }
+.section-sub { color: var(--muted); margin-bottom: 24px; }
+.grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 22px; }
+.card h3 { font-size: 1.05rem; margin-bottom: 8px; }
+.card p { font-size: 0.92rem; color: var(--muted); }
+.price { margin-top: 12px; font-weight: 800; color: var(--primary); font-size: 1.08rem; }
+.reviews { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.review { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+.stars { color: #d97706; font-size: 0.95rem; margin-bottom: 8px; }
+.cta-banner { background: var(--primary); color: #fff; border-radius: 16px; padding: 36px 28px; text-align: center; margin: 20px auto 48px; max-width: 1052px; }
+.cta-banner h2 { margin-bottom: 10px; font-size: 1.6rem; }
+.cta-banner p { opacity: 0.92; margin-bottom: 20px; }
+.cta-banner .btn { background: #fff; color: var(--primary); }
+footer { border-top: 1px solid var(--border); background: #fff; padding: 24px; text-align: center; font-size: 0.88rem; color: var(--muted); }
+.demo-strip { background: #0f172a; color: #e2e8f0; text-align: center; padding: 8px 16px; font-size: 0.82rem; }
+.demo-strip a { color: #38bdf8; text-decoration: underline; font-weight: 600; }
+@media (max-width: 780px) { .hero { grid-template-columns: 1fr; padding-top: 34px; } }
+</style>
+</head>
+<body>
+  <div class="demo-strip">
+    Live Category Demo (CAT-01) by <strong>GAHONSH Freelancing</strong> — <a href="index.html">All 10 Demos</a> • <a href="https://gahonsh-blip.github.io/post-job.html">Start Your Project</a>
+  </div>
+  <nav class="nav">
+    <a href="#top" class="brand">Apex Dental & Care</a>
+    <div class="nav-links">
+      <a href="#services">Services</a>
+      <a href="#reviews">Reviews</a>
+      <a href="https://wa.me/918825183628?text=Hi%20GAHONSH%20Freelancing,%20I%20liked%20the%20CAT-01%20(Apex%20Dental%20%26%20Care)%20demo%20and%20want%20a%20website%20for%20my%20business." class="btn">Book on WhatsApp</a>
+    </div>
+  </nav>
+  <main id="top">
+    <section class="hero">
+      <div>
+        <span class="badge">CAT-01 • Healthcare & Dental Demo</span>
+        <h1>Gentle, Modern Dental & Eye Care Built Around Your Schedule</h1>
+        <p class="lead">Fast appointment booking, transparent treatment plans, and 4.9-star local trust — ready to launch for dental clinics, optical stores, and diagnostic labs.</p>
+        <div class="cta-row">
+          <a href="https://wa.me/918825183628?text=Hi%20GAHONSH%20Freelancing,%20I%20liked%20the%20CAT-01%20(Apex%20Dental%20%26%20Care)%20demo%20and%20want%20a%20website%20for%20my%20business." class="btn">Request This Website</a>
+          <a href="#services" class="btn btn-outline">View Sample Menu</a>
+        </div>
+      </div>
+      <div class="hero-card">
+        <h3>Why Patients Choose This Clinic</h3>
+        <ul><li>Same-day emergency consultation slots</li>
+<li>Verified sterilization & modern diagnostics</li>
+<li>Transparent upfront treatment pricing</li>
+<li>Direct WhatsApp booking confirmation</li></ul>
+      </div>
+    </section>
+    <section class="section" id="services">
+      <h2 class="section-title">Featured Services &amp; Sample Packages</h2>
+      <p class="section-sub">Fully customizable with your real business services, rates, and photos.</p>
+      <div class="grid-3"><div class="card"><h3>Dental Checkup & Cleaning</h3><p>Complete oral exam, digital X-ray review, and ultrasonic scaling.</p><div class="price">₹499 / $49</div></div>
+<div class="card"><h3>Teeth Whitening & Cosmetic Care</h3><p>Safe in-clinic brightening designed for lasting confidence.</p><div class="price">₹3,999 / $199</div></div>
+<div class="card"><h3>Eye Screening & Optical Fit</h3><p>Precision vision testing with curated frame recommendations.</p><div class="price">₹299 / $35</div></div></div>
+    </section>
+    <section class="section" id="reviews">
+      <h2 class="section-title">Verified Customer Highlights</h2>
+      <p class="section-sub">Sample testimonial layout designed to showcase your real Google Maps reviews.</p>
+      <div class="reviews"><div class="review"><div class="stars">★★★★★</div><p>"Spotless clinic, zero wait time, and the doctor explained every step clearly."</p><p style="margin-top:8px;font-weight:600;color:#0f172a;">Rohan M. • Verified Patient</p></div>
+<div class="review"><div class="stars">★★★★★</div><p>"Booked directly on WhatsApp in 30 seconds. Best dental care experience in town."</p><p style="margin-top:8px;font-weight:600;color:#0f172a;">Sarah K. • Verified Patient</p></div></div>
+    </section>
+    <section class="cta-banner">
+      <h2>Want This Clinic Website With Your Brand & Booking Flow?</h2>
+      <p>Custom launch in 3–5 days with your doctor profiles, timings, Google Map pin, and WhatsApp CTA.</p>
+      <a href="https://wa.me/918825183628?text=Hi%20GAHONSH%20Freelancing,%20I%20liked%20the%20CAT-01%20(Apex%20Dental%20%26%20Care)%20demo%20and%20want%20a%20website%20for%20my%20business." class="btn">Chat on WhatsApp (+91 8825183628)</a>
+    </section>
+  </main>
+  <footer>
+    Demo Template (CAT-01) • Built by <strong>GAHONSH Freelancing</strong> (Ranchi &amp; Global) • <a href="mailto:gahonsh@gmail.com">gahonsh@gmail.com</a> • <a href="https://gahonsh-blip.github.io/">gahonsh-blip.github.io</a>
+  </footer>
+</body>
+</html>

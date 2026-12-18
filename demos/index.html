@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GAHONSH Freelancing — 10-Category Live Demo Hub</title>
+  <meta name="description" content="Explore live mobile-first demo websites for every business category served by GAHONSH Freelancing.">
+  <style>
+:root {
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --text: #0f172a;
+  --muted: #475569;
+  --border: #e2e8f0;
+  --primary: #0f766e;
+  --primary-dark: #115e59;
+  --accent: #f59e0b;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.55; }
+a { color: inherit; text-decoration: none; }
+.nav { position: sticky; top: 0; background: rgba(255,255,255,0.95); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; z-index: 20; flex-wrap: wrap; gap: 10px; }
+.brand { font-weight: 800; font-size: 1.1rem; color: var(--primary); }
+.nav-links { display: flex; gap: 18px; align-items: center; font-size: 0.92rem; color: var(--muted); flex-wrap: wrap; }
+.nav-links a:hover { color: var(--primary); }
+.btn { display: inline-block; background: var(--primary); color: #fff; padding: 11px 20px; border-radius: 8px; font-weight: 600; font-size: 0.94rem; transition: 0.2s; }
+.btn:hover { background: var(--primary-dark); }
+.btn-outline { background: transparent; color: var(--primary); border: 1.5px solid var(--primary); }
+.btn-outline:hover { background: var(--primary); color: #fff; }
+.hero { max-width: 1100px; margin: 0 auto; padding: 58px 24px 44px; display: grid; grid-template-columns: 1.3fr 1fr; gap: 36px; align-items: center; }
+.badge { display: inline-block; background: color-mix(in srgb, var(--primary) 12%, white); color: var(--primary); padding: 5px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; margin-bottom: 14px; }
+h1 { font-size: clamp(1.9rem, 4vw, 2.75rem); line-height: 1.15; margin-bottom: 16px; letter-spacing: -0.02em; }
+.lead { color: var(--muted); font-size: 1.05rem; margin-bottom: 24px; }
+.cta-row { display: flex; gap: 12px; flex-wrap: wrap; }
+.hero-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 26px; box-shadow: 0 12px 30px rgba(15,23,42,0.06); }
+.hero-card h3 { margin-bottom: 12px; font-size: 1.05rem; }
+.hero-card ul { list-style: none; display: grid; gap: 9px; font-size: 0.93rem; color: var(--muted); }
+.hero-card li::before { content: "✓ "; color: var(--primary); font-weight: 800; }
+.section { max-width: 1100px; margin: 0 auto; padding: 40px 24px; }
+.section-title { font-size: 1.55rem; margin-bottom: 8px; }
+.section-sub { color: var(--muted); margin-bottom: 24px; }
+.grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 22px; }
+.card h3 { font-size: 1.05rem; margin-bottom: 8px; }
+.card p { font-size: 0.92rem; color: var(--muted); }
+.price { margin-top: 12px; font-weight: 800; color: var(--primary); font-size: 1.08rem; }
+.reviews { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.review { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+.stars { color: #d97706; font-size: 0.95rem; margin-bottom: 8px; }
+.cta-banner { background: var(--primary); color: #fff; border-radius: 16px; padding: 36px 28px; text-align: center; margin: 20px auto 48px; max-width: 1052px; }
+.cta-banner h2 { margin-bottom: 10px; font-size: 1.6rem; }
+.cta-banner p { opacity: 0.92; margin-bottom: 20px; }
+.cta-banner .btn { background: #fff; color: var(--primary); }
+footer { border-top: 1px solid var(--border); background: #fff; padding: 24px; text-align: center; font-size: 0.88rem; color: var(--muted); }
+.demo-strip { background: #0f172a; color: #e2e8f0; text-align: center; padding: 8px 16px; font-size: 0.82rem; }
+.demo-strip a { color: #38bdf8; text-decoration: underline; font-weight: 600; }
+@media (max-width: 780px) { .hero { grid-template-columns: 1fr; padding-top: 34px; } }
+</style>
+</head>
+<body>
+  <nav class="nav">
+    <a href="https://gahonsh-blip.github.io/" class="brand">GAHONSH Freelancing — Demo Hub</a>
+    <div class="nav-links">
+      <a href="https://gahonsh-blip.github.io/portfolio.html">Portfolio</a>
+      <a href="https://gahonsh-blip.github.io/post-job.html" class="btn">Start a Project</a>
+    </div>
+  </nav>
+  <main>
+    <section class="section" style="padding-top:44px;">
+      <span class="badge">10 Standardized Categories • 108 CRM Leads • ₹12,09,893 Pipeline</span>
+      <h1 style="margin-top:6px;">Industry-Matched Website Demos</h1>
+      <p class="section-sub">Every business type in our CRM maps directly to its own tailored demo layout, features, and WhatsApp booking flow.</p>
+      <div class="grid-3"><div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+      <div>
+        <span class="badge" style="margin-bottom:8px;">CAT-01</span>
+        <h3>Dental, Eye & Healthcare Clinics</h3>
+        <p>Appointment Booking & Trust Clinic Website</p>
+        <p style="margin-top:8px;font-weight:700;color:#0f172a;font-size:0.86rem;">23 leads • ₹2,44,977</p>
+      </div>
+      <a href="clinic-dental.html" class="btn" style="text-align:center;">Open Local Demo</a>
+    </div>
+<div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+      <div>
+        <span class="badge" style="margin-bottom:8px;">CAT-02</span>
+        <h3>Salon, Barbershop & Beauty Studio</h3>
+        <p>Booking, Service Menu & Lookbook Gallery</p>
+        <p style="margin-top:8px;font-weight:700;color:#0f172a;font-size:0.86rem;">21 leads • ₹2,89,979</p>
+      </div>
+      <a href="salon-barber.html" class="btn" style="text-align:center;">Open Local Demo</a>
+    </div>
+<div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+      <div>
+        <span class="badge" style="margin-bottom:8px;">CAT-03</span>
+        <h3>Auto Repair, Mechanic & Detailing</h3>
+        <p>Mobile-First Quote & Service Packages</p>
+        <p style="margin-top:8px;font-weight:700;color:#0f172a;font-size:0.86rem;">16 leads • ₹2,49,984</p>
+      </div>
+      <a href="auto-repair.html" class="btn" style="text-align:center;">Open Local Demo</a>
+    </div>
+<div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+      <div>
+        <span class="badge" style="margin-bottom:8px;">CAT-04</span>
+        <h3>Home Trades (Plumbing, Handyman, Cleaning)</h3>
+        <p>24/7 Lead-Capture & Instant Estimate</p>
+        <p style="margin-top:8px;font-weight:700;color:#0f172a;font-size:0.86rem;">13 leads • ₹2,19,987</p>
+      </div>
+      <a href="home-trades.html" class="btn" style="text-align:center;">Open Local Demo</a>
+    </div>
+<div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+      <div>
+        <span class="badge" style="margin-bottom:8px;">CAT-05</span>
+        <h3>Restaurant, Cafe & Bakery</h3>
+        <p>Digital Menu & Order Inquiry</p>
+        <p style="margin-top:8px;font-weight:700;color:#0f172a;font-size:0.86rem;">8 leads • ₹54,992</p>
+      </div>
+      <a href="restaurant-cafe.html" class="btn" style="text-align:center;">Open Local Demo</a>
+    </div>
+<div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+      <div>
+        <span class="badge" style="margin-bottom:8px;">CAT-06</span>
+        <h3>Hotel, Banquet & Marriage Hall</h3>
+        <p>Event Venue Showcase & Date Booking</p>
+        <p style="margin-top:8px;font-weight:700;color:#0f172a;font-size:0.86rem;">6 leads • ₹49,994</p>
+      </div>
+      <a href="hotel-banquet.html" class="btn" style="text-align:center;">Open Local Demo</a>
+    </div>
+<div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+      <div>
+        <span class="badge" style="margin-bottom:8px;">CAT-07</span>
+        <h3>Education, Play School & Coaching</h3>
+        <p>School Site + Custom PHP Management Portal</p>
+        <p style="margin-top:8px;font-weight:700;color:#0f172a;font-size:0.86rem;">7 leads • ₹29,994</p>
+      </div>
+      <a href="https://gahonshschool.whf.bz/" class="btn" style="text-align:center;">Open Live Demo ↗</a>
+    </div>
+<div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+      <div>
+        <span class="badge" style="margin-bottom:8px;">CAT-08</span>
+        <h3>Gym & Fitness Center</h3>
+        <p>Membership Plans & Trial Booking</p>
+        <p style="margin-top:8px;font-weight:700;color:#0f172a;font-size:0.86rem;">6 leads • ₹29,994</p>
+      </div>
+      <a href="gym-fitness.html" class="btn" style="text-align:center;">Open Local Demo</a>
+    </div>
+<div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+      <div>
+        <span class="badge" style="margin-bottom:8px;">CAT-09</span>
+        <h3>Retail & E-Commerce Store</h3>
+        <p>Flipkart-Style Online Store & Catalog</p>
+        <p style="margin-top:8px;font-weight:700;color:#0f172a;font-size:0.86rem;">7 leads • ₹34,993</p>
+      </div>
+      <a href="https://mr-computer-demo-snebti.v2.appdeploy.ai/" class="btn" style="text-align:center;">Open Live Demo ↗</a>
+    </div>
+<div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+      <div>
+        <span class="badge" style="margin-bottom:8px;">CAT-10</span>
+        <h3>Other Professional & Local Services</h3>
+        <p>Custom Responsive Lead-Generation Site</p>
+        <p style="margin-top:8px;font-weight:700;color:#0f172a;font-size:0.86rem;">1 lead • ₹4,999</p>
+      </div>
+      <a href="https://gahonsh-blip.github.io/portfolio.html" class="btn" style="text-align:center;">Open Portfolio ↗</a>
+    </div></div>
+    </section>
+  </main>
+  <footer>
+    <strong>GAHONSH Freelancing</strong> • Ranchi, Jharkhand &amp; Global • <a href="mailto:gahonsh@gmail.com">gahonsh@gmail.com</a> • <a href="https://wa.me/918825183628">WhatsApp +91 8825183628</a>
+  </footer>
+</body>
+</html>
