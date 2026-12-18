@@ -1,26 +1,24 @@
 name: Import GAHONSH category demo pack
 on:
   push:
-    branches: [main]
+    branches:
+      - main
     paths:
       - .github/workflows/import-category-demos.yml
 permissions:
   contents: write
-concurrency:
-  group: import-category-demos
-  cancel-in-progress: false
 jobs:
   import:
-    if: github.event.head_commit.message != 'chore: remove one-time category demo importer'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout main
+        uses: actions/checkout@v4
         with:
           ref: main
           fetch-depth: 0
       - name: Download and validate original demo pack
         env:
-          PACK_URL: 'https://sdmntprdenmarkeast.oaiusercontent.com/files/00000000-c2c0-8210-8305-711c571d0bb1/raw?se=2026-12-18T07%3A38%3A11Z&sp=r&sv=2026-06-06&sr=b&scid=a1df21d8-0844-5e36-ac24-9cf76c9af4d5&skoid=34268b52-5349-4f34-9be4-e38a5fb9f231&sktid=a48cca56-e6da-484e-a814-9c849652bcb3&skt=2026-12-18T05%3A52%3A49Z&ske=2026-12-19T05%3A52%3A49Z&sks=b&skv=2026-06-06&sig=ol7fjCOMtVyfQF7rb/eWSA/6W7JEaDz1mZDGSM92IFo%3D'
+          PACK_URL: 'https://sdmntprnortheu.oaiusercontent.com/files/00000000-4ac0-81f4-828d-937b510b6da1/raw?se=2026-12-18T07%3A42%3A18Z&sp=r&sv=2026-06-06&sr=b&scid=f1b4546a-f697-53c0-977b-020e62bddb9f&skoid=34268b52-5349-4f34-9be4-e38a5fb9f231&sktid=a48cca56-e6da-484e-a814-9c849652bcb3&skt=2026-12-18T06%3A15%3A17Z&ske=2026-12-19T06%3A15%3A17Z&sks=b&skv=2026-06-06&sig=nu/5tZEkVJXkZ1oJspytJhhkjj9ihMRsCpKnRhSnyoM%3D'
         run: |
           set -euo pipefail
           curl --fail --location --retry 3 "$PACK_URL" -o /tmp/category-demos.zip
@@ -38,22 +36,22 @@ jobs:
               "demos/gym-fitness.html",
               "demos/README_DEPLOYMENT.md",
           }
-          with ZipFile("/tmp/category-demos.zip") as z:
-              names = set(z.namelist())
+          with ZipFile("/tmp/category-demos.zip") as archive:
+              names = set(archive.namelist())
               missing = expected - names
               if missing:
-                  raise SystemExit(f"Archive missing expected files: {sorted(missing)}")
+                  raise SystemExit(f"Missing archive entries: {sorted(missing)}")
               for name in names:
                   if name.startswith("/") or ".." in Path(name).parts:
                       raise SystemExit(f"Unsafe archive path: {name}")
-              z.extractall(".")
+              archive.extractall(".")
           for name in expected:
-              p = Path(name)
-              if not p.is_file() or p.stat().st_size == 0:
-                  raise SystemExit(f"Missing or empty extracted file: {name}")
-          print("Validated and extracted all 9 expected files.")
+              path = Path(name)
+              if not path.is_file() or path.stat().st_size == 0:
+                  raise SystemExit(f"Missing or empty file: {name}")
+          print("All 9 original files validated.")
           PY
-      - name: Commit original demo files to main
+      - name: Commit original demos to main
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
