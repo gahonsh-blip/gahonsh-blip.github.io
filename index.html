@@ -79,6 +79,36 @@ a{color:inherit;text-underline-offset:4px}a:focus-visible,button:focus-visible,s
     body.light-mode .home-info-details summary{color:#0f172a}
     body.light-mode .home-card small{color:#334155}
     body.light-mode .home-footer{background:#f1f5f9}
+    /* Homepage panels had hard-coded dark surfaces outside the shared theme tokens. */
+    body.light-mode .home-portfolio-panel,
+    body.light-mode .home-marketplace,
+    body.light-mode .home-final,
+    body.light-mode .home-step,
+    body.light-mode .home-card,
+    body.light-mode .home-trust-item {
+        color: #0f172a;
+        background: #ffffff;
+        border-color: rgba(15, 23, 42, .13);
+        box-shadow: 0 8px 28px rgba(15, 23, 42, .06);
+    }
+    body.light-mode .home-portfolio-panel p,
+    body.light-mode .home-marketplace p,
+    body.light-mode .home-final p,
+    body.light-mode .home-step p,
+    body.light-mode .home-card p,
+    body.light-mode .home-trust-item span { color: #475569; }
+    body.light-mode .home-market-links a {
+        color: #0f172a;
+        border-color: rgba(15, 23, 42, .16);
+        background: #f8fafc;
+    }
+    body.light-mode .home-market-links a:hover { color: #0369a1; border-color: #0369a1; }
+    body.light-mode .home-card h3,
+    body.light-mode .home-step h3,
+    body.light-mode .home-final h2,
+    body.light-mode .home-marketplace h2,
+    body.light-mode .home-portfolio-panel h3 { color: #0f172a; }
+    body.light-mode .home-icon { background: #e0f2fe; border-color: #bae6fd; }
 </style>
 <link rel="stylesheet" href="theme.css?v=11">
 <link rel="stylesheet" href="assets/css/ui-v2.css?v=1">
