@@ -579,7 +579,7 @@
         // Add clear visual sections without changing field IDs, validation, or submission payload.
         function addProjectFormSection(anchor, number, title, hint) {
             const target = document.querySelector(anchor);
-            if (!target || target.parentElement.querySelector(':scope > .form-step-heading')) return;
+            if (!target || target.previousElementSibling?.classList.contains('form-step-heading')) return;
             const heading = document.createElement('div');
             heading.className = 'form-step-heading';
             heading.innerHTML = '<span class="step-number" aria-hidden="true">' + number + '</span><span><strong>' + title + '</strong><small>' + hint + '</small></span>';
