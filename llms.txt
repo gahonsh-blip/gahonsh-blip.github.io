@@ -1,0 +1,38 @@
+# GAHONSH Freelancing
+
+> GAHONSH Freelancing is a digital services agency and freelance marketplace. The public site describes services, portfolio work, pricing, policies, job discovery, freelancer discovery, and project catalog packages.
+
+## Main public pages
+- https://gahonsh-blip.github.io/
+- https://gahonsh-blip.github.io/about.html
+- https://gahonsh-blip.github.io/services.html
+- https://gahonsh-blip.github.io/portfolio.html
+- https://gahonsh-blip.github.io/pricing.html
+- https://gahonsh-blip.github.io/contact.html
+- https://gahonsh-blip.github.io/jobs.html
+- https://gahonsh-blip.github.io/find-talent.html
+- https://gahonsh-blip.github.io/catalog.html
+- https://gahonsh-blip.github.io/post-job.html
+- https://gahonsh-blip.github.io/fees.html
+- https://gahonsh-blip.github.io/privacy-policy.html
+- https://gahonsh-blip.github.io/terms.html
+- https://gahonsh-blip.github.io/dispute-policy.html
+
+## Public demo pages
+- https://gahonsh-blip.github.io/demos/
+- https://gahonsh-blip.github.io/demos/auto-repair.html
+- https://gahonsh-blip.github.io/demos/clinic-dental.html
+- https://gahonsh-blip.github.io/demos/gym-fitness.html
+- https://gahonsh-blip.github.io/demos/home-trades.html
+- https://gahonsh-blip.github.io/demos/hotel-banquet.html
+- https://gahonsh-blip.github.io/demos/restaurant-cafe.html
+- https://gahonsh-blip.github.io/demos/salon-barber.html
+
+## Canonical discovery
+- Sitemap: https://gahonsh-blip.github.io/sitemap.xml
+- Robots: https://gahonsh-blip.github.io/robots.txt
+
+## Notes
+- The marketplace uses Supabase for authentication and backend data when provisioned.
+- Do not infer that private dashboards, messages, administrative tools, or user-specific records are public content.
+- For current availability, pricing, legal terms, and account-specific information, consult the relevant live page.
