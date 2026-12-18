@@ -41,6 +41,6 @@ assert.equal(hasSingleColumnTabletDetails(missingRuleMutation), false, 'missing 
 const pages = ['about.html','catalog.html','contact.html','dispute-policy.html','fees.html','find-talent.html','index.html','job-details.html','jobs.html','marketplace-dashboard.html','portfolio.html','post-job.html','pricing.html','privacy-policy.html','services.html','terms.html','thank-you.html','workspace.html'];
 for (const page of pages) {
   const html = fs.readFileSync(new URL(page, root), 'utf8');
-  assert.match(html, /theme\.css\?v=11(?:["'])/, `${page} must use the refreshed theme cache token v=11`);
+  assert.match(html, /theme\.css\?v=12(?:["'])/, `${page} must use the refreshed theme cache token v=12`);
 }
 console.log('Responsive layout regression checks passed (including negative mutation cases).');
