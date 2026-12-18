@@ -25,6 +25,8 @@
 //      compact set instead.
 //  14. A noindex page must not canonicalise to a different URL.
 //  15. The contract-message page must not offer a composer without a thread.
+//  16. Every URL in the sitemap must be crawlable, including subdirectory pages
+//      such as `demos/`: self canonical, one h1 and 500+ words of `.page-info`.
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -471,6 +473,40 @@ if (errorBranch === -1 || emptyBenchCopy === -1 || errorBranch > emptyBenchCopy)
 }
 if (!/id="talentRetry"/.test(talentPage)) {
     fail('find-talent.html', 'the directory error card needs a Try again control');
+}
+
+// 16. Every URL the sitemap lists must be crawlable, including pages in a
+//     subdirectory. The loop above reads the repository root only, so the eight
+//     demo pages under `demos/` shipped in the sitemap with no canonical and no
+//     `.page-info` copy, and `npm run audit:live` (a CI step) failed on the
+//     deployment with "8 structural problem(s)".
+const sitemapPaths = [...read('sitemap.xml').matchAll(
+    /<loc>https:\/\/gahonsh-blip\.github\.io(\/[^<]*)<\/loc>/g
+)].map((m) => m[1]);
+for (const path of sitemapPaths) {
+    const file = path.endsWith('/') ? `${path.slice(1)}index.html` : path.slice(1);
+    let html;
+    try {
+        html = read(file);
+    } catch {
+        fail('sitemap.xml', `${path} is listed but ${file} does not exist`);
+        continue;
+    }
+    if (/<meta[^>]+name="robots"[^>]+noindex/i.test(html)) {
+        fail(file, 'is in the sitemap but carries noindex');
+    }
+    const canonical = (html.match(/rel="canonical" href="([^"]*)"/i) || [])[1] || '';
+    if (canonical !== `https://gahonsh-blip.github.io${path}`) {
+        fail(file, `sitemap page canonical is "${canonical || 'missing'}", expected https://gahonsh-blip.github.io${path}`);
+    }
+    if ((html.match(/<h1[\s>]/gi) || []).length !== 1) {
+        fail(file, 'sitemap page must have exactly one h1');
+    }
+    const info = html.match(/class="page-info"[\s\S]*?<\/section>/i);
+    const infoWords = info ? info[0].replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length : 0;
+    if (infoWords < 500) {
+        fail(file, `sitemap page has ${infoWords} words in .page-info, expected 500+`);
+    }
 }
 
 if (failures.length) {
