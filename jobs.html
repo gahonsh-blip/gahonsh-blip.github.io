@@ -741,7 +741,35 @@
             .mobile-filter-panel:not([open]) .filters-sidebar { display: none; }
             .jobs-feed { min-width: 0; }
         }
-</style>
+
+        /* Mobile marketplace priority: show opportunities before secondary filters. */
+        @media (max-width: 600px) {
+            .jobs-hero { padding: 20px 4% 16px; }
+            .jobs-hero h1 { font-size: clamp(1.45rem, 6.5vw, 1.85rem); margin-bottom: 6px; }
+            .jobs-hero p { display: none; }
+            .search-bar-wrapper { flex-direction: row; gap: 6px; padding: 6px; }
+            .search-bar-wrapper input { min-height: 44px; padding: 8px 10px; font-size: .9rem; }
+            .btn-search { width: auto; min-height: 44px; padding: 10px 13px; white-space: nowrap; }
+            .job-alerts-save { display: none; }
+            .job-alerts-panel { margin-top: 10px; }
+            .marketplace-container { display: flex; flex-direction: column; gap: 12px; margin: 12px auto 24px; }
+            .jobs-feed { order: 1; width: 100%; min-width: 0; }
+            .mobile-filter-panel { order: 2; width: 100%; }
+            .jobs-feed-header { margin-bottom: 12px; align-items: center; }
+            .jobs-feed-header h2 { font-size: 1.05rem; }
+            .jobs-feed-subtitle { display: none; }
+            .post-job-cta-btn { min-height: 40px; padding: 7px 11px; font-size: .8rem; }
+            .job-card { margin-bottom: 11px; padding: 15px; }
+            .job-card-topline { margin-bottom: 8px; font-size: .75rem; }
+            .job-card-title { font-size: 1rem; line-height: 1.35; }
+            .job-meta-row { margin-bottom: 10px; }
+            .job-description-preview { -webkit-line-clamp: 3; margin-bottom: 12px; }
+            .skills-tag-cloud { margin-bottom: 12px; }
+            .job-card-footer { padding-top: 11px; }
+            .mobile-filter-summary { min-height: 48px; }
+        }
+
+    </style>
 <link rel="stylesheet" href="theme.css?v=12">
 <meta property="og:title" content="Find Work & Freelance Jobs | Gahonsh Freelancing">
 <meta property="og:image" content="https://gahonsh-blip.github.io/images/og-image.jpg">

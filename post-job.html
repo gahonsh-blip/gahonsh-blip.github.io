@@ -263,6 +263,45 @@
             .menu-toggle { display: block; }
             header nav { display: none; }
         }
+    
+        /* Clear, scannable project brief layout across phones and desktops. */
+        .post-card { border-radius: 20px; padding: clamp(20px, 4vw, 38px); }
+        .form-header { margin-bottom: 22px; }
+        .form-header h1 { letter-spacing: -.04em; line-height: 1.15; }
+        .form-header p { max-width: 620px; line-height: 1.65; }
+        .form-step-heading {
+            display: flex; align-items: center; gap: 12px;
+            margin: 28px 0 16px; padding: 13px 15px;
+            border: 1px solid var(--border-color); border-radius: 12px;
+            background: rgba(0,255,204,.045);
+        }
+        .form-step-heading .step-number {
+            display: inline-grid; place-items: center; flex: 0 0 32px;
+            width: 32px; height: 32px; border-radius: 50%;
+            color: #07111f; background: var(--accent-cyan); font-weight: 800;
+        }
+        .form-step-heading strong { display: block; font-size: .96rem; }
+        .form-step-heading small { display: block; color: var(--text-slate); font-size: .78rem; }
+        .form-group { margin-bottom: 20px; }
+        .form-control { min-height: 48px; }
+        textarea.form-control { min-height: 150px; }
+        .skill-chip { min-height: 36px; padding: 7px 12px; }
+        @media (max-width: 600px) {
+            .form-container { margin: 16px auto 48px; padding: 0 12px; }
+            .post-card { padding: 19px 15px; border-radius: 16px; }
+            .form-header { padding-bottom: 16px; margin-bottom: 16px; }
+            .form-header h1 { font-size: 1.65rem; }
+            .form-header p { font-size: .88rem; }
+            .form-step-heading { margin: 20px 0 13px; padding: 11px 12px; }
+            .form-group { margin-bottom: 17px; }
+            .form-group label { font-size: .9rem; }
+            .form-control { min-height: 50px; font-size: 16px; }
+            textarea.form-control { min-height: 132px; }
+            .btn-submit-job { position: sticky; bottom: 10px; z-index: 5; min-height: 54px; padding: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.32); }
+            .whatsapp-float { right: 16px !important; bottom: 18px !important; width: 48px !important; height: 48px !important; font-size: 1.45rem !important; }
+            .back-to-top { left: 16px !important; bottom: 18px !important; }
+        }
+
     </style>
 <link rel="stylesheet" href="theme.css?v=12">
 <meta property="og:title" content="Post a Job & Hire Top Talent | Gahonsh Freelancing">
@@ -536,6 +575,20 @@
     <script src="catalog-pricing.js?v=1"></script>
 
     <script>
+        
+        // Add clear visual sections without changing field IDs, validation, or submission payload.
+        function addProjectFormSection(anchor, number, title, hint) {
+            const target = document.querySelector(anchor);
+            if (!target || target.previousElementSibling?.classList.contains('form-step-heading')) return;
+            const heading = document.createElement('div');
+            heading.className = 'form-step-heading';
+            heading.innerHTML = '<span class="step-number" aria-hidden="true">' + number + '</span><span><strong>' + title + '</strong><small>' + hint + '</small></span>';
+            target.parentElement.insertBefore(heading, target);
+        }
+        addProjectFormSection('#jobTitle', '1', 'Project basics', 'Give your project a clear title and category.');
+        addProjectFormSection('#budgetRowFixed', '2', 'Budget and timeline', 'Choose fixed price or hourly and set realistic expectations.');
+        addProjectFormSection('#jobDescription', '3', 'Scope, skills and publish', 'Explain the deliverables and select the skills you need.');
+
         // Skills selection handling
         const selectedSkills = new Set(['Excel VBA', 'Financial Modeling']);
         document.querySelectorAll('.skill-chip').forEach(chip => {
