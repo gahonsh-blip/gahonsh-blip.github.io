@@ -252,6 +252,12 @@ must be kept in sync manually. The shared behaviour lives in `theme.css`
   (`admin.html`, `dasbord.html`, `dashboard.html`, `home.html`, `messages.html`,
   `thank-you.html`) stay `noindex` and out of the sitemap. `messages.html` shows
   one member's contract thread, so it must never be indexed or canonicalised.
+  This covers subdirectory pages too: every `<loc>` must resolve to a file with
+  a self canonical, one `h1` and 500+ words in `.page-info`, and
+  `npm run test:content` rule 16 checks each one against the tree. `test:content`
+  reads the repository root for its other rules, so a page under `demos/` is
+  invisible to them — the sitemap loop is the only guard that sees it, and
+  `npm run audit:live` measures the same block on the deployment.
 - **Field names.** A placeholder is not a label. Every text, email, search,
   password, url, tel or number input and every `<textarea>` needs a `<label
   for>`, `aria-label`, `aria-labelledby` or `title`; `npm run test:a11y`

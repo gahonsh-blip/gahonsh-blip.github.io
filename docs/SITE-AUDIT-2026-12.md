@@ -1008,3 +1008,77 @@ surfaces and accent text, and it is what a page with its own palette breaks.
 | Direct push `5411b72` to `main` | Superseded by PR #212 in the same file; a revert is not safe today. Closing the door needs the owner's branch ruleset (Settings → Rules → *Require a pull request*), as `AGENTS.md` records. |
 | The jobs feed with no client | With the SDK/CDN blocked, `Jobs.getOpenJobs()` surfaces "could not be initialized" and `jobs.html` shows its error card instead of the offline feed. That is deliberate (`liveJobsFeed`, pinned by `check-job-feed.mjs` and `tests/file-transfer-fallback.test.mjs`) — showing browser-local demo jobs on the deployed site was judged worse — but `docs/SITE-AUDIT-2026-12.md` still claims the local engine serves them, so the documentation and the code disagree. Needs a product decision, not a silent change. |
 | Live migrations, payments, escrow, payouts | Unchanged: the project is paused by design and no page claims otherwise. |
+
+# Daily run — 2026-12-18 (demo pages in the sitemap)
+
+Date: 2026-12-18. Scope: the deployed site and the working tree. The production
+database was **not** touched (it is paused by design); no SQL was run against it.
+
+## What was broken
+
+| # | Finding | Why it mattered | Fix |
+| --- | --- | --- | --- |
+| 1 | The eight demo pages under `demos/` were listed in `sitemap.xml` but carried **no `<link rel="canonical">`** | A sitemap URL advertises a page as indexable. With no canonical, every query-string or `?utm_` variant of a demo URL is a separate page to a crawler, and the duplicate competes with the real one. `AGENTS.md` already requires a self canonical on every indexable page. | Each demo page (including `demos/index.html`, which canonicalises to `/demos/`) now declares its own canonical URL. |
+| 2 | The same eight pages had **no `.page-info` block** (0 words of measured crawlable copy) | Rule 11 of `test:content` exists because a JS-rendered page with no static copy is empty to a non-JS crawler. The rule only scanned the repository root, so the subdirectory pages were never checked, and the site's own live audit reported them as thin. | Each page now carries a `.page-info` section above the footer with 525–572 words of page-specific copy (auto repair, clinic, salon, home trades, banquet, restaurant, gym, hub) plus the matching inline styles. |
+| 3 | `npm run audit:live` **failed** — `24 page(s) audited, 8 structural problem(s)`, exit 1 | That command is a step in `.github/workflows/daily-dev-security-audit.yml`, so the daily audit workflow was red on every run since the demo pack landed. A check that always fails stops being read. | The two fixes above bring the audit to `24 page(s) audited, 0 structural problem(s)`, exit 0. |
+
+## Reproduction
+
+```
+$ npm run audit:live            # against the deployment
+thin static copy (<500 words): /demos/, /demos/auto-repair.html, ...
+24 page(s) audited, 8 structural problem(s).
+$ echo $?                       # 1
+```
+
+The deployed pages returned `200`, one `h1`, a title and a description — only
+`canonical` was `NO` and `.page-info` measured `0` words. After the fix, run
+against the local preview server (`node scripts/audit-live-site.mjs --base
+http://127.0.0.1:3000`):
+
+```
+/demos/                       200   1   98    yes    548
+/demos/auto-repair.html       200   1   151   yes    573
+...
+24 page(s) audited, 0 structural problem(s).
+```
+
+## New regression guard
+
+`npm run test:content` rule 16 walks every `<loc>` in `sitemap.xml`, resolves it
+to a file in the tree (a subdirectory URL resolves to its `index.html`) and
+requires a self canonical, exactly one `h1`, no `noindex`, and 500+ words in
+`.page-info`. Against the pre-fix pages it reports 16 failures (canonical and
+word count for each of the eight files); against the fixed pages it passes.
+`test:content` previously read the repository root only, which is why the
+subdirectory pages could ship unchecked.
+
+## Verified, not assumed
+
+- `npm test` — every suite passed (a11y 26 pages, content 26 pages, security 183
+  files, schema 174 references / 86 objects, local engine 299 cases, jobs 8,
+  chat 107, messaging 23, email 27, voice 190, file safety, payments, razorpay,
+  social 13, leads, scanner). Exit 0.
+- `npm run lint` — 0 errors (72 JS files, 39 pages). `npm run build` — lint,
+  pages, sitemap and shipped SQL verified.
+- `npm run audit:live` — against the deployment it still fails until this change
+  is deployed; against the local preview it reports 24 pages and 0 problems.
+- `npm run check:live` — not run this pass: the run's time budget went to the
+  fix and the gates, and the change is static HTML with no Supabase object in
+  it, so the probe could not have differed from the previous pass.
+- Provenance: five commits on `main` today have a non-`GitHub` committer and are
+  not the head of a merged PR — `d7e75b4`, `4446960`, `9be98b1`, `6a1bcb2` (all
+  `.github/workflows/import-category-demos.yml`, added, edited twice, then
+  removed) and `edb4275` (`docs/qa/2026-12-18-portfolio-services-light-mode.md`).
+  They touch a workflow that no longer exists and one documentation record; no
+  `.html`, `.js` or `.css` was changed by them, so there is nothing to revert.
+  Reported rather than reverted, and the branch-ruleset step in `AGENTS.md`
+  remains the real fix.
+
+## Still open
+
+| Item | Why it is open |
+| --- | --- |
+| No static inbound link to `/demos/` | The demo hub is in the sitemap and reachable from the pages it hosts, but no root page links to it, so a crawler reaches it only through the sitemap. Adding a "Demos" entry would change the main menu, which is a fixed contract, and a promotional block on the home page is a product decision for the owner. |
+| Direct pushes to `main` | Today's five commits landed without a PR. Nothing in them needs a revert (see above), but the door stays open until the owner adds a branch ruleset requiring a pull request. |
+| Live migrations, payments, escrow, payouts | Unchanged: the project is paused by design and no page claims otherwise. |
