@@ -14,8 +14,8 @@ for (const selector of [
   'body.light-mode .comp-table th'
 ]) assert.ok(css.includes(selector), `Missing shared light-mode selector: ${selector}`);
 
-assert.ok(portfolio.includes('theme.css?v=11'), 'Portfolio must load the shared theme stylesheet');
-assert.ok(services.includes('theme.css?v=11'), 'Services must load the shared theme stylesheet');
+assert.ok(portfolio.includes('theme.css?v=12'), 'Portfolio must load the shared theme stylesheet');
+assert.ok(services.includes('theme.css?v=12'), 'Services must load the shared theme stylesheet');
 assert.ok(services.includes('class="marketplace-services"'), 'Services marketplace section should exist');
 
 console.log('Portfolio and services light-mode regression checks passed.');
