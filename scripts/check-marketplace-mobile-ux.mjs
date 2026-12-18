@@ -1,0 +1,15 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const jobs = fs.readFileSync(new URL('../jobs.html', import.meta.url), 'utf8');
+const post = fs.readFileSync(new URL('../post-job.html', import.meta.url), 'utf8');
+assert.match(jobs, /Mobile marketplace priority: show opportunities before secondary filters/);
+assert.match(jobs, /\.jobs-feed\s*\{\s*order:\s*1/);
+assert.match(jobs, /\.mobile-filter-panel\s*\{\s*order:\s*2/);
+assert.match(jobs, /\.jobs-hero p\s*\{\s*display:\s*none/);
+assert.match(post, /Clear, scannable project brief layout/);
+assert.match(post, /addProjectFormSection\('#jobTitle'/);
+assert.match(post, /addProjectFormSection\('#budgetRowFixed'/);
+assert.match(post, /addProjectFormSection\('#jobDescription'/);
+assert.match(post, /postJobForm/);
+assert.match(post, /createJob\(payload\)/);
+console.log('Mobile marketplace feed and post-project UI checks passed.');
