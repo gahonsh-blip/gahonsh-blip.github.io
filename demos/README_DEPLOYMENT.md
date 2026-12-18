@@ -1,5 +1,5 @@
-# GAHONSH Freelancing — Category Demo Websites Pack (v1.0)
-Generated: 2026-12-18
+# GAHONSH Freelancing — Category Demo Websites Pack (v1.1)
+Updated: 2026-12-18
 
 ## Included Files (`demos/`)
 - `index.html` — Central Demo Hub linking all 10 categories (`CAT-01` to `CAT-10`)
@@ -18,12 +18,7 @@ External Live Demos Already Active:
 
 ## Deploy to GitHub Pages (`gahonsh-blip/gahonsh-blip.github.io`)
 1. Copy the `demos/` folder into the root of your `gahonsh-blip.github.io` repository.
-2. Commit and push to a feature branch or `main`:
-   ```bash
-   git add demos/
-   git commit -m "feat(demos): add 7 category demo pages and central demo hub"
-   git push origin main
-   ```
+2. Make changes on a dedicated feature branch, run the repository checks, and open a pull request into `main`. Do not push directly to `main`; merge only after CI and review pass.
 3. Live URLs after Pages deploy (~1–2 min):
    - https://gahonsh-blip.github.io/demos/
    - https://gahonsh-blip.github.io/demos/clinic-dental.html
@@ -33,4 +28,10 @@ External Live Demos Already Active:
    - https://gahonsh-blip.github.io/demos/restaurant-cafe.html
    - https://gahonsh-blip.github.io/demos/hotel-banquet.html
    - https://gahonsh-blip.github.io/demos/gym-fitness.html
-4. Once live, update `Website_Category_Matrix!F2:F11` Demo_URL cells from `portfolio.html` to the matching `/demos/*.html` URLs!
+4. Update the category matrix only after confirming each demo URL is live and approved.
+
+## Public data safety
+- Do not publish internal CRM lead counts, pipeline values, client details, or private operational metrics on this public demo hub.
+- Category cards use generic sample-demo labels. Keep real lead and revenue figures inside access-controlled CRM reports.
+- This v1 pack contains seven locally hosted category pages plus the hub. CAT-07, CAT-09 and CAT-10 point to external demos/portfolio pages.
+- The separate V2 ZIP and its seven optimized JPG assets are not part of this v1 pack and must not be described as deployed until the source package is received, reviewed, and published.
