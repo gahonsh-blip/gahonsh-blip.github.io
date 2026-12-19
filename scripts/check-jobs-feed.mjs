@@ -11,6 +11,8 @@
  * that the feed still renders and the client name comes from the record RPC.
  */
 import { readFileSync } from 'node:fs';
+import { webcrypto } from 'node:crypto';
+import { Blob } from 'node:buffer';
 import vm from 'node:vm';
 
 const source = readFileSync('supabase-client.js', 'utf8');
@@ -38,7 +40,7 @@ const jobs = [
     }
 ];
 
-const state = { viewError: true, rpcError: false };
+const state = { viewError: true, rpcError: false, offline: false, gap: false };
 
 function chain(result) {
     const query = {};
@@ -53,6 +55,8 @@ function chain(result) {
 const fake = {
     auth: { getUser: async () => ({ data: { user: { id: 'client-1' } } }) },
     from(table) {
+        if (state.offline) throw new TypeError('Failed to fetch');
+        if (state.gap) return chain({ data: null, error: { code: '42P01', message: 'relation "public.jobs" does not exist' } });
         if (table === 'jobs') {
             const q = chain({ data: jobs, error: null });
             q.select = (columns) => (state.viewError && /profiles!/.test(String(columns)))
@@ -93,6 +97,7 @@ const window = {
     GAHONSH_CONFIG: { SUPABASE_URL: 'https://example.supabase.co', SUPABASE_ANON_KEY: 'sb_publishable_test' },
     supabase: { createClient: () => fake }
 };
+const memory = new Map();
 const context = {
     window,
     console,
@@ -103,9 +108,19 @@ const context = {
     TextEncoder,
     TextDecoder,
     AbortController,
-    fetch: async () => ({ ok: true })
+    fetch: async () => ({ ok: true }),
+    crypto: webcrypto,
+    Blob,
+    localStorage: {
+        getItem: (k) => (memory.has(k) ? memory.get(k) : null),
+        setItem: (k, v) => memory.set(k, String(v)),
+        removeItem: (k) => memory.delete(k)
+    }
 };
 vm.createContext(context);
+// The local engine is the fallback the feed must reach when the project is
+// unreachable, so it is loaded first, exactly as the pages load it.
+vm.runInContext(readFileSync('marketplace-local.js', 'utf8'), context, { filename: 'marketplace-local.js' });
 vm.runInContext(source, context);
 
 const openJobs = await window.GahonshDB.Jobs.getOpenJobs({});
@@ -126,6 +141,27 @@ state.viewError = true;
 state.rpcError = true;
 const noProfile = await window.GahonshDB.Jobs.getOpenJobs({});
 ok('a missing profile does not empty the feed', noProfile.length === 1 && noProfile[0].client === null);
+
+// --- unreachable project (production is paused / CDN blocked) --------------
+// The feed used to rethrow the network error because `getOpenJobs` was forced
+// onto the live path, so every visitor saw "We couldn't load live projects"
+// while the local engine held a seeded feed. A failed request is proof the
+// project is unreachable, so the feed must degrade instead of failing.
+state.offline = true;
+let offlineError = null;
+let offlineJobs = [];
+try { offlineJobs = await window.GahonshDB.Jobs.getOpenJobs({}); } catch (err) { offlineError = err; }
+ok('an unreachable project does not throw from the feed', offlineError === null, offlineError && offlineError.message);
+ok('an unreachable project serves the local engine feed', offlineJobs.length > 0, `got ${offlineJobs.length}`);
+
+// A project that answers but is not migrated is a deployment gap, not an
+// outage: it must still surface, or a member's data silently moves engines.
+state.offline = false;
+state.gap = true;
+let gapError = null;
+try { await window.GahonshDB.Jobs.getOpenJobs({}); } catch (err) { gapError = err; }
+ok('a missing table still surfaces as a deployment gap', gapError !== null && /does not exist/.test(gapError.message || ''));
+state.gap = false;
 
 if (failures) {
     console.error(`jobs feed check failed: ${failures} of ${checks} case(s)`);
