@@ -18,11 +18,12 @@ const fallbackEnd = client.indexOf('// Support tickets and the payment record', 
 assert.ok(fallbackStart >= 0 && fallbackEnd > fallbackStart, 'withFallback must exist');
 const fallback = client.slice(fallbackStart, fallbackEnd);
 assert.match(fallback, /label === 'Jobs' && name === 'getOpenJobs'/);
-// Files now deliberately join Jobs in bypassing the generic reachability
-// preflight when Supabase is configured; both must retain their remote-only
-// behavior rather than silently falling back to browser-local storage.
+// Files deliberately bypass the generic reachability preflight when Supabase
+// is configured and must stay remote-only: a browser-local "success" is a file
+// the other party never receives. Jobs also skip the preflight, but a failed
+// request is proof of an outage, so the feed degrades to the local engine.
 assert.match(fallback, /liveJobsFeed \|\| liveFileTransfer \|\| await remoteReachable\(\)/);
-assert.match(fallback, /!isNetworkError\(err\) \|\| liveJobsFeed \|\| liveFileTransfer/);
+assert.match(fallback, /!isNetworkError\(err\) \|\| liveFileTransfer/);
 
 assert.match(jobsPage, /let jobsLoadSequence = 0/);
 assert.match(jobsPage, /const savedIdsPromise = marketplaceReady/);
@@ -32,7 +33,7 @@ assert.match(jobsPage, /let feedError = null/);
 assert.match(jobsPage, /We couldn't load live projects/);
 assert.match(jobsPage, /This is a loading error, not proof that there are no jobs/);
 assert.match(jobsPage, /onclick="loadJobs\(\)"/);
-assert.match(jobsPage, /supabase-client\.js\?v=38/);
+assert.match(jobsPage, /supabase-client\.js\?v=\d+/);
 assert.match(jobsPage, /formatPostedAge\(job\.created_at\)/);
 assert.match(jobsPage, /job-card-topline/);
 assert.match(jobsPage, /Latest opportunities/);

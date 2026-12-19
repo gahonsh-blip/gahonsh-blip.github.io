@@ -1082,3 +1082,76 @@ subdirectory pages could ship unchecked.
 | No static inbound link to `/demos/` | The demo hub is in the sitemap and reachable from the pages it hosts, but no root page links to it, so a crawler reaches it only through the sitemap. Adding a "Demos" entry would change the main menu, which is a fixed contract, and a promotional block on the home page is a product decision for the owner. |
 | Direct pushes to `main` | Today's five commits landed without a PR. Nothing in them needs a revert (see above), but the door stays open until the owner adds a branch ruleset requiring a pull request. |
 | Live migrations, payments, escrow, payouts | Unchanged: the project is paused by design and no page claims otherwise. |
+
+---
+
+# 2026-12-19 — the public job feed failed instead of degrading
+
+Date: 2026-12-19
+Scope: `supabase-client.js` `withFallback()` and the public jobs feed on
+`jobs.html`. Method: `npm test`, `npm run lint`, `npm run build`,
+`npm run audit:live`, plus a jsdom pass over the real page with
+`window.fetch` rejecting every request — the condition a visitor meets when the
+project is paused or a firewall blocks it. The production database was **not**
+touched.
+
+## What was broken
+
+| # | Finding | Why it mattered | Fix |
+| --- | --- | --- | --- |
+| 1 | `withFallback()` sent `Jobs.getOpenJobs()` to the live project and **rethrew a network-layer failure** (`liveJobsFeed` was in both the "always call remote" and the "always rethrow" conditions) | The wrapper's own contract (AGENTS.md rule 7) is "prefer a reachable project, degrade to the local engine when the project is unreachable **or a live request fails at the network layer**". The one call that decides whether the marketplace looks alive was exempt from the second half. With the project paused, `jobs.html` painted *"We couldn't load live projects"* while the local engine held 18 seeded jobs — a visitor concluded the board was empty or broken. | A network failure now falls through to the local engine, with a `console.warn`. A PostgREST error (missing table, denied grant) is not a network error and still surfaces, so an un-migrated project keeps reporting a deployment gap instead of quietly splitting a member's identity across two stores. `Files` is unchanged: it stays remote-only, because a browser-local "success" is a file the other party never receives. |
+
+## Reproduction
+
+1. `node server.js`, then load `http://127.0.0.1:3000/jobs.html` in a DOM with
+   `window.fetch` replaced by `() => Promise.reject(new TypeError('Failed to fetch'))`
+   (jsdom, `resources: 'usable'`).
+2. Before: at t≈10 s `#jobsListContainer` read *"We couldn't load live projects
+   — Your job feed did not return a result… TypeError: Failed to fetch"*, with 0
+   job cards, and the console logged `[Jobs Feed] Live job feed failed`.
+3. After: the same load logs `[GahonshDB] Jobs.getOpenJobs network failure —
+   falling back locally: TypeError: Failed to fetch` and paints 18 seeded job
+   cards (`Posted 2h ago Excel Automation …`).
+
+## New regression guard
+
+`npm run test:jobs` (`scripts/check-jobs-feed.mjs`) now loads the real
+`marketplace-local.js` beside the real `supabase-client.js` and drives
+`getOpenJobs()` against a fake SDK whose `from()` throws
+`TypeError('Failed to fetch')`: the call must resolve with the local feed
+(`length > 0`). A second case answers `42P01 relation "public.jobs" does not
+exist` and asserts the call still **rejects**, so the outage fallback cannot
+swallow a deployment gap. Against the pre-fix client the guard reports
+`2 of 11 case(s)` failed; against the fix, 11 of 11 pass.
+
+The cache token for `supabase-client.js` moved `v=38` → `v=39` on all 22 pages
+that load it, and the three scripts that pinned the literal token
+(`check-job-feed.mjs`, `check-auth-routing.mjs`, `check-zip-mime-compat.mjs`)
+now match `supabase-client\.js\?v=\d+`, so the next bump is a one-line change
+instead of a three-file edit.
+
+## Verified, not assumed
+
+- `npm test` — every suite passed. Exit 0.
+- `npm run lint` — 0 errors (72 JS files, 39 pages, 2 pre-existing warnings on
+  the Google verification file). `npm run build` — lint, pages, sitemap and
+  shipped SQL verified.
+- `npm run audit:live` — 24 pages audited, 0 structural problems.
+- `npm run check:live` — not run: the read-only probe exceeded this run's time
+  budget (terminated at 300 s) and the change touches no Supabase object.
+- Provenance: the direct pushes already reported on 2026-12-18
+  (`d7e75b4`, `4446960`, `9be98b1`, `6a1bcb2`, `edb4275`, plus the
+  `github-actions[bot]` demo import `40bbb78`) are still on `main` and still not
+  the heads of merged PRs. Nothing new landed that way today. They are **not**
+  reverted: PR #227 (merged) built the demo pages' canonical and `.page-info`
+  copy on top of `40bbb78`, so a revert today would delete live, sitemapped
+  pages. The branch ruleset in `AGENTS.md` remains the real fix.
+
+## Still open
+
+| Item | Why it is open |
+| --- | --- |
+| The offline feed takes ~10 s to appear | The feed still attempts the live query first and only degrades on its failure. A reachability preflight would be faster but is exactly the false-negative path the `liveJobsFeed` exception was added to avoid; picking one is a product decision, not a bug fix. |
+| `Files` has no outage fallback | Deliberate (see above). A file-transfer outage message is correct; a local "success" is not. |
+| Direct pushes to `main` | Unchanged. Needs the owner to add *Require a pull request before merging* (include administrators). |
+| Live migrations, payments, escrow, payouts | Unchanged: the project is paused by design and no page claims otherwise. |

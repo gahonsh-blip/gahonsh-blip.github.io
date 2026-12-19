@@ -24,6 +24,14 @@ Repository guide for AI agents and human contributors working on the
    the grant in the same edit, or the button that calls it fails with a 404 that
    looks like a missing function.
 7. **Preserve Demo Fallback Capability.** `marketplace-local.js` is the offline data engine; `supabase-client.js` must keep preferring a reachable Supabase project and degrade to that local engine only when the project is unreachable (or a live request fails at the network layer). Pages gate on `window.isMarketplaceReady()`, never on raw `isSupabaseConfigured()`, so the marketplace stays fully testable before live credentials exist.
+   - `Jobs.getOpenJobs()` skips the reachability preflight (a failed health
+     probe is a false negative that would hide another browser's jobs) but a
+     network failure of the query itself **must** degrade to the local engine:
+     a rethrow painted "We couldn't load live projects" on every visitor's feed
+     while the local engine held a seeded board. A PostgREST error (missing
+     table, denied grant) is not a network error and still surfaces. `Files`
+     stays remote-only for the opposite reason — a local "success" is a file the
+     other party never receives. `npm run test:jobs` pins both.
    - Do **not** fall back to the local engine for a *reachable* project that has merely not been migrated yet (missing table or bucket). That splits the user's identity — Auth stays on Supabase while data goes to a per-browser store — so a signed-in user is told to sign in and an "uploaded" file never reaches the other party. Surface the deployment gap instead: `isBackendNotProvisioned()` classifies the error and the file-transfer panel shows a setup message. See `docs/SETUP.md` for the migration step.
    - A blocked CDN must not poison the client. `ensureSdk()` guards the SDK
      load, a failure clears `_client` and retries at most once a minute, and

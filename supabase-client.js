@@ -3460,7 +3460,12 @@
                     try {
                         return await remoteService[name].apply(remoteService, args);
                     } catch (err) {
-                        if (!isNetworkError(err) || liveJobsFeed || liveFileTransfer) throw err;
+                        // A failed request proves the project is unreachable in a way
+                        // the health probe cannot be wrong about, so the feed may use
+                        // the local engine. A PostgREST error (missing table, denied
+                        // grant) is not a network failure and still surfaces: falling
+                        // back there would split a member's identity between engines.
+                        if (!isNetworkError(err) || liveFileTransfer) throw err;
                         console.warn('[GahonshDB] ' + label + '.' + name + ' network failure — falling back locally:', err && err.message);
                     }
                 }
