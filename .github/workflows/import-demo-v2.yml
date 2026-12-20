@@ -98,4 +98,5 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add demos .github/workflows/import-demo-v2.yml
           git commit -m "feat(demos): upgrade category showcase to v2.0"
-          git push origin HEAD:feat/demo-v2-distinct-category-designs
+          BRANCH=feat/demo-v2-distinct-category-designs
+          git push -u origin "$BRANCH"
