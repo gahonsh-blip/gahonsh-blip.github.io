@@ -1,171 +1,86 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GAHONSH Freelancing — 10-Category Live Demo Hub</title>
-  <meta name="description" content="Explore live mobile-first demo websites for every business category served by GAHONSH Freelancing.">
-  <link rel="canonical" href="https://gahonsh-blip.github.io/demos/">
-  <style>
-:root {
-  --bg: #f8fafc;
-  --surface: #ffffff;
-  --text: #0f172a;
-  --muted: #475569;
-  --border: #e2e8f0;
-  --primary: #0f766e;
-  --primary-dark: #115e59;
-  --accent: #f59e0b;
-}
-* { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.55; }
-a { color: inherit; text-decoration: none; }
-.nav { position: sticky; top: 0; background: rgba(255,255,255,0.95); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; z-index: 20; flex-wrap: wrap; gap: 10px; }
-.brand { font-weight: 800; font-size: 1.1rem; color: var(--primary); }
-.nav-links { display: flex; gap: 18px; align-items: center; font-size: 0.92rem; color: var(--muted); flex-wrap: wrap; }
-.nav-links a:hover { color: var(--primary); }
-.btn { display: inline-block; background: var(--primary); color: #fff; padding: 11px 20px; border-radius: 8px; font-weight: 600; font-size: 0.94rem; transition: 0.2s; }
-.btn:hover { background: var(--primary-dark); }
-.btn-outline { background: transparent; color: var(--primary); border: 1.5px solid var(--primary); }
-.btn-outline:hover { background: var(--primary); color: #fff; }
-.hero { max-width: 1100px; margin: 0 auto; padding: 58px 24px 44px; display: grid; grid-template-columns: 1.3fr 1fr; gap: 36px; align-items: center; }
-.badge { display: inline-block; background: color-mix(in srgb, var(--primary) 12%, white); color: var(--primary); padding: 5px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; margin-bottom: 14px; }
-h1 { font-size: clamp(1.9rem, 4vw, 2.75rem); line-height: 1.15; margin-bottom: 16px; letter-spacing: -0.02em; }
-.lead { color: var(--muted); font-size: 1.05rem; margin-bottom: 24px; }
-.cta-row { display: flex; gap: 12px; flex-wrap: wrap; }
-.hero-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 26px; box-shadow: 0 12px 30px rgba(15,23,42,0.06); }
-.hero-card h3 { margin-bottom: 12px; font-size: 1.05rem; }
-.hero-card ul { list-style: none; display: grid; gap: 9px; font-size: 0.93rem; color: var(--muted); }
-.hero-card li::before { content: "✓ "; color: var(--primary); font-weight: 800; }
-.section { max-width: 1100px; margin: 0 auto; padding: 40px 24px; }
-.section-title { font-size: 1.55rem; margin-bottom: 8px; }
-.section-sub { color: var(--muted); margin-bottom: 24px; }
-.grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px; }
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 22px; }
-.card h3 { font-size: 1.05rem; margin-bottom: 8px; }
-.card p { font-size: 0.92rem; color: var(--muted); }
-.price { margin-top: 12px; font-weight: 800; color: var(--primary); font-size: 1.08rem; }
-.reviews { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
-.review { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
-.stars { color: #d97706; font-size: 0.95rem; margin-bottom: 8px; }
-.cta-banner { background: var(--primary); color: #fff; border-radius: 16px; padding: 36px 28px; text-align: center; margin: 20px auto 48px; max-width: 1052px; }
-.cta-banner h2 { margin-bottom: 10px; font-size: 1.6rem; }
-.cta-banner p { opacity: 0.92; margin-bottom: 20px; }
-.cta-banner .btn { background: #fff; color: var(--primary); }
-footer { border-top: 1px solid var(--border); background: #fff; padding: 24px; text-align: center; font-size: 0.88rem; color: var(--muted); }
-.demo-strip { background: #0f172a; color: #e2e8f0; text-align: center; padding: 8px 16px; font-size: 0.82rem; }
-.demo-strip a { color: #38bdf8; text-decoration: underline; font-weight: 600; }
-@media (max-width: 780px) { .hero { grid-template-columns: 1fr; padding-top: 34px; } }
-.page-info { max-width: 1100px; margin: 46px auto 0; padding: 38px 24px 54px; border-top: 1px solid var(--border); color: var(--muted); }
-.page-info h2 { font-size: 1.35rem; margin-bottom: 12px; color: var(--text); }
-.page-info p { margin-bottom: 13px; font-size: 0.96rem; }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GAHONS Freelancing — 10-Category Live Website Showcase</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#f4f6f9;--card:#ffffff;--ink:#0f172a;--muted:#526072;--teal:#0f766e;--line:#e2e8f0}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+  .wrap{max-width:1200px;margin:0 auto;padding:0 22px}
+  header{background:#0f172a;color:#fff;padding:56px 0 48px}
+  .kicker{display:inline-block;background:rgba(20,184,166,.2);border:1px solid rgba(45,212,191,.4);color:#5eead4;padding:5px 12px;border-radius:999px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:14px}
+  header h1{font-size:clamp(30px,4.8vw,48px);font-weight:800;line-height:1.12;margin-bottom:12px}
+  header p{color:#cbd5e1;font-size:17px;max-width:680px}
+  .filters{display:flex;gap:10px;flex-wrap:wrap;margin:30px 0 24px}
+  .pill{padding:9px 18px;border-radius:999px;border:1.5px solid var(--line);background:#fff;color:var(--ink);font-weight:600;font-size:14px;cursor:pointer;transition:.15s}
+  .pill.active{background:#0f172a;color:#fff;border-color:#0f172a}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:22px;padding-bottom:64px}
+  .tile{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;text-decoration:none;color:inherit;display:flex;flex-direction:column;transition:.2s;box-shadow:0 4px 16px rgba(15,23,42,.04)}
+  .tile:hover{transform:translateY(-4px);box-shadow:0 18px 40px rgba(15,23,42,.12);border-color:var(--teal)}
+  .thumb{width:100%;aspect-ratio:16/10;object-fit:cover;display:block}
+  .thumb-grad{width:100%;aspect-ratio:16/10;display:flex;align-items:center;justify-content:center;color:#fff;font-size:22px;font-weight:800;text-align:center;padding:18px}
+  .body{padding:20px;display:flex;flex-direction:column;flex:1}
+  .meta{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:12px;font-weight:700}
+  .cat-id{color:var(--teal)}
+  .style-tag{background:#f1f5f9;color:#334155;padding:3px 9px;border-radius:6px}
+  .body h3{font-size:20px;margin-bottom:6px}
+  .body p{font-size:13.5px;color:var(--muted);margin-bottom:16px;flex:1}
+  .open-link{font-size:14px;font-weight:700;color:var(--teal)}
+  footer{border-top:1px solid var(--line);padding:28px 0;text-align:center;color:var(--muted);font-size:13.5px}
+
+.page-info { max-width: 1100px; margin: 46px auto 0; padding: 38px 24px 54px; border-top: 1px solid var(--border, #dedede); color: var(--muted, #555); }
+.page-info h2 { font-size: 1.35rem; margin: 0 0 12px; color: var(--text, #222); }
+.page-info p { margin: 0 0 13px; font-size: 0.96rem; line-height: 1.7; }
+
 </style>
+<link rel="canonical" href="https://gahonsh-blip.github.io/demos/">
 </head>
 <body>
-  <nav class="nav">
-    <a href="https://gahonsh-blip.github.io/" class="brand">GAHONSH Freelancing — Demo Hub</a>
-    <div class="nav-links">
-      <a href="https://gahonsh-blip.github.io/portfolio.html">Portfolio</a>
-      <a href="https://gahonsh-blip.github.io/post-job.html" class="btn">Start a Project</a>
-    </div>
-  </nav>
-  <main>
-    <section class="section" style="padding-top:44px;">
-      <span class="badge">10 Business Categories • 7 Local Demo Pages • 3 External Demos</span>
-      <h1 style="margin-top:6px;">Industry-Matched Website Demos</h1>
-      <p class="section-sub">Every business type in our CRM maps directly to its own tailored demo layout, features, and WhatsApp booking flow.</p>
-      <div class="grid-3"><div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
-      <div>
-        <span class="badge" style="margin-bottom:8px;">CAT-01</span>
-        <h3>Dental, Eye & Healthcare Clinics</h3>
-        <p>Appointment Booking & Trust Clinic Website</p>
-        <p style="margin-top:8px;font-weight:700;color:#0f172a;font-size:0.86rem;">Sample demo • Ready to customize</p>
-      </div>
-      <a href="clinic-dental.html" class="btn" style="text-align:center;">Open Local Demo</a>
-    </div>
-<div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
-      <div>
-        <span class="badge" style="margin-bottom:8px;">CAT-02</span>
-        <h3>Salon, Barbershop & Beauty Studio</h3>
-        <p>Booking, Service Menu & Lookbook Gallery</p>
-        <p style="margin-top:8px;font-weight:700;color:#0f172a;font-size:0.86rem;">Sample demo • Ready to customize</p>
-      </div>
-      <a href="salon-barber.html" class="btn" style="text-align:center;">Open Local Demo</a>
-    </div>
-<div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
-      <div>
-        <span class="badge" style="margin-bottom:8px;">CAT-03</span>
-        <h3>Auto Repair, Mechanic & Detailing</h3>
-        <p>Mobile-First Quote & Service Packages</p>
-        <p style="margin-top:8px;font-weight:700;color:#0f172a;font-size:0.86rem;">Sample demo • Ready to customize</p>
-      </div>
-      <a href="auto-repair.html" class="btn" style="text-align:center;">Open Local Demo</a>
-    </div>
-<div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
-      <div>
-        <span class="badge" style="margin-bottom:8px;">CAT-04</span>
-        <h3>Home Trades (Plumbing, Handyman, Cleaning)</h3>
-        <p>24/7 Lead-Capture & Instant Estimate</p>
-        <p style="margin-top:8px;font-weight:700;color:#0f172a;font-size:0.86rem;">Sample demo • Ready to customize</p>
-      </div>
-      <a href="home-trades.html" class="btn" style="text-align:center;">Open Local Demo</a>
-    </div>
-<div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
-      <div>
-        <span class="badge" style="margin-bottom:8px;">CAT-05</span>
-        <h3>Restaurant, Cafe & Bakery</h3>
-        <p>Digital Menu & Order Inquiry</p>
-        <p style="margin-top:8px;font-weight:700;color:#0f172a;font-size:0.86rem;">Sample demo • Ready to customize</p>
-      </div>
-      <a href="restaurant-cafe.html" class="btn" style="text-align:center;">Open Local Demo</a>
-    </div>
-<div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
-      <div>
-        <span class="badge" style="margin-bottom:8px;">CAT-06</span>
-        <h3>Hotel, Banquet & Marriage Hall</h3>
-        <p>Event Venue Showcase & Date Booking</p>
-        <p style="margin-top:8px;font-weight:700;color:#0f172a;font-size:0.86rem;">Sample demo • Ready to customize</p>
-      </div>
-      <a href="hotel-banquet.html" class="btn" style="text-align:center;">Open Local Demo</a>
-    </div>
-<div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
-      <div>
-        <span class="badge" style="margin-bottom:8px;">CAT-07</span>
-        <h3>Education, Play School & Coaching</h3>
-        <p>School Site + Custom PHP Management Portal</p>
-        <p style="margin-top:8px;font-weight:700;color:#0f172a;font-size:0.86rem;">Sample demo • Ready to customize</p>
-      </div>
-      <a href="https://gahonshschool.whf.bz/" class="btn" style="text-align:center;">Open Live Demo ↗</a>
-    </div>
-<div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
-      <div>
-        <span class="badge" style="margin-bottom:8px;">CAT-08</span>
-        <h3>Gym & Fitness Center</h3>
-        <p>Membership Plans & Trial Booking</p>
-        <p style="margin-top:8px;font-weight:700;color:#0f172a;font-size:0.86rem;">Sample demo • Ready to customize</p>
-      </div>
-      <a href="gym-fitness.html" class="btn" style="text-align:center;">Open Local Demo</a>
-    </div>
-<div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
-      <div>
-        <span class="badge" style="margin-bottom:8px;">CAT-09</span>
-        <h3>Retail & E-Commerce Store</h3>
-        <p>Flipkart-Style Online Store & Catalog</p>
-        <p style="margin-top:8px;font-weight:700;color:#0f172a;font-size:0.86rem;">Sample demo • Ready to customize</p>
-      </div>
-      <a href="https://mr-computer-demo-snebti.v2.appdeploy.ai/" class="btn" style="text-align:center;">Open Live Demo ↗</a>
-    </div>
-<div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
-      <div>
-        <span class="badge" style="margin-bottom:8px;">CAT-10</span>
-        <h3>Other Professional & Local Services</h3>
-        <p>Custom Responsive Lead-Generation Site</p>
-        <p style="margin-top:8px;font-weight:700;color:#0f172a;font-size:0.86rem;">Sample demo • Ready to customize</p>
-      </div>
-      <a href="https://gahonsh-blip.github.io/portfolio.html" class="btn" style="text-align:center;">Open Portfolio ↗</a>
-    </div></div>
-    </section>
-    <section class="page-info">
+<header>
+  <div class="wrap">
+    <div class="kicker">GAHONS Showcase v2.0 • 10 Bespoke Industry Designs</div>
+    <h1>Every business deserves its own distinct design.</h1>
+    <p>Explore 10 industry-matched live website templates — each crafted with its own unique layout, color system, typography, photography, and conversion flow.</p>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="filters">
+    <button class="pill active" onclick="filter('all',this)">All 10 Designs</button>
+    <button class="pill" onclick="filter('health',this)">Health &amp; Beauty</button>
+    <button class="pill" onclick="filter('trades',this)">Auto &amp; Home Trades</button>
+    <button class="pill" onclick="filter('food',this)">Food &amp; Events</button>
+    <button class="pill" onclick="filter('other',this)">Edu, Retail &amp; Agency</button>
+  </div>
+
+  <div class="grid" id="grid">
+    <a class="tile" data-g="health" href="clinic-dental.html"><img class="thumb" src="assets/clinic.jpg" alt="Dental clinic demo"><div class="body"><div class="meta"><span class="cat-id">CAT-01</span><span class="style-tag">Calm Ivory • Serif</span></div><h3>Dental, Eye &amp; Clinics</h3><p>Split editorial hero, arched photography, interactive slot picker, insurance strip &amp; FAQ accordion.</p><span class="open-link">Open Live Demo →</span></div></a>
+    <a class="tile" data-g="health" href="salon-barber.html"><img class="thumb" src="assets/salon.jpg" alt="Barbershop luxury demo"><div class="body"><div class="meta"><span class="cat-id">CAT-02</span><span class="style-tag">Obsidian Dark • Gold</span></div><h3>Salon &amp; Barbershop</h3><p>Full-bleed luxury atmosphere, dotted-leader service menu &amp; master barber roster booking.</p><span class="open-link">Open Live Demo →</span></div></a>
+    <a class="tile" data-g="trades" href="auto-repair.html"><img class="thumb" src="assets/auto.jpg" alt="Auto repair demo"><div class="body"><div class="meta"><span class="cat-id">CAT-03</span><span class="style-tag">Carbon • Safety Orange</span></div><h3>Auto Repair &amp; Detailing</h3><p>Industrial condensed typography, trust metrics bar, 3-tier service packages &amp; process timeline.</p><span class="open-link">Open Live Demo →</span></div></a>
+    <a class="tile" data-g="trades" href="home-trades.html"><img class="thumb" src="assets/trades.jpg" alt="Home trades demo"><div class="body"><div class="meta"><span class="cat-id">CAT-04</span><span class="style-tag">Royal Navy • Trust</span></div><h3>Home Trades &amp; Cleaning</h3><p>24/7 dispatch banner, instant callback form in hero, flat-rate cards &amp; WhatsApp sticky CTA.</p><span class="open-link">Open Live Demo →</span></div></a>
+    <a class="tile" data-g="food" href="restaurant-cafe.html"><img class="thumb" src="assets/cafe.jpg" alt="Cafe and bakery demo"><div class="body"><div class="meta"><span class="cat-id">CAT-05</span><span class="style-tag">Artisanal Cream</span></div><h3>Restaurant, Cafe &amp; Bakery</h3><p>Warm editorial food showcase with interactive category menu tabs &amp; quick brunch reservation.</p><span class="open-link">Open Live Demo →</span></div></a>
+    <a class="tile" data-g="food" href="hotel-banquet.html"><img class="thumb" src="assets/hotel.jpg" alt="Hotel banquet demo"><div class="body"><div class="meta"><span class="cat-id">CAT-06</span><span class="style-tag">Ivory • Royal Burgundy</span></div><h3>Hotel &amp; Banquet Hall</h3><p>Grand chandelier hero with floating event-date inquiry bar &amp; venue capacity cards.</p><span class="open-link">Open Live Demo →</span></div></a>
+    <a class="tile" data-g="health" href="gym-fitness.html"><img class="thumb" src="assets/gym.jpg" alt="Gym fitness demo"><div class="body"><div class="meta"><span class="cat-id">CAT-08</span><span class="style-tag">Brutalist • Volt Lime</span></div><h3>Gym &amp; Fitness Center</h3><p>High-energy condensed hero, weekly class timetable grid &amp; bold membership pricing tiers.</p><span class="open-link">Open Live Demo →</span></div></a>
+    <a class="tile" data-g="other" href="https://gahonshschool.whf.bz/" target="_blank"><div class="thumb-grad" style="background:linear-gradient(135deg,#1e3a8a,#3b82f6)">🎓 Education &amp; School Portal</div><div class="body"><div class="meta"><span class="cat-id">CAT-07</span><span class="style-tag">Live External Site</span></div><h3>School &amp; Coaching</h3><p>Existing live school portal demo featuring admissions, notices &amp; student resources.</p><span class="open-link">Visit Live Site ↗</span></div></a>
+    <a class="tile" data-g="other" href="https://mr-computer-demo-snebti.v2.appdeploy.ai/" target="_blank"><div class="thumb-grad" style="background:linear-gradient(135deg,#0f766e,#14b8a6)">🛒 Retail &amp; Storefront</div><div class="body"><div class="meta"><span class="cat-id">CAT-09</span><span class="style-tag">Live External Site</span></div><h3>Retail &amp; E-Commerce</h3><p>Interactive product showcase and online storefront demo ready for catalog businesses.</p><span class="open-link">Visit Live Site ↗</span></div></a>
+    <a class="tile" data-g="other" href="https://gahonsh-blip.github.io/portfolio.html" target="_blank"><div class="thumb-grad" style="background:linear-gradient(135deg,#1e293b,#475569)">💼 GAHONS Portfolio</div><div class="body"><div class="meta"><span class="cat-id">CAT-10</span><span class="style-tag">Live Agency Site</span></div><h3>Professional Services</h3><p>Main GAHONS Freelancing agency portfolio for consultants &amp; custom web app clients.</p><span class="open-link">Visit Portfolio ↗</span></div></a>
+  </div>
+</div>
+
+<footer>© 2026 GAHONS Freelancing • All 7 new demos feature bespoke layouts, Google Fonts &amp; optimized local photography.</footer>
+<script>
+  function filter(g, btn){
+    document.querySelectorAll('.pill').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.tile').forEach(t=>{
+      t.style.display = (g==='all' || t.dataset.g===g) ? 'flex' : 'none';
+    });
+  }
+</script>
+<section class="page-info">
       <h2>About the GAHONSH demo library</h2>
       <p>This page is the hub for the GAHONSH Freelancing website demo library. It lists ten business categories and links to the seven local demo templates that ship with this site, plus three external demos hosted elsewhere. The purpose is simple: a business owner should be able to open a layout that matches their trade and see how their own site could look before paying for one. The category names are the ones used in the studio's own client records.</p>
       <p>Each card names the category, the layout it uses and one line about the feature that matters most in that trade, such as appointment booking for a clinic or a plan comparison for a gym. The badge on every card marks it as a sample that is ready to customize. Cards open a local demo page on this site, or an external demo in a new tab, and the footer keeps the studio contact details within reach.</p>
@@ -176,9 +91,5 @@ footer { border-top: 1px solid var(--border); background: #fff; padding: 24px; t
       <p>If a category is missing from the library, that is useful information rather than a dead end. The studio builds custom layouts from a written brief, so a business outside the ten listed categories can still be quoted. The portfolio page shows the projects that are already live, and the services page explains what a build includes and how long it usually takes.</p>
       <p>To ask about a specific layout, message +91 88251 83628 on WhatsApp and name the category reference from the card, or email gahonsh@gmail.com. To start from a written brief instead, use the post a project page. Both routes reach the same person, and neither needs an account on this site.</p>
     </section>
-  </main>
-  <footer>
-    <strong>GAHONSH Freelancing</strong> • Ranchi, Jharkhand &amp; Global • <a href="mailto:gahonsh@gmail.com">gahonsh@gmail.com</a> • <a href="https://wa.me/918825183628">WhatsApp +91 8825183628</a>
-  </footer>
 </body>
 </html>

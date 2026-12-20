@@ -1,116 +1,186 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Apex Dental & Care Clinic — Demo Website | GAHONSH</title>
-  <meta name="description" content="Fast appointment booking, transparent treatment plans, and 4.9-star local trust — ready to launch for dental clinics, optical stores, and diagnostic labs.">
-  <link rel="canonical" href="https://gahonsh-blip.github.io/demos/clinic-dental.html">
-  <style>
-:root {
-  --bg: #f8fafc;
-  --surface: #ffffff;
-  --text: #0f172a;
-  --muted: #475569;
-  --border: #e2e8f0;
-  --primary: #0369a1;
-  --primary-dark: #075985;
-  --accent: #f59e0b;
-}
-* { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.55; }
-a { color: inherit; text-decoration: none; }
-.nav { position: sticky; top: 0; background: rgba(255,255,255,0.95); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; z-index: 20; flex-wrap: wrap; gap: 10px; }
-.brand { font-weight: 800; font-size: 1.1rem; color: var(--primary); }
-.nav-links { display: flex; gap: 18px; align-items: center; font-size: 0.92rem; color: var(--muted); flex-wrap: wrap; }
-.nav-links a:hover { color: var(--primary); }
-.btn { display: inline-block; background: var(--primary); color: #fff; padding: 11px 20px; border-radius: 8px; font-weight: 600; font-size: 0.94rem; transition: 0.2s; }
-.btn:hover { background: var(--primary-dark); }
-.btn-outline { background: transparent; color: var(--primary); border: 1.5px solid var(--primary); }
-.btn-outline:hover { background: var(--primary); color: #fff; }
-.hero { max-width: 1100px; margin: 0 auto; padding: 58px 24px 44px; display: grid; grid-template-columns: 1.3fr 1fr; gap: 36px; align-items: center; }
-.badge { display: inline-block; background: color-mix(in srgb, var(--primary) 12%, white); color: var(--primary); padding: 5px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; margin-bottom: 14px; }
-h1 { font-size: clamp(1.9rem, 4vw, 2.75rem); line-height: 1.15; margin-bottom: 16px; letter-spacing: -0.02em; }
-.lead { color: var(--muted); font-size: 1.05rem; margin-bottom: 24px; }
-.cta-row { display: flex; gap: 12px; flex-wrap: wrap; }
-.hero-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 26px; box-shadow: 0 12px 30px rgba(15,23,42,0.06); }
-.hero-card h3 { margin-bottom: 12px; font-size: 1.05rem; }
-.hero-card ul { list-style: none; display: grid; gap: 9px; font-size: 0.93rem; color: var(--muted); }
-.hero-card li::before { content: "✓ "; color: var(--primary); font-weight: 800; }
-.section { max-width: 1100px; margin: 0 auto; padding: 40px 24px; }
-.section-title { font-size: 1.55rem; margin-bottom: 8px; }
-.section-sub { color: var(--muted); margin-bottom: 24px; }
-.grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px; }
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 22px; }
-.card h3 { font-size: 1.05rem; margin-bottom: 8px; }
-.card p { font-size: 0.92rem; color: var(--muted); }
-.price { margin-top: 12px; font-weight: 800; color: var(--primary); font-size: 1.08rem; }
-.reviews { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
-.review { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
-.stars { color: #d97706; font-size: 0.95rem; margin-bottom: 8px; }
-.cta-banner { background: var(--primary); color: #fff; border-radius: 16px; padding: 36px 28px; text-align: center; margin: 20px auto 48px; max-width: 1052px; }
-.cta-banner h2 { margin-bottom: 10px; font-size: 1.6rem; }
-.cta-banner p { opacity: 0.92; margin-bottom: 20px; }
-.cta-banner .btn { background: #fff; color: var(--primary); }
-footer { border-top: 1px solid var(--border); background: #fff; padding: 24px; text-align: center; font-size: 0.88rem; color: var(--muted); }
-.demo-strip { background: #0f172a; color: #e2e8f0; text-align: center; padding: 8px 16px; font-size: 0.82rem; }
-.demo-strip a { color: #38bdf8; text-decoration: underline; font-weight: 600; }
-@media (max-width: 780px) { .hero { grid-template-columns: 1fr; padding-top: 34px; } }
-.page-info { max-width: 1100px; margin: 46px auto 0; padding: 38px 24px 54px; border-top: 1px solid var(--border); color: var(--muted); }
-.page-info h2 { font-size: 1.35rem; margin-bottom: 12px; color: var(--text); }
-.page-info p { margin-bottom: 13px; font-size: 0.96rem; }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lumina Dental &amp; Family Care — Modern Clinic Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#faf8f5;--surface:#ffffff;--sage:#245243;--sage-soft:#e8f0ed;--ink:#1a2421;--muted:#5a6b65;--line:#e4e0d8;--clay:#c86d51}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.65;font-size:16px;padding-bottom:74px}
+  h1,h2,h3{font-family:'Fraunces',Georgia,serif;font-weight:500;line-height:1.15;letter-spacing:-.02em}
+  .wrap{max-width:1160px;margin:0 auto;padding:0 22px}
+  nav{position:sticky;top:0;z-index:40;background:rgba(250,248,245,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  .nav-in{display:flex;align-items:center;justify-content:space-between;height:72px}
+  .brand{font-family:'Fraunces',serif;font-size:22px;color:var(--sage);font-weight:700;text-decoration:none}
+  .nav-links{display:flex;gap:26px;align-items:center;font-size:14px;font-weight:500}
+  .nav-links a{color:var(--ink);text-decoration:none}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 24px;border-radius:999px;font-weight:600;font-size:15px;text-decoration:none;border:none;cursor:pointer;transition:.2s}
+  .btn-primary{background:var(--sage);color:#fff}
+  .btn-primary:hover{background:#1b3e33;transform:translateY(-1px)}
+  .btn-outline{background:transparent;border:1.5px solid var(--sage);color:var(--sage)}
+  /* Split Editorial Hero */
+  .hero{padding:52px 0 64px;display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center}
+  .rating-pill{display:inline-flex;align-items:center;gap:8px;background:var(--sage-soft);color:var(--sage);padding:6px 14px;border-radius:999px;font-size:13px;font-weight:600;margin-bottom:20px}
+  .hero h1{font-size:clamp(36px,5vw,56px);margin-bottom:18px;color:var(--ink)}
+  .hero p{font-size:17px;color:var(--muted);max-width:500px;margin-bottom:28px}
+  .cta-row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:28px}
+  .trust-mini{display:flex;gap:22px;flex-wrap:wrap;font-size:13.5px;color:var(--muted);padding-top:20px;border-top:1px solid var(--line)}
+  .trust-mini strong{color:var(--ink);display:block;font-size:16px}
+  .hero-media{position:relative}
+  .hero-media img{width:100%;aspect-ratio:4/3.6;object-fit:cover;border-radius:180px 180px 24px 24px;box-shadow:0 24px 60px rgba(36,82,67,.14)}
+  .float-card{position:absolute;bottom:22px;left:-20px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 18px;box-shadow:0 16px 36px rgba(0,0,0,.09);font-size:13px}
+  .float-card b{color:var(--sage);font-size:15px;display:block}
+  /* Treatments */
+  .section{padding:72px 0}
+  .sec-head{display:flex;justify-content:space-between;align-items:end;margin-bottom:36px;gap:20px;flex-wrap:wrap}
+  .sec-head h2{font-size:clamp(28px,3.6vw,40px)}
+  .sec-head p{color:var(--muted);max-width:440px}
+  .grid-3{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:20px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:28px;transition:.2s}
+  .card:hover{transform:translateY(-3px);border-color:var(--sage)}
+  .card .num{font-size:12px;font-weight:700;color:var(--clay);letter-spacing:.08em;text-transform:uppercase;margin-bottom:10px}
+  .card h3{font-size:23px;margin-bottom:10px}
+  .card p{font-size:14.5px;color:var(--muted);margin-bottom:16px}
+  .price{font-size:14px;font-weight:700;color:var(--sage)}
+  /* Slot Picker Band */
+  .book-band{background:var(--sage);color:#fff;border-radius:28px;padding:48px 40px;display:grid;grid-template-columns:1fr 1fr;gap:36px;align-items:center}
+  .book-band h2{font-size:34px;margin-bottom:12px}
+  .book-band p{opacity:.88;font-size:15.5px}
+  .slots{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 20px}
+  .slot-btn{padding:10px 16px;border-radius:10px;border:1.5px solid rgba(255,255,255,.35);background:transparent;color:#fff;font-weight:600;font-size:14px;cursor:pointer}
+  .slot-btn.active{background:#fff;color:var(--sage);border-color:#fff}
+  .input-box{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);color:#fff;padding:12px 16px;border-radius:12px;width:100%;margin-bottom:12px;font-size:15px}
+  .input-box::placeholder{color:rgba(255,255,255,.7)}
+  /* Reviews + FAQ */
+  .quote-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px}
+  .stars{color:#d4922a;margin-bottom:8px;letter-spacing:2px}
+  details{border-bottom:1px solid var(--line);padding:16px 0}
+  summary{font-weight:600;cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center}
+  details p{color:var(--muted);font-size:14.5px;margin-top:8px}
+  footer{background:#15221e;color:#dbe4e0;padding:44px 0;font-size:14px}
+  .mobile-bar{display:none;position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);padding:10px 14px;gap:10px;z-index:50}
+  @media(max-width:860px){
+    .hero,.book-band{grid-template-columns:1fr;gap:30px}
+    .nav-links a:not(.btn){display:none}
+    .float-card{left:12px;bottom:12px}
+    .mobile-bar{display:flex}
+    .mobile-bar a{flex:1;min-height:48px}
+  }
+
+.page-info { max-width: 1100px; margin: 46px auto 0; padding: 38px 24px 54px; border-top: 1px solid var(--border, #dedede); color: var(--muted, #555); }
+.page-info h2 { font-size: 1.35rem; margin: 0 0 12px; color: var(--text, #222); }
+.page-info p { margin: 0 0 13px; font-size: 0.96rem; line-height: 1.7; }
+
 </style>
+<link rel="canonical" href="https://gahonsh-blip.github.io/demos/clinic-dental.html">
 </head>
 <body>
-  <div class="demo-strip">
-    Live Category Demo (CAT-01) by <strong>GAHONSH Freelancing</strong> — <a href="index.html">All 10 Demos</a> • <a href="https://gahonsh-blip.github.io/post-job.html">Start Your Project</a>
-  </div>
-  <nav class="nav">
-    <a href="#top" class="brand">Apex Dental & Care</a>
+<nav>
+  <div class="wrap nav-in">
+    <a class="brand" href="index.html">Lumina Dental</a>
     <div class="nav-links">
-      <a href="#services">Services</a>
+      <a href="#treatments">Treatments</a>
       <a href="#reviews">Reviews</a>
-      <a href="https://wa.me/918825183628?text=Hi%20GAHONSH%20Freelancing,%20I%20liked%20the%20CAT-01%20(Apex%20Dental%20%26%20Care)%20demo%20and%20want%20a%20website%20for%20my%20business." class="btn">Book on WhatsApp</a>
+      <a href="#faq">FAQs</a>
+      <a href="#book" class="btn btn-primary">Book Visit</a>
     </div>
-  </nav>
-  <main id="top">
-    <section class="hero">
-      <div>
-        <span class="badge">CAT-01 • Healthcare & Dental Demo</span>
-        <h1>Gentle, Modern Dental & Eye Care Built Around Your Schedule</h1>
-        <p class="lead">Fast appointment booking, transparent treatment plans, and 4.9-star local trust — ready to launch for dental clinics, optical stores, and diagnostic labs.</p>
-        <div class="cta-row">
-          <a href="https://wa.me/918825183628?text=Hi%20GAHONSH%20Freelancing,%20I%20liked%20the%20CAT-01%20(Apex%20Dental%20%26%20Care)%20demo%20and%20want%20a%20website%20for%20my%20business." class="btn">Request This Website</a>
-          <a href="#services" class="btn btn-outline">View Sample Menu</a>
-        </div>
+  </div>
+</nav>
+
+<main class="wrap">
+  <section class="hero">
+    <div>
+      <div class="rating-pill">★★★★★ 4.9 / 5 on Google (410+ Verified Patients)</div>
+      <h1>Gentle, modern dentistry designed around your comfort.</h1>
+      <p>Pain-free checkups, cosmetic whitening, and Invisalign in a calm, sunlit studio. Transparent pricing before every procedure.</p>
+      <div class="cta-row">
+        <a href="#book" class="btn btn-primary">Book My Appointment</a>
+        <a href="tel:+15550194821" class="btn btn-outline">Call (555) 019-4821</a>
       </div>
-      <div class="hero-card">
-        <h3>Why Patients Choose This Clinic</h3>
-        <ul><li>Same-day emergency consultation slots</li>
-<li>Verified sterilization & modern diagnostics</li>
-<li>Transparent upfront treatment pricing</li>
-<li>Direct WhatsApp booking confirmation</li></ul>
+      <div class="trust-mini">
+        <div><strong>Same-Day</strong>Emergency Slots</div>
+        <div><strong>0% APR</strong>Flexible Payment Plans</div>
+        <div><strong>Mon–Sat</strong>9:00 AM – 7:00 PM</div>
       </div>
-    </section>
-    <section class="section" id="services">
-      <h2 class="section-title">Featured Services &amp; Sample Packages</h2>
-      <p class="section-sub">Fully customizable with your real business services, rates, and photos.</p>
-      <div class="grid-3"><div class="card"><h3>Dental Checkup & Cleaning</h3><p>Complete oral exam, digital X-ray review, and ultrasonic scaling.</p><div class="price">₹499 / $49</div></div>
-<div class="card"><h3>Teeth Whitening & Cosmetic Care</h3><p>Safe in-clinic brightening designed for lasting confidence.</p><div class="price">₹3,999 / $199</div></div>
-<div class="card"><h3>Eye Screening & Optical Fit</h3><p>Precision vision testing with curated frame recommendations.</p><div class="price">₹299 / $35</div></div></div>
-    </section>
-    <section class="section" id="reviews">
-      <h2 class="section-title">Verified Customer Highlights</h2>
-      <p class="section-sub">Sample testimonial layout designed to showcase your real Google Maps reviews.</p>
-      <div class="reviews"><div class="review"><div class="stars">★★★★★</div><p>"Spotless clinic, zero wait time, and the doctor explained every step clearly."</p><p style="margin-top:8px;font-weight:600;color:#0f172a;">Rohan M. • Verified Patient</p></div>
-<div class="review"><div class="stars">★★★★★</div><p>"Booked directly on WhatsApp in 30 seconds. Best dental care experience in town."</p><p style="margin-top:8px;font-weight:600;color:#0f172a;">Sarah K. • Verified Patient</p></div></div>
-    </section>
-    <section class="cta-banner">
-      <h2>Want This Clinic Website With Your Brand & Booking Flow?</h2>
-      <p>Custom launch in 3–5 days with your doctor profiles, timings, Google Map pin, and WhatsApp CTA.</p>
-      <a href="https://wa.me/918825183628?text=Hi%20GAHONSH%20Freelancing,%20I%20liked%20the%20CAT-01%20(Apex%20Dental%20%26%20Care)%20demo%20and%20want%20a%20website%20for%20my%20business." class="btn">Chat on WhatsApp (+91 8825183628)</a>
-    </section>
-    <section class="page-info">
+    </div>
+    <div class="hero-media">
+      <img src="assets/clinic.jpg" alt="Modern sunlit Lumina Dental clinic treatment room">
+      <div class="float-card"><b>Dr. Sarah Bennett, DDS</b>14+ Years • Cosmetic &amp; Family Care</div>
+    </div>
+  </section>
+
+  <section id="treatments" class="section">
+    <div class="sec-head">
+      <h2>Clear treatments, zero surprises.</h2>
+      <p>Every visit begins with a digital scan and a written cost estimate so you always stay in control.</p>
+    </div>
+    <div class="grid-3">
+      <div class="card"><div class="num">01 / Preventive</div><h3>Comprehensive Checkup</h3><p>Digital X-rays, gentle ultrasonic cleaning, gum screening, and personalized care plan.</p><div class="price">From $95 • Insurance Accepted</div></div>
+      <div class="card"><div class="num">02 / Cosmetic</div><h3>Teeth Whitening</h3><p>In-studio sensitivity-free whitening delivering up to 6 shades brighter results in 60 minutes.</p><div class="price">From $290 • 1 Session</div></div>
+      <div class="card"><div class="num">03 / Alignment</div><h3>Clear Aligners</h3><p>3D-mapped discreet aligners with digital smile preview before you commit to treatment.</p><div class="price">From $119 / month</div></div>
+    </div>
+  </section>
+
+  <section id="book" class="book-band">
+    <div>
+      <h2>Reserve your calm 1st visit in 30 seconds.</h2>
+      <p>Choose your preferred time window below. Our coordinator confirms instantly via SMS or WhatsApp — no long phone holds.</p>
+    </div>
+    <div>
+      <div class="slots">
+        <button class="slot-btn active" type="button" onclick="pickSlot(this,'Morning (9–12)')">Morning 9–12</button>
+        <button class="slot-btn" type="button" onclick="pickSlot(this,'Afternoon (12–4)')">Afternoon 12–4</button>
+        <button class="slot-btn" type="button" onclick="pickSlot(this,'Evening (4–7)')">Evening 4–7</button>
+      </div>
+      <input class="input-box" id="pname" type="text" placeholder="Your Full Name">
+      <input class="input-box" id="pphone" type="tel" placeholder="Phone / WhatsApp Number">
+      <button class="btn" style="width:100%;background:#fff;color:var(--sage)" onclick="confirmSlot()">Confirm Preferred Slot</button>
+      <div id="bookMsg" style="margin-top:10px;font-size:13.5px;color:#d6f5e8"></div>
+    </div>
+  </section>
+
+  <section id="reviews" class="section">
+    <div class="sec-head"><h2>Trusted by local families.</h2></div>
+    <div class="grid-3">
+      <div class="quote-card"><div class="stars">★★★★★</div><p>"First time I actually felt relaxed at the dentist. The sunlit room and clear pricing made all the difference."</p><div style="margin-top:12px;font-size:13px;color:var(--muted)">— Daniel K., Google Review</div></div>
+      <div class="quote-card"><div class="stars">★★★★★</div><p>"Booked an emergency crown on WhatsApp at 8 AM and was seen before lunch. Spotless studio."</p><div style="margin-top:12px;font-size:13px;color:var(--muted)">— Priya R., Google Review</div></div>
+      <div class="quote-card"><div class="stars">★★★★★</div><p>"Dr. Bennett walked me through my 3D scan without pushing unnecessary work. Highly recommend."</p><div style="margin-top:12px;font-size:13px;color:var(--muted)">— Marcus T., Google Review</div></div>
+    </div>
+  </section>
+
+  <section id="faq" class="section" style="padding-top:10px">
+    <h2 style="font-size:32px;margin-bottom:20px">Patient questions, answered.</h2>
+    <details open><summary>Do you accept major dental insurance?<span>+</span></summary><p>Yes, we accept most PPO plans and offer 0% monthly payment plans for uninsured patients.</p></details>
+    <details><summary>Can I book without calling?<span>+</span></summary><p>Absolutely — pick your preferred window above or message us directly on WhatsApp for instant confirmation.</p></details>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px">
+    <div><strong>Lumina Dental &amp; Family Care</strong> • 240 Oak Avenue, Suite 12 • Open Mon–Sat 9 AM – 7 PM</div>
+    <div>Demo crafted by <a href="index.html" style="color:#a7f3d0">GAHONS Freelancing</a> • CAT-01 Clinic Design</div>
+  </div>
+</footer>
+
+<div class="mobile-bar">
+  <a href="tel:+15550194821" class="btn btn-outline">Call Now</a>
+  <a href="#book" class="btn btn-primary">Book Visit</a>
+</div>
+<script>
+  let chosen = 'Morning (9–12)';
+  function pickSlot(el, label){
+    document.querySelectorAll('.slot-btn').forEach(b=>b.classList.remove('active'));
+    el.classList.add('active'); chosen = label;
+  }
+  function confirmSlot(){
+    const n = document.getElementById('pname').value || 'Guest';
+    document.getElementById('bookMsg').textContent = `Demo Request Saved: ${n}, we'll confirm your ${chosen} slot shortly.`;
+  }
+</script>
+<section class="page-info">
       <h2>About the dental and healthcare clinic demo</h2>
       <p>This page is a sample website for a dental surgery, an eye clinic or a small healthcare practice. It is the CAT-01 template in the GAHONSH Freelancing demo library, and it exists so a clinic owner can judge the finished look of an appointment-led site before commissioning one. The clinic name, the doctor names and the patient reviews are placeholders; the appointment flow and the section layout are real.</p>
       <p>The first screen answers the two questions a patient asks before booking: what does this clinic treat, and how do I reach it. A short trust line, a treatment summary and a booking button sit above the fold. Further down, the treatment cards show how a service list reads when each item carries one clear sentence, and the review block shows how patient feedback can be displayed without crowding the page.</p>
@@ -121,9 +191,5 @@ footer { border-top: 1px solid var(--border); background: #fff; padding: 24px; t
       <p>Handover is plain. The finished site is delivered as files the clinic can host anywhere and keep, and the copy belongs to the practice. No platform subscription is needed to keep the page online, and the clinic can edit its own hours or move host later without asking permission. GAHONSH can host and maintain the site if the clinic would rather not manage files.</p>
       <p>For a closer look, open the demo hub to compare the ten categories, or message +91 88251 83628 on WhatsApp and mention CAT-01. Email works too: gahonsh@gmail.com. The portfolio page shows what is already live, and the post a project page is the quickest way to receive a written scope and price.</p>
     </section>
-  </main>
-  <footer>
-    Demo Template (CAT-01) • Built by <strong>GAHONSH Freelancing</strong> (Ranchi &amp; Global) • <a href="mailto:gahonsh@gmail.com">gahonsh@gmail.com</a> • <a href="https://gahonsh-blip.github.io/">gahonsh-blip.github.io</a>
-  </footer>
 </body>
 </html>
