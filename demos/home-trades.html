@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Preview a home services website for plumbing, electrical, handyman and cleaning businesses with a demo estimate enquiry.">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="theme-color" content="#145c50">
 <title>SwiftFix Home Services — Plumbing, Handyman &amp; Cleaning Demo</title>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -48,19 +51,21 @@
 .page-info h2 { font-size: 1.35rem; margin: 0 0 12px; color: var(--text, #222); }
 .page-info p { margin: 0 0 13px; font-size: 0.96rem; line-height: 1.7; }
 
+
+.skip-link{position:fixed;left:12px;top:-100px;z-index:9999;background:#fff;color:#111;padding:12px 16px;border:2px solid #111;border-radius:8px}.skip-link:focus{top:12px}.demo-notice{background:#fff4cf;color:#493400;border-bottom:1px solid #d8bd63;padding:10px 16px;text-align:center;font:600 13px/1.5 system-ui,sans-serif}:focus-visible{outline:3px solid #0ea5e9!important;outline-offset:3px!important}.demo-contact{padding:48px 20px;background:#eef4f2;color:#172b27}.demo-contact-inner{max-width:680px;margin:auto}.demo-contact h2{font-size:clamp(28px,4vw,40px);margin:6px 0 10px}.demo-contact p{line-height:1.6}.demo-eyebrow{font:800 12px system-ui,sans-serif;letter-spacing:.12em;color:#17665a}.demo-enquiry-form{display:grid;gap:9px;margin-top:20px}.demo-enquiry-form label{font:700 14px system-ui,sans-serif}.demo-enquiry-form input,.demo-enquiry-form textarea{width:100%;padding:12px;border:1px solid #a8b8b2;border-radius:9px;font:inherit;background:#fff;color:#14231f}.demo-submit{padding:13px 18px;border:0;border-radius:9px;background:#145c50;color:#fff;font-weight:800;font-size:15px;cursor:pointer}.demo-privacy,.demo-form-status{font:13px/1.5 system-ui,sans-serif;color:#425b54}@media(max-width:600px){.demo-contact{padding:34px 16px}.demo-notice{font-size:12px}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
 <link rel="canonical" href="https://gahonsh-blip.github.io/demos/home-trades.html">
 </head>
-<body>
-<div class="top-alert">⚡ Same-Day Dispatch Available • Licensed, Insured &amp; Background-Checked Pros</div>
-<nav><div class="wrap nav-in"><a class="brand" href="index.html">SwiftFix<span>Pros</span></a><a class="phone-top" href="tel:+14695784886">📞 (469) 578-4886</a></div></nav>
+<body><a class="skip-link" href="#demo-main">Skip to main content</a><div class="demo-notice" role="note"><strong>Website preview:</strong> Sample business details, prices and testimonials are illustrative. Enquiries open WhatsApp to GAHONSH; no appointment, booking, payment or membership is confirmed here.</div>
+<div class="top-alert">⚡ Same-Day Dispatch Available • Sample credentials — verify with business Pros</div>
+<nav><div class="wrap nav-in"><a class="brand" href="index.html">SwiftFix<span>Pros</span></a><a class="phone-top" href="https://wa.me/918825183628">📞 +91 88251 83628</a></div></nav><main id="demo-main" tabindex="-1">
 
 <section class="hero">
   <div class="wrap hero-grid">
     <div>
-      <div class="badge">✓ 4.9★ Verified • Flat-Rate Pricing</div>
+      <div class="badge">Sample review preview — replace with verified reviews • Flat-Rate Pricing</div>
       <h1>Fast, reliable home repairs without the hidden fees.</h1>
-      <p>From leak fixes and TV mounting to deep house cleaning — arrive on time, leave it spotless, backed by a 90-day guarantee.</p>
+      <p>From leak fixes and TV mounting to deep house cleaning — arrive on time, leave it spotless, backed by a Sample service policy — verify with business.</p>
       <img class="hero-img" src="assets/trades.jpg" alt="Modern renovated kitchen and bath plumbing fixtures">
     </div>
     <div class="quote-card">
@@ -69,7 +74,7 @@
       <input class="field" type="text" placeholder="Your Name">
       <input class="field" type="tel" placeholder="Mobile / WhatsApp Number">
       <select class="field"><option>Plumbing &amp; Leak Repair</option><option>TV Mounting &amp; Handyman</option><option>Deep Home Cleaning</option><option>Electrical &amp; Lighting</option></select>
-      <button class="btn-go" onclick="document.getElementById('qmsg').textContent='✓ Demo request received — technician calls within 15 min!'">Request Free Estimate</button>
+      <button class="btn-go" onclick="openDemoContact('Home services estimate request')">Request Free Estimate</button>
       <div id="qmsg" style="font-size:13px;color:var(--green);margin-top:8px;font-weight:600"></div>
     </div>
   </div>
@@ -79,10 +84,10 @@
   <section class="section">
     <h2 style="font-size:30px;color:var(--navy)">Flat-Rate Home Services</h2>
     <div class="grid-4">
-      <div class="svc"><h3>Plumbing &amp; Leaks</h3><p>Faucets, toilets, pipe leaks, drain clearing &amp; water heaters.</p><div class="rate">From $89 Dispatch</div></div>
-      <div class="svc"><h3>Mounting &amp; Assembly</h3><p>TV wall mounting, shelves, curtain rods &amp; furniture setup.</p><div class="rate">From $75 / Job</div></div>
-      <div class="svc"><h3>Deep Cleaning</h3><p>Move-in/out, kitchen degreasing, carpets &amp; recurring home clean.</p><div class="rate">From $119 / Visit</div></div>
-      <div class="svc"><h3>Electrical Fixes</h3><p>Smart switches, ceiling fans, outlets &amp; LED fixtures.</p><div class="rate">From $95 / Visit</div></div>
+      <div class="svc"><h3>Plumbing &amp; Leaks</h3><p>Faucets, toilets, pipe leaks, drain clearing &amp; water heaters.</p><div class="rate">From ₹89 Dispatch</div></div>
+      <div class="svc"><h3>Mounting &amp; Assembly</h3><p>TV wall mounting, shelves, curtain rods &amp; furniture setup.</p><div class="rate">From ₹75 / Job</div></div>
+      <div class="svc"><h3>Deep Cleaning</h3><p>Move-in/out, kitchen degreasing, carpets &amp; recurring home clean.</p><div class="rate">From ₹119 / Visit</div></div>
+      <div class="svc"><h3>Electrical Fixes</h3><p>Smart switches, ceiling fans, outlets &amp; LED fixtures.</p><div class="rate">From ₹95 / Visit</div></div>
     </div>
   </section>
 
@@ -91,15 +96,16 @@
     <div class="steps">
       <div class="step-box"><b>1. Quick Quote</b>Send a photo or call for a clear upfront price before we drive out.</div>
       <div class="step-box"><b>2. On-Time Arrival</b>Receive an SMS alert 20 minutes before your uniformed pro arrives.</div>
-      <div class="step-box"><b>3. Spotless &amp; Guaranteed</b>Pay by Card, Apple Pay, or Cash only after you approve the work.</div>
+      <div class="step-box"><b>3. Service Complete</b>Pay by Card, Apple Pay, or Cash only after you approve the work.</div>
     </div>
   </section>
 </div>
 
-<footer>Demo crafted by <a href="index.html" style="color:#fde68a">GAHONS Freelancing</a> • CAT-04 Home Trades Design</footer>
+</main>
+<section id="demo-contact" class="demo-contact" aria-labelledby="demo-contact-title"><div class="demo-contact-inner"><p class="demo-eyebrow">DEMO ENQUIRY</p><h2 id="demo-contact-title">Want this website for your business?</h2><p>Send a sample enquiry to GAHONSH. WhatsApp opens with your details for review; this page does not confirm a booking or payment.</p><form class="demo-enquiry-form"><label for="demo-name">Your name</label><input id="demo-name" name="name" autocomplete="name" required maxlength="80" placeholder="Enter your name"><label for="demo-phone">Phone number</label><input id="demo-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required pattern="[+0-9 ()-]{8,20}" placeholder="Enter your phone number"><label for="demo-details">What would you like to discuss?</label><textarea id="demo-details" name="details" rows="3" maxlength="500" placeholder="Optional details"></textarea><button class="demo-submit" type="submit">Continue to WhatsApp</button><p class="demo-privacy">Your message is prepared only after submission. Review and send it in WhatsApp.</p><p class="demo-form-status" role="status" aria-live="polite"></p></form></div></section><footer>Demo crafted by <a href="index.html" style="color:#fde68a">GAHONS Freelancing</a> • CAT-04 Home Trades Design</footer>
 <div class="mobile-bar">
-  <a href="tel:+14695784886" style="background:var(--navy);color:#fff">Call Now</a>
-  <a href="https://wa.me/14695784886" style="background:var(--green);color:#fff">WhatsApp</a>
+  <a href="https://wa.me/918825183628" style="background:var(--navy);color:#fff">WhatsApp GAHONSH Now</a>
+  <a href="https://wa.me/918825183628" style="background:var(--green);color:#fff">WhatsApp</a>
 </div>
 <section class="page-info">
       <h2>About the home trades demo</h2>
@@ -112,5 +118,5 @@
       <p>Handover is simple. The finished site is delivered as plain files the tradesperson can host anywhere and keep, and the content belongs to the business. There is no platform subscription to keep the page online, and the owner can edit a phone number without a developer. GAHONSH can host and maintain the site if the owner prefers not to touch files.</p>
       <p>To see the other layouts, open the demo hub page. To ask about this one, message +91 88251 83628 on WhatsApp and mention CAT-04, or email gahonsh@gmail.com. The portfolio page lists what is live today, and the post a project page is the fastest way to receive a written scope and price.</p>
     </section>
-</body>
+<script>(function(){const phone='918825183628';window.openDemoContact=function(topic){const msg='Hello GAHONSH, I am viewing the CAT-04 website demo. I would like to discuss '+(topic||'a website enquiry')+'. Please share the next steps.';window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(msg),'_blank','noopener,noreferrer')};document.querySelectorAll('.demo-enquiry-form').forEach(function(form){form.addEventListener('submit',function(e){e.preventDefault();if(!form.reportValidity())return;const d=new FormData(form);const msg='Hello GAHONSH, I am interested in the CAT-04 website demo. Name: '+d.get('name')+'. Phone: '+d.get('phone')+'. Details: '+(d.get('details')||'Not provided')+'. Please contact me about a website build.';form.querySelector('.demo-form-status').textContent='WhatsApp is opening. Review the message and press Send there; no booking is confirmed here.';window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(msg),'_blank','noopener,noreferrer')})});document.querySelectorAll('a[target="_blank"]').forEach(function(a){const r=new Set((a.rel||'').split(/\s+/).filter(Boolean));r.add('noopener');r.add('noreferrer');a.rel=Array.from(r).join(' ')})})();</script></body>
 </html>
