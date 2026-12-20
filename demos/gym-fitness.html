@@ -1,116 +1,89 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>IronPulse Gym & Fitness — Demo Website | GAHONSH</title>
-  <meta name="description" content="Convert local fitness searches into paying members with transparent plan cards, batch schedules, trainer profiles, and instant trial pass sign-ups.">
-  <link rel="canonical" href="https://gahonsh-blip.github.io/demos/gym-fitness.html">
-  <style>
-:root {
-  --bg: #f8fafc;
-  --surface: #ffffff;
-  --text: #0f172a;
-  --muted: #475569;
-  --border: #e2e8f0;
-  --primary: #15803d;
-  --primary-dark: #166534;
-  --accent: #f59e0b;
-}
-* { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.55; }
-a { color: inherit; text-decoration: none; }
-.nav { position: sticky; top: 0; background: rgba(255,255,255,0.95); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; z-index: 20; flex-wrap: wrap; gap: 10px; }
-.brand { font-weight: 800; font-size: 1.1rem; color: var(--primary); }
-.nav-links { display: flex; gap: 18px; align-items: center; font-size: 0.92rem; color: var(--muted); flex-wrap: wrap; }
-.nav-links a:hover { color: var(--primary); }
-.btn { display: inline-block; background: var(--primary); color: #fff; padding: 11px 20px; border-radius: 8px; font-weight: 600; font-size: 0.94rem; transition: 0.2s; }
-.btn:hover { background: var(--primary-dark); }
-.btn-outline { background: transparent; color: var(--primary); border: 1.5px solid var(--primary); }
-.btn-outline:hover { background: var(--primary); color: #fff; }
-.hero { max-width: 1100px; margin: 0 auto; padding: 58px 24px 44px; display: grid; grid-template-columns: 1.3fr 1fr; gap: 36px; align-items: center; }
-.badge { display: inline-block; background: color-mix(in srgb, var(--primary) 12%, white); color: var(--primary); padding: 5px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; margin-bottom: 14px; }
-h1 { font-size: clamp(1.9rem, 4vw, 2.75rem); line-height: 1.15; margin-bottom: 16px; letter-spacing: -0.02em; }
-.lead { color: var(--muted); font-size: 1.05rem; margin-bottom: 24px; }
-.cta-row { display: flex; gap: 12px; flex-wrap: wrap; }
-.hero-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 26px; box-shadow: 0 12px 30px rgba(15,23,42,0.06); }
-.hero-card h3 { margin-bottom: 12px; font-size: 1.05rem; }
-.hero-card ul { list-style: none; display: grid; gap: 9px; font-size: 0.93rem; color: var(--muted); }
-.hero-card li::before { content: "✓ "; color: var(--primary); font-weight: 800; }
-.section { max-width: 1100px; margin: 0 auto; padding: 40px 24px; }
-.section-title { font-size: 1.55rem; margin-bottom: 8px; }
-.section-sub { color: var(--muted); margin-bottom: 24px; }
-.grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px; }
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 22px; }
-.card h3 { font-size: 1.05rem; margin-bottom: 8px; }
-.card p { font-size: 0.92rem; color: var(--muted); }
-.price { margin-top: 12px; font-weight: 800; color: var(--primary); font-size: 1.08rem; }
-.reviews { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
-.review { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
-.stars { color: #d97706; font-size: 0.95rem; margin-bottom: 8px; }
-.cta-banner { background: var(--primary); color: #fff; border-radius: 16px; padding: 36px 28px; text-align: center; margin: 20px auto 48px; max-width: 1052px; }
-.cta-banner h2 { margin-bottom: 10px; font-size: 1.6rem; }
-.cta-banner p { opacity: 0.92; margin-bottom: 20px; }
-.cta-banner .btn { background: #fff; color: var(--primary); }
-footer { border-top: 1px solid var(--border); background: #fff; padding: 24px; text-align: center; font-size: 0.88rem; color: var(--muted); }
-.demo-strip { background: #0f172a; color: #e2e8f0; text-align: center; padding: 8px 16px; font-size: 0.82rem; }
-.demo-strip a { color: #38bdf8; text-decoration: underline; font-weight: 600; }
-@media (max-width: 780px) { .hero { grid-template-columns: 1fr; padding-top: 34px; } }
-.page-info { max-width: 1100px; margin: 46px auto 0; padding: 38px 24px 54px; border-top: 1px solid var(--border); color: var(--muted); }
-.page-info h2 { font-size: 1.35rem; margin-bottom: 12px; color: var(--text); }
-.page-info p { margin-bottom: 13px; font-size: 0.96rem; }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IRONLAB Athletics — Modern Gym &amp; Fitness Demo</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#090909;--card:#121212;--volt:#c8ff00;--ink:#ffffff;--muted:#9a9a9a;--line:#242424}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--ink);line-height:1.5;padding-bottom:74px}
+  h1,h2,h3{font-family:'Barlow Condensed',sans-serif;text-transform:uppercase;line-height:.98}
+  .wrap{max-width:1160px;margin:0 auto;padding:0 22px}
+  nav{display:flex;justify-content:space-between;align-items:center;height:70px;border-bottom:1px solid var(--line)}
+  .logo{font-family:'Barlow Condensed',sans-serif;font-size:28px;font-weight:800;font-style:italic;color:#fff;text-decoration:none}
+  .logo span{color:var(--volt)}
+  .btn-v{background:var(--volt);color:#090909;padding:13px 26px;font-weight:800;font-size:14px;text-transform:uppercase;letter-spacing:.06em;text-decoration:none;border:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+  .btn-o{background:transparent;border:1.5px solid #fff;color:#fff;padding:12px 24px;font-weight:700;font-size:14px;text-transform:uppercase;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+  .hero{position:relative;padding:96px 0 80px;background:url('assets/gym.jpg') center/cover no-repeat}
+  .hero::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(9,9,9,.92) 0%,rgba(9,9,9,.6) 60%,rgba(9,9,9,.28) 100%)}
+  .hero-in{position:relative;z-index:2;max-width:640px}
+  .hero h1{font-size:clamp(54px,9vw,96px);font-style:italic;margin-bottom:16px}
+  .hero h1 span{color:var(--volt)}
+  .hero p{color:#d4d4d4;font-size:17px;margin-bottom:28px}
+  /* Schedule */
+  .section{padding:70px 0}
+  .sched{width:100%;border-collapse:collapse;margin-top:24px}
+  .sched th,.sched td{padding:14px 12px;border-bottom:1px solid var(--line);text-align:left;font-size:14px}
+  .sched th{color:var(--volt);font-family:'Barlow Condensed',sans-serif;font-size:18px;letter-spacing:.06em}
+  /* Plans */
+  .plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin-top:28px}
+  .plan{background:var(--card);border:1px solid var(--line);padding:30px}
+  .plan.pro{border:2px solid var(--volt)}
+  .plan .amt{font-family:'Barlow Condensed',sans-serif;font-size:50px;color:var(--volt);margin:10px 0}
+  .plan ul{list-style:none;margin:16px 0 24px}
+  .plan li{padding:7px 0;border-bottom:1px solid var(--line);font-size:14px;color:#cfcfcf}
+  footer{border-top:1px solid var(--line);padding:36px 0;text-align:center;color:var(--muted);font-size:13px}
+  .mobile-bar{display:none;position:fixed;bottom:0;left:0;right:0;background:#090909;border-top:1px solid var(--line);padding:10px 14px;gap:10px;z-index:40}
+  @media(max-width:740px){.mobile-bar{display:flex}.mobile-bar a{flex:1;min-height:48px}}
+
+.page-info { max-width: 1100px; margin: 46px auto 0; padding: 38px 24px 54px; border-top: 1px solid var(--border, #dedede); color: var(--muted, #555); }
+.page-info h2 { font-size: 1.35rem; margin: 0 0 12px; color: var(--text, #222); }
+.page-info p { margin: 0 0 13px; font-size: 0.96rem; line-height: 1.7; }
+
 </style>
+<link rel="canonical" href="https://gahonsh-blip.github.io/demos/gym-fitness.html">
 </head>
 <body>
-  <div class="demo-strip">
-    Live Category Demo (CAT-08) by <strong>GAHONSH Freelancing</strong> — <a href="index.html">All 10 Demos</a> • <a href="https://gahonsh-blip.github.io/post-job.html">Start Your Project</a>
-  </div>
-  <nav class="nav">
-    <a href="#top" class="brand">IronPulse Fitness</a>
-    <div class="nav-links">
-      <a href="#services">Services</a>
-      <a href="#reviews">Reviews</a>
-      <a href="https://wa.me/918825183628?text=Hi%20GAHONSH%20Freelancing,%20I%20liked%20the%20CAT-08%20(IronPulse%20Fitness)%20demo%20and%20want%20a%20website%20for%20my%20business." class="btn">Book on WhatsApp</a>
+<div class="wrap">
+  <nav><a class="logo" href="index.html">IRON<span>LAB</span></a><a href="#join" class="btn-v">Free 3-Day Pass</a></nav>
+</div>
+
+<section class="hero">
+  <div class="wrap hero-in">
+    <h1>Train <span>Harder.</span><br>Build Real Strength.</h1>
+    <p>Open 24/7 with Olympic squat racks, HIIT turf zone, certified strength coaches, and zero-excuse atmosphere.</p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap">
+      <a href="#join" class="btn-v">Claim Free Trial</a>
+      <a href="#schedule" class="btn-o">Class Schedule</a>
     </div>
-  </nav>
-  <main id="top">
-    <section class="hero">
-      <div>
-        <span class="badge">CAT-08 • Gym & Fitness Center Demo</span>
-        <h1>Build Strength, Stay Consistent & Claim Your Free Trial Pass</h1>
-        <p class="lead">Convert local fitness searches into paying members with transparent plan cards, batch schedules, trainer profiles, and instant trial pass sign-ups.</p>
-        <div class="cta-row">
-          <a href="https://wa.me/918825183628?text=Hi%20GAHONSH%20Freelancing,%20I%20liked%20the%20CAT-08%20(IronPulse%20Fitness)%20demo%20and%20want%20a%20website%20for%20my%20business." class="btn">Request This Website</a>
-          <a href="#services" class="btn btn-outline">View Sample Menu</a>
-        </div>
-      </div>
-      <div class="hero-card">
-        <h3>Club Amenities</h3>
-        <ul><li>Strength zone, cardio deck & free weights</li>
-<li>Certified personal & group trainers</li>
-<li>Morning & evening flexible batches</li>
-<li>Lockers, showers & filtered hydration</li></ul>
-      </div>
-    </section>
-    <section class="section" id="services">
-      <h2 class="section-title">Featured Services &amp; Sample Packages</h2>
-      <p class="section-sub">Fully customizable with your real business services, rates, and photos.</p>
-      <div class="grid-3"><div class="card"><h3>Monthly Standard Plan</h3><p>Full gym floor access during all operating hours.</p><div class="price">₹1,200 / $39</div></div>
-<div class="card"><h3>Quarterly Transformation</h3><p>Gym access + diet chart + monthly body-comp review.</p><div class="price">₹3,200 / $99</div></div>
-<div class="card"><h3>1-on-1 Personal Training</h3><p>Dedicated coach, progressive plan & form correction.</p><div class="price">₹4,500+ / $199+</div></div></div>
-    </section>
-    <section class="section" id="reviews">
-      <h2 class="section-title">Verified Customer Highlights</h2>
-      <p class="section-sub">Sample testimonial layout designed to showcase your real Google Maps reviews.</p>
-      <div class="reviews"><div class="review"><div class="stars">★★★★★</div><p>"Clean equipment, motivating crowd, and coaches who actually guide your form."</p><p style="margin-top:8px;font-weight:600;color:#0f172a;">Karan M. • Member</p></div>
-<div class="review"><div class="stars">★★★★★</div><p>"Claimed the free trial on the website and joined the next morning."</p><p style="margin-top:8px;font-weight:600;color:#0f172a;">Lisa B. • Member</p></div></div>
-    </section>
-    <section class="cta-banner">
-      <h2>Fill More Memberships With a Fast Mobile Gym Website</h2>
-      <p>Pricing comparison, batch timetable, trainer bios, and WhatsApp free-trial CTA included.</p>
-      <a href="https://wa.me/918825183628?text=Hi%20GAHONSH%20Freelancing,%20I%20liked%20the%20CAT-08%20(IronPulse%20Fitness)%20demo%20and%20want%20a%20website%20for%20my%20business." class="btn">Chat on WhatsApp (+91 8825183628)</a>
-    </section>
-    <section class="page-info">
+  </div>
+</section>
+
+<div class="wrap">
+  <section id="schedule" class="section">
+    <h2 style="font-size:44px">Weekly Class Schedule</h2>
+    <table class="sched">
+      <tr><th>Time</th><th>Mon / Wed / Fri</th><th>Tue / Thu</th><th>Saturday</th></tr>
+      <tr><td>06:30 AM</td><td>Barbell Strength</td><td>HIIT Conditioning</td><td>Full-Body Burn</td></tr>
+      <tr><td>08:00 AM</td><td>Mobility &amp; Core</td><td>Kettlebell Power</td><td>Open Lifting</td></tr>
+      <tr><td>06:00 PM</td><td>Hypertrophy Lab</td><td>Boxing Cardio</td><td>Team WOD</td></tr>
+    </table>
+  </section>
+
+  <section id="join" class="section" style="padding-top:10px">
+    <h2 style="font-size:44px">Membership Plans</h2>
+    <div class="plans">
+      <div class="plan"><h3>Base</h3><div class="amt">₹1,499<span style="font-size:18px;color:#fff">/mo</span></div><ul><li>Full Gym Floor Access</li><li>Locker &amp; Shower</li><li>1 Intro Coaching Session</li></ul><a href="https://wa.me/919876543210" class="btn-o" style="width:100%">Start Base</a></div>
+      <div class="plan pro"><div style="color:var(--volt);font-size:12px;font-weight:800;letter-spacing:.12em;margin-bottom:6px">MOST POPULAR</div><h3>Pro Athlete</h3><div class="amt">₹2,499<span style="font-size:18px;color:#fff">/mo</span></div><ul><li>24/7 Unlimited Access</li><li>All Group HIIT &amp; Strength Classes</li><li>Monthly InBody Scan + Diet Guide</li></ul><a href="https://wa.me/919876543210" class="btn-v" style="width:100%">Claim Free Trial</a></div>
+      <div class="plan"><h3>Personal Coaching</h3><div class="amt">₹6,999<span style="font-size:18px;color:#fff">/mo</span></div><ul><li>12x 1-on-1 PT Sessions</li><li>Custom Macro &amp; Strength Plan</li><li>Weekly WhatsApp Check-ins</li></ul><a href="https://wa.me/919876543210" class="btn-o" style="width:100%">Apply for PT</a></div>
+    </div>
+  </section>
+</div>
+<footer>Demo crafted by <a href="index.html" style="color:var(--volt)">GAHONS Freelancing</a> • CAT-08 Athletic Brutalist Design</footer>
+<div class="mobile-bar"><a href="#join" class="btn-v">Claim 3-Day Free Pass</a></div>
+<section class="page-info">
       <h2>About the gym and fitness studio demo</h2>
       <p>This page is a sample website for a gym, a fitness studio or a personal training business. It is the CAT-08 template in the GAHONSH Freelancing demo library, built so an owner can judge the finished look of a membership-led site before commissioning one. The studio name, the plan prices and the member quotes are placeholders; the plan cards, the class strip and the trial buttons are real and can be reused.</p>
       <p>The first screen answers what a prospective member asks first: what the studio offers, when it is open and how to try it. A short promise, a facility list and a trial button sit above the fold. Below them, the membership cards show how a plan name, a price line and an inclusion list sit together, a class strip shows how a timetable can be summarised, and a review block shows how member quotes are displayed.</p>
@@ -121,9 +94,5 @@ footer { border-top: 1px solid var(--border); background: #fff; padding: 24px; t
       <p>Ownership is simple. The finished site is delivered as plain files the studio can host anywhere and keep, and the content belongs to the business. There is no platform fee to keep the page online, and the owner can change a plan price or a class time without a developer. GAHONSH can host and maintain the site, or hand over the files and step back.</p>
       <p>To compare this layout with the other categories, open the demo hub page. To ask about a gym build, message +91 88251 83628 on WhatsApp and mention CAT-08, or write to gahonsh@gmail.com. The portfolio page lists the projects that are live today, and the post a project page is the shortest route to a written scope and price.</p>
     </section>
-  </main>
-  <footer>
-    Demo Template (CAT-08) • Built by <strong>GAHONSH Freelancing</strong> (Ranchi &amp; Global) • <a href="mailto:gahonsh@gmail.com">gahonsh@gmail.com</a> • <a href="https://gahonsh-blip.github.io/">gahonsh-blip.github.io</a>
-  </footer>
 </body>
 </html>

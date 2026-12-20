@@ -1,116 +1,106 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Precision Auto Care & Detailing — Demo Website | GAHONSH</title>
-  <meta name="description" content="Designed for garages, mobile mechanics, and detailing specialists to capture urgent repair calls and instant WhatsApp quote requests from mobile users.">
-  <link rel="canonical" href="https://gahonsh-blip.github.io/demos/auto-repair.html">
-  <style>
-:root {
-  --bg: #f8fafc;
-  --surface: #ffffff;
-  --text: #0f172a;
-  --muted: #475569;
-  --border: #e2e8f0;
-  --primary: #dc2626;
-  --primary-dark: #b91c1c;
-  --accent: #f59e0b;
-}
-* { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.55; }
-a { color: inherit; text-decoration: none; }
-.nav { position: sticky; top: 0; background: rgba(255,255,255,0.95); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; z-index: 20; flex-wrap: wrap; gap: 10px; }
-.brand { font-weight: 800; font-size: 1.1rem; color: var(--primary); }
-.nav-links { display: flex; gap: 18px; align-items: center; font-size: 0.92rem; color: var(--muted); flex-wrap: wrap; }
-.nav-links a:hover { color: var(--primary); }
-.btn { display: inline-block; background: var(--primary); color: #fff; padding: 11px 20px; border-radius: 8px; font-weight: 600; font-size: 0.94rem; transition: 0.2s; }
-.btn:hover { background: var(--primary-dark); }
-.btn-outline { background: transparent; color: var(--primary); border: 1.5px solid var(--primary); }
-.btn-outline:hover { background: var(--primary); color: #fff; }
-.hero { max-width: 1100px; margin: 0 auto; padding: 58px 24px 44px; display: grid; grid-template-columns: 1.3fr 1fr; gap: 36px; align-items: center; }
-.badge { display: inline-block; background: color-mix(in srgb, var(--primary) 12%, white); color: var(--primary); padding: 5px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; margin-bottom: 14px; }
-h1 { font-size: clamp(1.9rem, 4vw, 2.75rem); line-height: 1.15; margin-bottom: 16px; letter-spacing: -0.02em; }
-.lead { color: var(--muted); font-size: 1.05rem; margin-bottom: 24px; }
-.cta-row { display: flex; gap: 12px; flex-wrap: wrap; }
-.hero-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 26px; box-shadow: 0 12px 30px rgba(15,23,42,0.06); }
-.hero-card h3 { margin-bottom: 12px; font-size: 1.05rem; }
-.hero-card ul { list-style: none; display: grid; gap: 9px; font-size: 0.93rem; color: var(--muted); }
-.hero-card li::before { content: "✓ "; color: var(--primary); font-weight: 800; }
-.section { max-width: 1100px; margin: 0 auto; padding: 40px 24px; }
-.section-title { font-size: 1.55rem; margin-bottom: 8px; }
-.section-sub { color: var(--muted); margin-bottom: 24px; }
-.grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px; }
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 22px; }
-.card h3 { font-size: 1.05rem; margin-bottom: 8px; }
-.card p { font-size: 0.92rem; color: var(--muted); }
-.price { margin-top: 12px; font-weight: 800; color: var(--primary); font-size: 1.08rem; }
-.reviews { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
-.review { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
-.stars { color: #d97706; font-size: 0.95rem; margin-bottom: 8px; }
-.cta-banner { background: var(--primary); color: #fff; border-radius: 16px; padding: 36px 28px; text-align: center; margin: 20px auto 48px; max-width: 1052px; }
-.cta-banner h2 { margin-bottom: 10px; font-size: 1.6rem; }
-.cta-banner p { opacity: 0.92; margin-bottom: 20px; }
-.cta-banner .btn { background: #fff; color: var(--primary); }
-footer { border-top: 1px solid var(--border); background: #fff; padding: 24px; text-align: center; font-size: 0.88rem; color: var(--muted); }
-.demo-strip { background: #0f172a; color: #e2e8f0; text-align: center; padding: 8px 16px; font-size: 0.82rem; }
-.demo-strip a { color: #38bdf8; text-decoration: underline; font-weight: 600; }
-@media (max-width: 780px) { .hero { grid-template-columns: 1fr; padding-top: 34px; } }
-.page-info { max-width: 1100px; margin: 46px auto 0; padding: 38px 24px 54px; border-top: 1px solid var(--border); color: var(--muted); }
-.page-info h2 { font-size: 1.35rem; margin-bottom: 12px; color: var(--text); }
-.page-info p { margin-bottom: 13px; font-size: 0.96rem; }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Apex Auto &amp; Detailing Studio — Automotive Demo</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#0d1014;--card:#151a22;--orange:#ff5a1f;--ink:#f3f5f8;--muted:#9aa5b5;--line:#252d3a}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--ink);line-height:1.55;padding-bottom:74px}
+  h1,h2,h3{font-family:'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.03em;line-height:1.05}
+  .wrap{max-width:1160px;margin:0 auto;padding:0 22px}
+  nav{background:#090b0e;border-bottom:1px solid var(--line);height:68px;display:flex;align-items:center}
+  .nav-in{display:flex;justify-content:space-between;align-items:center;width:100%}
+  .brand{font-family:'Barlow Condensed',sans-serif;font-size:26px;font-weight:800;color:#fff;text-decoration:none;letter-spacing:.05em}
+  .brand span{color:var(--orange)}
+  .btn-o{background:var(--orange);color:#fff;padding:13px 26px;font-weight:700;font-size:14px;text-transform:uppercase;letter-spacing:.06em;border:none;border-radius:6px;text-decoration:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+  .btn-s{background:#1f2733;color:#fff;padding:13px 22px;font-weight:600;font-size:14px;border-radius:6px;border:1px solid var(--line);text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+  /* Bold Full-Width Hero */
+  .hero{position:relative;padding:86px 0;background:url('assets/auto.jpg') center/cover no-repeat;border-bottom:4px solid var(--orange)}
+  .hero::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(13,16,20,.94) 0%,rgba(13,16,20,.72) 55%,rgba(13,16,20,.32) 100%)}
+  .hero-in{position:relative;z-index:2;max-width:600px}
+  .tag{display:inline-block;background:var(--orange);color:#fff;font-size:12px;font-weight:700;padding:4px 10px;border-radius:4px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:16px}
+  .hero h1{font-size:clamp(44px,6.5vw,70px);margin-bottom:16px}
+  .hero p{color:#d0d7e2;font-size:16.5px;margin-bottom:26px}
+  /* Metrics */
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));border-bottom:1px solid var(--line)}
+  .stat{padding:26px 20px;border-right:1px solid var(--line);text-align:center}
+  .stat b{font-family:'Barlow Condensed',sans-serif;font-size:38px;color:var(--orange);display:block;line-height:1}
+  .stat span{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+  /* Packages */
+  .section{padding:70px 0}
+  .sec-h{font-size:clamp(32px,4vw,46px);margin-bottom:28px}
+  .grid-3{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px}
+  .pkg{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:28px;display:flex;flex-direction:column}
+  .pkg.featured{border:2px solid var(--orange)}
+  .pkg h3{font-size:28px;margin-bottom:6px}
+  .pkg .p{font-family:'Barlow Condensed',sans-serif;font-size:40px;color:var(--orange);margin:10px 0 14px}
+  .pkg ul{list-style:none;margin-bottom:24px;flex:1}
+  .pkg li{padding:7px 0;border-bottom:1px solid var(--line);font-size:14px;color:#cfd7e3}
+  .process{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px;margin-top:20px}
+  .step{background:var(--card);padding:20px;border-left:3px solid var(--orange)}
+  .step b{font-family:'Barlow Condensed',sans-serif;font-size:20px;color:var(--orange);display:block;margin-bottom:4px}
+  footer{padding:36px 0;border-top:1px solid var(--line);text-align:center;color:var(--muted);font-size:13px}
+  .mobile-bar{display:none;position:fixed;bottom:0;left:0;right:0;background:#090b0e;border-top:1px solid var(--line);padding:10px 14px;gap:10px;z-index:40}
+  @media(max-width:760px){.stat{border-right:none;border-bottom:1px solid var(--line)}.mobile-bar{display:flex}.mobile-bar a{flex:1;min-height:48px}}
+
+.page-info { max-width: 1100px; margin: 46px auto 0; padding: 38px 24px 54px; border-top: 1px solid var(--border, #dedede); color: var(--muted, #555); }
+.page-info h2 { font-size: 1.35rem; margin: 0 0 12px; color: var(--text, #222); }
+.page-info p { margin: 0 0 13px; font-size: 0.96rem; line-height: 1.7; }
+
 </style>
+<link rel="canonical" href="https://gahonsh-blip.github.io/demos/auto-repair.html">
 </head>
 <body>
-  <div class="demo-strip">
-    Live Category Demo (CAT-03) by <strong>GAHONSH Freelancing</strong> — <a href="index.html">All 10 Demos</a> • <a href="https://gahonsh-blip.github.io/post-job.html">Start Your Project</a>
-  </div>
-  <nav class="nav">
-    <a href="#top" class="brand">Precision Auto Care</a>
-    <div class="nav-links">
-      <a href="#services">Services</a>
-      <a href="#reviews">Reviews</a>
-      <a href="https://wa.me/918825183628?text=Hi%20GAHONSH%20Freelancing,%20I%20liked%20the%20CAT-03%20(Precision%20Auto%20Care)%20demo%20and%20want%20a%20website%20for%20my%20business." class="btn">Book on WhatsApp</a>
+<nav><div class="wrap nav-in"><a class="brand" href="index.html">APEX<span>AUTO</span></a><a href="#quote" class="btn-o">Get Free Estimate</a></div></nav>
+
+<section class="hero">
+  <div class="wrap">
+    <div class="hero-in">
+      <div class="tag">Certified Workshop • 12-Month Warranty</div>
+      <h1>Dealer-grade repair &amp; mirror detailing.</h1>
+      <p>OBD2 diagnostics, brake &amp; engine service, ceramic coating, and full interior restoration — completed faster with upfront digital estimates.</p>
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <a href="#quote" class="btn-o">Book Service Slot</a>
+        <a href="#packages" class="btn-s">Compare Packages</a>
+      </div>
     </div>
-  </nav>
-  <main id="top">
-    <section class="hero">
-      <div>
-        <span class="badge">CAT-03 • Auto Repair & Mobile Detailing Demo</span>
-        <h1>Trusted Car Servicing, Diagnostics & Mobile Detailing at Your Door</h1>
-        <p class="lead">Designed for garages, mobile mechanics, and detailing specialists to capture urgent repair calls and instant WhatsApp quote requests from mobile users.</p>
-        <div class="cta-row">
-          <a href="https://wa.me/918825183628?text=Hi%20GAHONSH%20Freelancing,%20I%20liked%20the%20CAT-03%20(Precision%20Auto%20Care)%20demo%20and%20want%20a%20website%20for%20my%20business." class="btn">Request This Website</a>
-          <a href="#services" class="btn btn-outline">View Sample Menu</a>
-        </div>
-      </div>
-      <div class="hero-card">
-        <h3>Workshop Capabilities</h3>
-        <ul><li>Multi-brand mechanical & electrical repairs</li>
-<li>Computerized scanning & key coding</li>
-<li>Denting, painting & ceramic detailing</li>
-<li>Same-day quote via WhatsApp photo</li></ul>
-      </div>
-    </section>
-    <section class="section" id="services">
-      <h2 class="section-title">Featured Services &amp; Sample Packages</h2>
-      <p class="section-sub">Fully customizable with your real business services, rates, and photos.</p>
-      <div class="grid-3"><div class="card"><h3>Periodic Full Car Service</h3><p>Engine oil, filters, brake inspection, fluid top-up & scan.</p><div class="price">₹1,000+ / $89+</div></div>
-<div class="card"><h3>Foam Wash & Interior Detailing</h3><p>Deep vacuum, steam sanitize, exterior polish & glass care.</p><div class="price">₹499+ / $79+</div></div>
-<div class="card"><h3>Denting, Painting & AC Repair</h3><p>Color-matched body work, AC gas refill & cooling check.</p><div class="price">₹1,000+ / Quote</div></div></div>
-    </section>
-    <section class="section" id="reviews">
-      <h2 class="section-title">Verified Customer Highlights</h2>
-      <p class="section-sub">Sample testimonial layout designed to showcase your real Google Maps reviews.</p>
-      <div class="reviews"><div class="review"><div class="stars">★★★★★</div><p>"Genuine parts, honest pricing, and quick turnaround. Saved me a trip to the dealer."</p><p style="margin-top:8px;font-weight:600;color:#0f172a;">Amit V. • Ranchi</p></div>
-<div class="review"><div class="stars">★★★★★</div><p>"Sent a photo on WhatsApp and got an accurate quote within 10 minutes."</p><p style="margin-top:8px;font-weight:600;color:#0f172a;">Christian D. • Houston</p></div></div>
-    </section>
-    <section class="cta-banner">
-      <h2>Capture Every Emergency Repair & Detailing Lead</h2>
-      <p>Mobile-first call buttons, service pricing cards, and Google Maps directions launched in days.</p>
-      <a href="https://wa.me/918825183628?text=Hi%20GAHONSH%20Freelancing,%20I%20liked%20the%20CAT-03%20(Precision%20Auto%20Care)%20demo%20and%20want%20a%20website%20for%20my%20business." class="btn">Chat on WhatsApp (+91 8825183628)</a>
-    </section>
-    <section class="page-info">
+  </div>
+</section>
+
+<div class="wrap">
+  <div class="stats">
+    <div class="stat"><b>4.9★</b><span>Google Rating (520+ Reviews)</span></div>
+    <div class="stat"><b>12 Mo</b><span>Parts &amp; Labor Warranty</span></div>
+    <div class="stat"><b>Same Day</b><span>Most Express Services</span></div>
+    <div class="stat"><b>6AM–10PM</b><span>Open 7 Days a Week</span></div>
+  </div>
+
+  <section id="packages" class="section">
+    <h2 class="sec-h">Upfront Service Packages</h2>
+    <div class="grid-3">
+      <div class="pkg"><h3>Express Service</h3><div class="p">$79</div><ul><li>Full Synthetic Oil &amp; Filter</li><li>40-Point Safety Inspection</li><li>Battery &amp; Tire Pressure Check</li><li>Fluid Top-Up Included</li></ul><a href="#quote" class="btn-s">Select Express</a></div>
+      <div class="pkg featured"><div class="tag" style="align-self:start;margin-bottom:8px">Most Popular</div><h3>Full Diagnostic &amp; Tune</h3><div class="p">$189</div><ul><li>OBD2 Computer Fault Scan</li><li>Brake Pad &amp; Rotor Check</li><li>AC Cooling &amp; Cabin Filter</li><li>Road Test + Video Report</li></ul><a href="#quote" class="btn-o">Book Full Tune</a></div>
+      <div class="pkg"><h3>Ceramic Detailing</h3><div class="p">$349</div><ul><li>Deep Interior Steam &amp; Leather</li><li>2-Stage Paint Correction</li><li>3-Year Ceramic Protection</li><li>Engine Bay Dressing</li></ul><a href="#quote" class="btn-s">Select Detailing</a></div>
+    </div>
+  </section>
+
+  <section id="quote" class="section" style="padding-top:0">
+    <h2 class="sec-h">How We Work</h2>
+    <div class="process">
+      <div class="step"><b>01. Drop Off or Pickup</b>Share your car model &amp; issue on WhatsApp for an instant slot.</div>
+      <div class="step"><b>02. Digital Estimate</b>We inspect &amp; send photo/video proof before starting work.</div>
+      <div class="step"><b>03. Precision Repair</b>OEM-grade parts installed by certified technicians.</div>
+      <div class="step"><b>04. Drive With Warranty</b>Digital invoice + 12-month warranty sent to your phone.</div>
+    </div>
+  </section>
+</div>
+
+<footer>Demo crafted by <a href="index.html" style="color:var(--orange)">GAHONS Freelancing</a> • CAT-03 Auto Workshop Design</footer>
+<div class="mobile-bar"><a href="tel:+918877840799" class="btn-s">Call Garage</a><a href="#quote" class="btn-o">Book Now</a></div>
+<section class="page-info">
       <h2>About the auto repair and mobile detailing demo</h2>
       <p>This page is a working sample website for an independent garage, a multi-brand workshop or a mobile detailing service. It is the CAT-03 template in the GAHONSH Freelancing demo library, published so a workshop owner can see the finished shape of a small-business site before ordering one. The business name, the workshop address and the customer names are placeholders; the layout, the service cards and the WhatsApp enquiry flow are real and can be reused as they are.</p>
       <p>The page is arranged the way a driver with a broken car actually behaves. The first screen carries the workshop promise, a short capability list and two buttons, so the visitor does not have to scroll before acting. Below it, three sample packages show how a price line and a short description sit together, a review block shows the shape of a Google rating summary, and a closing banner repeats the call to action once the visitor has read the page.</p>
@@ -121,9 +111,5 @@ footer { border-top: 1px solid var(--border); background: #fff; padding: 24px; t
       <p>Ownership stays simple. The finished site is handed over as plain files the owner can host anywhere, and the content belongs to the business. No monthly platform fee is required to keep the page online, and the owner is free to edit the text or move the site to another host later. GAHONSH can host it, maintain it, or hand over the repository, whichever the owner prefers.</p>
       <p>To see the other layouts in the library, open the demo hub page. To ask about this one, message +91 88251 83628 on WhatsApp or write to gahonsh@gmail.com. The portfolio page lists the projects that are live today, and the post a project page is the shortest route to a written quote.</p>
     </section>
-  </main>
-  <footer>
-    Demo Template (CAT-03) • Built by <strong>GAHONSH Freelancing</strong> (Ranchi &amp; Global) • <a href="mailto:gahonsh@gmail.com">gahonsh@gmail.com</a> • <a href="https://gahonsh-blip.github.io/">gahonsh-blip.github.io</a>
-  </footer>
 </body>
 </html>
