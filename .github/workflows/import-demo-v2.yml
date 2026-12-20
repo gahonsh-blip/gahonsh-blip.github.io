@@ -1,0 +1,117 @@
+name: Import upgraded demo v2 pack
+on:
+  push:
+    branches:
+      - feat/demo-v2-distinct-category-designs
+    paths:
+      - .github/workflows/import-demo-v2.yml
+permissions:
+  contents: write
+jobs:
+  import-and-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/demo-v2-distinct-category-designs
+          fetch-depth: 0
+      - name: Download original v2.0 pack
+        env:
+          PACK_URL: "https://sdmntprcentralindia.oaiusercontent.com/files/00000000-fde4-8208-b65b-80bd0045ad14/raw?se=2026-12-20T01%3A30%3A23Z&sp=r&sv=2026-06-06&sr=b&scid=76cf0bba-ac12-5406-9201-c8be12046658&skoid=5939c452-ea83-4420-b5b4-21182254a5d3&sktid=a48cca56-e6da-484e-a814-9c849652bcb3&skt=2026-12-19T21%3A12%3A44Z&ske=2026-12-20T21%3A12%3A44Z&sks=b&skv=2026-06-06&sig=BH8xOtVTLPZq4nE0HZBTy1h3Fggj1%2BxxPlNfi/ijoYA%3D"
+        run: |
+          curl --fail --location --retry 3 "$PACK_URL" --output /tmp/demo-v2.zip
+          unzip -t /tmp/demo-v2.zip
+      - name: Replace demos and preserve SEO content from current Main
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, shutil, zipfile
+          root = Path.cwd()
+          demos = root / "demos"
+          backup = Path("/tmp/main-demos")
+          shutil.copytree(demos, backup, dirs_exist_ok=True)
+          expected_html = {
+              "index.html", "clinic-dental.html", "salon-barber.html",
+              "auto-repair.html", "home-trades.html", "restaurant-cafe.html",
+              "hotel-banquet.html", "gym-fitness.html"
+          }
+          expected_assets = {
+              "clinic.jpg", "salon.jpg", "auto.jpg", "trades.jpg",
+              "cafe.jpg", "hotel.jpg", "gym.jpg"
+          }
+          with zipfile.ZipFile("/tmp/demo-v2.zip") as z:
+              names = set(z.namelist())
+              for name in expected_html:
+                  assert "demos/" + name in names, f"missing {name}"
+              for name in expected_assets:
+                  assert "demos/assets/" + name in names, f"missing asset {name}"
+              assert "demos/README_DEPLOYMENT.md" in names
+              z.extractall(root)
+          css = """
+          .page-info { max-width: 1100px; margin: 46px auto 0; padding: 38px 24px 54px; border-top: 1px solid var(--border, #dedede); color: var(--muted, #555); }
+          .page-info h2 { font-size: 1.35rem; margin: 0 0 12px; color: var(--text, #222); }
+          .page-info p { margin: 0 0 13px; font-size: 0.96rem; line-height: 1.7; }
+          """
+          base = "https://gahonsh-blip.github.io"
+          for name in sorted(expected_html):
+              old = (backup / name).read_text(encoding="utf-8")
+              match = re.search(r'<section class="page-info">[\s\S]*?</section>', old, re.I)
+              assert match, f"Main SEO copy missing in {name}"
+              section = match.group(0)
+              words = len(re.sub(r"<[^>]+>", " ", section).split())
+              assert words >= 500, f"Main SEO copy too short in {name}: {words}"
+              path = "/demos/" if name == "index.html" else "/demos/" + name
+              canonical = f'<link rel="canonical" href="{base}{path}">'
+              target = demos / name
+              html = target.read_text(encoding="utf-8")
+              assert "</head>" in html.lower(), f"no head close in {name}"
+              assert 'rel="canonical"' not in html.lower(), f"unexpected canonical already present in {name}"
+              html = re.sub(r"</head>", canonical + "\\n</head>", html, count=1, flags=re.I)
+              html = re.sub(r"</style>", css + "\\n</style>", html, count=1, flags=re.I)
+              assert re.search(r"</body>", html, re.I), f"no body close in {name}"
+              html = re.sub(r"</body>", section + "\\n</body>", html, count=1, flags=re.I)
+              target.write_text(html, encoding="utf-8")
+          readme = demos / "README_DEPLOYMENT.md"
+          readme.write_text(readme.read_text(encoding="utf-8") + """
+          
+          ## SEO and crawlability compatibility
+          The v2.0 visual redesign is combined with the existing Main-branch SEO
+          safeguards: each page retains its original 500+ word, page-specific
+          static information section, a self-referencing canonical URL, and
+          exactly one H1. The sitemap URLs remain crawlable. All seven JPG files
+          are bundled locally under assets/ and are checked by the import gate.
+          """, encoding="utf-8")
+          # Validate every page and all local asset references before tests.
+          for name in expected_html:
+              html = (demos / name).read_text(encoding="utf-8")
+              assert len(re.findall(r"<h1\\b", html, re.I)) == 1, f"H1 count: {name}"
+              path = "/demos/" if name == "index.html" else "/demos/" + name
+              assert f'<link rel="canonical" href="{base}{path}">' in html, f"canonical: {name}"
+              m = re.search(r'class="page-info"[\\s\\S]*?</section>', html, re.I)
+              assert m and len(re.sub(r"<[^>]+>", " ", m.group(0)).split()) >= 500, f"SEO copy: {name}"
+              for ref in re.findall(r'(?:src|url)=[\\\\"\\\']?([^\\\\"\\\') >]+)', html, re.I):
+                  if ref.startswith(("http:", "https:", "data:", "#", "mailto:")):
+                      continue
+                  if ref.startswith("assets/"):
+                      assert (demos / ref).is_file(), f"broken local asset {ref} in {name}"
+          for asset in expected_assets:
+              p = demos / "assets" / asset
+              assert p.is_file() and p.stat().st_size > 10000, f"missing or empty asset {asset}"
+              data = p.read_bytes()
+              assert data[:3] == bytes([255, 216, 255]), f"not JPEG: {asset}"
+          print("Validated 8 pages, 7 local JPG assets, canonical URLs, one H1/page and preserved 500+ word SEO copy.")
+          PY
+      - name: Run repository regression tests
+        run: |
+          npm ci
+          npm test
+          npm run lint
+          npm run build
+      - name: Commit v2.0 upgrade to feature branch
+        run: |
+          rm -f .github/workflows/import-demo-v2.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add demos .github/workflows/import-demo-v2.yml
+          git commit -m "feat(demos): upgrade category showcase to v2.0"
+          git push origin HEAD:feat/demo-v2-distinct-category-designs
