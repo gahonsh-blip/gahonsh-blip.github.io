@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Preview a hotel and banquet venue website with event spaces, guest capacities and a demo date enquiry.">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="theme-color" content="#145c50">
 <title>The Grand Aurelia Palace — Luxury Hotel &amp; Banquet Demo</title>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -37,10 +40,12 @@
 .page-info h2 { font-size: 1.35rem; margin: 0 0 12px; color: var(--text, #222); }
 .page-info p { margin: 0 0 13px; font-size: 0.96rem; line-height: 1.7; }
 
+
+.skip-link{position:fixed;left:12px;top:-100px;z-index:9999;background:#fff;color:#111;padding:12px 16px;border:2px solid #111;border-radius:8px}.skip-link:focus{top:12px}.demo-notice{background:#fff4cf;color:#493400;border-bottom:1px solid #d8bd63;padding:10px 16px;text-align:center;font:600 13px/1.5 system-ui,sans-serif}:focus-visible{outline:3px solid #0ea5e9!important;outline-offset:3px!important}.demo-contact{padding:48px 20px;background:#eef4f2;color:#172b27}.demo-contact-inner{max-width:680px;margin:auto}.demo-contact h2{font-size:clamp(28px,4vw,40px);margin:6px 0 10px}.demo-contact p{line-height:1.6}.demo-eyebrow{font:800 12px system-ui,sans-serif;letter-spacing:.12em;color:#17665a}.demo-enquiry-form{display:grid;gap:9px;margin-top:20px}.demo-enquiry-form label{font:700 14px system-ui,sans-serif}.demo-enquiry-form input,.demo-enquiry-form textarea{width:100%;padding:12px;border:1px solid #a8b8b2;border-radius:9px;font:inherit;background:#fff;color:#14231f}.demo-submit{padding:13px 18px;border:0;border-radius:9px;background:#145c50;color:#fff;font-weight:800;font-size:15px;cursor:pointer}.demo-privacy,.demo-form-status{font:13px/1.5 system-ui,sans-serif;color:#425b54}@media(max-width:600px){.demo-contact{padding:34px 16px}.demo-notice{font-size:12px}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
 <link rel="canonical" href="https://gahonsh-blip.github.io/demos/hotel-banquet.html">
 </head>
-<body>
+<body><span id="demo-main" tabindex="-1"></span><a class="skip-link" href="#demo-main">Skip to main content</a><div class="demo-notice" role="note"><strong>Website preview:</strong> Sample business details, prices and testimonials are illustrative. Enquiries open WhatsApp to GAHONSH; no appointment, booking, payment or membership is confirmed here.</div>
 <section class="hero">
   <div class="hero-in">
     <div style="font-size:12px;letter-spacing:.26em;text-transform:uppercase;color:#f3d69d">Weddings • Receptions • Luxury Stays</div>
@@ -53,7 +58,7 @@
   <div><label>Event Date</label><input type="date" id="edate"></div>
   <div><label>Event Type</label><select><option>Wedding &amp; Reception</option><option>Engagement / Sangeet</option><option>Corporate Conference</option><option>Room Booking</option></select></div>
   <div><label>Expected Guests</label><select><option>100 – 300 Guests</option><option>300 – 600 Guests</option><option>600 – 1,200 Guests</option></select></div>
-  <button class="btn-b" onclick="alert('Demo: Checking venue availability & sending package PDF!')">Check Date</button>
+  <button class="btn-b" onclick="openDemoContact('Hotel / banquet date enquiry')">Check Date</button>
 </div>
 
 <div class="wrap">
@@ -72,18 +77,18 @@
     </div>
   </section>
 </div>
-<footer>Demo crafted by <a href="index.html" style="color:#f3d69d">GAHONS Freelancing</a> • CAT-06 Luxury Hospitality Design</footer>
-<div class="mobile-bar"><a href="tel:+919876543210" class="btn-b">Call Venue</a></div>
+<section id="demo-contact" class="demo-contact" aria-labelledby="demo-contact-title"><div class="demo-contact-inner"><p class="demo-eyebrow">DEMO ENQUIRY</p><h2 id="demo-contact-title">Want this website for your business?</h2><p>Send a sample enquiry to GAHONSH. WhatsApp opens with your details for review; this page does not confirm a booking or payment.</p><form class="demo-enquiry-form"><label for="demo-name">Your name</label><input id="demo-name" name="name" autocomplete="name" required maxlength="80" placeholder="Enter your name"><label for="demo-phone">Phone number</label><input id="demo-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required pattern="[+0-9 ()-]{8,20}" placeholder="Enter your phone number"><label for="demo-details">What would you like to discuss?</label><textarea id="demo-details" name="details" rows="3" maxlength="500" placeholder="Optional details"></textarea><button class="demo-submit" type="submit">Continue to WhatsApp</button><p class="demo-privacy">Your message is prepared only after submission. Review and send it in WhatsApp.</p><p class="demo-form-status" role="status" aria-live="polite"></p></form></div></section><footer>Demo crafted by <a href="index.html" style="color:#f3d69d">GAHONS Freelancing</a> • CAT-06 Luxury Hospitality Design</footer>
+<div class="mobile-bar"><a href="tel:+918825183628" class="btn-b">Call Venue</a></div>
 <section class="page-info">
       <h2>About the hotel and banquet venue demo</h2>
       <p>This page is a sample website for a banquet hall, a hotel or an event venue. It is the CAT-06 template in the GAHONSH Freelancing demo library, built so a venue manager can judge the finished look of an enquiry-led site before commissioning one. The venue name, the hall capacities and the guest quotes are placeholders; the enquiry buttons and the section structure are real.</p>
       <p>The first screen answers what a family planning a function needs first: what the venue holds, what it offers and how to ask about a date. A capacity line, a short facility list and an enquiry button sit above the fold. Below them, the package cards show how a menu and a per-plate line sit together, a gallery strip shows how photographs can be arranged, and a review block shows short guest quotes.</p>
-      <p>Every enquiry button opens a WhatsApp chat addressed to GAHONSH Freelancing with the CAT-06 reference already in the message. The page does not take a booking deposit, store a card or hold a date in a calendar. The visitor sends the date and the guest count, and the venue replies with availability and a quotation. That keeps a sample page free of real customer details.</p>
+      <p>The demo enquiry panel opens a prefilled WhatsApp message to GAHONSH with the category reference; visitors review and send it themselves. The page does not take a booking deposit, store a card or hold a date in a calendar. The visitor sends the date and the guest count, and the venue replies with availability and a quotation. That keeps a sample page free of real customer details.</p>
       <p>A customized venue build replaces the sample packages with the real menus, the real hall capacities and the actual facilities, and adds the address, a map link, the parking note and the contact person. The gallery is filled with the venue's own photographs, with permission, and the review block is copied from public reviews or removed. A date-request form can be added if the venue prefers email to chat.</p>
       <p>The template ships as one HTML file with its own styles inside it. No framework, no build step and no external script are involved, so the page paints quickly on a mobile connection and keeps working when a content delivery network is unavailable. Type and spacing follow the viewport, the package and gallery grids fold to one column on a phone, and the enquiry button stays easy to tap.</p>
       <p>The page carries a unique title, a category description, a canonical link to its own address and copy that a crawler reads without running JavaScript. The demo hub and each local demo are listed in the site sitemap. A custom build adds the venue's own locality, the function types it hosts and the capacity ranges, because those are the phrases a family actually searches for.</p>
       <p>Ownership stays with the venue. The finished site is handed over as plain files the owner can host anywhere and keep, and the copy belongs to the business. There is no platform fee to keep the page online, and the manager can change a package price or a photograph without a developer. GAHONSH can host and maintain the site, or deliver the files and step back.</p>
       <p>To compare this layout with the other categories, open the demo hub page. To discuss a venue site, message +91 88251 83628 on WhatsApp and mention CAT-06, or write to gahonsh@gmail.com. The portfolio page lists the sites that are live today, and the post a project page is the shortest route to a written scope and price.</p>
     </section>
-</body>
+<script>(function(){const phone='918825183628';window.openDemoContact=function(topic){const msg='Hello GAHONSH, I am viewing the CAT-06 website demo. I would like to discuss '+(topic||'a website enquiry')+'. Please share the next steps.';window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(msg),'_blank','noopener,noreferrer')};document.querySelectorAll('.demo-enquiry-form').forEach(function(form){form.addEventListener('submit',function(e){e.preventDefault();if(!form.reportValidity())return;const d=new FormData(form);const msg='Hello GAHONSH, I am interested in the CAT-06 website demo. Name: '+d.get('name')+'. Phone: '+d.get('phone')+'. Details: '+(d.get('details')||'Not provided')+'. Please contact me about a website build.';form.querySelector('.demo-form-status').textContent='WhatsApp is opening. Review the message and press Send there; no booking is confirmed here.';window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(msg),'_blank','noopener,noreferrer')})});document.querySelectorAll('a[target="_blank"]').forEach(function(a){const r=new Set((a.rel||'').split(/\s+/).filter(Boolean));r.add('noopener');r.add('noreferrer');a.rel=Array.from(r).join(' ')})})();</script></body>
 </html>

@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Preview a luxury salon and barbershop website with service menus, barber profiles and a demo appointment enquiry.">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="theme-color" content="#145c50">
 <title>Atelier Crown Grooming — Luxury Barbershop Demo</title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -54,16 +57,18 @@
 .page-info h2 { font-size: 1.35rem; margin: 0 0 12px; color: var(--text, #222); }
 .page-info p { margin: 0 0 13px; font-size: 0.96rem; line-height: 1.7; }
 
+
+.skip-link{position:fixed;left:12px;top:-100px;z-index:9999;background:#fff;color:#111;padding:12px 16px;border:2px solid #111;border-radius:8px}.skip-link:focus{top:12px}.demo-notice{background:#fff4cf;color:#493400;border-bottom:1px solid #d8bd63;padding:10px 16px;text-align:center;font:600 13px/1.5 system-ui,sans-serif}:focus-visible{outline:3px solid #0ea5e9!important;outline-offset:3px!important}.demo-contact{padding:48px 20px;background:#eef4f2;color:#172b27}.demo-contact-inner{max-width:680px;margin:auto}.demo-contact h2{font-size:clamp(28px,4vw,40px);margin:6px 0 10px}.demo-contact p{line-height:1.6}.demo-eyebrow{font:800 12px system-ui,sans-serif;letter-spacing:.12em;color:#17665a}.demo-enquiry-form{display:grid;gap:9px;margin-top:20px}.demo-enquiry-form label{font:700 14px system-ui,sans-serif}.demo-enquiry-form input,.demo-enquiry-form textarea{width:100%;padding:12px;border:1px solid #a8b8b2;border-radius:9px;font:inherit;background:#fff;color:#14231f}.demo-submit{padding:13px 18px;border:0;border-radius:9px;background:#145c50;color:#fff;font-weight:800;font-size:15px;cursor:pointer}.demo-privacy,.demo-form-status{font:13px/1.5 system-ui,sans-serif;color:#425b54}@media(max-width:600px){.demo-contact{padding:34px 16px}.demo-notice{font-size:12px}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
 <link rel="canonical" href="https://gahonsh-blip.github.io/demos/salon-barber.html">
 </head>
-<body>
+<body><a class="skip-link" href="#demo-main">Skip to main content</a><div class="demo-notice" role="note"><strong>Website preview:</strong> Sample business details, prices and testimonials are illustrative. Enquiries open WhatsApp to GAHONSH; no appointment, booking, payment or membership is confirmed here.</div>
 <header>
   <div class="wrap nav">
     <a class="logo" href="index.html">Atelier Crown</a>
     <a href="#barbers" class="btn-gold">Reserve Chair</a>
   </div>
-</header>
+</header><span id="demo-main" tabindex="-1"></span>
 
 <section class="hero">
   <div class="hero-content">
@@ -84,12 +89,12 @@
       <h2>The Grooming Menu</h2>
     </div>
     <div class="menu-grid">
-      <div class="menu-item"><div><h3>Signature Haircut</h3><small>45 min • Consultation, wash, precision fade &amp; style</small></div><span class="menu-price">$45</span></div>
-      <div class="menu-item"><div><h3>Hot Towel Shave</h3><small>30 min • Essential oil steam, straight razor, balm</small></div><span class="menu-price">$35</span></div>
-      <div class="menu-item"><div><h3>Cut &amp; Beard Ritual</h3><small>75 min • Full haircut, beard sculpting &amp; hot towel</small></div><span class="menu-price">$72</span></div>
-      <div class="menu-item"><div><h3>Executive Facial</h3><small>40 min • Charcoal detox, steam &amp; hydrating mask</small></div><span class="menu-price">$55</span></div>
-      <div class="menu-item"><div><h3>Skin Fade &amp; Lineup</h3><small>40 min • Foil razor finish &amp; razor-sharp contours</small></div><span class="menu-price">$48</span></div>
-      <div class="menu-item"><div><h3>Junior Gentleman</h3><small>30 min • Under 12 classic cut &amp; styling</small></div><span class="menu-price">$30</span></div>
+      <div class="menu-item"><div><h3>Signature Haircut</h3><small>45 min • Consultation, wash, precision fade &amp; style</small></div><span class="menu-price">₹45</span></div>
+      <div class="menu-item"><div><h3>Hot Towel Shave</h3><small>30 min • Essential oil steam, straight razor, balm</small></div><span class="menu-price">₹35</span></div>
+      <div class="menu-item"><div><h3>Cut &amp; Beard Ritual</h3><small>75 min • Full haircut, beard sculpting &amp; hot towel</small></div><span class="menu-price">₹72</span></div>
+      <div class="menu-item"><div><h3>Executive Facial</h3><small>40 min • Charcoal detox, steam &amp; hydrating mask</small></div><span class="menu-price">₹55</span></div>
+      <div class="menu-item"><div><h3>Skin Fade &amp; Lineup</h3><small>40 min • Foil razor finish &amp; razor-sharp contours</small></div><span class="menu-price">₹48</span></div>
+      <div class="menu-item"><div><h3>Junior Gentleman</h3><small>30 min • Under 12 classic cut &amp; styling</small></div><span class="menu-price">₹30</span></div>
     </div>
   </section>
 
@@ -99,10 +104,10 @@
       <h2>Choose Your Barber</h2>
     </div>
     <div class="barbers">
-      <div class="barber"><div class="monogram">AR</div><h3>Alex Rivera</h3><p>Creative Director • Scissor Cuts</p><button onclick="alert('Demo: Booking chair with Alex Rivera')">Book Alex</button></div>
-      <div class="barber"><div class="monogram">KM</div><h3>Karim Mansour</h3><p>Senior Barber • Skin Fades</p><button onclick="alert('Demo: Booking chair with Karim Mansour')">Book Karim</button></div>
-      <div class="barber"><div class="monogram">LW</div><h3>Liam Walker</h3><p>Beard Specialist • Shaves</p><button onclick="alert('Demo: Booking chair with Liam Walker')">Book Liam</button></div>
-      <div class="barber"><div class="monogram">DN</div><h3>Devon Nash</h3><p>Textured Crops &amp; Styling</p><button onclick="alert('Demo: Booking chair with Devon Nash')">Book Devon</button></div>
+      <div class="barber"><div class="monogram">AR</div><h3>Alex Rivera</h3><p>Creative Director • Scissor Cuts</p><button onclick="openDemoContact('Salon appointment with Alex Rivera')">Book Alex</button></div>
+      <div class="barber"><div class="monogram">KM</div><h3>Karim Mansour</h3><p>Senior Barber • Skin Fades</p><button onclick="openDemoContact('Salon appointment with Karim Mansour')">Book Karim</button></div>
+      <div class="barber"><div class="monogram">LW</div><h3>Liam Walker</h3><p>Beard Specialist • Shaves</p><button onclick="openDemoContact('Salon appointment with Liam Walker')">Book Liam</button></div>
+      <div class="barber"><div class="monogram">DN</div><h3>Devon Nash</h3><p>Textured Crops &amp; Styling</p><button onclick="openDemoContact('Salon appointment with Devon Nash')">Book Devon</button></div>
     </div>
   </section>
 
@@ -114,9 +119,9 @@
   </div>
 </div>
 
-<footer>Demo crafted by <a href="index.html" style="color:var(--gold)">GAHONS Freelancing</a> • CAT-02 Luxury Salon Design</footer>
+<section id="demo-contact" class="demo-contact" aria-labelledby="demo-contact-title"><div class="demo-contact-inner"><p class="demo-eyebrow">DEMO ENQUIRY</p><h2 id="demo-contact-title">Want this website for your business?</h2><p>Send a sample enquiry to GAHONSH. WhatsApp opens with your details for review; this page does not confirm a booking or payment.</p><form class="demo-enquiry-form"><label for="demo-name">Your name</label><input id="demo-name" name="name" autocomplete="name" required maxlength="80" placeholder="Enter your name"><label for="demo-phone">Phone number</label><input id="demo-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required pattern="[+0-9 ()-]{8,20}" placeholder="Enter your phone number"><label for="demo-details">What would you like to discuss?</label><textarea id="demo-details" name="details" rows="3" maxlength="500" placeholder="Optional details"></textarea><button class="demo-submit" type="submit">Continue to WhatsApp</button><p class="demo-privacy">Your message is prepared only after submission. Review and send it in WhatsApp.</p><p class="demo-form-status" role="status" aria-live="polite"></p></form></div></section><footer>Demo crafted by <a href="index.html" style="color:var(--gold)">GAHONS Freelancing</a> • CAT-02 Luxury Salon Design</footer>
 <div class="mobile-bar">
-  <a href="tel:+97143392005" class="btn-ghost">Call Shop</a>
+  <a href="tel:+918825183628" class="btn-ghost">Call Shop</a>
   <a href="#barbers" class="btn-gold">Reserve Now</a>
 </div>
 <section class="page-info">
@@ -130,5 +135,5 @@
       <p>Ownership is straightforward. The finished site is handed over as plain files the studio can host anywhere and keep, and the content belongs to the business. There is no platform fee to keep the page online, and the owner can change prices or hours without asking anyone. GAHONSH can host and maintain the site, or hand over the files and step back.</p>
       <p>To compare this layout with the other categories, open the demo hub page. To ask about a build, message +91 88251 83628 on WhatsApp and mention CAT-02, or email gahonsh@gmail.com. The portfolio page lists the sites that are live today, and the post a project page is the shortest route to a written quote.</p>
     </section>
-</body>
+<script>(function(){const phone='918825183628';window.openDemoContact=function(topic){const msg='Hello GAHONSH, I am viewing the CAT-02 website demo. I would like to discuss '+(topic||'a website enquiry')+'. Please share the next steps.';window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(msg),'_blank','noopener,noreferrer')};document.querySelectorAll('.demo-enquiry-form').forEach(function(form){form.addEventListener('submit',function(e){e.preventDefault();if(!form.reportValidity())return;const d=new FormData(form);const msg='Hello GAHONSH, I am interested in the CAT-02 website demo. Name: '+d.get('name')+'. Phone: '+d.get('phone')+'. Details: '+(d.get('details')||'Not provided')+'. Please contact me about a website build.';form.querySelector('.demo-form-status').textContent='WhatsApp is opening. Review the message and press Send there; no booking is confirmed here.';window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(msg),'_blank','noopener,noreferrer')})});document.querySelectorAll('a[target="_blank"]').forEach(function(a){const r=new Set((a.rel||'').split(/\s+/).filter(Boolean));r.add('noopener');r.add('noreferrer');a.rel=Array.from(r).join(' ')})})();</script></body>
 </html>
