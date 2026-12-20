@@ -139,9 +139,13 @@ work, both keep shortlists, and every contract has a private thread.
   deletes them. A trigger on `jobs` writes the alert, so it arrives with the tab
   closed. Matching is the filter set only — no ranking, no recommendation.
 - **`marketplace-dashboard.html`** — tabs are My Posted Projects, Active
-  Contracts, Shortlist, Invitations, Notifications and My Record. Tabs are
-  hash-addressable (`#primary`, `#contracts`, `#shortlist`, `#invitations`,
-  `#notifications`, `#record`), which is what notification deep links use.
+  Contracts, Shortlist, Invitations, Notifications, Support and My Record. Tabs
+  are hash-addressable (`#primary`, `#contracts`, `#shortlist`, `#invitations`,
+  `#notifications`, `#support`, `#records`), which is what notification deep
+  links use. `#record` is accepted as an alias of `#records` because
+  `set_payout_account()` writes it; a producer slug the portal does not map
+  fails silently, so `npm run test:content` rule 19 checks every
+  `marketplace-dashboard.html#slug` in the schema against the portal's map.
 - **`messages.html`** — one contract thread, reached from a contract card.
   It is `noindex`, follows the stored theme, and reads/writes through
   `GahonshDB.Messages`, so it works on the offline engine too.
