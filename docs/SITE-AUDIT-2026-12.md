@@ -1155,3 +1155,63 @@ instead of a three-file edit.
 | `Files` has no outage fallback | Deliberate (see above). A file-transfer outage message is correct; a local "success" is not. |
 | Direct pushes to `main` | Unchanged. Needs the owner to add *Require a pull request before merging* (include administrators). |
 | Live migrations, payments, escrow, payouts | Unchanged: the project is paused by design and no page claims otherwise. |
+
+---
+
+# Daily run — 2026-12-20
+
+Date: 2026-12-20
+Scope: the portal's notification deep links, the producer in
+`docs/marketplace-schema.sql`, and the content guard that holds them together.
+Method: `npm ci`, `npm run lint`, `npm test`, `npm run build`, `npm run audit:live`,
+plus a jsdom pass over the real pages with the Supabase project unreachable.
+The production database was **not** touched.
+
+## What was broken
+
+| # | Finding | Why it mattered | Fix |
+| --- | --- | --- | --- |
+| 1 | `set_payout_account()` writes the notification link `marketplace-dashboard.html#record`, but the portal's `PORTAL_TAB_BY_SLUG` maps `records` (plural). `applyTabFromHash()` looked the slug up, found nothing, and returned silently. | A freelancer whose payout account the owner linked received "Payout account updated" and clicked through to **My Projects / Proposals** — the record the notification announced was never opened. The same slug is documented in `AGENTS.md`, so a contributor following the docs would keep writing a dead link. A wrong deep link is invisible: nothing errors, the member just lands on the wrong panel. | The portal accepts `record` as an alias of `records` (`PORTAL_TAB_SLUG_ALIASES`). No SQL change: the deployed rows already carry `#record`, so the consumer is the safe side to widen, and the merge gate forbids `.sql` on this branch anyway. |
+
+## Reproduction
+
+1. `node server.js`, load `http://127.0.0.1:3000/marketplace-dashboard.html` in
+   jsdom with `fetch` rejecting (the offline engine, as a visitor on a blocked
+   network meets it), then `GahonshDB.Auth.signIn('apex@client.demo','demo1234')`.
+2. Set `location.hash = '#record'` and dispatch `hashchange`.
+3. Before: the active tab stays **My Projects / Proposals**. `#records` activated
+   **My Record**, which proved the mapping gap rather than a listener problem.
+4. After: `#record` and `#records` both activate **My Record**.
+
+## New regression guard
+
+`npm run test:content` rule 19 reads every `marketplace-dashboard.html#slug` out
+of `docs/marketplace-schema.sql` and requires the portal to map it, either as a
+tab slug or as an alias. Neither side can catch this alone — the SQL is valid and
+the page is valid; only the pair disagrees. Against the pre-fix page the rule
+reports `links to #record but the portal maps no such tab` (exit 1); against the
+fix, `content check passed: 26 pages verified`.
+
+## Verified, not assumed
+
+- `npm test` — every suite passed, 323 assertions, exit 0.
+- `npm run lint` — 0 errors (73 JS files, 39 pages; 2 pre-existing warnings on
+  the Google verification file). `npm run build` — lint, pages, sitemap and
+  shipped SQL verified.
+- `npm run audit:live` — 24 pages audited, 0 structural problems.
+- `npm run check:live` — not run: the read-only probe needs the live project and
+  exceeds this run's budget; the change touches no Supabase object.
+- Provenance: today's two `social/media/*` commits (`88d7b4e`, `4ed084a5`) and
+  `9d230b7` (`.github/workflows/import-demo-v2.yml`) were pushed straight to
+  `main` by a non-GitHub committer. None is the head of a merged PR. The media
+  commits belong to the Shorts pipeline and are not reverted; the workflow file
+  is not site code. Reported, not reverted.
+
+## Still open
+
+| Item | Why it is open |
+| --- | --- |
+| `set_payout_account()` still writes `#record` | The page now accepts it, so nothing is broken. Normalising the SQL to `#records` needs a migration, and the project is paused. Change it with the next schema run and the alias becomes redundant. |
+| The offline feed takes ~10 s to appear | Unchanged; a preflight is the false-negative path the `liveJobsFeed` exception exists to avoid. Product decision. |
+| Direct pushes to `main` | Unchanged. Needs the owner to add *Require a pull request before merging* (include administrators). |
+| Live migrations, payments, escrow, payouts | Unchanged: the project is paused by design and no page claims otherwise. |

@@ -27,6 +27,8 @@
 //  15. The contract-message page must not offer a composer without a thread.
 //  16. Every URL in the sitemap must be crawlable, including subdirectory pages
 //      such as `demos/`: self canonical, one h1 and 500+ words of `.page-info`.
+//  19. Every `marketplace-dashboard.html#slug` a notification writes must be a
+//      tab the portal maps (or an alias of one).
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -506,6 +508,26 @@ for (const path of sitemapPaths) {
     const infoWords = info ? info[0].replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length : 0;
     if (infoWords < 500) {
         fail(file, `sitemap page has ${infoWords} words in .page-info, expected 500+`);
+    }
+}
+
+// 19. Every portal deep link a notification writes must resolve to a tab.
+//     `set_payout_account()` links to `marketplace-dashboard.html#record` while
+//     the portal maps `records`, so the "Payout account updated" link opened
+//     My Projects and the member never saw the record it announced. A producer
+//     and a consumer that disagree cannot be caught by either side alone.
+const portalPage = read('marketplace-dashboard.html');
+const portalSlugs = new Set(
+    [...portalPage.matchAll(/^\s*tab\w+:\s*'([\w-]+)'/gm)].map((m) => m[1])
+);
+const portalAliases = new Set(
+    [...(portalPage.match(/PORTAL_TAB_SLUG_ALIASES\s*=\s*\{([^}]*)\}/) || [, ''])[1]
+        .matchAll(/([\w-]+)\s*:/g)].map((m) => m[1])
+);
+const schemaSql = read('docs/marketplace-schema.sql');
+for (const m of schemaSql.matchAll(/marketplace-dashboard\.html#([\w-]+)/g)) {
+    if (!portalSlugs.has(m[1]) && !portalAliases.has(m[1])) {
+        fail('docs/marketplace-schema.sql', `links to #${m[1]} but the portal maps no such tab`);
     }
 }
 

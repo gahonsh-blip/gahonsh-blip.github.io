@@ -1556,12 +1556,17 @@
         const PORTAL_TAB_BY_SLUG = Object.entries(PORTAL_TABS)
             .reduce((map, [id, slug]) => Object.assign(map, { [slug]: id }), {});
 
+        // Slugs a notification may link to that are not the tab's own slug.
+        // set_payout_account() writes `#record` (singular), so without this the
+        // "Payout account updated" link landed on My Projects instead.
+        const PORTAL_TAB_SLUG_ALIASES = { record: 'tabRecords' };
+
         // Notifications link back here with a tab slug (#invitations). Clicking
         // the tab button reuses its loader, so the panel is fetched as well as
         // selected.
         function applyTabFromHash() {
             const slug = (window.location.hash || '').replace(/^#/, '').toLowerCase();
-            const tabId = PORTAL_TAB_BY_SLUG[slug];
+            const tabId = PORTAL_TAB_BY_SLUG[slug] || PORTAL_TAB_SLUG_ALIASES[slug];
             const button = tabId ? document.getElementById(tabId) : null;
             if (button) button.click();
         }
