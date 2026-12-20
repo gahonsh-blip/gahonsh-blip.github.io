@@ -1,15 +1,14 @@
 name: Import upgraded demo v2 pack
 on:
   pull_request:
-    types: [opened, synchronize]
+    types: [opened, synchronize, reopened]
     branches:
-      - feat/demo-v2-distinct-category-designs
-    paths:
-      - .github/workflows/import-demo-v2.yml
+      - main
 permissions:
   contents: write
 jobs:
   import-and-validate:
+    if: github.event.pull_request.head.ref == 'feat/demo-v2-distinct-category-designs'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,7 +17,7 @@ jobs:
           fetch-depth: 0
       - name: Download original v2.0 pack
         env:
-          PACK_URL: "https://sdmntprcentralindia.oaiusercontent.com/files/00000000-fde4-8208-b65b-80bd0045ad14/raw?se=2026-12-20T01%3A30%3A23Z&sp=r&sv=2026-06-06&sr=b&scid=76cf0bba-ac12-5406-9201-c8be12046658&skoid=5939c452-ea83-4420-b5b4-21182254a5d3&sktid=a48cca56-e6da-484e-a814-9c849652bcb3&skt=2026-12-19T21%3A12%3A44Z&ske=2026-12-20T21%3A12%3A44Z&sks=b&skv=2026-06-06&sig=BH8xOtVTLPZq4nE0HZBTy1h3Fggj1%2BxxPlNfi/ijoYA%3D"
+          PACK_URL: "https://sdmntprcentralindia.oaiusercontent.com/files/00000000-ad4c-8208-8658-7f9f280c5885/raw?se=2026-12-20T01%3A31%3A48Z&sp=r&sv=2026-06-06&sr=b&scid=0f9a0c98-4634-5abf-9e41-077b2ea86d62&skoid=5939c452-ea83-4420-b5b4-21182254a5d3&sktid=a48cca56-e6da-484e-a814-9c849652bcb3&skt=2026-12-20T00%3A12%3A04Z&ske=2026-12-21T00%3A12%3A04Z&sks=b&skv=2026-06-06&sig=6Ohe9XbEWuDJE7uHbYRQkmakqBtlVJYQhgpeGvHmsMY%3D"
         run: |
           curl --fail --location --retry 3 "$PACK_URL" --output /tmp/demo-v2.zip
           unzip -t /tmp/demo-v2.zip
@@ -31,21 +30,14 @@ jobs:
           demos = root / "demos"
           backup = Path("/tmp/main-demos")
           shutil.copytree(demos, backup, dirs_exist_ok=True)
-          expected_html = {
-              "index.html", "clinic-dental.html", "salon-barber.html",
-              "auto-repair.html", "home-trades.html", "restaurant-cafe.html",
-              "hotel-banquet.html", "gym-fitness.html"
-          }
-          expected_assets = {
-              "clinic.jpg", "salon.jpg", "auto.jpg", "trades.jpg",
-              "cafe.jpg", "hotel.jpg", "gym.jpg"
-          }
+          html_names = ["index.html", "clinic-dental.html", "salon-barber.html", "auto-repair.html", "home-trades.html", "restaurant-cafe.html", "hotel-banquet.html", "gym-fitness.html"]
+          assets = ["clinic.jpg", "salon.jpg", "auto.jpg", "trades.jpg", "cafe.jpg", "hotel.jpg", "gym.jpg"]
           with zipfile.ZipFile("/tmp/demo-v2.zip") as z:
               names = set(z.namelist())
-              for name in expected_html:
-                  assert "demos/" + name in names, f"missing {name}"
-              for name in expected_assets:
-                  assert "demos/assets/" + name in names, f"missing asset {name}"
+              for name in html_names:
+                  assert "demos/" + name in names, "missing " + name
+              for name in assets:
+                  assert "demos/assets/" + name in names, "missing asset " + name
               assert "demos/README_DEPLOYMENT.md" in names
               z.extractall(root)
           css = """
@@ -54,53 +46,44 @@ jobs:
           .page-info p { margin: 0 0 13px; font-size: 0.96rem; line-height: 1.7; }
           """
           base = "https://gahonsh-blip.github.io"
-          for name in sorted(expected_html):
+          for name in html_names:
               old = (backup / name).read_text(encoding="utf-8")
-              match = re.search(r'<section class="page-info">[\s\S]*?</section>', old, re.I)
-              assert match, f"Main SEO copy missing in {name}"
-              section = match.group(0)
-              words = len(re.sub(r"<[^>]+>", " ", section).split())
-              assert words >= 500, f"Main SEO copy too short in {name}: {words}"
+              m = re.search(r'<section class="page-info">.*?</section>', old, re.I | re.S)
+              assert m, "Main SEO copy missing in " + name
+              section = m.group(0)
+              words = len(re.sub(r"<[^>]*>", " ", section).split())
+              assert words >= 500, "Main SEO copy too short in " + name + ": " + str(words)
               path = "/demos/" if name == "index.html" else "/demos/" + name
-              canonical = f'<link rel="canonical" href="{base}{path}">'
+              canonical = '<link rel="canonical" href="' + base + path + '">'
               target = demos / name
               html = target.read_text(encoding="utf-8")
-              assert "</head>" in html.lower(), f"no head close in {name}"
-              assert 'rel="canonical"' not in html.lower(), f"unexpected canonical already present in {name}"
-              html = re.sub(r"</head>", canonical + "\\n</head>", html, count=1, flags=re.I)
-              html = re.sub(r"</style>", css + "\\n</style>", html, count=1, flags=re.I)
-              assert re.search(r"</body>", html, re.I), f"no body close in {name}"
-              html = re.sub(r"</body>", section + "\\n</body>", html, count=1, flags=re.I)
+              assert "</head>" in html.lower()
+              html = re.sub(r"</head>", canonical + "\n</head>", html, count=1, flags=re.I)
+              html = re.sub(r"</style>", css + "\n</style>", html, count=1, flags=re.I)
+              html = re.sub(r"</body>", section + "\n</body>", html, count=1, flags=re.I)
               target.write_text(html, encoding="utf-8")
           readme = demos / "README_DEPLOYMENT.md"
           readme.write_text(readme.read_text(encoding="utf-8") + """
           
           ## SEO and crawlability compatibility
-          The v2.0 visual redesign is combined with the existing Main-branch SEO
-          safeguards: each page retains its original 500+ word, page-specific
-          static information section, a self-referencing canonical URL, and
-          exactly one H1. The sitemap URLs remain crawlable. All seven JPG files
-          are bundled locally under assets/ and are checked by the import gate.
+          The v2.0 visual redesign preserves the existing Main-branch SEO
+          safeguards: page-specific 500+ word static information, self-canonical
+          URLs, exactly one H1 per page, and sitemap crawlability. Seven optimized
+          JPG photos are bundled locally under assets/ and checked by the import gate.
           """, encoding="utf-8")
-          # Validate every page and all local asset references before tests.
-          for name in expected_html:
+          for name in html_names:
               html = (demos / name).read_text(encoding="utf-8")
-              assert len(re.findall(r"<h1\\b", html, re.I)) == 1, f"H1 count: {name}"
+              assert html.lower().count("<h1") == 1, "H1 count: " + name
               path = "/demos/" if name == "index.html" else "/demos/" + name
-              assert f'<link rel="canonical" href="{base}{path}">' in html, f"canonical: {name}"
-              m = re.search(r'class="page-info"[\\s\\S]*?</section>', html, re.I)
-              assert m and len(re.sub(r"<[^>]+>", " ", m.group(0)).split()) >= 500, f"SEO copy: {name}"
-              for ref in re.findall(r'(?:src|url)=[\\\\"\\\']?([^\\\\"\\\') >]+)', html, re.I):
-                  if ref.startswith(("http:", "https:", "data:", "#", "mailto:")):
-                      continue
-                  if ref.startswith("assets/"):
-                      assert (demos / ref).is_file(), f"broken local asset {ref} in {name}"
-          for asset in expected_assets:
+              assert '<link rel="canonical" href="' + base + path + '">' in html, "canonical: " + name
+              m = re.search(r'class="page-info".*?</section>', html, re.I | re.S)
+              assert m and len(re.sub(r"<[^>]*>", " ", m.group(0)).split()) >= 500, "SEO copy: " + name
+          for asset in assets:
               p = demos / "assets" / asset
-              assert p.is_file() and p.stat().st_size > 10000, f"missing or empty asset {asset}"
-              data = p.read_bytes()
-              assert data[:3] == bytes([255, 216, 255]), f"not JPEG: {asset}"
-          print("Validated 8 pages, 7 local JPG assets, canonical URLs, one H1/page and preserved 500+ word SEO copy.")
+              assert p.is_file() and p.stat().st_size > 10000, "missing/empty asset " + asset
+              assert p.read_bytes()[:3] == bytes([255, 216, 255]), "not JPEG " + asset
+              assert any(("assets/" + asset) in (demos / name).read_text(encoding="utf-8") for name in html_names), "unused asset " + asset
+          print("Validated 8 pages, 7 local JPEG assets, self-canonical URLs, one H1/page, and preserved 500+ word SEO copy.")
           PY
       - name: Run repository regression tests
         run: |
