@@ -1,6 +1,7 @@
 name: Import upgraded demo v2 pack
 on:
-  push:
+  pull_request:
+    types: [opened, synchronize]
     branches:
       - feat/demo-v2-distinct-category-designs
     paths:
