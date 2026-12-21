@@ -33,3 +33,10 @@ assert.match(transfer, /gahonsh:auth-state-changed/);
 assert.match(transfer, /if \(!window\.GahonshAuthUI\?\.getCurrentUser\?\.\(\)\) \{/);
 
 console.log('Auth state / sign-out UI checks passed.');
+
+// A newer account's render must win over delayed client/freelancer queries.
+const portal = fs.readFileSync(new URL('../marketplace-dashboard.html', import.meta.url), 'utf8');
+assert.match(portal, /let dashboardInitSequence = 0/);
+assert.match(portal, /const initSequence = \+\+dashboardInitSequence/);
+assert.match(portal, /if \(!isLatestInit\(\)\) return;/);
+assert.match(portal, /loadUserActivity\(role, initSequence\)/);
