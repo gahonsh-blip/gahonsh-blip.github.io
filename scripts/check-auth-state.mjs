@@ -40,3 +40,12 @@ assert.match(portal, /let dashboardInitSequence = 0/);
 assert.match(portal, /const initSequence = \+\+dashboardInitSequence/);
 assert.match(portal, /if \(!isLatestInit\(\)\) return;/);
 assert.match(portal, /loadUserActivity\(role, initSequence\)/);
+
+assert.match(client, /if \(profileError\) throw profileError/);
+assert.match(client, /if \(!profile \|\| !\['client', 'freelancer', 'admin'\]\.includes\(profile\.role\)\)/,
+    'the database profile, not editable auth metadata, must determine the account role');
+assert.doesNotMatch(client, /authUser\.user_metadata\?\.role/,
+    'auth state must not publish an unverified role before profile hydration');
+assert.match(auth, /gahonsh-login-success/);
+assert.match(auth, /Welcome back, /);
+assert.match(auth, /button\.textContent = 'Continue'/);
