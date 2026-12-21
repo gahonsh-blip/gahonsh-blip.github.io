@@ -735,12 +735,12 @@
                     btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Signing in...';
 
                     await window.GahonshDB.Auth.signIn(email, password);
-                    showToast('✅ Signed in successfully!');
                     authBackdrop.classList.remove('active');
                     signInForm.reset();
                     await refreshUserState();
-                    
-                    // Reload if on dashboard to refresh contents
+                    await showLoginSuccess(_currentUser);
+
+                    // Reload the portal only after the member chooses Continue.
                     if (window.location.pathname.includes('marketplace-dashboard')) {
                         window.location.reload();
                     }
@@ -976,6 +976,41 @@
     // ========================================================================
     // 3. UI HELPERS & STATE MANAGEMENT
     // ========================================================================
+    function showLoginSuccess(user) {
+        return new Promise((resolve) => {
+            const existing = document.getElementById('gahonsh-login-success');
+            if (existing) existing.remove();
+            const name = String(user?.profile?.full_name || 'there');
+            const overlay = document.createElement('div');
+            overlay.id = 'gahonsh-login-success';
+            overlay.setAttribute('role', 'dialog');
+            overlay.setAttribute('aria-modal', 'true');
+            overlay.setAttribute('aria-labelledby', 'gahonsh-login-success-title');
+            overlay.style.cssText = 'position:fixed;inset:0;z-index:1000000;background:rgba(255,255,255,.98);display:flex;align-items:center;justify-content:center;padding:24px;font-family:inherit;';
+            const card = document.createElement('div');
+            card.style.cssText = 'width:min(100%,520px);text-align:center;background:#fff;color:#102033;border:1px solid #e5eaf0;border-radius:22px;padding:44px 30px;box-shadow:0 24px 70px rgba(15,23,42,.16);';
+            const icon = document.createElement('div');
+            icon.textContent = '✓';
+            icon.style.cssText = 'width:76px;height:76px;margin:0 auto 22px;border-radius:50%;display:grid;place-items:center;background:#dcfce7;color:#15803d;font-size:42px;font-weight:800;';
+            const title = document.createElement('h2');
+            title.id = 'gahonsh-login-success-title';
+            title.textContent = 'Welcome back, ' + name + '!';
+            title.style.cssText = 'margin:0 0 12px;font-size:clamp(24px,5vw,32px);color:#102033;';
+            const message = document.createElement('p');
+            message.textContent = 'You have successfully signed in to GAHONSH Freelancing.';
+            message.style.cssText = 'margin:0 0 28px;color:#526174;line-height:1.6;';
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = 'Continue';
+            button.style.cssText = 'min-width:180px;padding:14px 24px;border:0;border-radius:10px;background:#0f766e;color:#fff;font-weight:700;font-size:16px;cursor:pointer;';
+            button.addEventListener('click', () => { overlay.remove(); resolve(); }, { once: true });
+            card.append(icon, title, message, button);
+            overlay.appendChild(card);
+            document.body.appendChild(overlay);
+            button.focus();
+        });
+    }
+
     function showToast(message) {
         const toast = document.createElement('div');
         toast.className = 'gahonsh-toast';
