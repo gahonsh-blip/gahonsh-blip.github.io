@@ -176,21 +176,21 @@
 
             // Fetch user profile from public.profiles (public-safe columns only;
             // email/phone_number are column-restricted in the database)
-            const { data: profile } = await client
+            const { data: profile, error: profileError } = await client
                 .from('profiles')
                 .select('id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, created_at, updated_at')
                 .eq('id', data.user.id)
                 .maybeSingle();
 
-            return {
-                ...data.user,
-                profile: profile || {
-                    id: data.user.id,
-                    email: data.user.email,
-                    full_name: data.user.user_metadata?.full_name || 'Member',
-                    role: data.user.user_metadata?.role || 'freelancer'
-                }
-            };
+            // The database profile is authoritative for account role. Never use
+            // editable user_metadata as a fallback: a stale client role can
+            // expose the wrong dashboard after a client/freelancer switch.
+            if (profileError) throw profileError;
+            if (!profile || !['client', 'freelancer', 'admin'].includes(profile.role)) {
+                throw new Error('Your account profile is not ready. Please refresh and try again.');
+            }
+
+            return { ...data.user, profile };
         },
 
         async signUp(email, password, fullName, role = 'freelancer') {
@@ -248,20 +248,16 @@
                     return;
                 }
 
-                const authUser = session.user;
-                callback(event, session, {
-                    ...authUser,
-                    profile: {
-                        id: authUser.id,
-                        full_name: authUser.user_metadata?.full_name || 'Member',
-                        role: authUser.user_metadata?.role || 'freelancer'
-                    }
-                });
-
+                // Wait for the authoritative public.profiles row before
+                // notifying pages. Emitting user_metadata first caused a
+                // temporary/wrong role render and could race the next account.
                 setTimeout(() => {
                     Auth.getCurrentUser()
-                        .then((user) => callback('PROFILE_REFRESHED', session, user))
-                        .catch((error) => console.warn('[Auth.onAuthStateChange] profile refresh failed:', error));
+                        .then((user) => callback(event, session, user))
+                        .catch((error) => {
+                            console.warn('[Auth.onAuthStateChange] profile refresh failed:', error);
+                            callback('PROFILE_ERROR', session, null);
+                        });
                 }, 0);
             });
             return data.subscription;
