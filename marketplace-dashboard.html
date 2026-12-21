@@ -649,12 +649,15 @@
     <script src="theme.js?v=1"></script>
     <script src="supabase-config.js?v=10"></script>
     <script src="marketplace-local.js?v=24"></script>
-    <script src="supabase-client.js?v=39"></script>
-    <script src="auth.js?v=4"></script>
+    <script src="supabase-client.js?v=40"></script>
+    <script src="auth.js?v=5"></script>
     <script src="records.js?v=7"></script>
     <script src="assets/js/file-transfer.js?v=22"></script>
     <script>
         let currentUser = null;
+        // Prevent a slow request from the previous account/role from repainting
+        // the portal after a newer auth event has started a fresh render.
+        let dashboardInitSequence = 0;
         let currentTab = 'primary'; // 'primary', 'contracts' or 'records'
         let escrowCheckoutEnabled = false;
         let escrowPaymentMode = 'unknown';
@@ -736,6 +739,8 @@
         }
 
         async function initDashboard() {
+            const initSequence = ++dashboardInitSequence;
+            const isLatestInit = () => initSequence === dashboardInitSequence;
             const listings = document.getElementById('tabListingsContainer');
             try {
                 listings.setAttribute('aria-busy', 'true');
@@ -743,6 +748,7 @@
                 if (!currentUser && window.isMarketplaceReady()) {
                     currentUser = await window.GahonshDB.Auth.getCurrentUser();
                 }
+                if (!isLatestInit()) return;
 
                 if (!currentUser) {
                     document.getElementById('userFullName').innerText = 'Guest User';
@@ -774,8 +780,10 @@
                     escrowCheckoutEnabled = !!checkout.enabled;
                     escrowPaymentMode = checkout.mode === 'live' ? 'live' : checkout.mode === 'test' ? 'test' : 'unknown';
                 }
+                if (!isLatestInit()) return;
 
-                await withPortalTimeout(loadUserActivity(role));
+                await withPortalTimeout(loadUserActivity(role, initSequence));
+                if (!isLatestInit()) return;
                 applyTabFromHash();
             } catch (err) {
                 renderPortalError(err, 'initDashboard');
@@ -784,7 +792,8 @@
             }
         }
 
-        async function loadUserActivity(role) {
+        async function loadUserActivity(role, initSequence = dashboardInitSequence) {
+            const isLatestInit = () => initSequence === dashboardInitSequence;
             const container = document.getElementById('tabListingsContainer');
             if (currentTab === 'contracts') {
                 await loadContracts();
@@ -817,6 +826,7 @@
                         console.warn('[marketplace-dashboard] getMyJobs failed:', err);
                     }
                 }
+                if (!isLatestInit()) return;
 
                 if (!jobs || jobs.length === 0) {
                     container.innerHTML = `
@@ -850,6 +860,7 @@
                     }
                 }
 
+                if (!isLatestInit()) return;
                 if (!proposals || proposals.length === 0) {
                     container.innerHTML = `
                         <div class="portal-card" style="text-align:center; padding:40px;">
