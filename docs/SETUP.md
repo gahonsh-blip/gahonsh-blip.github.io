@@ -627,3 +627,5 @@ dump is complete.
 | **Theme resets on refresh** | Ensure your browser allows `localStorage` access for persisting user preferences. |
 
 For technical inquiries or business consultation, contact `gahonsh@gmail.com` or connect via WhatsApp at `+91 88251 83628`.
+
+Apply `supabase/migrations/20261222120000_add_profile_visibility_controls.sql` after the privacy alignment migration to enable Public / Members only / Private freelancer profile settings.

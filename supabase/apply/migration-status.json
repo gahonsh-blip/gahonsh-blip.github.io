@@ -54,7 +54,8 @@
     "20261222100604_combine_profile_select_policies.sql"
   ],
   "pending": [
-    "supabase/pending/20261206090000_add_daily_security_posture_cron.sql"
+    "supabase/pending/20261206090000_add_daily_security_posture_cron.sql",
+    "supabase/pending/20261222120000_add_profile_visibility_controls.sql"
   ],
   "blocked": [
     "supabase/blocked/20261207010000_add_clamav_async_quarantine.sql",
@@ -70,5 +71,5 @@
     "restore_profiles_column_privacy",
     "enable_worker_ratings_rls_public_read"
   ],
-  "note": "Verified against the live Supabase migration ledger after applying profile privacy alignment and authenticated profile policy consolidation on 2026-12-22. The live ledger contains 55 entries; the repository tracks 50 active SQL migration source files and separately records five remote-applied repair entries without corresponding source files. Production verification: anon sees freelancer rows only; direct full_name/company SELECT and anon get_client_record EXECUTE are denied; public_profiles is security_invoker and freelancer-only; authenticated profile SELECT now uses one combined own-row-or-freelancer policy. Two-account browser E2E remains deferred; no production payment/Auth configuration was changed."
+  "note": "Verified against the live Supabase migration ledger after applying profile privacy alignment and authenticated profile policy consolidation on 2026-12-22. The live ledger contains 55 entries; the repository tracks 50 active SQL migration source files and separately records five remote-applied repair entries without corresponding source files. Production verification: anon sees freelancer rows only; direct full_name/company SELECT and anon get_client_record EXECUTE are denied; public_profiles is security_invoker and freelancer-only; authenticated profile SELECT now uses one combined own-row-or-freelancer policy. Two-account browser E2E remains deferred; no production payment/Auth configuration was changed. New freelancer profile visibility migration is staged in supabase/pending and is not production-applied; it must remain out of active migrations until the live ledger confirms application."
 }
