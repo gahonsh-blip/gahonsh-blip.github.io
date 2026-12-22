@@ -9,13 +9,12 @@ and never shown to anonymous visitors.
 | Viewer | Worker record (Work Passport) | Client record |
 | --- | --- | --- |
 | Anonymous visitor | Freelancer display name (first name + last initial), skills, title, public profile fields, ratings and published portfolio/work summary | No client profile or company identity; public job cards use a neutral client label |
-| Signed-in marketplace member | Same public freelancer summary | Client first name and limited activity counts only; no company identity, email, phone, spend or contract amounts |
+| Signed-in marketplace member | Same public freelancer summary | Client first name and limited activity counts only when viewing their own account or when a proposal/contract relationship exists; no company identity, email, phone, spend or contract amounts |
 | Signed-in owner | Public freelancer summary plus private earnings and per-project amounts in own Records tab | Own full profile, private spend and contract amounts in own Records tab |
 
 Public freelancer profiles use a display name rather than the account's full
 legal name. Client company details are not exposed through public directory
-records. `get_client_record(uuid)` requires authentication and returns only a
-first-name label plus aggregate activity counts. Email, phone, budgets, spend,
+records. `get_client_record(uuid)` requires authentication and a real relationship: the caller must own the client account or have a proposal/contract with that client. It returns only a first-name label plus aggregate activity counts; unrelated signed-in users receive no record. Email, phone, budgets, spend,
 contract amounts and counterpart identities remain private. The success score
 is 60% completion rate plus 40% rating and stays `NULL` for a member with no
 finished work and no reviews.
