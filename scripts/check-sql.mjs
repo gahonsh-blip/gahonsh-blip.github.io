@@ -1874,6 +1874,14 @@ if (!privacyMigrationError) {
         db.query('select full_name from public.profiles limit 1')));
     check('anon cannot read profiles.full_name directly', /permission denied/i.test(anonProfileRead || ''));
 
+    const anonCompanyRead = await expectError(() => asAnon(() =>
+        db.query('select company_name, company_industry, company_size, company_website, company_description from public.profiles limit 1')));
+    check('anon cannot read client company identity columns directly', /permission denied/i.test(anonCompanyRead || ''));
+
+    const anonBaseRows = await asAnon(() => db.query('select role from public.profiles'));
+    check('the base profile row policy exposes freelancer rows only to anon',
+        anonBaseRows.rows.length >= 2 && anonBaseRows.rows.every((row) => row.role === 'freelancer'));
+
     const memberProfileRead = await expectError(() => as(freelancer, () =>
         db.query('select full_name from public.profiles where id = $1', [freelancer])));
     check('authenticated members cannot bypass the masked name through profiles', /permission denied/i.test(memberProfileRead || ''));
