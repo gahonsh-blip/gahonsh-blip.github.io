@@ -52,6 +52,11 @@ WHERE public_display_name IS DISTINCT FROM
 REVOKE ALL ON FUNCTION public.sync_profile_public_display_name() FROM PUBLIC, anon, authenticated;
 
 -- 2) Separate public directory visibility from the private account table.
+-- Remove the original permissive bootstrap policy as well. It is named
+-- differently from the later repair policy and USING (true) would OR with
+-- the restricted policies below, exposing client/admin rows on fresh installs.
+DROP POLICY IF EXISTS "Public can view basic profiles" ON public.profiles;
+DROP POLICY IF EXISTS "Self or admin can view full profile" ON public.profiles;
 DROP POLICY IF EXISTS profiles_public_read ON public.profiles;
 DROP POLICY IF EXISTS profiles_member_own_read ON public.profiles;
 DROP POLICY IF EXISTS profiles_member_public_read ON public.profiles;
