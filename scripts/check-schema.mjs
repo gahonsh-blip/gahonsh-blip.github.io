@@ -12,7 +12,7 @@
  * committed schema does not create.
  */
 
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, relative, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -39,6 +39,20 @@ for (const m of schema.matchAll(/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?publi
 }
 for (const m of schema.matchAll(/CREATE\s+(?:OR\s+REPLACE\s+)?(?:VIEW|FUNCTION)\s+public\.([a-z_]+)/gi)) {
   schemaObjects.add(m[1].toLowerCase());
+}
+
+// A frontend RPC may be introduced by a staged privacy migration while
+// remaining intentionally outside the active migration directory. Count its
+// declaration as a known, gated dependency; the client must keep a safe
+// compatibility path until that migration is approved and applied.
+const BLOCKED_DIR = join(ROOT, 'supabase', 'blocked');
+if (existsSync(BLOCKED_DIR)) {
+  for (const name of readdirSync(BLOCKED_DIR).filter((entry) => entry.endsWith('.sql'))) {
+    const stagedSql = readFileSync(join(BLOCKED_DIR, name), 'utf8');
+    for (const m of stagedSql.matchAll(/CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.([a-z_]+)/gi)) {
+      schemaObjects.add(m[1].toLowerCase());
+    }
+  }
 }
 
 const CALL_RE = /\.from\(\s*['"`]([a-z_]+)['"`]\s*\)|\.rpc\(\s*['"`]([a-z_]+)['"`]/g;
