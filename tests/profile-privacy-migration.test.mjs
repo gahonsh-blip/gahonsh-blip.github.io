@@ -28,6 +28,10 @@ test('client RPC no longer returns company identity fields', () => {
         assert.ok(!clientFn.includes(privateField), 'client RPC must not expose ' + privateField);
     }
     assert.match(clientFn, /'full_name', split_part\(btrim\(p\.full_name\), ' ', 1\)/);
+    assert.match(clientFn, /p_client_id IS DISTINCT FROM v_uid/i);
+    assert.match(clientFn, /public\.proposals[\s\S]*?pr\.freelancer_id = v_uid/i);
+    assert.match(clientFn, /public\.contracts[\s\S]*?c\.freelancer_id = v_uid/i);
+    assert.match(clientFn, /THEN\s+RETURN NULL/i);
 });
 
 test('private own-record RPC still requires authentication and is not anonymous', () => {
