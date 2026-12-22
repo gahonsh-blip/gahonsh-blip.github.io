@@ -163,7 +163,7 @@ the migrations in this order and stop when `check:live` is clean:
 | `20261207000000_add_support_and_payment_ledger.sql` | support threads and the payment record (`payment_transactions`, `payment_events`, `platform_fee()`, the support RPCs) |
 | `20261208000000_lock_worker_ratings.sql` | enables RLS on `worker_ratings` and revokes the default write grants, so only the trigger can change a rating |
 | `20261209000000_disputes_rpc_only.sql` | revokes `INSERT` on `disputes`, so a case can only be opened by `open_contract_dispute()` and the contract always moves with it |
-| `20261222080000_align_marketplace_profile_privacy.sql` | masks public freelancer names, limits public directory to freelancer rows, hides client company identity, makes client record RPC member-only |
+| `supabase/blocked/20261222080000_align_marketplace_profile_privacy.sql` | blocked: public profile privacy changes await relationship-scoped client RPC authorization, CI and owner approval; never auto-apply |
 | `20261216000000_add_portfolio_and_client_business_profile.sql` | `portfolio_items`, the five client company columns and constraints, `portfolio_count`, and the updated record RPCs |
 | `20261217000000_add_media_library.sql` | `media_library`, the admin-only image/caption list behind the Super Agent console; the URL is a reference, not an upload |
 | `20261218000000_gate_file_downloads_on_server_scan.sql` | `file_transfers` scan columns, a server-scan-only verdict, and a Storage read policy that requires a clean verdict and a path inside the project folder |
