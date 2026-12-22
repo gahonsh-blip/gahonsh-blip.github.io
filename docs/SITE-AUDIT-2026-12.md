@@ -1215,3 +1215,89 @@ fix, `content check passed: 26 pages verified`.
 | The offline feed takes ~10 s to appear | Unchanged; a preflight is the false-negative path the `liveJobsFeed` exception exists to avoid. Product decision. |
 | Direct pushes to `main` | Unchanged. Needs the owner to add *Require a pull request before merging* (include administrators). |
 | Live migrations, payments, escrow, payouts | Unchanged: the project is paused by design and no page claims otherwise. |
+
+---
+
+# Daily run — 2026-12-22 (a blocked CDN left the public feed dead)
+
+Date: 2026-12-22
+Scope: the public job feed (`jobs.html` → `GahonshDB.Jobs.getOpenJobs()`) and
+the shared `withFallback()` wrapper in `supabase-client.js`.
+Method: `npm ci`, `npm run lint`, `npm test`, `npm run build`, `npm run audit:live`,
+`npm run check:live`, then a jsdom pass over the real pages served by
+`node server.js` with **both** the Supabase JS SDK CDN and direct `fetch` refused —
+the condition a visitor on a locked-down network, an ad blocker or an offline
+laptop meets. The production database was **not** touched.
+
+## What was broken
+
+| # | Finding | Why it mattered | Fix |
+| --- | --- | --- | --- |
+| 1 | `withFallback()` took the forced live path for the public feed (`liveJobsFeed`) without checking that a client existed. With the SDK CDN blocked, `getClient()` answers `null` (the documented "use the local engine" signal) and `getOpenJobs()` threw *"The live Supabase client could not be initialized…"*. `isNetworkError()` does not match that wording, so the wrapper rethrew. | Every visitor whose browser could not fetch `cdn.jsdelivr.net` / `unpkg.com` saw **"We couldn't load live projects — Your job feed did not return a result"** on the marketplace's main door, while the local engine held three seeded projects. `AGENTS.md` rule 7 states the opposite: a blocked CDN must degrade to the local engine, never blank the page. The newest suite (`test:jobs`) only simulated a *failed request* with a client present, so the SDK-absent path was unpinned. | `withFallback()` resolves `hasClient` once (`!!(await getClient())`) and takes a remote path only when there is a client to call: `liveJobsFeed` is gated on it, and the generic health-probe branch is now `hasClient && await remoteReachable()`. `Files` is untouched and still leads the `||`, so a configured file transfer still attempts the project and still refuses to "succeed" into browser storage. |
+
+## Reproduction
+
+1. `node server.js`, then load `http://127.0.0.1:3000/jobs.html` in jsdom
+   (`runScripts: 'dangerously'`, `pretendToBeVisual`), with a request
+   interceptor that answers every non-localhost script with an inert body (the
+   blocked CDN) and `window.fetch` replaced by
+   `() => Promise.reject(new TypeError('network blocked'))`.
+2. Before: `#jobsListContainer` read *"We couldn't load live projects … The live
+   Supabase client could not be initialized…"*, **0** job cards, console
+   `[Jobs Feed] Live job feed failed`.
+3. After: the same load paints **3** seeded cards (`Posted 2h ago Excel
+   Automation Corporate Excel VBA Automated Financial Reporting Dashboard …`) and
+   the console keeps only `[Gahonsh Marketplace] Supabase JS SDK could not be
+   loaded from either CDN.`
+4. The same page with every external request refused (`PROBE_MODE=offline`)
+   still renders the three cards, and `catalog.html` (4 packages),
+   `find-talent.html` and `job-details.html?id=demo-job-1` are unchanged.
+
+## New regression guard
+
+`npm run test:jobs` (`scripts/check-jobs-feed.mjs`) now builds a second sandbox
+with **no** `window.supabase` at all: the real `marketplace-local.js` beside the
+real `supabase-client.js`, a `document` whose appended `<script>` fires
+`onerror` (what a 404 or a firewall produces), and `fetch` rejecting. It asserts
+the feed neither throws nor empties:
+`a blocked SDK does not throw out of the feed` and `a blocked SDK serves the
+local engine feed`. Against the pre-fix client the suite reports
+`jobs feed check failed: 2 of 15 case(s)`; against the fix,
+`jobs feed check passed: 15 case(s) verified.`
+
+Two static guards pinned the old condition as a literal and were updated with the
+same intent, not relaxed: `scripts/check-job-feed.mjs` and
+`tests/file-transfer-fallback.test.mjs` now match
+`if (liveJobsFeed || liveFileTransfer || (hasClient && await remoteReachable()))`
+and both still require `liveFileTransfer` to lead the branch.
+
+The cache token for `supabase-client.js` moved `v=40` → `v=41` on all 22 pages
+that load it, so a returning visitor actually receives the fix.
+
+## Verified, not assumed
+
+- `npm test` — all suites passed, exit 0 (including `test:jobs` 15/15,
+  `test:local` 299 authorization cases, `test:a11y` 26 pages,
+  `test:content` 26 pages).
+- `npm run lint` — 0 errors, 75 JS files and 39 pages, 2 pre-existing warnings on
+  the Google verification file. `npm run build` — lint, pages, sitemap and
+  shipped SQL verified.
+- `npm run audit:live` — 24 pages audited, 0 structural problems (run before the
+  change; the diff touches no deployed markup beyond the cache token).
+- `npm run check:live` — 62 objects and 275 columns present on the deployed
+  project, exit 0 (read-only probe; no SQL was run).
+- Provenance: four `social/media/*` commits were pushed straight to `main` today
+  (`41b2518`, `ac14bf3` at 08:31 IST; `b140e87`, `fd80552` at 18:28 IST). No
+  commit is the head of a merged PR, but all four are Shorts pipeline media and
+  are **not** reverted. No site code (`.html`/`.js`/`.css`/`docs/`) reached
+  `main` outside a pull request. `b35918f` and `49fae54` carry a non-GitHub
+  committer but are the heads of merged PRs #246 and #239.
+
+## Still open
+
+| Item | Why it is open |
+| --- | --- |
+| The offline feed still waits for the SDK/fetch attempt | It paints after the CDN failure resolves (≈2 s locally, up to the browser's script timeout on a slow network). A reachability preflight would be faster but is the false-negative path `liveJobsFeed` exists to avoid — product decision. |
+| `Files` stays remote-only | Deliberate: a browser-local "success" is a file the other party never receives. A blocked CDN therefore reports a setup error for uploads. |
+| Direct pushes to `main` | Unchanged. Needs the owner to add *Require a pull request before merging* (include administrators). |
+| Live migrations, payments, escrow, payouts | Unchanged: the project is paused by design and no page claims otherwise. |

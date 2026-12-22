@@ -174,6 +174,55 @@ try { await window.GahonshDB.Jobs.getOpenJobs({}); } catch (err) { gapError = er
 ok('a missing table still surfaces as a deployment gap', gapError !== null && /does not exist/.test(gapError.message || ''));
 state.gap = false;
 
+// --- blocked CDN: no client at all -----------------------------------------
+// A firewall or ad blocker that refuses the SDK script leaves `getClient()`
+// answering null. The forced live path called `getOpenJobs()` anyway, which
+// threw "could not be initialized", so the feed rendered "We couldn't load live
+// projects" over a seeded local board. No client means no remote call: the feed
+// must take the same local route every other service takes.
+const sdkContext = {
+    window: {
+        isSupabaseConfigured: () => true,
+        GAHONSH_CONFIG: { SUPABASE_URL: 'https://example.supabase.co', SUPABASE_ANON_KEY: 'sb_publishable_test' }
+    },
+    console: { log: () => {}, info: () => {}, warn: () => {}, error: () => {} },
+    document: {
+        createElement: () => ({ set src(_) {}, get src() { return ''; } }),
+        head: { appendChild: (node) => setTimeout(() => { if (node.onerror) node.onerror(new Error('blocked')); }, 0) }
+    },
+    setTimeout,
+    clearTimeout,
+    URL,
+    TextEncoder,
+    TextDecoder,
+    AbortController,
+    crypto: webcrypto,
+    Blob,
+    fetch: async () => { throw new TypeError('Failed to fetch'); },
+    localStorage: (() => {
+        const store = new Map();
+        return {
+            getItem: (k) => (store.has(k) ? store.get(k) : null),
+            setItem: (k, v) => store.set(k, String(v)),
+            removeItem: (k) => store.delete(k)
+        };
+    })()
+};
+sdkContext.window.window = sdkContext.window;
+vm.createContext(sdkContext);
+vm.runInContext(readFileSync('marketplace-local.js', 'utf8'), sdkContext, { filename: 'marketplace-local.js' });
+vm.runInContext(source, sdkContext);
+
+let sdkError = null;
+let sdkJobs = [];
+try {
+    sdkJobs = await sdkContext.window.GahonshDB.Jobs.getOpenJobs({});
+} catch (err) {
+    sdkError = err;
+}
+ok('a blocked SDK does not throw out of the feed', sdkError === null, sdkError && sdkError.message);
+ok('a blocked SDK serves the local engine feed', sdkJobs.length > 0, `got ${sdkJobs.length}`);
+
 if (failures) {
     console.error(`jobs feed check failed: ${failures} of ${checks} case(s)`);
     process.exit(1);
