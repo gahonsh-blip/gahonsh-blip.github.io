@@ -436,6 +436,16 @@
                             <textarea id="editProfileBio" rows="4" placeholder="Describe your experience, technical expertise, and delivered solutions..."></textarea>
                         </div>
 
+                        <div class="gahonsh-input-group" id="profileVisibilityGroup" style="display:none; padding:14px; border:1px solid rgba(0,255,204,.22); border-radius:10px; background:rgba(0,255,204,.04);">
+                            <label for="editProfileVisibility" style="color:#00ffcc;">Profile visibility</label>
+                            <select id="editProfileVisibility" aria-describedby="editProfileVisibilityHint">
+                                <option value="public">Public — anyone can view my freelancer profile</option>
+                                <option value="members_only">Members only — signed-in marketplace members</option>
+                                <option value="private">Private — only I can view my profile</option>
+                            </select>
+                            <span id="editProfileVisibilityHint" style="display:block; color:#8a99ad; font-size:.74rem; margin-top:6px;">Your legal name, email, phone, contracts and financial records remain private in every setting. Private profiles are hidden from talent search.</span>
+                        </div>
+
                         <div id="clientBusinessFields" style="display:none;">
                             <div class="gahonsh-input-group">
                                 <label for="editCompanyName">Company name</label>
@@ -867,6 +877,13 @@
                         updates.portfolio_url = portfolioInput.value.trim();
                     }
                     await window.GahonshDB.Profiles.updateMyProfile(updates);
+                    const visibilitySelect = document.getElementById('editProfileVisibility');
+                    const visibilityGroup = document.getElementById('profileVisibilityGroup');
+                    if (role === 'freelancer' && visibilitySelect && visibilityGroup
+                        && visibilityGroup.style.display !== 'none'
+                        && visibilitySelect.dataset.initial !== visibilitySelect.value) {
+                        await window.GahonshDB.Profiles.setProfileVisibility(visibilitySelect.value);
+                    }
 
                     showToast('✅ Profile updated successfully!');
                     profileBackdrop.classList.remove('active');
@@ -1163,6 +1180,14 @@
                     document.getElementById('editProfileRate').value = profile.hourly_rate || 0;
                     document.getElementById('editProfileSkills').value = Array.isArray(profile.skills) ? profile.skills.join(', ') : '';
                     document.getElementById('editProfileBio').value = profile.bio || '';
+                    const visibilityGroup = document.getElementById('profileVisibilityGroup');
+                    const visibilitySelect = document.getElementById('editProfileVisibility');
+                    if (visibilityGroup && visibilitySelect) {
+                        visibilityGroup.style.display = profile.role === 'freelancer' ? 'block' : 'none';
+                        visibilitySelect.value = ['public', 'members_only', 'private'].includes(profile.profile_visibility)
+                            ? profile.profile_visibility : 'public';
+                        visibilitySelect.dataset.initial = visibilitySelect.value;
+                    }
                     const portfolioInput = document.getElementById('editProfilePortfolio');
                     if (portfolioInput) {
                         portfolioInput.value = profile.portfolio_url || '';
