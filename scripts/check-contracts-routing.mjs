@@ -1,0 +1,13 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const client = fs.readFileSync(new URL('../supabase-client.js', import.meta.url), 'utf8');
+const dashboard = fs.readFileSync(new URL('../marketplace-dashboard.html', import.meta.url), 'utf8');
+assert.match(client, /const liveContractsRead = label === 'Contracts'[\s\S]*?\['getMyContracts', 'getContractForJob'\][\s\S]*?supabaseConfigured/);
+assert.match(client, /liveJobsFeed \|\| liveFileTransfer \|\| liveContractsRead \|\| await remoteReachable\(\)/);
+assert.match(client, /!isNetworkError\(err\) \|\| liveFileTransfer \|\| liveContractsRead/);
+assert.match(dashboard, /let contractLoadError = null/);
+assert.match(dashboard, /Contracts could not be loaded/);
+assert.match(dashboard, /No contracts yet/);
+assert.match(dashboard, /retryContractsLoad/);
+assert.match(dashboard, /contract-card__actions/);
+console.log('Contract dashboard routing, honest error states and responsive card checks passed.');
