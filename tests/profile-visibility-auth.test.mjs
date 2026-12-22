@@ -4,7 +4,9 @@ import { test } from 'node:test';
 
 const client = fs.readFileSync(new URL('../supabase-client.js', import.meta.url), 'utf8');
 const authUi = fs.readFileSync(new URL('../auth.js', import.meta.url), 'utf8');
-const migration = fs.readFileSync(new URL('../supabase/migrations/20261222120000_add_profile_visibility_controls.sql', import.meta.url), 'utf8');
+// This migration is intentionally staged in supabase/pending until reviewed
+// and explicitly applied to production; tests must follow that release state.
+const migration = fs.readFileSync(new URL('../supabase/pending/20261222120000_add_profile_visibility_controls.sql', import.meta.url), 'utf8');
 
 test('authentication hydrates private account profile through owner RPC only', () => {
     const block = client.slice(client.indexOf('async getCurrentUser()'), client.indexOf('async signUp('));
