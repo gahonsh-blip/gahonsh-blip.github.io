@@ -12,8 +12,8 @@ ALTER TABLE public.profiles
 CREATE OR REPLACE FUNCTION public.sync_profile_public_display_name()
 RETURNS TRIGGER
 LANGUAGE plpgsql
-SET search_path = public, pg_temp
-AS $$
+SET search_path = ''
+AS $
 DECLARE
     v_name TEXT := btrim(COALESCE(NEW.full_name, ''));
     v_first TEXT;
@@ -137,7 +137,7 @@ BEGIN
         'skills', p.skills,
         'is_verified', p.is_verified,
         'portfolio_url', p.portfolio_url,
-        'email_notifications', p.email_notifications,
+        'email_notifications', (to_jsonb(p)->>'email_notifications')::BOOLEAN,
         'company_name', p.company_name,
         'company_industry', p.company_industry,
         'company_size', p.company_size,
@@ -156,6 +156,10 @@ $;
 
 REVOKE ALL ON FUNCTION public.get_my_profile() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_my_profile() TO authenticated;
+
+-- The public worker-summary RPC remains intentionally callable by anon, but
+-- it must not inherit a mutable search_path from the caller.
+ALTER FUNCTION public.get_worker_record(UUID) SET search_path = '';
 
 -- 4) Client records are member-only and deliberately minimal.
 CREATE OR REPLACE FUNCTION public.get_client_record(p_client_id UUID)
