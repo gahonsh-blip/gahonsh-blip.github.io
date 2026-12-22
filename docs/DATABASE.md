@@ -46,7 +46,7 @@ The production database schema is defined in `docs/marketplace-schema.sql`.
 
 ### Public Views
 
-- `public_profiles` — Exposes safe, non-sensitive profile information (`id`, `full_name`, `avatar_url`, `role`, `location`, `bio`, `title`, `hourly_rate`, `skills`, `is_verified`, `created_at`, availability, `portfolio_url`, client `company_*` fields and `portfolio_count`) for public marketplace talent discovery, plus the boolean `has_resume`. Resume filename, size and update timestamp stay private and are returned only through `get_resume_metadata()` to the owner, an admin, or a client with a submitted, shortlisted or accepted proposal. `email`, `phone_number` and the storage path are never exposed. It runs with `security_invoker = on`, so the caller's grants still apply.
+- `public_profiles` — Exposes freelancer rows only for public marketplace talent discovery: `id`, masked `public_display_name AS full_name` (first name + last initial), `avatar_url`, `role`, `location`, `bio`, `title`, `hourly_rate`, `skills`, `is_verified`, `created_at`, availability, `portfolio_url`, `portfolio_count` and the boolean `has_resume`. Client rows and company identity fields are excluded (company columns are NULL in the view). Resume filename, size and update timestamp stay private and are returned only through `get_resume_metadata()` to the owner, an admin, or a client with a submitted, shortlisted or accepted proposal. `email`, `phone_number` and the storage path are never exposed. It runs with `security_invoker = on`, so the caller's grants and RLS still apply.
 `public_profiles` is the only public view, and it runs with `security_invoker = on`.
 
 - `admin_profiles()` — Owner-only directory **function**, not a view (`id`, `full_name`, `email`, `role`, `is_verified`, `location`, `title`, `hourly_rate`, `created_at`). It is `SECURITY DEFINER` because `email` is not granted to `anon` or `authenticated`; the `IF NOT public.is_admin() THEN RETURN;` gate returns zero rows for everyone else. It is granted to `authenticated` only. The admin page calls it through `.rpc('admin_profiles')`.
@@ -59,7 +59,7 @@ The production database schema is defined in `docs/marketplace-schema.sql`.
 All tables have Row Level Security enabled (`ALTER TABLE ... ENABLE ROW LEVEL SECURITY;`):
 
 - **Profiles**:
-  - `SELECT`: The public directory reads the `public_profiles` view. A direct table read is limited by column grants to the safe directory fields (`id`, `full_name`, `avatar_url`, `role`, `location`, `bio`, `title`, `hourly_rate`, `skills`, `is_verified`, `created_at`, `updated_at`, plus resume metadata). `email` and `phone_number` are never granted to `anon` or `authenticated`; the admin reads email through the `admin_profiles` view, which returns rows only when `public.is_admin()` is true.
+  - `SELECT`: The public directory reads the freelancer-only `public_profiles` view. The base table does not grant direct `full_name` SELECT to `anon` or `authenticated`; owners read their own editable profile through `get_my_profile()`. Anonymous base-table RLS permits freelancer rows only; authenticated members see public freelancer rows plus their own row. Client rows are returned only as a limited first-name/activity summary by `get_client_record()` to the account owner or a member with a current proposal/contract relationship. Client company identity is not returned by the public view or client-summary RPC. `email` and `phone_number` remain private; admin email is read through the admin-gated `admin_profiles()` function.
   - `INSERT` / `UPDATE`: Users can only create or update their own profile (`auth.uid() = id`). The `protect_profile_immutable_fields` trigger blocks self-service changes to `role`, `email` and `is_verified`, and the client `updateMyProfile()` allow-lists editable fields.
 - **Jobs**:
   - `SELECT`: Public can view `open` jobs; clients can view all their own posted jobs.
@@ -91,7 +91,7 @@ All tables have Row Level Security enabled (`ALTER TABLE ... ENABLE ROW LEVEL SE
   - `SELECT`: Any authenticated user (clients reviewing talent) may read a resume; anonymous visitors cannot.
   - `INSERT` / `UPDATE`: Only the owner, and only inside their own folder (`(storage.foldername(name))[1] = auth.uid()::text`), so one user cannot overwrite another's CV.
   - `DELETE`: Only the owner.
-  - `public_profiles` exposes only safe profile fields plus the resume display name/size; `email`, `phone_number` and the storage path are never exposed. The bytes are fetched through a short-lived signed URL created by `Profiles.getResume()`.
+  - `public_profiles` exposes freelancer rows only, with a masked display name and the resume boolean; client rows, company identity, `email`, `phone_number` and the storage path are never exposed. The owner-only `get_my_profile()` RPC returns the caller's own full profile fields. The bytes are fetched through a short-lived signed URL created by `Profiles.getResume()`.
 
 ---
 
