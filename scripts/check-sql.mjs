@@ -1878,9 +1878,12 @@ if (!privacyMigrationError) {
         db.query('select company_name, company_industry, company_size, company_website, company_description from public.profiles limit 1')));
     check('anon cannot read client company identity columns directly', /permission denied/i.test(anonCompanyRead || ''));
 
-    const anonBaseRows = await asAnon(() => db.query('select role from public.profiles'));
+    const anonBaseRows = await asAnon(() => one(
+        'select count(*)::int total, count(*) filter (where id = $1)::int client_rows, count(*) filter (where id = $2)::int admin_rows from public.profiles',
+        [client, admin]));
     check('the base profile row policy exposes freelancer rows only to anon',
-        anonBaseRows.rows.length >= 2 && anonBaseRows.rows.every((row) => row.role === 'freelancer'));
+        anonBaseRows.total >= 2 && anonBaseRows.client_rows === 0 && anonBaseRows.admin_rows === 0,
+        JSON.stringify(anonBaseRows));
 
     const memberProfileRead = await expectError(() => as(freelancer, () =>
         db.query('select full_name from public.profiles where id = $1', [freelancer])));
