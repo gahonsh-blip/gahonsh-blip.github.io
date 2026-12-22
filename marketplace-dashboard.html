@@ -40,6 +40,19 @@
         nav a { color: var(--text-slate); text-decoration: none; font-size: 0.95rem; font-weight: 600; transition: color 0.25s; }
         nav a:hover, nav a.active { color: var(--accent-cyan); }
 
+
+        /* Contract cards: clear hierarchy and a stable responsive action area. */
+        .contract-card { padding: clamp(18px, 2.2vw, 28px); margin-bottom: 16px; border-radius: 16px; }
+        .contract-card__top { display:flex; justify-content:space-between; align-items:flex-start; gap:20px; flex-wrap:wrap; }
+        .contract-card__summary { min-width:0; flex:1 1 320px; }
+        .contract-card__summary h2 { font-size:clamp(1.05rem, 1.6vw, 1.25rem); line-height:1.35; margin-bottom:10px; overflow-wrap:anywhere; }
+        .contract-card__summary p { color:var(--text-slate); font-size:.875rem; margin-top:8px; }
+        .contract-amount { display:inline-block; margin:4px 0 0 8px; color:var(--accent-cyan); font-size:.9rem; font-weight:700; }
+        .contract-card__actions { display:flex; flex:1 1 260px; justify-content:flex-end; align-items:center; gap:8px; flex-wrap:wrap; }
+        .contract-card__actions .btn-outline { min-height:40px; padding:9px 13px; font-size:.82rem; }
+        .portal-state-card { border:1px solid var(--border-color); border-radius:16px; }
+        @media (max-width:700px) { .contract-card__top { display:block; } .contract-card__actions { justify-content:flex-start; margin-top:16px; } .contract-card__actions .btn-outline { flex:1 1 100%; justify-content:center; } }
+        @media (prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto !important; transition-duration:.01ms !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; } }
         .menu-toggle {
             display: none;
             font-size: 1.5rem;
@@ -1142,20 +1155,40 @@
         async function loadContracts() {
             const container = document.getElementById('tabListingsContainer');
             let contracts = [];
+            let contractLoadError = null;
             if (window.isMarketplaceReady()) {
                 try {
                     contracts = await window.GahonshDB.Contracts.getMyContracts();
                 } catch (err) {
-                    console.warn('[marketplace-dashboard] getMyContracts failed:', err);
+                    contractLoadError = err;
+                    console.error('[marketplace-dashboard] getMyContracts failed:', err);
                 }
+            } else {
+                contractLoadError = new Error('Marketplace data service is not ready.');
             }
 
-            if (!contracts || contracts.length === 0) {
+            if (contractLoadError) {
+                const setupGap = window.GahonshDB?.isBackendNotProvisioned?.(contractLoadError);
+                const message = setupGap
+                    ? 'The live contracts service is not fully configured yet. Please contact support.'
+                    : 'We could not load your contracts from the live service. Your contract records have not been changed. Please retry.';
                 container.innerHTML = `
-                    <div class="portal-card" style="text-align:center; padding:40px;">
-                        <p style="color:var(--text-slate);">No active contracts found.</p>
-                    </div>
-                `;
+                    <div class="portal-card portal-state-card" role="alert" style="text-align:center;padding:32px;">
+                        <h2 style="font-size:1.05rem;margin-bottom:8px;">Contracts could not be loaded</h2>
+                        <p style="color:var(--text-slate);margin-bottom:14px;">${escapeHtml(message)}</p>
+                        <button type="button" class="btn-outline" id="retryContractsLoad">Retry</button>
+                    </div>`;
+                document.getElementById('retryContractsLoad')?.addEventListener('click', () => loadContracts());
+                return;
+            }
+
+            if (!Array.isArray(contracts) || contracts.length === 0) {
+                container.innerHTML = `
+                    <div class="portal-card portal-state-card" style="text-align:center;padding:32px;">
+                        <h2 style="font-size:1.05rem;margin-bottom:8px;">No contracts yet</h2>
+                        <p style="color:var(--text-slate);margin-bottom:14px;">When a client accepts a proposal and a contract is created, it will appear here for both the client and the hired freelancer.</p>
+                        <a href="${currentUser?.profile?.role === 'client' ? 'post-job.html' : 'jobs.html'}" class="btn-outline">${currentUser?.profile?.role === 'client' ? 'Post a project' : 'Find work'}</a>
+                    </div>`;
                 return;
             }
 
@@ -1170,11 +1203,8 @@
                     ? `<button type="button" class="btn-outline" data-complete-contract="${escapeHtml(c.id)}"><i class="fa-solid fa-circle-check"></i> Mark complete</button>`
                     : '';
                 const workerNote = !isClient && c.status === 'active'
-                    ? '<p style="font-size:0.8rem; color:var(--text-slate); margin-top:6px;">The client marks this contract complete. It then appears in both records.</p>'
+                    ? '<p style="font-size:0.8rem;color:var(--text-slate);margin-top:6px;">The client marks this contract complete. It then appears in both records.</p>'
                     : '';
-                // `released` is an approval, not proof of payment. Only
-                // `payout_state = 'paid'` means the provider or the owner
-                // recorded a transfer reference.
                 const payoutState = c.payout_state || 'none';
                 const escrowText = c.escrow_state === 'funded'
                     ? `Payment held: $${Number(c.escrow_amount || c.agreed_amount) || 0} — released after the client accepts a milestone`
@@ -1188,47 +1218,40 @@
                             ? 'Refunded to the client'
                             : '';
                 const escrowLine = escrowText
-                    ? `<p style="font-size:0.85rem; color:var(--text-slate); margin-top:4px;">${escapeHtml(escrowText)}</p>`
+                    ? `<p style="font-size:0.85rem;color:var(--text-slate);margin-top:4px;">${escapeHtml(escrowText)}</p>`
                     : '';
                 const canFund = isClient && c.status === 'active'
                     && (c.escrow_state || 'none') === 'none' && escrowCheckoutEnabled;
                 const testBadge = escrowPaymentMode === 'test'
-                    ? `<span style="display:inline-block;margin-right:8px;padding:3px 8px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:.68rem;font-weight:700;letter-spacing:.04em;">TEST MODE</span>`
+                    ? '<span style="display:inline-block;margin-right:8px;padding:3px 8px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:.68rem;font-weight:700;letter-spacing:.04em;">TEST MODE</span>'
                     : '';
                 const fundBtn = canFund
                     ? `${testBadge}<button type="button" class="btn-outline" data-fund-escrow="${escapeHtml(c.id)}"><i class="fa-solid fa-lock"></i> Fund escrow</button>`
                     : '';
-                // Both parties can stop an engagement or put it under review;
-                // the RPCs enforce the same rule. Neither action moves money.
                 const stopButtons = c.status === 'active'
                     ? `<button type="button" class="btn-outline" data-dispute-contract="${escapeHtml(c.id)}"><i class="fa-solid fa-scale-balanced"></i> Raise a dispute</button>
                        <button type="button" class="btn-outline" data-cancel-contract="${escapeHtml(c.id)}"><i class="fa-solid fa-ban"></i> Cancel contract</button>`
                     : '';
                 return `
-                <div class="portal-card" data-contract-id="${escapeHtml(c.id)}" data-other-id="${escapeHtml(otherParty?.id || '')}" data-job-id-raw="${escapeHtml(c.job?.id || c.job_id || '')}">
-                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-                        <div>
-                            <h2 style="font-size:1.15rem; margin-bottom:6px;">${escapeHtml(c.job?.title || 'Contract')}</h2>
-                            <span class="status-badge status-${escapeHtml(c.status)}">${escapeHtml(c.status)}</span> • <span style="color:var(--accent-cyan); font-size:0.9rem; font-weight:700;">Agreed: $${Number(c.agreed_amount) || 0}</span>
-                            <p style="font-size:0.85rem; color:var(--text-slate); margin-top:6px;">
-                                ${otherLabel}: <strong>${otherName}</strong> • Hired on ${new Date(c.created_at).toLocaleDateString()}
-                            </p>
-                            ${workerNote}
-                            ${escrowLine}
+                <article class="portal-card contract-card" data-contract-id="${escapeHtml(c.id)}" data-other-id="${escapeHtml(otherParty?.id || '')}" data-job-id-raw="${escapeHtml(c.job?.id || c.job_id || '')}">
+                    <div class="contract-card__top">
+                        <div class="contract-card__summary">
+                            <h2>${escapeHtml(c.job?.title || 'Contract')}</h2>
+                            <span class="status-badge status-${escapeHtml(c.status)}">${escapeHtml(String(c.status || '').replace(/_/g, ' '))}</span>
+                            <span class="contract-amount">Agreed: $${Number(c.agreed_amount) || 0}</span>
+                            <p>${otherLabel}: <strong>${otherName}</strong> <span aria-hidden="true">•</span> Hired on ${new Date(c.created_at).toLocaleDateString()}</p>
+                            ${workerNote}${escrowLine}
                         </div>
-                        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-                            ${fundBtn}
-                            ${completeBtn}
-                            ${stopButtons}
-                            <a href="job-details.html?id=${encodeURIComponent(c.job?.id || '')}" class="btn-outline">View Project Details</a>
+                        <div class="contract-card__actions">
+                            ${fundBtn}${completeBtn}${stopButtons}
+                            <a href="job-details.html?id=${encodeURIComponent(c.job?.id || c.job_id || '')}" class="btn-outline">View Project Details</a>
                         </div>
                     </div>
                     <div class="ms-host" data-milestones-for="${escapeHtml(c.id)}"></div>
                     ${c.job?.job_type === 'hourly' ? `<div class="ms-host" data-timesheets-for="${escapeHtml(c.id)}"></div>` : ''}
                     ${c.status === 'disputed' ? `<div class="dispute-host" data-dispute-for="${escapeHtml(c.id)}"></div>` : ''}
                     <div class="gft-host" data-job-id="${safeId}" data-can-upload="${(c.status === 'active' || isClient) ? '1' : '0'}"></div>
-                </div>
-            `;
+                </article>`;
             }).join('');
             mountContractTransfers();
             mountContractMilestones(contracts);
