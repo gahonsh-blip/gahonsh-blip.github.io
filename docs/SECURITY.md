@@ -231,6 +231,7 @@ company fields. The client record RPC is authenticated-only and returns a
 first-name label plus aggregate job activity counts; it does not return company
 identity, email, phone, spend or contract amounts.
 
-This is a migration proposal until reviewed and applied to staging. A passing
-static regression test does not replace staging RLS/ACL tests with anon and
-separate authenticated accounts.
+The migration is staged under `supabase/blocked/` until the client-record RPC
+is relationship-scoped, CI passes and the owner approves a staging rollout. A
+passing static regression test does not replace staging RLS/ACL tests with anon
+and separate authenticated accounts.
