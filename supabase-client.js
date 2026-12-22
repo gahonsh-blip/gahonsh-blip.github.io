@@ -174,17 +174,10 @@
             const { data, error } = await client.auth.getUser();
             if (error || !data?.user) return null;
 
-            // Fetch user profile from public.profiles (public-safe columns only;
-            // email/phone_number are column-restricted in the database)
-            const { data: profile, error: profileError } = await client
-                .from('profiles')
-                .select('id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, created_at, updated_at')
-                .eq('id', data.user.id)
-                .maybeSingle();
-
-            // The database profile is authoritative for account role. Never use
-            // editable user_metadata as a fallback: a stale client role can
-            // expose the wrong dashboard after a client/freelancer switch.
+            // Full names are intentionally not selectable from profiles by
+            // browser roles. Hydrate the signed-in account through the owner-only
+            // SECURITY DEFINER RPC instead of querying the base table.
+            const { data: profile, error: profileError } = await client.rpc('get_my_profile');
             if (profileError) throw profileError;
             if (!profile || !['client', 'freelancer', 'admin'].includes(profile.role)) {
                 throw new Error('Your account profile is not ready. Please refresh and try again.');
@@ -537,47 +530,13 @@
             const user = (await client.auth.getUser())?.data?.user;
             if (!user) return null;
 
-            // Prefer the owner-only RPC. The privacy migration revokes direct
-            // SELECT on profiles.full_name so another signed-in member cannot
-            // bypass the masked public_profiles display name.
+            // The privacy migration intentionally revokes direct full_name
+            // access. Never fall back to a base-table SELECT for private fields.
             const { data: privateProfile, error: privateProfileError } = await client.rpc('get_my_profile');
-            if (!privateProfileError && privateProfile) {
-                const resume = await Profiles.getResumeMetadata(user.id);
-                return { ...privateProfile, ...resume };
-            }
-            const missingPrivateProfileRpc = privateProfileError &&
-                (privateProfileError.code === 'PGRST202' || privateProfileError.code === '42883' ||
-                 /get_my_profile.*(not found|does not exist)|function .*get_my_profile/i.test(privateProfileError.message || ''));
-            if (privateProfileError && !missingPrivateProfileRpc) throw privateProfileError;
-
-            // Compatibility path for projects that have not applied the
-            // privacy migration yet; after migration, get_my_profile is used.
-            const baseSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, created_at, updated_at';
-            const portfolioSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, portfolio_url, created_at, updated_at';
-            const companySelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, portfolio_url, email_notifications, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
-            // A project can have the company columns without the email-outbox
-            // grant. Keep the business profile readable in that state instead
-            // of falling all the way back to the column list without company.
-            const companyNoFlagSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, portfolio_url, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
-
-            let { data, error } = await client
-                .from('profiles')
-                .select(companySelect)
-                .eq('id', user.id)
-                .single();
-
-            for (const select of [companyNoFlagSelect, portfolioSelect, baseSelect]) {
-                if (!error || !isResumeSchemaGap(error)) break;
-                ({ data, error } = await client
-                    .from('profiles')
-                    .select(select)
-                    .eq('id', user.id)
-                    .single());
-            }
-
-            if (error) throw error;
+            if (privateProfileError) throw privateProfileError;
+            if (!privateProfile) return null;
             const resume = await Profiles.getResumeMetadata(user.id);
-            return { ...data, ...resume };
+            return { ...privateProfile, ...resume };
         },
 
         async updateMyProfile(updates) {
@@ -591,60 +550,26 @@
                 throw new Error('No editable profile fields were provided.');
             }
 
-            const fullSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, portfolio_url, email_notifications, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
-            const companyNoFlagSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, portfolio_url, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
-            const portfolioSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, portfolio_url, created_at, updated_at';
-            const baseSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, created_at, updated_at';
-
-            // `email_notifications` and `portfolio_url` each need their own
-            // migration. Drop them from the payload before retrying, but only
-            // if something else is left to save — otherwise the caller asked
-            // for that field alone, and pretending it saved would be a lie.
-            const withoutFlag = { ...safeUpdates };
-            delete withoutFlag.email_notifications;
-            const withoutCompany = { ...withoutFlag };
-            COMPANY_FIELDS.forEach((field) => delete withoutCompany[field]);
-            const withoutFlagAndPortfolio = { ...withoutCompany };
-            delete withoutFlagAndPortfolio.portfolio_url;
-
-            let { data, error } = await client
+            // Do not request full_name (or other private columns) in the
+            // PostgREST UPDATE response. Save by owner RLS, then re-read through
+            // get_my_profile(), which is the only supported private profile path.
+            const { error } = await client
                 .from('profiles')
                 .update(safeUpdates)
-                .eq('id', user.id)
-                .select(fullSelect)
-                .single();
-
-            for (const [payload, select] of [
-                [withoutFlag, companyNoFlagSelect],
-                [withoutCompany, portfolioSelect],
-                [withoutFlagAndPortfolio, baseSelect]
-            ]) {
-                if (!error || !isResumeSchemaGap(error)) break;
-                if (!Object.keys(payload).length) break;
-                ({ data, error } = await client
-                    .from('profiles')
-                    .update(payload)
-                    .eq('id', user.id)
-                    .select(select)
-                    .single());
-            }
-
-            // Only blame the migration when the column is actually the problem.
-            if (error && 'email_notifications' in safeUpdates
-                && /email_notifications/i.test(String(error.message || error.details || ''))) {
-                throw new Error('Email preferences are not available on this project yet. Ask the owner to run supabase/migrations/20261201000000_add_email_outbox.sql.');
-            }
-            if (error && 'portfolio_url' in safeUpdates
-                && /portfolio_url/i.test(String(error.message || error.details || ''))) {
-                throw new Error('Portfolio links are not available on this project yet. Ask the owner to run supabase/migrations/20261210000000_add_portfolio_link.sql.');
-            }
-            if (error && COMPANY_FIELDS.some((field) => field in safeUpdates)
-                && /company_/i.test(String(error.message || error.details || ''))) {
-                throw new Error('Client business fields are not available on this project yet. Ask the owner to run the latest marketplace schema.');
-            }
+                .eq('id', user.id);
             if (error) throw error;
-            const resume = await Profiles.getResumeMetadata(user.id);
-            return { ...data, ...resume };
+            return await Profiles.getMyProfile();
+        },
+
+        async setProfileVisibility(visibility) {
+            const allowed = ['public', 'members_only', 'private'];
+            const value = String(visibility || '').trim().toLowerCase();
+            if (!allowed.includes(value)) throw new Error('Choose Public, Members only or Private.');
+            const client = await getClient();
+            if (!client) throw new Error('Supabase not configured');
+            const { data, error } = await client.rpc('set_my_profile_visibility', { p_visibility: value });
+            if (error) throw error;
+            return data;
         },
 
         async getPublicFreelancers(filters = {}) {
