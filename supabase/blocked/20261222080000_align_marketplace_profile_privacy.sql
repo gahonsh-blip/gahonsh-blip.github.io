@@ -122,6 +122,25 @@ BEGIN
         RAISE EXCEPTION 'Authentication required.' USING ERRCODE = '28000';
     END IF;
 
+    -- Limit client summaries to the account owner and members with a real
+    -- marketplace relationship; authenticated access alone is not sufficient.
+    IF p_client_id IS DISTINCT FROM v_uid
+       AND NOT EXISTS (
+           SELECT 1
+           FROM public.proposals pr
+           JOIN public.jobs j ON j.id = pr.job_id
+           WHERE j.client_id = p_client_id
+             AND pr.freelancer_id = v_uid
+       )
+       AND NOT EXISTS (
+           SELECT 1
+           FROM public.contracts c
+           WHERE c.client_id = p_client_id
+             AND c.freelancer_id = v_uid
+       ) THEN
+        RETURN NULL;
+    END IF;
+
     SELECT jsonb_build_object(
         'id', p.id,
         'full_name', split_part(btrim(p.full_name), ' ', 1),
