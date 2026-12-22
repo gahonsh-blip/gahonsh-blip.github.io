@@ -10,7 +10,8 @@ Production project: `evdpmombgymthzqegqwr`
 
 - PR #240: merged; profile privacy code and PostgreSQL 16 role-based regression coverage included.
 - PR #243: merged after Marketplace CI run #2203 passed (lint, build, PostgreSQL setup and test suite).
-- Production migration `20261222100011_align_marketplace_profile_privacy`: **APPLIED** on 22 December 2026.\n- Production migration `20261222100604_combine_profile_select_policies`: **APPLIED** on 22 December 2026; combines the two authenticated profile SELECT policies without changing access semantics.
+- Production migration `20261222100011_align_marketplace_profile_privacy`: **APPLIED** on 22 December 2026.
+- Production migration `20261222100604_combine_profile_select_policies`: **APPLIED** on 22 December 2026; combines the two authenticated profile SELECT policies without changing access semantics.
 - Live catalog and anonymous-role verification: **PASSED**.
 - Separate Supabase staging project: not available in the connected account. No separate Supabase staging browser run is claimed.
 - Two-account browser E2E: deferred, consistent with the user's earlier instruction to defer two-account login testing. Synthetic role-based PostgreSQL regression tests passed in PR #240 CI.
@@ -32,7 +33,8 @@ The applied migration:
 4. Revokes direct full-name SELECT from anon and authenticated, and revokes anonymous company-field SELECT.
 5. Adds authenticated owner-only `get_my_profile()`.
 6. Revokes anonymous execution of `get_client_record()` and adds authentication plus proposal/contract relationship checks.
-7. Pins the affected SECURITY DEFINER record RPCs to an empty search path.\n8. Consolidates authenticated profile SELECT access into one policy, retaining public freelancer rows plus the caller's own row.
+7. Pins the affected SECURITY DEFINER record RPCs to an empty search path.
+8. Consolidates authenticated profile SELECT access into one policy, retaining public freelancer rows plus the caller's own row.
 
 ## Production verification evidence
 
