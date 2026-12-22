@@ -526,14 +526,14 @@
     /* ------------------------------------------------------------- the widget */
     var CSS = ''
         + '#gc-root{--gc-bg:#0b1220;--gc-panel:#0e1728;--gc-line:rgba(255,255,255,.10);--gc-text:#eaf1ff;--gc-muted:#93a4bd;--gc-accent:#00e0b8;--gc-accent2:#2b8cff;--gc-bubble:#18233a;--gc-user:linear-gradient(135deg,#00d9b2,#2b8cff);'
-        + 'position:fixed;z-index:99998;right:24px;bottom:108px;font-family:"Plus Jakarta Sans",system-ui,-apple-system,Segoe UI,sans-serif;}'
+        + 'position:fixed;z-index:99998;right:max(12px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));font-family:"Plus Jakarta Sans",system-ui,-apple-system,Segoe UI,sans-serif;}'
         + 'body.light-mode #gc-root{--gc-bg:#ffffff;--gc-panel:#ffffff;--gc-line:rgba(15,23,42,.12);--gc-text:#0f172a;--gc-muted:#54637a;--gc-accent:#0d9488;--gc-accent2:#1d4ed8;--gc-bubble:#f1f5f9;}'
         + '#gc-launch{width:60px;height:60px;border-radius:50%;border:0;cursor:pointer;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#00d9b2,#2b8cff);box-shadow:0 10px 30px rgba(0,180,180,.35);position:relative;transition:transform .18s ease;}'
         + '#gc-launch:hover{transform:scale(1.07);}'
         + '#gc-launch svg{width:27px;height:27px;fill:#04121f;}'
         + '#gc-dot{position:absolute;top:-2px;right:-2px;width:15px;height:15px;background:#22c55e;border:2px solid #04121f;border-radius:50%;}'
         + '#gc-badge{position:absolute;top:-4px;left:-4px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#ef4444;color:#fff;font-size:11px;font-weight:700;display:none;align-items:center;justify-content:center;}'
-        + '#gc-panel{position:absolute;right:0;bottom:76px;width:376px;max-width:calc(100vw - 32px);height:min(72vh,610px);background:var(--gc-panel);border:1px solid var(--gc-line);border-radius:18px;box-shadow:0 24px 70px rgba(0,0,0,.45);display:none;flex-direction:column;overflow:hidden;color:var(--gc-text);}'
+        + '#gc-panel{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:calc(88px + env(safe-area-inset-bottom));width:min(376px,calc(100vw - 24px));height:min(610px,calc(100vh - 120px));max-height:calc(100dvh - 120px);background:var(--gc-panel);border:1px solid var(--gc-line);border-radius:18px;box-shadow:0 24px 70px rgba(0,0,0,.45);display:none;flex-direction:column;overflow:hidden;color:var(--gc-text);}'
         + '#gc-panel.open{display:flex;animation:gcIn .18s ease-out;}'
         + '@keyframes gcIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}'
         + '.gc-head{display:flex;align-items:center;gap:10px;padding:13px 14px;background:linear-gradient(135deg,rgba(0,217,178,.16),rgba(43,140,255,.16));border-bottom:1px solid var(--gc-line);}'
@@ -543,7 +543,7 @@
         + '.gc-tt span{display:block;font-size:11px;color:var(--gc-muted);margin-top:2px;}'
         + '.gc-x{background:transparent;border:0;color:var(--gc-muted);font-size:20px;line-height:1;cursor:pointer;padding:4px 2px;}'
         + '.gc-x:hover{color:var(--gc-text);}'
-        + '#gc-log{flex:1;overflow-y:auto;padding:14px 13px 6px;display:flex;flex-direction:column;gap:10px;scrollbar-width:thin;}'
+        + '#gc-log{flex:1;min-height:0;overflow-y:auto;padding:14px 13px 6px;display:flex;flex-direction:column;gap:10px;scrollbar-width:thin;}'
         + '.gc-row{display:flex;gap:8px;align-items:flex-end;max-width:100%;}'
         + '.gc-row.me{justify-content:flex-end;}'
         + '.gc-b{max-width:88%;padding:10px 12px;border-radius:14px;font-size:13.5px;line-height:1.55;background:var(--gc-bubble);border:1px solid var(--gc-line);word-wrap:break-word;overflow-wrap:anywhere;}'
@@ -616,7 +616,7 @@
         + '.gc-typing i{width:6px;height:6px;border-radius:50%;background:var(--gc-muted);animation:gcB 1s infinite;}'
         + '.gc-typing i:nth-child(2){animation-delay:.15s}.gc-typing i:nth-child(3){animation-delay:.3s}'
         + '@keyframes gcB{0%,60%,100%{opacity:.25;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}'
-        + '@media(max-width:480px){#gc-root{right:16px;bottom:98px;}#gc-panel{width:calc(100vw - 24px);right:-4px;height:min(74vh,560px);}'
+        + '@media(max-width:480px){#gc-root{right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));}#gc-panel{right:12px;bottom:calc(82px + env(safe-area-inset-bottom));width:calc(100vw - 24px);height:min(560px,calc(100dvh - 106px));max-height:calc(100dvh - 106px);}'
         + '.gc-chip{min-height:48px;padding:10px 14px;font-size:13px;}.gc-x{width:48px;height:48px;padding:0;display:inline-flex;align-items:center;justify-content:center;}'
         + '#gc-in{min-height:48px;}#gc-send{width:48px;height:48px;}#gc-file-btn{width:48px;height:48px;}#gc-mic-btn{width:48px;height:48px;}#gc-voice-lang{min-height:48px;}.gc-voice-actions button{min-height:48px;}}';
 
@@ -2998,7 +2998,7 @@
         if (voiceModulePromise) return voiceModulePromise;
         voiceModulePromise = new Promise(function (resolve, reject) {
             var script = document.createElement('script');
-            script.src = 'assets/js/voice-input.js?v=2';
+            script.src = 'assets/js/voice-input.js?v=3';
             script.async = true;
             script.onload = function () {
                 if (window.GahonshVoice) resolve(window.GahonshVoice);
@@ -3074,7 +3074,8 @@
         if (code === 'speech-recognition-unavailable') {
             return t('This browser cannot transcribe speech. Try Chrome or Edge, or type the text.', 'यह browser आवाज़ को text नहीं बदल सकता. Chrome या Edge आज़माइए, या text लिखिए.');
         }
-        if (code === 'no-speech') return t('No speech was heard.', 'कोई आवाज़ सुनाई नहीं दी.');
+        if (code === 'no-speech') return t('No speech was heard. Check the selected language and speak after the mic starts.', 'आवाज़ नहीं मिली. चुनी हुई भाषा जाँचें और माइक शुरू होने के बाद बोलें.');
+        if (code === 'network') return t('The browser speech service could not connect. Check your internet connection, allow Chrome/Edge speech services through VPN or firewall, then try again. You can also focus the message box and use Windows voice typing (Win + H).', 'Browser की speech service से connection नहीं हुआ. Internet जाँचें, VPN/Firewall में Chrome/Edge की speech service को अनुमति दें और फिर कोशिश करें. विकल्प के तौर पर message box में क्लिक करके Windows voice typing (Win + H) इस्तेमाल करें.');
         return t('Voice error: ', 'Voice error: ') + code;
     }
 
