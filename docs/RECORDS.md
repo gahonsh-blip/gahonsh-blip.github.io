@@ -45,13 +45,13 @@ The migration creates or replaces:
 It assumes the base marketplace schema (including `worker_ratings`) is already
 applied. The portfolio and client-business additions ship in
 `supabase/migrations/20261216000000_add_portfolio_and_client_business_profile.sql`.
-For existing projects, apply the additional privacy migration
-`supabase/migrations/20261222080000_align_marketplace_profile_privacy.sql`
-after the record and client-business migrations. It masks public freelancer
-display names, limits the public directory to freelancer rows, removes public
-client company fields, and revokes anonymous execution of `get_client_record`.
-Do not apply it to production until the PR review and CI pass. After deployment,
-verify the anonymous and authenticated access matrix below.
+The proposed privacy migration is staged at
+`supabase/blocked/20261222080000_align_marketplace_profile_privacy.sql`, not in
+the active migrations folder. It is intentionally blocked because its client
+record RPC needs relationship-scoped authorization and CI/staging checks. Do
+not apply it to any database until those issues are resolved and the owner
+explicitly approves. After deployment, verify the anonymous and authenticated
+access matrix below.
 
 ## Local export
 
