@@ -28,6 +28,7 @@ test('client RPC no longer returns company identity fields', () => {
         assert.ok(!clientFn.includes(privateField), 'client RPC must not expose ' + privateField);
     }
     assert.match(clientFn, /'full_name', split_part\(btrim\(p\.full_name\), ' ', 1\)/);
+    assert.match(clientFn, /SET search_path = ''/i);
     assert.match(clientFn, /p_client_id IS DISTINCT FROM v_uid/i);
     assert.match(clientFn, /public\.proposals[\s\S]*?pr\.freelancer_id = v_uid/i);
     assert.match(clientFn, /public\.contracts[\s\S]*?c\.freelancer_id = v_uid/i);
@@ -45,6 +46,7 @@ test('signed-in users cannot bypass the masked directory name, while owners reta
     const ownProfile = migration.match(/CREATE OR REPLACE FUNCTION public\\.get_my_profile\\(\\)[\\s\\S]*?\\$\\$;/i)?.[0] ?? '';
     assert.ok(ownProfile, 'get_my_profile definition must exist');
     assert.match(ownProfile, /IF v_uid IS NULL THEN/i);
+    assert.match(ownProfile, /SET search_path = ''/i);
     assert.match(ownProfile, /WHERE p\\.id = v_uid/i);
     assert.match(migration, /GRANT EXECUTE ON FUNCTION public\\.get_my_profile\\(\\) TO authenticated/i);
 });
@@ -56,6 +58,8 @@ test('client record access expires for withdrawn or rejected proposals', () => {
 
 test('client-owned records reveal the hired freelancer name only through the owner record RPC', () => {
     const ownRecord = migration.match(/CREATE OR REPLACE FUNCTION public\\.get_my_record\\(\\)[\\s\\S]*?\\$\\$;/i)?.[0] ?? '';
+    assert.match(ownRecord, /SET search_path = ''/i);
     assert.match(ownRecord, /LEFT JOIN public\\.profiles f ON f\\.id = c\\.freelancer_id/i);
+    assert.match(migration, /ALTER FUNCTION public\\.get_worker_record\\(UUID\\) SET search_path = ''/i);
     assert.match(ownRecord, /c\\.client_id = v_uid/i);
 });
