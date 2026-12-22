@@ -249,6 +249,7 @@ ok('text is normalized', good.text === 'Need a website for my business');
 ok('locale is returned', good.locale === 'en-IN');
 ok('language list is broad', Array.isArray(V.LANGUAGES) && V.LANGUAGES.length >= 15);
 ok('recording limit is 15 seconds', V.MAX_RECORD_MS === 15000);
+ok('speech service network failures do not immediately end microphone capture', source.includes('!recognitionError) stop();'));
 ok('unsupported microphone is reported', V.isSupported() === false);
 
 /* ---------------------------------------------------------- session contract */
