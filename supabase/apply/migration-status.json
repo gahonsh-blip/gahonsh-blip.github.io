@@ -1,6 +1,6 @@
 {
   "project_id": "evdpmombgymthzqegqwr",
-  "verified_at": "2026-12-15T08:24:27.297Z",
+  "verified_at": "2026-12-22T10:05:00.000Z",
   "applied": [
     "20250913000000_harden_profiles_column_privileges.sql",
     "20261118000000_marketplace_scale_100_workers.sql",
@@ -69,5 +69,5 @@
     "restore_profiles_column_privacy",
     "enable_worker_ratings_rls_public_read"
   ],
-  "note": "Verified against live Supabase ledger on 2026-12-15. Only applied migrations remain in supabase/migrations; pending, blocked and superseded SQL are staged outside that directory so supabase db push cannot apply them accidentally. The profile privacy migration remains blocked pending cross-user authorization review, passing CI, and explicit owner approval; it is not eligible for automatic application."
+  "note": "Read-only re-verification against the live Supabase migration ledger on 2026-12-22. Supabase list_migrations returned 53 remote ledger entries; the repository tracks 48 active SQL source files and separately records five remote-applied repair entries without corresponding source files. This refresh records inventory inspection only; it does not imply that blocked or pending migrations were applied. Only confirmed applied migration source files remain in supabase/migrations; pending, blocked and superseded SQL remain staged outside that directory. The profile privacy migration remains blocked pending staging authorization tests, passing CI, and explicit owner approval; it is not eligible for automatic application."
 }
