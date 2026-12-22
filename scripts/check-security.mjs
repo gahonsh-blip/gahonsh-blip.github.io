@@ -158,13 +158,13 @@ const profileRead = clientSource.slice(
     clientSource.indexOf('async getMyProfile()'),
     clientSource.indexOf('async updateMyProfile(')
 );
-if (!/client\\.rpc\\('get_my_profile'\\)/.test(authHydration)) {
+if (!/client\.rpc\('get_my_profile'\)/.test(authHydration)) {
     fail('supabase-client.js', 'Auth.getCurrentUser must use the owner-only get_my_profile RPC');
 }
-if (/from\\('profiles'\\)/.test(authHydration) || /from\\('profiles'\\)/.test(profileRead)) {
+if (/from\('profiles'\)/.test(authHydration) || /from\('profiles'\)/.test(profileRead)) {
     fail('supabase-client.js', 'private profile reads must not fall back to direct profiles SELECT');
 }
-if (!/async setProfileVisibility\\(visibility\\)/.test(clientSource)) {
+if (!/async setProfileVisibility\(visibility\)/.test(clientSource)) {
     fail('supabase-client.js', 'profile visibility RPC wrapper is missing');
 }
 
