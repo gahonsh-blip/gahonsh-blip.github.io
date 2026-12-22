@@ -1,78 +1,80 @@
 # Supabase Security Advisor Triage — 22 December 2026
 
 Project: `evdpmombgymthzqegqwr`  
-Source: Supabase Security Advisor and read-only catalog queries  
-Environment: connected production project; no settings or schema changed.
+Environment: Production, rechecked after privacy migration `20261222100011_align_marketplace_profile_privacy`.
 
-## Executive status
+## Current findings
 
-| Finding | Count | Severity / disposition |
+| Finding | Count | Current disposition |
 |---|---:|---|
-| Anonymous SECURITY DEFINER RPC executable | 2 | WARN; one private client RPC is a confirmed exposure, one public worker summary requires allowlist verification |
-| Authenticated SECURITY DEFINER RPC executable | 27 | WARN; not automatically a vulnerability; each function needs authorization/ownership review |
-| RLS enabled with no policies | 3 | INFO; currently default-deny for browser roles, verify service workflows |
-| Leaked password protection disabled | 1 | WARN; Auth owner setting, not changed |
+| Anonymous SECURITY DEFINER RPC executable | 1 | `get_worker_record()` intentionally public; returns public freelancer summary through masked `public_profiles` |
+| Authenticated SECURITY DEFINER RPC executable | 28 | Warning inventory; requires function-by-function review, not blanket revocation |
+| RLS enabled with no policies | 3 | Default-deny browser access; preserve unless a verified service workflow requires a policy |
+| Leaked password protection disabled | 1 | Auth setting; plan-gated; no upgrade or charge |
+| Multiple permissive authenticated profile SELECT policies | 1 | Performance warning; union of own-row and public freelancer-row access is intentional |
 
-## A. Anonymous SECURITY DEFINER functions
+## A. Anonymous SECURITY DEFINER RPCs
 
-### `get_client_record(uuid)`
+### `get_client_record(uuid)` — exposure closed
 
-- Live state: SECURITY DEFINER; executable by anon and authenticated.
-- Classification: P1 confirmed exposure.
-- Required target: authenticated only, with owner/relationship authorization; anonymous execution revoked.
-- The function must return only the limited client summary required by the current proposal/contract relationship.
-- Rejected and withdrawn proposals must not authorize access.
-- Apply only through the blocked privacy migration after staging tests and owner approval.
+Before the migration this function was executable by anon and had no authentication guard. Production migration now:
+- revokes EXECUTE from PUBLIC and anon;
+- grants EXECUTE to authenticated only;
+- rejects a missing `auth.uid()`;
+- returns a limited first-name/activity summary only to the client owner or a freelancer with a submitted, shortlisted or accepted proposal / contract relationship;
+- rejects unrelated users and rejected/withdrawn proposal-only relationships.
 
-### `get_worker_record(uuid)`
+Live privilege check: anon EXECUTE = false; authenticated EXECUTE = true.
 
-- Live state: SECURITY DEFINER; executable by anon and authenticated.
-- Classification: public-read design requiring strict output review.
-- Do not revoke blindly if the public freelancer profile depends on it.
-- Verify it returns only allowlisted public aggregate/profile fields, no email, phone, legal name, KYC, payout, private activity or private record details.
-- If the function returns more than public data, replace the public call path with a sanitized public view/RPC and revoke anonymous execution.
-- Pin a safe search path and schema-qualify every referenced relation/function.
+### `get_worker_record(uuid)` — intentionally public
 
-## B. Authenticated SECURITY DEFINER functions (27)
+- Remains executable by anon and authenticated because public freelancer summaries are part of directory discovery.
+- Its profile data now comes from a freelancer-only, `security_invoker` `public_profiles` view with masked display names.
+- The summary contains public work aggregates and portfolio items, not client company identity, email, phone, payout or private earnings.
+- Its SECURITY DEFINER search path is now empty.
 
-Supabase Advisor flags these because authenticated users can execute them. That fact alone is not proof of a vulnerability: these are often intended RPC entry points. The required review is function-specific:
-- Does it check `auth.uid()` before using caller-controlled IDs?
-- Does it verify ownership, role, proposal/contract relationship, state transition and amount?
-- Does it reject cross-user object IDs (BOLA/IDOR)?
-- Does it restrict Admin-only operations using server-controlled role data, not user-editable metadata?
-- Does it pin `search_path` and schema-qualify references?
-- Are EXECUTE grants limited to the intended roles?
-- Do tests cover anon, owner, unrelated user, freelancer, client and admin cases?
+Do not revoke this RPC blindly; it supports public freelancer discovery.
 
-The 27 Advisor entries observed:
-`accept_proposal_and_create_contract`, `admin_overview`, `admin_payment_issues`, `admin_profiles`, `can_access_job_files`, `can_upload_job_files`, `cancel_contract`, `close_support_ticket`, `complete_contract`, `confirm_payout`, `decide_verification`, `finalize_r2_file_scan`, `get_client_record`, `get_my_record`, `get_resume_metadata`, `get_worker_record`, `is_admin`, `open_contract_dispute`, `open_support_ticket`, `raise_contract_dispute`, `record_payment`, `refund_escrow`, `release_escrow`, `reply_support_ticket`, `resolve_dispute`, `set_payout_account`, `set_proposal_status`.
+## B. Authenticated SECURITY DEFINER functions (28)
 
-Do not revoke EXECUTE from all 27 functions as a bulk response. That would break marketplace, admin, contract, dispute, support and payment workflows. Create/maintain per-function authorization tests and remediate only demonstrated gaps.
+Advisor reports 28 callable functions, including marketplace, profile, admin, contract, dispute, support, file-transfer and payment RPCs. This warning means authenticated users can call them; it does not establish that each function is exploitable.
 
-## C. RLS enabled, no policies
+Review each function for:
+- `auth.uid()` guard before using caller-controlled IDs;
+- ownership, role and relationship checks;
+- state-transition and amount validation;
+- admin checks based on server-controlled role data;
+- empty or otherwise safe pinned `search_path` and schema-qualified references;
+- least-privilege EXECUTE grants;
+- tests for anon, owner, unrelated member, freelancer, client and admin.
+
+Do not revoke all 28 in bulk: that would break intended workflows. The newly added `get_my_profile()` is owner-only and granted to authenticated; its appearance in the Advisor count is expected.
+
+## C. RLS-enabled tables without policies
 
 Observed:
 - `public.email_outbox`
 - `public.payment_events`
 - `public.payment_orders`
 
-No browser policies means browser reads/writes are denied by RLS unless another privileged path is used. This is generally safer than adding a permissive policy. Verify:
-- service-role/Edge Function access is intentional and least-privileged;
-- no frontend code attempts direct access;
-- server-side jobs and webhook processing still work;
-- no policy is added just to silence the Advisor.
+These remain RLS-enabled with no browser policies, which is default-deny. Keep them closed to anon/authenticated. Verify service-role/Edge Function processing separately; do not add a permissive policy just to clear the Advisor warning.
 
 ## D. Leaked password protection disabled
 
-- Advisor warning is an Auth configuration item, not a SQL migration.
-- Owner should review Supabase Authentication → Providers → Email → leaked-password protection.
-- Availability may depend on the project's Supabase plan.
-- Do not upgrade or incur a charge without explicit approval.
-- If unavailable on the current plan, document as an accepted residual risk and maintain strong password rules, rate limits and MFA where supported.
+This is a Supabase Auth configuration warning, not a SQL issue. It may require a paid plan. No plan upgrade or charge was made. Review the Authentication → Providers → Email setting only if available on the current plan; otherwise document as a residual risk and retain rate limits and supported MFA/password controls.
+
+## E. Performance note
+
+One warning reports multiple permissive authenticated SELECT policies on `profiles`: one permits public freelancer rows and one permits the caller's own row. Their OR behavior is deliberate. A consolidation migration could reduce the warning, but it is not a privacy exposure and should be done separately with regression coverage.
 
 ## Verification record
 
-- Read-only Security Advisor inspection completed on 22 December 2026.
-- Read-only function ACL/search_path and profile policy inspection completed.
-- No live SQL mutation, ACL change, RLS change, Auth setting change, payment operation or migration was performed.
-- Follow-up evidence must be attached after staging and after any owner-approved production rollout.
+- PR #240 role-based PostgreSQL 16 regression suite: passed.
+- PR #243 Marketplace CI run #2203: passed.
+- Production migration applied: `20261222100011_align_marketplace_profile_privacy`.
+- Live anonymous-role probe: only freelancer rows visible (18 rows); no client/admin rows.
+- Live privilege checks: anon full_name SELECT denied; anon company_name SELECT denied; anon `get_client_record` EXECUTE denied.
+- Live view: `security_invoker=on`, freelancer-only filter.
+- Live RPC checks: `get_client_record` is authenticated-only; `get_worker_record` remains public by design.
+- No Auth setting, payment workflow, user record, secret or billing change was made.
+- Two-account browser E2E remains deferred; no separate Supabase staging project was available.
