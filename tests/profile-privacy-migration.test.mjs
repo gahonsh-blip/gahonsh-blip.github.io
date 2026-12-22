@@ -12,6 +12,7 @@ test('public directory is limited to freelancer rows and uses masked display nam
     assert.match(migration, /WHERE p\.role = 'freelancer'/i);
     assert.match(migration, /security_invoker\s*=\s*on/i);
     assert.ok(migration.includes('REVOKE SELECT (full_name) ON public.profiles FROM anon, authenticated'));
+    assert.ok(migration.includes('DROP POLICY IF EXISTS "Public can view basic profiles" ON public.profiles'));
     assert.match(migration, /profiles_public_read[\s\S]*?TO anon[\s\S]*?role = 'freelancer'/i);
     assert.match(migration, /NULL::text AS company_name[\s\S]*?NULL::text AS company_description/i);
 });
