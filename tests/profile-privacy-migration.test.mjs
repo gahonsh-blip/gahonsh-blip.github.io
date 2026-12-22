@@ -23,7 +23,9 @@ test('anonymous client-record RPC access is revoked and requires an authenticate
 });
 
 test('client RPC returns no company identity and requires a current relationship', () => {
-    const clientFn = migration.match(/CREATE OR REPLACE FUNCTION public\.get_client_record[\s\S]*?\$\$;/i)?.[0] ?? '';
+    const clientStart = migration.indexOf('CREATE OR REPLACE FUNCTION public.get_client_record');
+    const clientEnd = migration.indexOf('REVOKE ALL ON FUNCTION public.get_client_record', clientStart);
+    const clientFn = migration.slice(clientStart, clientEnd);
     assert.ok(clientFn, 'get_client_record definition must exist');
     for (const privateField of ['company_name', 'company_industry', 'company_size', 'company_website', 'company_description', 'email', 'phone_number']) {
         assert.ok(!clientFn.includes(privateField), 'client RPC must not expose ' + privateField);
@@ -38,8 +40,10 @@ test('client RPC returns no company identity and requires a current relationship
 });
 
 test('owner profile RPC is authenticated and self-only after direct full-name access is revoked', () => {
-    const ownProfile = migration.match(/CREATE OR REPLACE FUNCTION public\.get_my_profile\(\)[\s\S]*?\$\$;/i)?.[0] ?? '';
-    assert.ok(ownProfile, 'get_my_profile definition must exist');
+    const ownProfileStart = migration.indexOf('CREATE OR REPLACE FUNCTION public.get_my_profile()');
+    const ownProfileEnd = migration.indexOf('REVOKE ALL ON FUNCTION public.get_my_profile()', ownProfileStart);
+    const ownProfile = migration.slice(ownProfileStart, ownProfileEnd);
+    assert.ok(ownProfileStart >= 0 && ownProfileEnd > ownProfileStart, 'get_my_profile definition must exist');
     assert.match(ownProfile, /SECURITY DEFINER/i);
     assert.match(ownProfile, /SET search_path = ''/i);
     assert.match(ownProfile, /IF v_uid IS NULL THEN/i);
@@ -49,7 +53,9 @@ test('owner profile RPC is authenticated and self-only after direct full-name ac
 });
 
 test('private own-record RPC stays authenticated and returns hired freelancer identity only to the owner', () => {
-    const ownRecord = migration.match(/CREATE OR REPLACE FUNCTION public\.get_my_record\(\)[\s\S]*?\$\$;/i)?.[0] ?? '';
+    const ownRecordStart = migration.indexOf('CREATE OR REPLACE FUNCTION public.get_my_record()');
+    const ownRecordEnd = migration.indexOf('REVOKE ALL ON FUNCTION public.get_my_record()', ownRecordStart);
+    const ownRecord = migration.slice(ownRecordStart, ownRecordEnd);
     assert.ok(ownRecord, 'get_my_record definition must exist');
     assert.match(ownRecord, /SET search_path = ''/i);
     assert.match(ownRecord, /LEFT JOIN public\.profiles f ON f\.id = c\.freelancer_id/i);
