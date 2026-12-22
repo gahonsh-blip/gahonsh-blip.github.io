@@ -54,7 +54,8 @@
     "test:portfolio-services-light-mode": "node scripts/check-portfolio-services-light-mode.mjs",
     "test:marketplace-mobile-ux": "node scripts/check-marketplace-mobile-ux.mjs",
     "test:sitemap": "node --test tests/sitemap-structure.test.mjs",
-    "test:daily-short-idempotency": "node --test tests/daily-short-idempotency.test.mjs"
+    "test:daily-short-idempotency": "node --test tests/daily-short-idempotency.test.mjs",
+    "test:profile-privacy-migration": "node --test tests/profile-privacy-migration.test.mjs"
   },
   "dependencies": {
     "express": "^4.19.2"
