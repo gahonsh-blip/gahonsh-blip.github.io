@@ -41,10 +41,10 @@ for (const m of schema.matchAll(/CREATE\s+(?:OR\s+REPLACE\s+)?(?:VIEW|FUNCTION)\
   schemaObjects.add(m[1].toLowerCase());
 }
 
-// Include function declarations from both applied and staged migration
+// Include function declarations from applied, pending and blocked migration
 // files. The schema reference document is a concise baseline; migrations are
 // the authoritative source for later RPC additions and replacements.
-for (const folder of ['migrations', 'blocked']) {
+for (const folder of ['migrations', 'pending', 'blocked']) {
   const migrationDir = join(ROOT, 'supabase', folder);
   if (!existsSync(migrationDir)) continue;
   for (const name of readdirSync(migrationDir).filter((entry) => entry.endsWith('.sql'))) {
