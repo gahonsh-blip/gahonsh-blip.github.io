@@ -54,6 +54,7 @@ REVOKE ALL ON FUNCTION public.sync_profile_public_display_name() FROM PUBLIC, an
 -- 2) Separate public directory visibility from the private account table.
 DROP POLICY IF EXISTS profiles_public_read ON public.profiles;
 DROP POLICY IF EXISTS profiles_member_own_read ON public.profiles;
+DROP POLICY IF EXISTS profiles_member_public_read ON public.profiles;
 
 CREATE POLICY profiles_public_read ON public.profiles
     FOR SELECT TO anon
@@ -100,8 +101,8 @@ ALTER VIEW public.public_profiles SET (security_invoker = on);
 GRANT SELECT ON public.public_profiles TO anon, authenticated;
 GRANT SELECT (public_display_name) ON public.profiles TO anon, authenticated;
 
--- Anonymous callers must not read legal names or client business identity
--- directly from the base table. Authenticated owners retain normal profile access.
+-- Neither anonymous nor authenticated members may read legal names directly
+-- from the base table. Owners use the authenticated get_my_profile() RPC.
 REVOKE SELECT (full_name) ON public.profiles FROM anon, authenticated;
 REVOKE SELECT (company_name, company_industry, company_size,
                company_website, company_description)
@@ -115,7 +116,7 @@ RETURNS JSONB
 LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
-SET search_path = public, pg_temp
+SET search_path = ''
 AS $
 DECLARE
     v_uid UUID := auth.uid();
@@ -166,7 +167,7 @@ CREATE OR REPLACE FUNCTION public.get_client_record(p_client_id UUID)
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public, pg_temp
+SET search_path = ''
 AS $$
 DECLARE
     v_profile JSONB;
@@ -237,7 +238,7 @@ CREATE OR REPLACE FUNCTION public.get_my_record()
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public, pg_temp
+SET search_path = ''
 AS $$
 DECLARE
     v_uid UUID := auth.uid();
