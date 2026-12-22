@@ -14,7 +14,7 @@ and never shown to anonymous visitors.
 
 Public freelancer profiles use a display name rather than the account's full
 legal name. Client company details are not exposed through public directory
-records. `get_client_record(uuid)` requires authentication and a real relationship: the caller must own the client account or have a proposal/contract with that client. It returns only a first-name label plus aggregate activity counts; unrelated signed-in users receive no record. Email, phone, budgets, spend,
+records. `get_client_record(uuid)` requires authentication and a current relationship: the caller must own the client account or have a submitted, shortlisted or accepted proposal / contract with that client. Withdrawn and rejected proposals no longer qualify. It returns only a first-name label plus aggregate activity counts; unrelated signed-in users receive no record. Email, phone, budgets, spend,
 contract amounts and counterpart identities remain private. The success score
 is 60% completion rate plus 40% rating and stays `NULL` for a member with no
 finished work and no reviews.
@@ -69,6 +69,8 @@ npm test
 
 The local engine tests complete a contract and assert that the public worker
 summary is updated while the owner sees earnings and spend.
+
+Owner profile reads use the authenticated `get_my_profile()` RPC after the privacy migration; direct reads of `profiles.full_name` are revoked for both anonymous and authenticated members. A client viewing their own completed work retains the hired freelancer's full name inside `get_my_record()`, while public directory cards remain masked.
 
 ## Privacy migration verification
 
