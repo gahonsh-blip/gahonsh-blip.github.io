@@ -28,7 +28,7 @@ BEGIN
     END;
     RETURN NEW;
 END;
-$$;
+$fn$;
 
 DROP TRIGGER IF EXISTS trg_sync_profile_public_display_name ON public.profiles;
 CREATE TRIGGER trg_sync_profile_public_display_name
@@ -117,7 +117,7 @@ LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $fn$
 DECLARE
     v_uid UUID := auth.uid();
     v_profile JSONB;
