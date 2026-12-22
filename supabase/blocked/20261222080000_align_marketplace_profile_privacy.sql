@@ -102,11 +102,62 @@ GRANT SELECT (public_display_name) ON public.profiles TO anon, authenticated;
 
 -- Anonymous callers must not read legal names or client business identity
 -- directly from the base table. Authenticated owners retain normal profile access.
-REVOKE SELECT (full_name, company_name, company_industry, company_size,
+REVOKE SELECT (full_name) ON public.profiles FROM anon, authenticated;
+REVOKE SELECT (company_name, company_industry, company_size,
                company_website, company_description)
 ON public.profiles FROM anon;
 
--- 3) Client records are member-only and deliberately minimal.
+-- 3) Owner profile reads must not require a table-wide full_name grant.
+-- The base-table column is revoked from both public roles; this RPC returns
+-- only the authenticated caller's own editable profile fields.
+CREATE OR REPLACE FUNCTION public.get_my_profile()
+RETURNS JSONB
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $
+DECLARE
+    v_uid UUID := auth.uid();
+    v_profile JSONB;
+BEGIN
+    IF v_uid IS NULL THEN
+        RAISE EXCEPTION 'Authentication required.' USING ERRCODE = '28000';
+    END IF;
+
+    SELECT jsonb_build_object(
+        'id', p.id,
+        'full_name', p.full_name,
+        'avatar_url', p.avatar_url,
+        'role', p.role,
+        'location', p.location,
+        'bio', p.bio,
+        'title', p.title,
+        'hourly_rate', p.hourly_rate,
+        'skills', p.skills,
+        'is_verified', p.is_verified,
+        'portfolio_url', p.portfolio_url,
+        'email_notifications', p.email_notifications,
+        'company_name', p.company_name,
+        'company_industry', p.company_industry,
+        'company_size', p.company_size,
+        'company_website', p.company_website,
+        'company_description', p.company_description,
+        'created_at', p.created_at,
+        'updated_at', p.updated_at
+    )
+    INTO v_profile
+    FROM public.profiles p
+    WHERE p.id = v_uid;
+
+    RETURN v_profile;
+END;
+$;
+
+REVOKE ALL ON FUNCTION public.get_my_profile() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_my_profile() TO authenticated;
+
+-- 4) Client records are member-only and deliberately minimal.
 CREATE OR REPLACE FUNCTION public.get_client_record(p_client_id UUID)
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -131,6 +182,7 @@ BEGIN
            JOIN public.jobs j ON j.id = pr.job_id
            WHERE j.client_id = p_client_id
              AND pr.freelancer_id = v_uid
+             AND pr.status IN ('submitted', 'shortlisted', 'accepted')
        )
        AND NOT EXISTS (
            SELECT 1
@@ -271,7 +323,7 @@ BEGIN
         j.created_at
         FROM public.jobs j
         LEFT JOIN public.contracts c ON c.job_id = j.id AND c.client_id = v_uid
-        LEFT JOIN public.public_profiles f ON f.id = c.freelancer_id
+        LEFT JOIN public.profiles f ON f.id = c.freelancer_id
         WHERE j.client_id = v_uid
         ORDER BY j.created_at DESC
         LIMIT 20
