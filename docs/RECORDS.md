@@ -70,7 +70,7 @@ npm test
 The local engine tests complete a contract and assert that the public worker
 summary is updated while the owner sees earnings and spend.
 
-Owner profile reads use the authenticated `get_my_profile()` RPC after the privacy migration; direct reads of `profiles.full_name` are revoked for both anonymous and authenticated members. A client viewing their own completed work retains the hired freelancer's full name inside `get_my_record()`, while public directory cards remain masked.
+Owner profile reads use the authenticated `get_my_profile()` RPC after the privacy migration. The touched SECURITY DEFINER functions use an empty search path and schema-qualified objects; direct reads of `profiles.full_name` are revoked for both anonymous and authenticated members. A client viewing their own completed work retains the hired freelancer's full name inside `get_my_record()`, while public directory cards remain masked.
 
 ## Privacy migration verification
 
