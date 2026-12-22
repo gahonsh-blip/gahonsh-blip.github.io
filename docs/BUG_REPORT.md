@@ -2346,3 +2346,13 @@ The earlier service-role cleanup helper was removed before merge: a test
 account can share a contract or job with a real member, and cascading deletes
 would remove that member's record. `docs/SETUP.md` now says to remove e2e
 accounts by hand after checking for shared records.
+
+
+## 24–25. Assistant panel clipping and voice capture interruption (22 Dec 2026)
+
+| # | Severity | Bug | Root cause | Fix |
+|---|---|---|---|---|
+| 24 | High | Assistant panel header/content appeared clipped or partly off-screen on laptop/full-screen layouts | The panel was positioned absolutely inside a floating root with a second bottom offset; the log flex child had no `min-height:0`, so long voice cards could force the header outside the panel | Anchor panel to viewport, constrain height with `100dvh`, add safe-area-aware offsets and `min-height:0` to the scrolling log; mobile width/height now stay inside viewport |
+| 25 | High | Voice input stopped almost immediately after Chrome speech service returned `network` | `recognition.onend` stopped the whole microphone session even when the Web Audio capture was still running and the recognition service had failed | Keep audio capture alive until silence/15-second limit after a recognition error; display actionable network-service guidance and Windows `Win + H` fallback; bump voice module cache token |
+
+**Verification boundary:** automated voice detector tests exercise the real detector and the session contract, but cannot grant browser microphone permission or guarantee Google's/Microsoft's speech service network. A live Chrome/Edge mic test is still required.
