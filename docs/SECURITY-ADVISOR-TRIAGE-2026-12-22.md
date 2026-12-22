@@ -74,7 +74,8 @@ One warning reports multiple permissive authenticated SELECT policies on `profil
 - Production migrations applied: `20261222100011_align_marketplace_profile_privacy` and `20261222100604_combine_profile_select_policies`.
 - Live anonymous-role probe: only freelancer rows visible (18 rows); no client/admin rows.
 - Live privilege checks: anon full_name SELECT denied; anon company_name SELECT denied; anon `get_client_record` EXECUTE denied.
-- Live view: `security_invoker=on`, freelancer-only filter.\n- Live profile policy check: one anon freelancer-only SELECT policy and one authenticated combined policy; duplicate permissive-policy warning cleared.
+- Live view: `security_invoker=on`, freelancer-only filter.
+- Live profile policy check: one anon freelancer-only SELECT policy and one authenticated combined policy; duplicate permissive-policy warning cleared.
 - Live RPC checks: `get_client_record` is authenticated-only; `get_worker_record` remains public by design.
 - No Auth setting, payment workflow, user record, secret or billing change was made.
 - Two-account browser E2E remains deferred; no separate Supabase staging project was available.
