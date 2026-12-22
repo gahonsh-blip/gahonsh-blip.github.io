@@ -39,3 +39,23 @@ test('private own-record RPC still requires authentication and is not anonymous'
     assert.match(migration, /REVOKE ALL ON FUNCTION public\.get_my_record\(\) FROM PUBLIC, anon/i);
     assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.get_my_record\(\) TO authenticated/i);
 });
+
+test('signed-in users cannot bypass the masked directory name, while owners retain a private profile RPC', () => {
+    assert.match(migration, /REVOKE SELECT \\(full_name\\) ON public\\.profiles FROM anon, authenticated/i);
+    const ownProfile = migration.match(/CREATE OR REPLACE FUNCTION public\\.get_my_profile\\(\\)[\\s\\S]*?\\$\\$;/i)?.[0] ?? '';
+    assert.ok(ownProfile, 'get_my_profile definition must exist');
+    assert.match(ownProfile, /IF v_uid IS NULL THEN/i);
+    assert.match(ownProfile, /WHERE p\\.id = v_uid/i);
+    assert.match(migration, /GRANT EXECUTE ON FUNCTION public\\.get_my_profile\\(\\) TO authenticated/i);
+});
+
+test('client record access expires for withdrawn or rejected proposals', () => {
+    const clientFn = migration.match(/CREATE OR REPLACE FUNCTION public\\.get_client_record[\\s\\S]*?\\$\\$;/i)?.[0] ?? '';
+    assert.match(clientFn, /pr\\.status IN \\('submitted', 'shortlisted', 'accepted'\\)/i);
+});
+
+test('client-owned records reveal the hired freelancer name only through the owner record RPC', () => {
+    const ownRecord = migration.match(/CREATE OR REPLACE FUNCTION public\\.get_my_record\\(\\)[\\s\\S]*?\\$\\$;/i)?.[0] ?? '';
+    assert.match(ownRecord, /LEFT JOIN public\\.profiles f ON f\\.id = c\\.freelancer_id/i);
+    assert.match(ownRecord, /c\\.client_id = v_uid/i);
+});
