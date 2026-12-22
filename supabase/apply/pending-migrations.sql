@@ -5,6 +5,8 @@
 -- Re-check the live ledger immediately before applying this file.
 -- Only staged files under supabase/pending/ are eligible for application.
 -- Blocked (never auto-apply): supabase/blocked/20261207010000_add_clamav_async_quarantine.sql
+-- Blocked (never auto-apply): supabase/blocked/20261222080000_align_marketplace_profile_privacy.sql
+-- Profile privacy change requires relationship-scoped client RPC authorization, CI and owner approval.
 -- It would quarantine existing R2 files while no Cloudflare Queue consumer exists.
 -- Superseded (archived): supabase/archive/superseded/20261124000000_harden_profiles_read_access.sql
 -- Pending: supabase/pending/20261206090000_add_daily_security_posture_cron.sql

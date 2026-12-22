@@ -1857,6 +1857,104 @@ const noRls = await db.query(`select c.relname from pg_class c
 check('every public table has row level security enabled',
     noRls.rows.length === 0, noRls.rows.map((r) => r.relname).join(','));
 
+// ------------------------------ staged profile-privacy migration -----------
+// This migration deliberately remains under supabase/blocked/ and is never
+// applied to production by this test. CI applies it only to the disposable
+// PostgreSQL instance so SQL compilation, grants, RLS and two-member behavior
+// are exercised by PostgreSQL rather than by regex assertions alone.
+const PROFILE_PRIVACY_MIGRATION = readFileSync(
+    join(ROOT, 'supabase', 'blocked', '20261222080000_align_marketplace_profile_privacy.sql'),
+    'utf8'
+);
+const privacyMigrationError = await expectError(() => db.exec(PROFILE_PRIVACY_MIGRATION));
+check('the staged profile-privacy migration applies cleanly to disposable PostgreSQL',
+    privacyMigrationError === null, privacyMigrationError || '');
+if (!privacyMigrationError) {
+    const anonProfileRead = await expectError(() => asAnon(() =>
+        db.query('select full_name from public.profiles limit 1')));
+    check('anon cannot read profiles.full_name directly', /permission denied/i.test(anonProfileRead || ''));
+
+    const anonCompanyRead = await expectError(() => asAnon(() =>
+        db.query('select company_name, company_industry, company_size, company_website, company_description from public.profiles limit 1')));
+    check('anon cannot read client company identity columns directly', /permission denied/i.test(anonCompanyRead || ''));
+
+    const anonBaseRows = await asAnon(() => one(
+        'select count(*)::int total, count(*) filter (where id = $1)::int client_rows, count(*) filter (where id = $2)::int admin_rows from public.profiles',
+        [client, admin]));
+    check('the base profile row policy exposes freelancer rows only to anon',
+        anonBaseRows.total >= 2 && anonBaseRows.client_rows === 0 && anonBaseRows.admin_rows === 0,
+        JSON.stringify(anonBaseRows));
+
+    const memberProfileRead = await expectError(() => as(freelancer, () =>
+        db.query('select full_name from public.profiles where id = $1', [freelancer])));
+    check('authenticated members cannot bypass the masked name through profiles', /permission denied/i.test(memberProfileRead || ''));
+
+    const ownerProfile = await as(freelancer, () => one('select public.get_my_profile() as profile'));
+    check('a signed-in owner can read their own full name through get_my_profile()', ownerProfile.profile?.full_name === 'Aditya Kumar');
+
+    const otherOwnerProfile = await as(other, () => one('select public.get_my_profile() as profile'));
+    check('get_my_profile() resolves the caller, not a caller-supplied profile id', otherOwnerProfile.profile?.full_name === 'Rahul Verma');
+
+    const anonView = await asAnon(() => db.query(
+        'select id, full_name, company_name, company_industry, company_size, company_website, company_description from public.public_profiles'));
+    check('anonymous directory contains freelancer rows only and no client company identity',
+        anonView.rows.length >= 2
+            && anonView.rows.every((row) => row.id !== client && row.company_name === null
+                && row.company_industry === null && row.company_size === null
+                && row.company_website === null && row.company_description === null)
+            && anonView.rows.some((row) => row.full_name === 'Aditya K.'));
+
+    const anonClientRpc = await one("select has_function_privilege('anon', 'public.get_client_record(uuid)', 'execute') ok");
+    const authClientRpc = await one("select has_function_privilege('authenticated', 'public.get_client_record(uuid)', 'execute') ok");
+    const anonOwnProfileRpc = await one("select has_function_privilege('anon', 'public.get_my_profile()', 'execute') ok");
+    check('anon cannot execute get_client_record()', anonClientRpc.ok === false);
+    check('authenticated can execute the relationship-gated client RPC', authClientRpc.ok === true);
+    check('anon cannot execute the owner-only profile RPC', anonOwnProfileRpc.ok === false);
+
+    const relatedClient = await as(freelancer, () =>
+        one('select public.get_client_record($1) as record', [client]));
+    check('a freelancer with a submitted proposal can see the limited client summary',
+        relatedClient.record?.profile?.full_name === 'Meera'
+            && !('company_name' in relatedClient.record.profile));
+
+    const unrelatedClient = await as(other, () =>
+        one('select public.get_client_record($1) as record', [client]));
+    check('an unrelated signed-in member cannot enumerate a client summary', unrelatedClient.record === null);
+
+    const rejectedJob = await one(
+        `insert into public.jobs (client_id, title, description, category, budget_min, status)
+         values ($1, 'Rejected proposal privacy test', 'A sufficiently long description for a rejected proposal.', 'Web Development', 100, 'open')
+         returning id`, [client]);
+    await one(
+        `insert into public.proposals (job_id, freelancer_id, bid_amount, delivery_time_days, cover_letter, status)
+         values ($1, $2, 100, 5, 'I would like to complete this project.', 'rejected') returning id`,
+        [rejectedJob.id, other]);
+    const rejectedClient = await as(other, () =>
+        one('select public.get_client_record($1) as record', [client]));
+    check('a rejected applicant no longer qualifies for the client-summary RPC', rejectedClient.record === null);
+
+    const ownerRecord = await as(client, () => one('select public.get_my_record() as record'));
+    const hiredNames = ownerRecord.record?.client?.recent_jobs
+        ?.map((job) => job.hired_freelancer?.full_name)
+        .filter(Boolean) || [];
+    check('the client sees the hired freelancer full name only in their private record',
+        hiredNames.includes('Aditya Kumar'));
+
+    const workerPublic = await asAnon(() =>
+        one('select public.get_worker_record($1) as record', [freelancer]));
+    check('the intentionally public worker record returns only the masked name',
+        workerPublic.record?.profile?.full_name === 'Aditya K.');
+
+    const unpinnedAfterPrivacy = await db.query(`select p.proname from pg_proc p
+        join pg_namespace n on n.oid = p.pronamespace
+        where n.nspname = 'public' and p.prosecdef
+          and not exists (select 1 from unnest(coalesce(p.proconfig, '{}'::text[])) c
+                          where c like 'search_path=%')`);
+    check('the privacy migration leaves every SECURITY DEFINER function search_path-pinned',
+        unpinnedAfterPrivacy.rows.length === 0,
+        unpinnedAfterPrivacy.rows.map((row) => row.proname).join(','));
+}
+
 console.log(failures
     ? `\nsql check failed: ${failures} case(s)`
     : '\nsql check passed.');
