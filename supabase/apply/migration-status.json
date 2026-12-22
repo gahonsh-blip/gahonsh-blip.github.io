@@ -1,6 +1,6 @@
 {
   "project_id": "evdpmombgymthzqegqwr",
-  "verified_at": "2026-12-22T10:06:04.000Z",
+  "verified_at": "2026-12-22T14:45:00.000Z",
   "applied": [
     "20250913000000_harden_profiles_column_privileges.sql",
     "20261118000000_marketplace_scale_100_workers.sql",
@@ -51,11 +51,12 @@
     "20261219010000_restrict_public_resume_metadata.sql",
     "20261215081407_add_media_library.sql",
     "20261222100011_align_marketplace_profile_privacy.sql",
-    "20261222100604_combine_profile_select_policies.sql"
+    "20261222100604_combine_profile_select_policies.sql",
+    "20261222120000_add_profile_visibility_controls.sql",
+    "20261222143936_grant_profile_visibility_rls_column_20261222.sql"
   ],
   "pending": [
-    "supabase/pending/20261206090000_add_daily_security_posture_cron.sql",
-    "supabase/pending/20261222120000_add_profile_visibility_controls.sql"
+    "supabase/pending/20261206090000_add_daily_security_posture_cron.sql"
   ],
   "blocked": [
     "supabase/blocked/20261207010000_add_clamav_async_quarantine.sql",
@@ -71,5 +72,5 @@
     "restore_profiles_column_privacy",
     "enable_worker_ratings_rls_public_read"
   ],
-  "note": "Verified against the live Supabase migration ledger after applying profile privacy alignment and authenticated profile policy consolidation on 2026-12-22. The live ledger contains 55 entries; the repository tracks 50 active SQL migration source files and separately records five remote-applied repair entries without corresponding source files. Production verification: anon sees freelancer rows only; direct full_name/company SELECT and anon get_client_record EXECUTE are denied; public_profiles is security_invoker and freelancer-only; authenticated profile SELECT now uses one combined own-row-or-freelancer policy. Two-account browser E2E remains deferred; no production payment/Auth configuration was changed. New freelancer profile visibility migration is staged in supabase/pending and is not production-applied; it must remain out of active migrations until the live ledger confirms application."
+  "note": "Verified against live Supabase migration ledger on 2026-12-22. Profile visibility and required RLS policy-column grant are production-applied. Role-level anon/authenticated checks passed: anon sees freelancer rows only, direct full_name access remains denied, owner RPC is authenticated-only. Four-account browser E2E and deployed-site visual/HTTP verification remain NOT MEASURED."
 }
