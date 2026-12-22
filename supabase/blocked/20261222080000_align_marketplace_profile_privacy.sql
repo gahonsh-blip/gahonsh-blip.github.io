@@ -13,7 +13,7 @@ CREATE OR REPLACE FUNCTION public.sync_profile_public_display_name()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SET search_path = ''
-AS $
+AS $fn$
 DECLARE
     v_name TEXT := btrim(COALESCE(NEW.full_name, ''));
     v_first TEXT;
@@ -153,7 +153,7 @@ BEGIN
 
     RETURN v_profile;
 END;
-$;
+$fn$;
 
 REVOKE ALL ON FUNCTION public.get_my_profile() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.get_my_profile() TO authenticated;
