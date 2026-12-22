@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 const migration = readFileSync(
-    'supabase/blocked/20261222080000_align_marketplace_profile_privacy.sql',
+    'supabase/migrations/20261222100011_align_marketplace_profile_privacy.sql',
     'utf8'
 );
 

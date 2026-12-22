@@ -41,15 +41,15 @@ for (const m of schema.matchAll(/CREATE\s+(?:OR\s+REPLACE\s+)?(?:VIEW|FUNCTION)\
   schemaObjects.add(m[1].toLowerCase());
 }
 
-// A frontend RPC may be introduced by a staged privacy migration while
-// remaining intentionally outside the active migration directory. Count its
-// declaration as a known, gated dependency; the client must keep a safe
-// compatibility path until that migration is approved and applied.
-const BLOCKED_DIR = join(ROOT, 'supabase', 'blocked');
-if (existsSync(BLOCKED_DIR)) {
-  for (const name of readdirSync(BLOCKED_DIR).filter((entry) => entry.endsWith('.sql'))) {
-    const stagedSql = readFileSync(join(BLOCKED_DIR, name), 'utf8');
-    for (const m of stagedSql.matchAll(/CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.([a-z_]+)/gi)) {
+// Include function declarations from both applied and staged migration
+// files. The schema reference document is a concise baseline; migrations are
+// the authoritative source for later RPC additions and replacements.
+for (const folder of ['migrations', 'blocked']) {
+  const migrationDir = join(ROOT, 'supabase', folder);
+  if (!existsSync(migrationDir)) continue;
+  for (const name of readdirSync(migrationDir).filter((entry) => entry.endsWith('.sql'))) {
+    const migrationSql = readFileSync(join(migrationDir, name), 'utf8');
+    for (const m of migrationSql.matchAll(/CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.([a-z_]+)/gi)) {
       schemaObjects.add(m[1].toLowerCase());
     }
   }

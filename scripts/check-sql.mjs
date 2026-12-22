@@ -1857,19 +1857,19 @@ const noRls = await db.query(`select c.relname from pg_class c
 check('every public table has row level security enabled',
     noRls.rows.length === 0, noRls.rows.map((r) => r.relname).join(','));
 
-// ------------------------------ staged profile-privacy migration -----------
-// This migration deliberately remains under supabase/blocked/ and is never
-// applied to production by this test. CI applies it only to the disposable
-// PostgreSQL instance so SQL compilation, grants, RLS and two-member behavior
-// are exercised by PostgreSQL rather than by regex assertions alone.
+// ------------------------------ applied profile-privacy migration --------
+// The migration is part of the active ordered migration set above. Read its
+// source for evidence, but do not execute it a second time: the later policy
+// consolidation migration must remain the final state under test.
+const PROFILE_PRIVACY_FILE = '20261222100011_align_marketplace_profile_privacy.sql';
 const PROFILE_PRIVACY_MIGRATION = readFileSync(
-    join(ROOT, 'supabase', 'blocked', '20261222080000_align_marketplace_profile_privacy.sql'),
+    join(ROOT, 'supabase', 'migrations', PROFILE_PRIVACY_FILE),
     'utf8'
 );
-const privacyMigrationError = await expectError(() => db.exec(PROFILE_PRIVACY_MIGRATION));
-check('the staged profile-privacy migration applies cleanly to disposable PostgreSQL',
-    privacyMigrationError === null, privacyMigrationError || '');
-if (!privacyMigrationError) {
+check('the profile-privacy migration is in the active ordered migration sequence',
+    migrationFiles.includes(PROFILE_PRIVACY_FILE)
+        && PROFILE_PRIVACY_MIGRATION.includes('CREATE OR REPLACE FUNCTION public.get_my_profile()'));
+if (!migrationError) {
     const anonProfileRead = await expectError(() => asAnon(() =>
         db.query('select full_name from public.profiles limit 1')));
     check('anon cannot read profiles.full_name directly', /permission denied/i.test(anonProfileRead || ''));

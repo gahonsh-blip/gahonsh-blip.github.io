@@ -230,16 +230,25 @@ review/Confirm gate is unchanged.
 
 ## Marketplace profile privacy alignment (22 December 2026)
 
-The proposed privacy migration follows the common marketplace pattern found in
-Upwork, Fiverr and Freelancer: public freelancer discovery is retained, while
-client identity and contact/business details are limited. Anonymous visitors
-see a freelancer display name (first name + last initial), public skills,
-portfolio and ratings. Anonymous visitors do not receive client profile rows or
-company fields. The client record RPC is authenticated-only and returns a
-first-name label plus aggregate job activity counts; it does not return company
-identity, email, phone, spend or contract amounts.
+The privacy migration `20261222100011_align_marketplace_profile_privacy` is
+applied to the production Supabase project. Public freelancer discovery remains
+available with first-name + last-initial display names. Anonymous visitors do
+not receive client profile rows, legal full names or company identity fields.
+The public `get_worker_record()` RPC remains available for public freelancer
+summaries and reads through the masked, freelancer-only `public_profiles`
+view. `get_client_record(uuid)` is authenticated-only and requires the account
+owner or a qualifying proposal/contract relationship; rejected and withdrawn
+proposal-only relationships do not qualify.
 
-The migration is staged under `supabase/blocked/` until the client-record RPC
-is relationship-scoped, CI passes and the owner approves a staging rollout. A
-passing static regression test does not replace staging RLS/ACL tests with anon
-and separate authenticated accounts.
+Post-migration live checks confirmed that anonymous callers see freelancer
+rows only, cannot SELECT `profiles.full_name` or company fields, and cannot
+execute `get_client_record(uuid)`. The view is `security_invoker=on`, and
+the affected record RPCs pin an empty search path.
+
+The role-based PostgreSQL 16 regression suite passed in PR #240, and the
+documentation PR #243 passed Marketplace CI run #2203 and was merged. A
+separate Supabase staging project was not available. Two-account browser E2E
+remains deferred; it is still required before marking the full user journey
+QA-closed. See
+`docs/PRODUCTION-PRIVACY-ROLLOUT-2026-12-22.md` for the production evidence
+and remaining checks.
