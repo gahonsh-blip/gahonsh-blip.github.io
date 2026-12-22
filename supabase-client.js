@@ -3389,7 +3389,14 @@
                 // private localStorage store and cannot see jobs posted by clients
                 // in another browser. Other services retain the normal fallback.
                 const supabaseConfigured = window.isSupabaseConfigured && window.isSupabaseConfigured();
-                const liveJobsFeed = label === 'Jobs' && name === 'getOpenJobs' && supabaseConfigured;
+                // A blocked CDN (firewall, ad blocker, offline) leaves no client at
+                // all: `getClient()` answers null and there is nothing to call
+                // remotely. Without this gate the forced live job feed called
+                // `getOpenJobs()` anyway, which threw "could not be initialized", so
+                // the feed rendered "We couldn't load live projects" over a seeded
+                // local board instead of degrading like every other service.
+                const hasClient = supabaseConfigured ? !!(await getClient()) : false;
+                const liveJobsFeed = label === 'Jobs' && name === 'getOpenJobs' && hasClient;
                 // File bytes and metadata must never silently fall back to this
                 // browser's IndexedDB/localStorage when a production Supabase
                 // project is configured. A local "success" is invisible to the
@@ -3397,7 +3404,7 @@
                 // a deliverable was shared. Keep local mode only for intentionally
                 // unconfigured/demo deployments.
                 const liveFileTransfer = label === 'Files' && supabaseConfigured;
-                if (liveJobsFeed || liveFileTransfer || await remoteReachable()) {
+                if (liveJobsFeed || liveFileTransfer || (hasClient && await remoteReachable())) {
                     try {
                         return await remoteService[name].apply(remoteService, args);
                     } catch (err) {

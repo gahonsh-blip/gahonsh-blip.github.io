@@ -6,7 +6,11 @@ const source = await readFile(new URL('../supabase-client.js', import.meta.url),
 
 test('configured file transfers always attempt Supabase even when reachability probe is false', () => {
     assert.match(source, /const liveFileTransfer = label === 'Files' && supabaseConfigured;/);
-    assert.match(source, /if \(liveJobsFeed \|\| liveFileTransfer \|\| await remoteReachable\(\)\)/);
+    // `liveFileTransfer` leads the OR, so a configured file transfer still calls
+    // the project even when the probe says unreachable — and even when the SDK
+    // CDN is blocked and there is no client. The client gate applies to the
+    // health-probe branch only.
+    assert.match(source, /if \(liveJobsFeed \|\| liveFileTransfer \|\| \(hasClient && await remoteReachable\(\)\)\)/);
 });
 
 test('configured file-transfer network errors are surfaced instead of written to browser-local storage', () => {

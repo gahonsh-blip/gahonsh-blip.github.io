@@ -40,6 +40,11 @@ Repository guide for AI agents and human contributors working on the
      every later call threw `Cannot read properties of undefined (reading
      'createClient')` and the marketplace rendered blank instead of degrading.
      `npm run test:local` loads the client with the SDK absent and asserts this.
+     `withFallback()` therefore refuses the remote branch when `getClient()`
+     answered null (`hasClient`), including the forced live job feed: calling
+     `getOpenJobs()` with no client threw "could not be initialized", which is
+     not a network error, so `jobs.html` painted "We couldn't load live projects"
+     over a seeded local board. `Files` stays ahead of that gate.
      Auth follows the same rule: `withAuthRouting()` sends sign-in and sign-up to
      Supabase only when `getClient()` returned a client and the call did not fail
      at the network layer, so a blocked CDN or a paused project cannot dead-end
