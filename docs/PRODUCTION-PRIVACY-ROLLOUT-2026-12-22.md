@@ -1,107 +1,69 @@
 # Production Privacy Rollout Runbook — 22 December 2026
 
 Repository: `gahonsh-blip/gahonsh-blip.github.io`  
-Related implementation: PR #240  
-Migration: `supabase/blocked/20261222080000_align_marketplace_profile_privacy.sql`  
-Production project reference: `evdpmombgymthzqegqwr`
+Implementation: PR #240  
+Documentation and advisor triage: PR #243  
+Production migration: `supabase/migrations/20261222100011_align_marketplace_profile_privacy.sql`  
+Production project: `evdpmombgymthzqegqwr`
 
-## Status
+## Final status
 
-- Repository implementation and regression coverage: merged in PR #240.
-- Main CI: run #2197 passed (lint, build, test suite, PostgreSQL SQL regression).
-- Disposable PostgreSQL 16 migration/authorization integration test: passed in PR #240 CI.
-- Separate live staging project: NOT AVAILABLE / NOT RUN. Only the connected production project was available for read-only inspection.
-- Production migration: NOT APPLIED. The migration remains in `supabase/blocked/`.
-- Production privacy exposure: CONFIRMED; owner-approved rollout is still required.
+- PR #240: merged; profile privacy code and PostgreSQL 16 role-based regression coverage included.
+- PR #243: merged after Marketplace CI run #2203 passed (lint, build, PostgreSQL setup and test suite).
+- Production migration `20261222100011_align_marketplace_profile_privacy`: **APPLIED** on 22 December 2026.
+- Live catalog and anonymous-role verification: **PASSED**.
+- Separate Supabase staging project: not available in the connected account. No separate Supabase staging browser run is claimed.
+- Two-account browser E2E: deferred, consistent with the user's earlier instruction to defer two-account login testing. Synthetic role-based PostgreSQL regression tests passed in PR #240 CI.
+- No Auth configuration, payment data, user records, secrets or billing settings were changed by this migration.
 
-## Live findings from read-only inspection
+## Confirmed production issue and remediation
 
-Observed on 22 December 2026:
-- `profiles_public_read` remains a permissive SELECT policy with `USING (true)` for anon and authenticated.
-- Anonymous column grants include `profiles.full_name` and five client-company columns.
-- `public_profiles` still returns full_name and the five company fields without the intended freelancer-only filter.
-- `get_client_record(uuid)` and `get_worker_record(uuid)` are SECURITY DEFINER and executable by anon and authenticated.
-- Both live functions currently have `search_path=public, pg_temp`.
-- The proposed privacy migration is absent from the live migration ledger.
+Before the migration, live inspection confirmed:
+- `profiles_public_read` used `USING (true)` for anon and authenticated.
+- Anonymous had SELECT grants for `profiles.full_name` and five company fields.
+- `public_profiles` exposed full names and company columns without a freelancer-only filter.
+- `get_client_record(uuid)` was a SECURITY DEFINER RPC executable by anon.
+- The two record RPCs used `search_path=public, pg_temp`.
 
-Do not treat the repository merge as proof that production is fixed.
+The applied migration:
+1. Adds and maintains `public_display_name` (first name + last initial).
+2. Replaces permissive profile policies with freelancer-only public visibility and authenticated own-row visibility.
+3. Makes `public_profiles` a `security_invoker` view with freelancer rows only; company fields are NULL in the public view.
+4. Revokes direct full-name SELECT from anon and authenticated, and revokes anonymous company-field SELECT.
+5. Adds authenticated owner-only `get_my_profile()`.
+6. Revokes anonymous execution of `get_client_record()` and adds authentication plus proposal/contract relationship checks.
+7. Pins the affected SECURITY DEFINER record RPCs to an empty search path.
 
-## Required release gates
+## Production verification evidence
 
-### Gate 1 — staging environment
+Read-only checks were run after the migration:
 
-A separate Supabase staging project must be provisioned by the owner and connected with least-privilege credentials. Do not use production data. Use synthetic accounts only:
-- anonymous visitor;
-- freelancer A and freelancer B;
-- client A and unrelated client B;
-- admin test account.
+| Check | Result |
+|---|---|
+| Migration ledger contains `20261222100011_align_marketplace_profile_privacy` | PASS |
+| Profile SELECT policies | PASS — anon sees freelancer rows only; authenticated sees public freelancer rows plus own row |
+| Anonymous `profiles` rows | 18 freelancer rows; no client/admin rows |
+| Anonymous `public_profiles` rows | 18 freelancer rows; no client/admin rows |
+| Anon SELECT on `profiles.full_name` | DENIED |
+| Anon SELECT on `profiles.company_name` | DENIED |
+| Anon EXECUTE on `get_client_record(uuid)` | DENIED |
+| Authenticated EXECUTE on `get_client_record(uuid)` | GRANTED; function enforces owner/relationship checks |
+| Anon EXECUTE on `get_worker_record(uuid)` | GRANTED intentionally for public freelancer summaries |
+| `public_profiles` view option | `security_invoker=on` |
+| Record RPC search paths | Empty search path |
 
-If no staging project is available, stop here. Disposable PostgreSQL CI is valuable but is not a substitute for a Supabase staging project with the same Data API/Auth/RLS behavior.
+The anonymous role probe used a transaction with `SET LOCAL ROLE anon`; it returned only freelancer rows and confirmed the restricted privileges. No profile names, emails, company values or tokens were exported in the verification output.
 
-### Gate 2 — pre-migration snapshot
+## Remaining release checks
 
-Before applying the migration in staging:
-1. Export the current migration ledger and schema-only backup.
-2. Record current grants, RLS policies, view definition, and function definitions for `profiles`, `public_profiles`, `get_client_record`, `get_worker_record`, and `get_my_record`.
-3. Confirm a rollback operator and tested restore procedure.
-4. Confirm the frontend branch expected to run against the new schema is deployed to staging.
+1. Run the deferred two-account browser E2E with synthetic accounts: freelancer A versus unrelated freelancer B; client A versus client B; admin-only views.
+2. Confirm public directory, job cards, client relationship labels, profile editing and private Records work in the deployed browser.
+3. Keep the 28 authenticated SECURITY DEFINER Advisor entries under per-function authorization review. Authenticated execution alone is not proof of a vulnerability; do not bulk revoke.
+4. Keep the single anonymous SECURITY DEFINER warning for `get_worker_record()` under output allow-list monitoring; it is intentionally public and now uses the masked public view.
+5. Keep `email_outbox`, `payment_events` and `payment_orders` default-deny to browser roles; do not add permissive policies just to silence Advisor.
+6. Leaked-password protection remains disabled and may be plan-gated. No upgrade or charge was made.
+7. One multiple-permissive-policy performance warning remains for the two authenticated profile SELECT policies (public freelancer rows plus own row). Their combined behavior is intentional; optimization can be handled separately after tests.
 
-### Gate 3 — apply to staging only
+## Rollback and safety
 
-Move/copy the reviewed blocked migration into the staging migration workflow only after the owner approves the staging change. Apply using the project's normal migration process. Do not paste unreviewed SQL into production.
-
-### Gate 4 — role-scoped verification
-
-Expected results:
-- Anonymous visitor can discover only approved public freelancer fields.
-- Anonymous visitor cannot enumerate client or admin profile rows.
-- Anonymous visitor cannot read legal full names or company identity fields.
-- Anonymous visitor cannot execute the private client-record RPC.
-- Public worker summary, if retained, returns only allowlisted public aggregate data.
-- Freelancer A cannot read Client B's private summary.
-- A freelancer with a submitted, shortlisted, or accepted proposal can see only the relationship-approved client summary.
-- Rejected/withdrawn proposal alone grants no client-summary access.
-- Client A can see the full hired freelancer name only inside Client A's own private Records response.
-- A user can read their own full profile through the owner-only profile RPC.
-- Admin access is restricted to the intended admin role and is audited.
-- Public job feed, client cards, proposals, contracts, and private Records flows still work.
-
-### Gate 5 — staging browser E2E
-
-Run two-account browser tests with synthetic data:
-1. Anonymous visitor opens freelancer directory and public job detail.
-2. Freelancer A views a public freelancer profile.
-3. Freelancer A views a related client card after submitting a proposal.
-4. Freelancer B attempts the same client record without a qualifying relationship and is denied.
-5. Client A opens their own private Records and sees the hired freelancer's full name.
-6. Client B attempts to access Client A's records and is denied.
-7. Admin-only views and actions are tested with an admin test account.
-
-Capture request/response evidence with all tokens, emails, names and identifiers redacted.
-
-### Gate 6 — production owner approval
-
-Production rollout is a separate sensitive action. Before applying:
-- attach the successful staging run and test evidence;
-- review the exact migration diff and expected ACL/RLS changes;
-- confirm a current backup and rollback plan;
-- obtain explicit owner approval for the production migration window.
-
-After approval, apply through the established migration process, then run read-only role-scoped probes and verify the migration ledger. If any expected check fails, stop and invoke the approved rollback plan. Never improvise a destructive rollback.
-
-## Rollback principles
-
-- Do not restore broad `USING (true)` policies or public full-name/company grants as a quick fix.
-- Prefer a tested forward repair migration if the schema has advanced.
-- Preserve audit evidence and migration history.
-- Roll back application code only if the staging-tested compatibility plan explicitly requires it.
-- Never delete production profiles, jobs, proposals, contracts, payments, or user records as part of privacy rollback.
-
-## Owner actions required
-
-1. Provide/authorize a separate staging Supabase project (no production data).
-2. Confirm a safe staging test account set or authorize synthetic accounts.
-3. Review and approve staging application of the blocked migration.
-4. After staging evidence is attached, separately approve production rollout.
-
-Until these gates are satisfied, production privacy status remains **BLOCKED — owner approval and staging environment required**.
+The migration does not delete marketplace rows or payment records. It changes profile visibility, column grants, view definition, and record RPC behavior. Do not restore the old permissive policy or public PII grants as a rollback. If a compatibility issue is found, use a reviewed forward-fix migration and preserve the current privacy restrictions. The two-account browser checks should be completed before declaring the entire privacy rollout fully QA-closed.
