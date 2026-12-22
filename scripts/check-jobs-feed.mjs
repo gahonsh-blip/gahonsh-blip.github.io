@@ -40,7 +40,7 @@ const jobs = [
     }
 ];
 
-const state = { viewError: true, rpcError: false, offline: false, gap: false };
+const state = { viewError: true, emptyClientView: false, rpcError: false, offline: false, gap: false, userId: 'client-1' };
 
 function chain(result) {
     const query = {};
@@ -53,7 +53,7 @@ function chain(result) {
 }
 
 const fake = {
-    auth: { getUser: async () => ({ data: { user: { id: 'client-1' } } }) },
+    auth: { getUser: async () => ({ data: { user: state.userId ? { id: state.userId } : null } }) },
     from(table) {
         if (state.offline) throw new TypeError('Failed to fetch');
         if (state.gap) return chain({ data: null, error: { code: '42P01', message: 'relation "public.jobs" does not exist' } });
@@ -69,7 +69,9 @@ const fake = {
         if (table === 'public_profiles') {
             return chain(state.viewError
                 ? { data: null, error: { code: '42501', message: 'permission denied for table profiles' } }
-                : { data: [{ id: 'client-1', full_name: 'View Client', is_verified: true }], error: null });
+                : state.emptyClientView
+                    ? { data: [], error: null }
+                    : { data: [{ id: 'client-1', full_name: 'View Client', is_verified: true }], error: null });
         }
         return chain({ data: [], error: null });
     },
@@ -136,6 +138,15 @@ ok('job details resolve the client through the RPC', detail?.client?.full_name =
 state.viewError = false;
 const viewJobs = await window.GahonshDB.Jobs.getOpenJobs({});
 ok('the feed uses public_profiles when it is readable', viewJobs[0]?.client?.full_name === 'View Client');
+
+state.emptyClientView = true;
+const relationshipJobs = await window.GahonshDB.Jobs.getOpenJobs({});
+ok('an empty freelancer-only directory falls back to the gated client RPC for signed-in members', relationshipJobs[0]?.client?.full_name === 'RPC Client');
+state.userId = null;
+const anonymousJobs = await window.GahonshDB.Jobs.getOpenJobs({});
+ok('anonymous visitors keep a neutral client label without calling the private RPC', anonymousJobs[0]?.client === null);
+state.userId = 'client-1';
+state.emptyClientView = false;
 
 state.viewError = true;
 state.rpcError = true;

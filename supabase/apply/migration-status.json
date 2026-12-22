@@ -56,7 +56,8 @@
   ],
   "blocked": [
     "supabase/blocked/20261207010000_add_clamav_async_quarantine.sql",
-    "supabase/blocked/20261216090000_keep_r2_files_quarantined_until_antivirus.sql"
+    "supabase/blocked/20261216090000_keep_r2_files_quarantined_until_antivirus.sql",
+    "supabase/blocked/20261222080000_align_marketplace_profile_privacy.sql"
   ],
   "superseded": [
     "supabase/archive/superseded/20261124000000_harden_profiles_read_access.sql"
@@ -68,5 +69,5 @@
     "restore_profiles_column_privacy",
     "enable_worker_ratings_rls_public_read"
   ],
-  "note": "Verified against live Supabase ledger on 2026-12-15. Only applied migrations remain in supabase/migrations; pending, blocked and superseded SQL are staged outside that directory so supabase db push cannot apply them accidentally."
+  "note": "Verified against live Supabase ledger on 2026-12-15. Only applied migrations remain in supabase/migrations; pending, blocked and superseded SQL are staged outside that directory so supabase db push cannot apply them accidentally. The profile privacy migration remains blocked pending cross-user authorization review, passing CI, and explicit owner approval; it is not eligible for automatic application."
 }

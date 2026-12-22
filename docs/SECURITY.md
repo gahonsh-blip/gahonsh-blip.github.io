@@ -10,8 +10,9 @@ browser-local fallback.
    SQL policy is `auth.uid() = id OR public.is_admin()`, and the client
    `updateMyProfile()` always scopes the update to the signed-in user.
 2. **Public data through a view.** The directory reads `public_profiles`, which
-   exposes only public fields. The private `profiles` table grants only those
-   safe columns to `anon`/`authenticated`.
+   exposes freelancer rows only, uses a masked display name, and runs as the
+   caller (`security_invoker`). Client rows and company fields are not public.
+   Anonymous access to the base table is restricted by RLS and column grants.
 3. **Private fields stay private.** `email` and `phone_number` are never
    granted to the public roles. The owner reads email through the
    `admin_profiles` view, which returns rows only when `public.is_admin()` is
@@ -27,10 +28,12 @@ browser-local fallback.
 
 | Field | Visibility |
 | :--- | :--- |
-| `id`, `full_name`, `avatar_url`, `role`, `location`, `bio`, `title`, `hourly_rate`, `skills`, `is_verified`, `created_at` | Public directory (`public_profiles`) |
+| `id`, `public_display_name`, `avatar_url`, `role`, `location`, `bio`, `title`, `hourly_rate`, `skills`, `is_verified`, `created_at` | Public freelancer directory only; name is first name + last initial |
 | `has_resume` | Public directory boolean only. Filename, size and update timestamp are private; `get_resume_metadata()` allows the owner, an admin, or a client with a submitted, shortlisted or accepted proposal. The PDF stays in the private `resumes` bucket and needs an authorized signed URL. |
 | `email` | Admin only, through `admin_profiles`; the signed-in user also sees their own email from Supabase Auth. |
 | `phone_number` | Not granted to public roles. |
+| `profiles.full_name` | Private from anonymous users; authenticated owner/admin workflows only. |
+| Client company fields | Not returned to anonymous users or the public directory. |
 | Password salt/hash | Supabase Auth internal; offline engine internal, never returned. |
 | `role`, `is_verified` | Admin only. The `protect_profile_immutable_fields` trigger blocks self-service changes. |
 
@@ -38,8 +41,8 @@ browser-local fallback.
 
 | Actor | Own profile | Another profile | Email / phone | Password material |
 | :--- | :--- | :--- | :--- | :--- |
-| Anonymous | — | `public_profiles` only | — | — |
-| Signed-in user | Read/write allow-listed fields | `public_profiles` only | Own email from Auth; phone not returned | — |
+| Anonymous | — | Public freelancer directory only; no client rows or legal full names | — | — |
+| Signed-in user | Read/write allow-listed fields | Public freelancer directory; limited client summary via authenticated RPC | Own email from Auth; phone not returned | — |
 | Admin | Read/write | Read safe fields + email via `admin_profiles` | Email yes; phone no | — |
 
 `profiles` has no `INSERT` or `DELETE` policy. Rows are created by the
@@ -216,3 +219,19 @@ reviews and sends reaches the site, and there is no speech API key in the
 repository. The detector's output is advisory: a clear but factually wrong
 sentence is still possible, so the message box stays editable and the job
 review/Confirm gate is unchanged.
+
+## Marketplace profile privacy alignment (22 December 2026)
+
+The proposed privacy migration follows the common marketplace pattern found in
+Upwork, Fiverr and Freelancer: public freelancer discovery is retained, while
+client identity and contact/business details are limited. Anonymous visitors
+see a freelancer display name (first name + last initial), public skills,
+portfolio and ratings. Anonymous visitors do not receive client profile rows or
+company fields. The client record RPC is authenticated-only and returns a
+first-name label plus aggregate job activity counts; it does not return company
+identity, email, phone, spend or contract amounts.
+
+The migration is staged under `supabase/blocked/` until the client-record RPC
+is relationship-scoped, CI passes and the owner approves a staging rollout. A
+passing static regression test does not replace staging RLS/ACL tests with anon
+and separate authenticated accounts.

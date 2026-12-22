@@ -338,11 +338,18 @@
 
         if (!error) {
             (data || []).forEach((profile) => byId.set(profile.id, normalizeClientProfile(profile)));
-            return byId;
+        } else if (!isProfileReadDenied(error) && !isResumeSchemaGap(error)) {
+            throw error;
         }
-        if (!isProfileReadDenied(error) && !isResumeSchemaGap(error)) throw error;
 
-        await Promise.all(unique.map(async (id) => {
+        // A successful query can still return no client rows because the
+        // privacy-safe public directory intentionally contains freelancers
+        // only. Resolve missing client cards through the relationship-gated
+        // RPC for signed-in users; anonymous visitors keep a neutral label.
+        const user = (await client.auth.getUser())?.data?.user;
+        if (!user) return byId;
+        const missing = unique.filter((id) => !byId.has(id));
+        await Promise.all(missing.map(async (id) => {
             const { data: record, error: rpcError } = await client.rpc('get_client_record', { p_client_id: id });
             if (rpcError || !record || !record.profile) return;
             byId.set(id, normalizeClientProfile(record.profile));
@@ -530,8 +537,21 @@
             const user = (await client.auth.getUser())?.data?.user;
             if (!user) return null;
 
-            // Five tiers, richest first. A project that has not run the email
-            // or portfolio migration still reads its profile, minus that column.
+            // Prefer the owner-only RPC. The privacy migration revokes direct
+            // SELECT on profiles.full_name so another signed-in member cannot
+            // bypass the masked public_profiles display name.
+            const { data: privateProfile, error: privateProfileError } = await client.rpc('get_my_profile');
+            if (!privateProfileError && privateProfile) {
+                const resume = await Profiles.getResumeMetadata(user.id);
+                return { ...privateProfile, ...resume };
+            }
+            const missingPrivateProfileRpc = privateProfileError &&
+                (privateProfileError.code === 'PGRST202' || privateProfileError.code === '42883' ||
+                 /get_my_profile.*(not found|does not exist)|function .*get_my_profile/i.test(privateProfileError.message || ''));
+            if (privateProfileError && !missingPrivateProfileRpc) throw privateProfileError;
+
+            // Compatibility path for projects that have not applied the
+            // privacy migration yet; after migration, get_my_profile is used.
             const baseSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, created_at, updated_at';
             const portfolioSelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, portfolio_url, created_at, updated_at';
             const companySelect = 'id, full_name, avatar_url, role, location, bio, title, hourly_rate, skills, is_verified, portfolio_url, email_notifications, company_name, company_industry, company_size, company_website, company_description, created_at, updated_at';
