@@ -147,15 +147,25 @@ for (const file of ['supabase-client.js', 'marketplace-local.js']) {
 // table profiles", not 42703. Without that fallback a project that never ran
 // the email-outbox grant loses the whole profile editor. The company tier must
 // also survive when company columns exist but the email flag is not granted.
+// Profile privacy deliberately blocks direct full_name SELECT. The
+// authenticated owner RPC is the supported private-profile read path.
 const clientSource = readFileSync(join(root, 'supabase-client.js'), 'utf8');
-if (!/permission denied for table profiles/i.test(clientSource)) {
-    fail('supabase-client.js', 'profile fallback does not recognise the 42501 table-level wording');
+const authHydration = clientSource.slice(
+    clientSource.indexOf('async getCurrentUser()'),
+    clientSource.indexOf('async signUp(')
+);
+const profileRead = clientSource.slice(
+    clientSource.indexOf('async getMyProfile()'),
+    clientSource.indexOf('async updateMyProfile(')
+);
+if (!/client\\.rpc\\('get_my_profile'\\)/.test(authHydration)) {
+    fail('supabase-client.js', 'Auth.getCurrentUser must use the owner-only get_my_profile RPC');
 }
-if (!/for \(const select of \[companyNoFlagSelect, (?:resumeSelect, )?portfolioSelect, baseSelect\]\)/.test(clientSource)) {
-    fail('supabase-client.js', 'getMyProfile has no company-without-email fallback tier');
+if (/from\\('profiles'\\)/.test(authHydration) || /from\\('profiles'\\)/.test(profileRead)) {
+    fail('supabase-client.js', 'private profile reads must not fall back to direct profiles SELECT');
 }
-if (!/\[withoutFlag, companyNoFlagSelect\]/.test(clientSource)) {
-    fail('supabase-client.js', 'updateMyProfile has no company-without-email fallback tier');
+if (!/async setProfileVisibility\\(visibility\\)/.test(clientSource)) {
+    fail('supabase-client.js', 'profile visibility RPC wrapper is missing');
 }
 
 // The Supabase project URL and publishable key live in supabase-config.js
