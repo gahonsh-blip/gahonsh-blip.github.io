@@ -18,12 +18,12 @@ const fallbackEnd = client.indexOf('// Support tickets and the payment record', 
 assert.ok(fallbackStart >= 0 && fallbackEnd > fallbackStart, 'withFallback must exist');
 const fallback = client.slice(fallbackStart, fallbackEnd);
 assert.match(fallback, /label === 'Jobs' && name === 'getOpenJobs'/);
-// Files deliberately bypass the generic reachability preflight when Supabase
-// is configured and must stay remote-only: a browser-local "success" is a file
-// the other party never receives. Jobs also skip the preflight, but a failed
-// request is proof of an outage, so the feed degrades to the local engine.
-assert.match(fallback, /liveJobsFeed \|\| liveFileTransfer \|\| await remoteReachable\(\)/);
-assert.match(fallback, /!isNetworkError\(err\) \|\| liveFileTransfer/);
+// Production jobs, file transfers, and identity-scoped contract reads must
+// bypass the generic health preflight when Supabase is configured. Contract
+// and file operations must also remain remote-only after network errors so a
+// browser-local success cannot misrepresent shared production state.
+assert.match(fallback, /liveJobsFeed \|\| liveFileTransfer \|\| liveContractsRead \|\| await remoteReachable\(\)/);
+assert.match(fallback, /!isNetworkError\(err\) \|\| liveFileTransfer \|\| liveContractsRead/);
 
 assert.match(jobsPage, /let jobsLoadSequence = 0/);
 assert.match(jobsPage, /const savedIdsPromise = marketplaceReady/);
