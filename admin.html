@@ -167,7 +167,7 @@ async function boot(){
         // No row means this account is not the owner (the function returns an
         // empty set) or the deployment is older. Read the safe columns so the
         // page can say which one it is.
-        profileRes = await client.from('profiles').select('id, full_name, role').eq('id', session.user.id).single();
+        profileRes = await client.from('profiles').select('id, role').eq('id', session.user.id).single();
         if(!profileRes.error && profileRes.data) profileRes.data.email = session.user.email;
     }
     const profile = profileRes.data;
