@@ -64,6 +64,7 @@ test("valid ClamAV clean verdict is HMAC-signed and finalized", async () => {
 });
 
 test("infected verdict is finalized as infected, never clean", async () => {
+  const envCalls = [];
   const env = environment({
     FETCH: async (url, options) => {
       envCalls.push(String(url));
