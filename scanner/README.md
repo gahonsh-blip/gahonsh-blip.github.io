@@ -37,13 +37,13 @@ The Worker already has `FILE_SCAN_HMAC_SECRET`, the R2 binding and the Supabase 
 
 Activation order:
 1. Run `npm test` and the dedicated R2 Queue tests.
-2. Apply `supabase/migrations/20261223174500_finalize_r2_clamav_queue_verdicts.sql`.
+2. After CI is green and the production activation is approved, apply the staged migration `supabase/blocked/20261223174500_finalize_r2_clamav_queue_verdicts.sql` through the controlled migration process. It is intentionally not in the active migrations folder yet.
 3. Deploy `supabase/functions/finalize-r2-file-scan/index.ts` with JWT verification disabled only because the database independently validates the 256-bit HMAC signature. The endpoint must not update rows without a valid signature.
 4. Confirm the private scanner `GET /health` returns 200 and perform clean, infected/EICAR, timeout and size-mismatch tests.
 5. Set `CLAMAV_SCANNER_URL` and `CLAMAV_AUTH_TOKEN` Worker secrets, then deploy/register the Queue consumer with one-message batches, one concurrent scan, bounded retries and the DLQ.
 6. Re-enqueue the existing pending R2 row using the original uploader's signed-in account; verify the database status only changes after ClamAV and HMAC finalization succeed.
 
-Do not apply the older blocked migration `20261207010000_add_clamav_async_quarantine.sql` blindly; it has a separate data-impact review and can reset historical R2 rows to pending. The new finalizer migration does not reset or rewrite existing file rows.
+Do not apply the older blocked migration `20261207010000_add_clamav_async_quarantine.sql` blindly; it has a separate data-impact review and can reset historical R2 rows to pending. The staged finalizer migration does not reset or rewrite existing file rows.
 
 ## Status meanings
 
