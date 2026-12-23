@@ -7,8 +7,8 @@
 3. The Queue consumer streams the private R2 object to the authenticated scanner gateway.
 4. The gateway streams bytes to ClamAV using the daemon's INSTREAM protocol; it does not buffer the entire 150 MiB file in memory.
 5. Only a ClamAV `OK` result changes the database row to `clean`. A `FOUND` result becomes `infected`.
-6. Scanner/network/time-out/unknown results are retried. After retries the row becomes `error`; it remains private and cannot be downloaded.
-7. A five-minute scheduled recovery re-enqueues old pending R2 records that have a completed object. Existing R2 rows previously marked clean by the structural-only scanner are reset to pending by the migration.
+6. Scanner/network/time-out/unknown results are retried by the Cloudflare Queue. After configured retries, a message is sent to the DLQ; the database row remains `pending` and downloads stay blocked.
+7. Existing pending R2 rows can be re-enqueued by the uploader through the authenticated `/v1/uploads/retry-scan` route once the Queue consumer is active. A scheduled five-minute recovery job is not implemented and must not be assumed.
 
 The browser no longer blocks text scripts merely because of their extension. Scripts, ordinary source files, Office files and ZIP archives are passed to ClamAV. ZIP path traversal, symlinks, malformed directory structures, encrypted ZIPs and configured decompression limits remain structural safety controls; these are not reported as virus detections.
 
@@ -22,23 +22,28 @@ Run this directory on a server that can keep Docker containers running. ClamAV n
 4. Monitor ClamAV database update logs and disk space. The official image runs signature updates; do not disable freshclam.
 5. Configure the HTTPS endpoint in the Cloudflare Worker secret `CLAMAV_SCANNER_URL` and set the same token in `CLAMAV_AUTH_TOKEN`.
 
-## Cloudflare prerequisites (not deployed by this change)
+## Cloudflare prerequisites and activation order
 
-Create the queues once in the Cloudflare account:
+The repository already declares the `gahonsh-r2-scan` producer/consumer and `gahonsh-r2-scan-dlq` destination. The live account must be checked before enabling the consumer; do not create duplicate queues.
 
-```sh
-npx wrangler queues create gahonsh-file-scan
-```
-
-Set Worker secrets (never commit these values):
+Set these Worker secrets only after an HTTPS scanner host is operating (never commit values):
 
 ```sh
-npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
 npx wrangler secret put CLAMAV_SCANNER_URL
 npx wrangler secret put CLAMAV_AUTH_TOKEN
 ```
 
-The Worker also needs the existing R2 bucket binding and Supabase public URL/key. Apply the migration `supabase/migrations/20261207010000_add_clamav_async_quarantine.sql` before enabling the queue consumer. This work intentionally does not create queues, set secrets, run migrations, or deploy services.
+The Worker already has `FILE_SCAN_HMAC_SECRET`, the R2 binding and the Supabase public URL/key. The `finalize-r2-file-scan` Edge Function uses Supabase's server-side `SUPABASE_SERVICE_ROLE_KEY`; the Worker never receives that key.
+
+Activation order:
+1. Run `npm test` and the dedicated R2 Queue tests.
+2. Apply `supabase/migrations/20261223174500_finalize_r2_clamav_queue_verdicts.sql`.
+3. Deploy `supabase/functions/finalize-r2-file-scan/index.ts` with JWT verification disabled only because the database independently validates the 256-bit HMAC signature. The endpoint must not update rows without a valid signature.
+4. Confirm the private scanner `GET /health` returns 200 and perform clean, infected/EICAR, timeout and size-mismatch tests.
+5. Set `CLAMAV_SCANNER_URL` and `CLAMAV_AUTH_TOKEN` Worker secrets, then deploy/register the Queue consumer with one-message batches, one concurrent scan, bounded retries and the DLQ.
+6. Re-enqueue the existing pending R2 row using the original uploader's signed-in account; verify the database status only changes after ClamAV and HMAC finalization succeed.
+
+Do not apply the older blocked migration `20261207010000_add_clamav_async_quarantine.sql` blindly; it has a separate data-impact review and can reset historical R2 rows to pending. The new finalizer migration does not reset or rewrite existing file rows.
 
 ## Status meanings
 
