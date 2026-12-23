@@ -20,11 +20,13 @@ All 10 active contract rows join to an existing job whose status is `in_progress
 
 The contracts SELECT RLS policy is present for authenticated users and allows a party when `client_id = auth.uid()` OR `freelancer_id = auth.uid()`, plus admins. The live database therefore contains active work and the policy is structurally scoped to the two parties.
 
-## Root cause found in frontend routing
+## Root causes found in frontend routing and database grants
 
-The service proxy `withFallback()` normally runs a Supabase health preflight before reading remote records. If the health endpoint gives a false negative, it routes the read to `marketplace-local.js`, a per-browser localStorage demo store. A local browser store cannot contain a contract created in production by the other party. Both signed-in parties can therefore see an empty Active Contracts panel even though the production database contains active contracts.
+Two separate defects could lead to the same misleading empty state. First, the service proxy `withFallback()` normally runs a Supabase health preflight before reading remote records. If the health endpoint gives a false negative, it can route a read to `marketplace-local.js`, a per-browser localStorage demo store. A local browser store cannot contain a contract created in production by the other party. Code review showed contract reads lacked the same remote-only exception already used for the public jobs feed; the current fix makes configured contract reads remote-only.
 
-The repository already documents this false-negative health-probe problem for the cross-browser job feed. Contract reads had not received the same exception. Additionally, `loadContracts()` swallowed request errors and rendered the same “No active contracts found” message as a genuine empty result. That hid the difference between “there are no contracts” and “the live contracts query failed / was routed locally.”
+Second, a live role-privilege check confirmed that `authenticated` can SELECT `profiles.id`, `avatar_url` and `title` but cannot SELECT `profiles.full_name`. The old contract query embedded both `client:profiles!… (full_name, …)` and `freelancer:profiles!… (full_name, …)`. This violates the deployed column grants and can make the whole PostgREST query fail. The dashboard had been swallowing that request error and rendering the same “No active contracts found” message as a genuine empty result. That prevented the real permission error from being visible.
+
+The fix keeps private `profiles.full_name` grants closed. It loads freelancer display data from the masked `public_profiles` view and client display data through the authenticated, relationship-checked `get_client_record(p_client_id)` RPC.
 
 ## Fixes in this branch
 
@@ -101,3 +103,16 @@ The production dashboard query embedded `profiles!contracts_client_id_fkey` and 
 ## Browser and deployment gate
 
 HTTP/SSL requests from the available network returned DNS resolution failures, and the web fetcher could not access the GitHub Pages host. This is an environment limitation, not proof that the site is down. Live HTTP/SSL, visual screenshots, desktop/mobile acceptance, microphone permissions, and the user's logged-in two-role browser E2E remain **NOT MEASURED**. Do not label these complete based on static tests.
+
+
+## Navigation and reload audit
+
+Static inspection of the shared mobile-menu handlers found that opening and closing the drawer only toggles the `.active` class on the overlay and menu; there is no menu-click call to `location.reload()`. Navigation links point to separate static HTML routes, so following a route naturally loads another document (the site is a multi-page static site, not an SPA). Explicit reload calls found elsewhere are tied to state-changing actions such as completing sign-in, completing a hire, or saving local Studio configuration. No independent menu-triggered reload bug was confirmed from source. Whether the user's repeated reload is an unexpected browser behavior remains NOT MEASURED without a real browser reproduction.
+
+## Additional read-only security checks (23 December 2026)
+
+- `profiles.full_name` SELECT is denied to both `anon` and `authenticated`; the `public_profiles.full_name` view column is selectable and contains `public_display_name`, not the private base column.
+- `get_client_record(uuid)` is executable by `authenticated`, not `anon`, and checks `auth.uid()` plus a real proposal/contract relationship before returning a minimal first-name client summary.
+- `get_worker_record(uuid)` is intentionally public for public freelancer summaries; its definition uses the masked `public_profiles` view. It is pinned to an empty `search_path`.
+- The three RLS-enabled tables with no policies (`email_outbox`, `payment_events`, `payment_orders`) remain default-deny to browser roles; no policy was added.
+- Leaked-password protection is disabled in Supabase Auth. The current project plan gates this setting; no paid upgrade was made.
