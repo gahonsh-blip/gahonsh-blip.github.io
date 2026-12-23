@@ -31,7 +31,7 @@ function environment(overrides = {}) {
     CLAMAV_AUTH_TOKEN: "a".repeat(48),
     FILE_SCAN_HMAC_SECRET: "b".repeat(48),
     SUPABASE_URL: "https://project.supabase.co",
-    SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test_key_0123456789",
+    SUPABASE_PUBLISHABLE_KEY: "unit-test-public-key",
     FETCH: async (url, options) => {
       calls.push({ kind: "fetch", url: String(url), options });
       if (String(url).endsWith("/scan")) {
