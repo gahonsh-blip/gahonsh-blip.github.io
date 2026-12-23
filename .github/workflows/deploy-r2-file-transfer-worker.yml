@@ -62,13 +62,50 @@ jobs:
           fi
           echo "Preflight passed: private R2, HMAC, Supabase URL and publishable key bindings exist; no service-role key is bound."
 
+      - name: Gate production deployment on ClamAV and Queue readiness
+        id: activation
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "7dac35aaf15babe44983781e510e5be0"
+        shell: bash
+        run: |
+          settings="$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/gahonsh-freelancing-file-transfer/settings")"
+          echo "$settings" | jq -e '.success == true' >/dev/null
+
+          if ! echo "$settings" | jq -e '.result.bindings | any(.name == "CLAMAV_SCANNER_URL" and .type == "secret_text")' >/dev/null ||
+             ! echo "$settings" | jq -e '.result.bindings | any(.name == "CLAMAV_AUTH_TOKEN" and .type == "secret_text")' >/dev/null; then
+            echo "::notice::R2 Worker deployment skipped: configure CLAMAV_SCANNER_URL and CLAMAV_AUTH_TOKEN only after a private HTTPS ClamAV gateway is healthy."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if ! queues="$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/queues")"; then
+            echo "::notice::R2 Worker deployment skipped: CLOUDFLARE_API_TOKEN needs Queues Read/Write access before Wrangler can register the consumer."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! echo "$queues" | jq -e '.success == true and ([.result[].queue_name] | index("gahonsh-r2-scan") != null) and ([.result[].queue_name] | index("gahonsh-r2-scan-dlq") != null)' >/dev/null; then
+            echo "::notice::R2 Worker deployment skipped: both the primary scan Queue and DLQ must exist before consumer registration."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "Scanner secrets and Queue API prerequisites are present."
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
       - name: Deploy Worker from reviewed main source
+        if: steps.activation.outputs.ready == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "7dac35aaf15babe44983781e510e5be0"
         run: npx --yes wrangler@4.171.1 deploy --config cloudflare/file-transfer-worker/wrangler.toml
 
       - name: Verify production bindings after deployment
+        if: steps.activation.outputs.ready == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "7dac35aaf15babe44983781e510e5be0"
@@ -109,6 +146,7 @@ jobs:
 
 
       - name: Verify public Worker health
+        if: steps.activation.outputs.ready == 'true'
         shell: bash
         run: |
           for attempt in {1..10}; do
