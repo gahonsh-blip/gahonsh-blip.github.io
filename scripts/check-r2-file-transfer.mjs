@@ -43,7 +43,7 @@ const finalizer = readFileSync("supabase/functions/finalize-r2-file-scan/index.t
 assert.match(finalizer, /SUPABASE_SERVICE_ROLE_KEY/);
 assert.match(finalizer, /finalize_r2_file_scan/);
 const queueMigration = readFileSync("supabase/blocked/20261223174500_finalize_r2_clamav_queue_verdicts.sql", "utf8");
-assert.match(queueMigration, /p_status IN \\('clean', 'infected', 'suspicious'\\)/);
+assert.match(queueMigration, /p_status IN \('clean', 'infected', 'suspicious'\)/);
 assert.match(queueMigration, /p_engine !~\* '\^ClamAV/);
 assert.match(queueMigration, /GRANT EXECUTE[\s\S]*TO authenticated, service_role/i);
 
