@@ -76,3 +76,28 @@ These are GAHONSH implementation targets, not claimed competitor measurements:
 - Browser login sessions for the user's two accounts were not controlled in this run; role-specific visual E2E remains pending.
 - No screenshot-capable browser automation was available in this chat. Therefore no claim is made that all viewport sizes, text wrapping, contrast, keyboard navigation, or visual polish have been accepted in a real browser.
 - Automated regression and CI still need to pass before merge. This branch does not modify production contracts, jobs, payment rows or user accounts.
+
+
+## Additional confirmed root cause — restricted profile column in embedded joins
+
+A separate live permission check found:
+
+| Role | `profiles.id` | `profiles.full_name` | `profiles.avatar_url` | `profiles.title` |
+|---|---:|---:|---:|---:|
+| anon | SELECT | denied | SELECT | SELECT |
+| authenticated | SELECT | denied | SELECT | SELECT |
+
+The production dashboard query embedded `profiles!contracts_client_id_fkey` and `profiles!contracts_freelancer_id_fkey` while selecting `full_name`. That column is intentionally not granted to browser roles. This makes the nested PostgREST contract query fail even when the account is a valid contract party. The dashboard previously swallowed that failure and rendered the same text as an empty result.
+
+**Corrective change in this PR:** contract rows now load without joining private profile columns. A party's freelancer display information is hydrated from the masked `public_profiles` view; a freelancer's client display information is hydrated using the authenticated, relationship-checked `get_client_record(p_client_id)` RPC. This keeps private `profiles.full_name` grants closed and avoids a production permission change.
+
+## Live data consistency check (23 December 2026)
+
+- Contracts: 10 active, 1 completed.
+- All 10 active contracts join to jobs in `in_progress`.
+- There are 10 `in_progress` jobs and 0 without an active contract.
+- No contract, job, user, or payment rows were modified during these checks.
+
+## Browser and deployment gate
+
+HTTP/SSL requests from the available network returned DNS resolution failures, and the web fetcher could not access the GitHub Pages host. This is an environment limitation, not proof that the site is down. Live HTTP/SSL, visual screenshots, desktop/mobile acceptance, microphone permissions, and the user's logged-in two-role browser E2E remain **NOT MEASURED**. Do not label these complete based on static tests.
