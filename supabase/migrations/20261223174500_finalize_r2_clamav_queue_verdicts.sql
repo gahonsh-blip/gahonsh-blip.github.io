@@ -55,7 +55,7 @@ BEGIN
     RAISE EXCEPTION 'R2 scan signer is not configured.';
   END IF;
 
-  v_message := concat_ws(E'\\n',
+  v_message := concat_ws(E'\n',
     p_file_transfer_id::text,
     p_status,
     p_engine,
