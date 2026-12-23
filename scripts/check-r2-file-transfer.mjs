@@ -31,6 +31,21 @@ assert.match(worker, /Cache-Control.*private, no-store/);
 assert.match(worker, /X-Content-Type-Options.*nosniff/);
 assert.match(worker, /SCAN_QUEUE\.send/);
 assert.match(worker, /retry-scan/);
+assert.match(worker, /async queue\(batch, env\)/, "Worker exports a Queue consumer handler");
+assert.match(worker, /processR2ScanMessage/);
+const queueScanner = readFileSync("cloudflare/file-transfer-worker/queue-scanner.mjs", "utf8");
+assert.match(queueScanner, /CLAMAV_SCANNER_URL/);
+assert.match(queueScanner, /CLAMAV_AUTH_TOKEN/);
+assert.match(queueScanner, /finalize-r2-file-scan/);
+assert.match(queueScanner, /HMAC/);
+assert.match(queueScanner, /!\["clean", "infected"\]\.includes/);
+const finalizer = readFileSync("supabase/functions/finalize-r2-file-scan/index.ts", "utf8");
+assert.match(finalizer, /SUPABASE_SERVICE_ROLE_KEY/);
+assert.match(finalizer, /finalize_r2_file_scan/);
+const queueMigration = readFileSync("supabase/migrations/20261223174500_finalize_r2_clamav_queue_verdicts.sql", "utf8");
+assert.match(queueMigration, /p_status IN \('clean', 'infected'\)/);
+assert.match(queueMigration, /p_engine !~\* '\^ClamAV/);
+assert.match(queueMigration, /GRANT EXECUTE[\s\S]*TO authenticated, service_role/i);
 
 
 const stagedMigration = readFileSync("supabase/blocked/20261216090000_keep_r2_files_quarantined_until_antivirus.sql", "utf8");
@@ -67,6 +82,9 @@ assert.match(wrangler, /SUPABASE_PUBLISHABLE_KEY = "sb_publishable_[A-Za-z0-9_-]
 assert.doesNotMatch(wrangler, /SUPABASE_LEGACY_ANON_KEY/);
 assert.match(wrangler, /binding = "SCAN_QUEUE"/);
 assert.match(wrangler, /queue = "gahonsh-r2-scan"/);
+assert.match(wrangler, /\[\[queues\.consumers\]\]/);
+assert.match(wrangler, /dead_letter_queue = "gahonsh-r2-scan-dlq"/);
+assert.match(wrangler, /max_retries = 5/);
 
 
 function escapeRegExp(value) {
