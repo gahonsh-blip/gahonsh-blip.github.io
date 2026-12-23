@@ -292,3 +292,11 @@ The security check scans `chat-widget.js` for unescaped values reaching
   including `Jobs.updateJob()` for the job-fix flow.
 - `docs/marketplace-schema.sql` — the tables, policies and RPCs behind them.
 - `docs/BUG_REPORT.md` — the audit and the bugs fixed in this pass.
+
+
+### 22 December 2026 — Assistant panel and voice capture repair
+
+- The chat panel was anchored to a floating root with a double bottom offset, leaving an unnecessarily large gap and allowing the message log's flex min-content height to push the header outside the viewport. The panel is now fixed to the viewport with safe-area-aware right/bottom offsets, viewport-constrained height, and `min-height: 0` on the scrolling log. This keeps the header, transcript, language selector and composer inside the visible panel at desktop and mobile sizes.
+- Chrome/Edge can terminate the speech-recognition service with a `network` error while the microphone's Web Audio stream remains active. Previously `recognition.onend` immediately stopped the whole session, often producing a misleading sub-second recording. A recognition network failure now leaves audio capture running until the normal silence or 15-second stop; the result explains the browser speech-service connection issue and offers Windows voice typing (`Win + H`) as a no-cost fallback. No audio is uploaded to GAHONSH.
+- Bumped the lazy voice module URL to `voice-input.js?v=3` to avoid stale browser cache.
+- Verification: `npm run test:voice`, `npm run test:chat`, `npm run lint`, and full CI. Live microphone permission and speech-service availability still require a real browser on the user's machine.
