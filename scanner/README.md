@@ -3,7 +3,7 @@
 ## Architecture
 
 1. The authenticated Worker completes the R2 multipart upload into a private bucket.
-2. The Worker writes `scan_status=queued` and publishes only the file ID and object key to Cloudflare Queue.
+2. The Worker leaves the database row `pending` and publishes only the file ID and object key to Cloudflare Queue; the database never treats queue acceptance itself as a scan verdict.
 3. The Queue consumer streams the private R2 object to the authenticated scanner gateway.
 4. The gateway streams bytes to ClamAV using the daemon's INSTREAM protocol; it does not buffer the entire 150 MiB file in memory.
 5. Only a ClamAV `OK` result changes the database row to `clean`. A `FOUND` result becomes `infected`.
