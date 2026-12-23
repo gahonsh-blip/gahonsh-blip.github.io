@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const client = fs.readFileSync(new URL('../supabase-client.js', import.meta.url), 'utf8');
 const dashboard = fs.readFileSync(new URL('../marketplace-dashboard.html', import.meta.url), 'utf8');
 assert.match(client, /const liveContractsRead = label === 'Contracts'[\s\S]*?\['getMyContracts', 'getContractForJob'\][\s\S]*?supabaseConfigured/);
-assert.match(client, /liveJobsFeed \|\| liveFileTransfer \|\| liveContractsRead \|\| await remoteReachable\(\)/);
+assert.match(client, /liveJobsFeed \\|\\| liveFileTransfer \\|\\| liveContractsRead \\|\\| \\(hasClient && await remoteReachable\\(\\)\\)/);
 assert.match(client, /!isNetworkError\(err\) \|\| liveFileTransfer \|\| liveContractsRead/);
 assert.match(dashboard, /let contractLoadError = null/);
 assert.match(dashboard, /Contracts could not be loaded/);
