@@ -1003,7 +1003,9 @@
             item.appendChild(meta);
             const actions=el('div','gft-actions');
             const currentUser = window.GahonshAuthUI?.getCurrentUser?.();
-            if (record.storage_provider === 'supabase' && record.scan_status === 'pending' &&
+            const r2QueueReady = String(window.GAHONSH_CONFIG?.R2_SCAN_QUEUE_READY || '') === 'true';
+            if (['supabase', 'r2'].includes(record.storage_provider) && record.scan_status === 'pending' &&
+                (record.storage_provider !== 'r2' || r2QueueReady) &&
                 currentUser && record.uploaded_by === currentUser.id) {
                 const retryBtn = el('button', 'gft-btn gft-retry');
                 retryBtn.type = 'button';
@@ -1114,7 +1116,9 @@
             try {
                 const verdict = await window.GahonshDB.Files.retryScan(id);
                 const status = String(verdict.scan_status || '');
-                if (status === 'clean') {
+                if (verdict.scan_queue_accepted) {
+                    setStatus('Scan re-queued. The file remains blocked until a genuine ClamAV verdict is saved.', 'ok');
+                } else if (status === 'clean') {
                     setStatus('Server ClamAV scan passed. File is eligible for download.', 'ok');
                     toast('✅ File scan passed.');
                 } else if (status === 'infected') {
