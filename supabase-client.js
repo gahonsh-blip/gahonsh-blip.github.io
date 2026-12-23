@@ -2007,11 +2007,24 @@
             if (readError) throw readError;
             if (!record) throw new Error('File record not found or you do not have access.');
             if (record.uploaded_by !== user.id) throw new Error('Only the original uploader may retry this scan.');
-            if (record.storage_provider !== 'supabase') {
-                throw new Error('R2 scan retry is unavailable until the Cloudflare Queue consumer is activated.');
-            }
             if (record.scan_status !== 'pending') {
                 throw new Error('Only pending files can be retried.');
+            }
+
+            if (record.storage_provider === 'r2') {
+                if (String(window.GAHONSH_CONFIG?.R2_SCAN_QUEUE_READY || '') !== 'true') {
+                    throw new Error('R2 antivirus queue is not active yet. The file remains quarantined.');
+                }
+                const queued = await Files.r2Request(client, '/v1/uploads/retry-scan', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ fileTransferId: id })
+                });
+                return { ...record, scan_status: 'pending', scan_engine: null,
+                    scan_detail: queued.detail || null, scan_queue_accepted: true };
+            }
+            if (record.storage_provider !== 'supabase') {
+                throw new Error('This storage provider does not support a manual scan retry.');
             }
 
             const { data: verdict, error: scanError } = await client.functions.invoke(
