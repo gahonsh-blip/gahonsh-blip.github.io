@@ -3404,7 +3404,9 @@
                 // a deliverable was shared. Keep local mode only for intentionally
                 // unconfigured/demo deployments.
                 const liveFileTransfer = label === 'Files' && supabaseConfigured;
-                if (liveJobsFeed || liveFileTransfer || (hasClient && await remoteReachable())) {
+                // Live contract reads must not fall back to per-browser demo storage.
+                const liveContractsRead = label === 'Contracts' && ['getMyContracts', 'getContractForJob'].includes(name) && supabaseConfigured;
+                if (liveJobsFeed || liveFileTransfer || liveContractsRead || (hasClient && await remoteReachable())) {
                     try {
                         return await remoteService[name].apply(remoteService, args);
                     } catch (err) {
@@ -3413,7 +3415,7 @@
                         // the local engine. A PostgREST error (missing table, denied
                         // grant) is not a network failure and still surfaces: falling
                         // back there would split a member's identity between engines.
-                        if (!isNetworkError(err) || liveFileTransfer) throw err;
+                        if (!isNetworkError(err) || liveFileTransfer || liveContractsRead) throw err;
                         console.warn('[GahonshDB] ' + label + '.' + name + ' network failure — falling back locally:', err && err.message);
                     }
                 }
