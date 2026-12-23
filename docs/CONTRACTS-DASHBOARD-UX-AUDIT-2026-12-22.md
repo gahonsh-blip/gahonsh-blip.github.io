@@ -1,0 +1,78 @@
+# GAHONSH Marketplace — Contract Visibility and UX Audit
+
+**Date:** 22 December 2026  
+**Repository:** gahonsh-blip/gahonsh-blip.github.io  
+**Production database:** Supabase project evdpmombgymthzqegqwr  
+**Scope:** Active Contracts for client and freelancer, portal error states, responsive contract cards, competitor workflow research.
+
+## Confirmed production data
+
+A read-only production SQL aggregate found:
+
+| Contract status | Records |
+|---|---:|
+| Active | 10 |
+| Completed | 1 |
+| Disputed | 0 |
+| Cancelled | 0 |
+
+All 10 active contract rows join to an existing job whose status is `in_progress`. Every active contract's client profile role is `client` and freelancer profile role is `freelancer`. The completed row also has valid party roles. No contract or job data was modified during this audit.
+
+The contracts SELECT RLS policy is present for authenticated users and allows a party when `client_id = auth.uid()` OR `freelancer_id = auth.uid()`, plus admins. The live database therefore contains active work and the policy is structurally scoped to the two parties.
+
+## Root cause found in frontend routing
+
+The service proxy `withFallback()` normally runs a Supabase health preflight before reading remote records. If the health endpoint gives a false negative, it routes the read to `marketplace-local.js`, a per-browser localStorage demo store. A local browser store cannot contain a contract created in production by the other party. Both signed-in parties can therefore see an empty Active Contracts panel even though the production database contains active contracts.
+
+The repository already documents this false-negative health-probe problem for the cross-browser job feed. Contract reads had not received the same exception. Additionally, `loadContracts()` swallowed request errors and rendered the same “No active contracts found” message as a genuine empty result. That hid the difference between “there are no contracts” and “the live contracts query failed / was routed locally.”
+
+## Fixes in this branch
+
+1. For configured production Supabase, `Contracts.getMyContracts()` and `Contracts.getContractForJob()` now query the live service directly instead of relying on the health preflight.
+2. A network failure during those live reads is surfaced; it is not silently replaced with a per-browser local empty list.
+3. The dashboard now renders a clear retryable error state when the contract query fails, and a separate “No contracts yet” state only when a successful query genuinely returns no rows.
+4. Contract cards have a responsive summary/action layout, readable title/status/amount hierarchy, full-width action buttons on narrow screens, and reduced-motion support.
+5. Added a regression test for direct live contract routing, error/empty-state separation and responsive contract-card markup.
+
+## Competitor workflow research
+
+Research was limited to public product/help materials, not private authenticated teardown. The aim is to adopt workflow patterns, not copy a competitor's proprietary UI.
+
+| Product | Publicly documented pattern | GAHONSH implication |
+|---|---|---|
+| Upwork | Active / paused / on-hold / completed contract states; a contract workroom groups overview, messages, files, milestones, timesheets and contract details. Client dashboard surfaces active job posts, progress, freelancers, contracts and payments. | One source-of-truth contract list for both parties, status clarity, project-specific workroom, visible next action and milestone timeline. |
+| Fiverr | Manage Orders separates Active, Missing details, Delivered, Completed, Cancelled and All. | Use status-specific tabs/filters; distinguish action-needed from ordinary active work; avoid one ambiguous empty state. |
+| Freelancer.com | Current Work lists ongoing projects; project pages expose milestones; Financial Dashboard separates milestone requests/payments and project quick stats. | Surface ongoing project count, milestone status and payment state without conflating project progress with money movement. |
+| Contra | Projects page consolidates active projects; a project contains scope, timeline, collaboration, milestones, approvals and invoices. | A compact project workspace with scope, timeline, files, conversation, deliverables and payment status. |
+
+### Practical UI tokens adopted for this dashboard section
+
+These are GAHONSH implementation targets, not claimed competitor measurements:
+
+- Body copy: 14–16px; helper/metadata: 12–14px; card title: 17–20px; section title: 22–28px.
+- Reading line-height: 1.5–1.65; headings: 1.25–1.4.
+- Main content max width: 1200–1440px; responsive page gutters: 16px mobile, 24px tablet, 32px desktop.
+- Spacing scale: 4, 8, 12, 16, 24, 32px; cards: 16px radius; controls: minimum 40px high.
+- Keep status text explicit (Active, Paused, On hold, Completed, Cancelled, Disputed); never communicate state by colour alone.
+- Keep one primary next action per card; secondary actions remain visually quieter and wrap on mobile.
+- Respect reduced motion and preserve visible keyboard focus.
+
+## Public sources
+
+- Upwork contract status: https://support.upwork.com/hc/en-us/articles/23902598152595--Understand-contract-status
+- Upwork freelancer workroom: https://support.upwork.com/hc/en-us/articles/6033145650963-How-to-use-your-contract-workroom-as-a-freelancer
+- Upwork client workroom: https://support.upwork.com/hc/en-us/articles/115003673927-How-to-use-your-contract-workroom-as-a-client
+- Upwork jobs dashboard: https://support.upwork.com/hc/en-us/articles/360010153833-What-is-my-jobs-dashboard-on-Upwork
+- Fiverr order statuses: https://help.fiverr.com/hc/en-us/articles/37552517993105-The-complete-guide-to-your-Fiverr-order-Statuses-and-process
+- Freelancer current work FAQ: https://www.freelancer.com/faq/view.php
+- Freelancer milestone statuses: https://www.freelancer.com/support/payments/milestone-payment-status
+- Freelancer financial dashboard: https://www.freelancer.com/support/Payments/financial-dashboard
+- Contra projects management: https://contra.com/features/manage-freelance-projects
+- Contra dashboard: https://help.contra.com/en/articles/9322677-home-your-dashboard-a-comprehensive-guide
+
+## Verification limits
+
+- The live database aggregates prove 10 active records exist, but the user's currently logged-in account UUIDs were not available to this tool session. No account identity or credentials were inferred.
+- Browser login sessions for the user's two accounts were not controlled in this run; role-specific visual E2E remains pending.
+- No screenshot-capable browser automation was available in this chat. Therefore no claim is made that all viewport sizes, text wrapping, contrast, keyboard navigation, or visual polish have been accepted in a real browser.
+- Automated regression and CI still need to pass before merge. This branch does not modify production contracts, jobs, payment rows or user accounts.
