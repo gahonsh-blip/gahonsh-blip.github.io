@@ -37,6 +37,8 @@
     "test:inert-binary": "node scripts/check-inert-binary-policy.mjs",
     "test:auth-state": "node scripts/check-auth-state.mjs",
     "test:r2-file-transfer": "node scripts/check-r2-file-transfer.mjs",
+    "test:r2-queue": "node --test tests/file-transfer-queue-consumer.test.mjs",
+    "test:file-transfer-retry": "node scripts/check-file-transfer-retry.mjs",
     "test:clamav": "node --test scanner/test/*.test.mjs",
     "test:auth-routing": "node scripts/check-auth-routing.mjs",
     "test:responsive-layout": "node scripts/check-responsive-layout.mjs",
