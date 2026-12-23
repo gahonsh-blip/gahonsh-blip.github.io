@@ -23,7 +23,7 @@ assert.match(fallback, /label === 'Jobs' && name === 'getOpenJobs'/);
 // the other party never receives. Jobs also skip the preflight, but only when a
 // client exists to call; a failed request is proof of an outage, so the feed
 // degrades to the local engine.
-assert.match(fallback, /liveJobsFeed \|\| liveFileTransfer \|\| \(hasClient && await remoteReachable\(\)\)/);
+assert.match(fallback, /liveJobsFeed \|\| liveFileTransfer \|\| liveContractsRead \|\| \(hasClient && await remoteReachable\(\)\)/);
 assert.match(fallback, /const hasClient = supabaseConfigured \? !!\(await getClient\(\)\) : false;/);
 assert.match(fallback, /!isNetworkError\(err\) \|\| liveFileTransfer/);
 
