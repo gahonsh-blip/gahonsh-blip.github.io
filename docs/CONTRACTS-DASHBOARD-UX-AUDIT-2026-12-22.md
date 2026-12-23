@@ -100,9 +100,16 @@ The production dashboard query embedded `profiles!contracts_client_id_fkey` and 
 - There are 10 `in_progress` jobs and 0 without an active contract.
 - No contract, job, user, or payment rows were modified during these checks.
 
+## Merge and deployment evidence — 23 December 2026
+
+- PR #252 was merged into `main` at commit `2aa16f0cdc7cbaafd451b99782a1ee51ebf590b1`.
+- Main Marketplace CI run #2340 completed successfully.
+- GitHub Pages deployment run #548 completed successfully for the same commit; the `build` and `deploy` jobs both succeeded.
+- The later documentation-only correction PR #253 merged as `91f139f9a4c18ce7aca44e7751ab3db1679c6774`; its own Pages/CI runs are tracked separately.
+
 ## Browser and deployment gate
 
-HTTP/SSL requests from the available network returned DNS resolution failures, and the web fetcher could not access the GitHub Pages host. This is an environment limitation, not proof that the site is down. Live HTTP/SSL, visual screenshots, desktop/mobile acceptance, microphone permissions, and the user's logged-in two-role browser E2E remain **NOT MEASURED**. Do not label these complete based on static tests.
+The code release is deployed to the GitHub Pages artifact. However, direct HTTP/SSL requests from this execution environment failed DNS resolution, and the web fetcher could not access the GitHub Pages host. This is an environment limitation, not proof that the site is down. Authenticated Client/Freelancer E2E, visual screenshots, desktop/mobile acceptance, live microphone permission/speech-service testing, and independently verified HTTP/SSL remain **NOT MEASURED**. Do not label these complete based on static tests.
 
 
 ## Navigation and reload audit
