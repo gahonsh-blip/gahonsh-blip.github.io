@@ -428,7 +428,11 @@
                         recognitionError = String((event && event.error) || 'speech-error');
                     };
                     recognition.onend = function () {
-                        if (active && !stopping) stop();
+                        // Chrome/Edge can end the speech service with a network error
+                        // while the microphone stream is still healthy. Do not stop the
+                        // audio capture early: keep collecting frames until silence or
+                        // the 15-second limit so the user gets a truthful diagnostic.
+                        if (active && !stopping && !recognitionError) stop();
                     };
                     recognition.start();
                 } catch (e) {
