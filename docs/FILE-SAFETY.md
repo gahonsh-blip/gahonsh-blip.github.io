@@ -119,3 +119,18 @@ The current GAHONSH source limit remains 150 MiB per file for the R2 Worker rout
 The benchmark is about workflow patterns, not competitor UI: project-scoped access, message/order attachments, resumable or external alternatives for oversized files, visible transfer status, and permission-aware delivery. GAHONSH must preserve its own UI and security model.
 
 Sources accessed: 13 December 2026. This benchmark records official help-page statements found in search excerpts; it does not establish any undocumented behavior such as folder upload, version history, or preview support.
+
+
+---
+
+## Current recovery implementation and production gate — 23 December 2026
+
+The repository now contains a Cloudflare Queue consumer handler and a bounded retry/DLQ configuration in `cloudflare/file-transfer-worker/wrangler.toml`. The consumer streams the R2 object to an authenticated HTTPS ClamAV gateway, accepts only definitive ClamAV `clean` / `infected` verdicts, and signs the result for the service-side finalizer. Unknown results, missing configuration, object-size mismatch and finalizer errors are retried; they never authorize a download.
+
+**This source implementation is not yet active in the Cloudflare account.** The live Queue inspection observed zero consumers for both `gahonsh-r2-scan` and `gahonsh-r2-scan-dlq`. The deployed Worker secret inventory contained `FILE_SCAN_HMAC_SECRET`, but not `CLAMAV_SCANNER_URL` or `CLAMAV_AUTH_TOKEN`. Keep the Queue consumer unregistered until an HTTPS ClamAV host is running and both Worker secrets are set. Registering it earlier would only consume/retry messages without a scanner.
+
+The staged migration `supabase/blocked/20261223174500_finalize_r2_clamav_queue_verdicts.sql` allows service-side finalization of signed ClamAV verdicts while preserving the existing HMAC check, uploader-only authenticated structural rejection, pending-only state transition and least-privilege grants. It is deliberately outside the active migrations folder until CI is green and production activation is approved. The companion `finalize-r2-file-scan` Edge Function uses Supabase's server-side service-role key internally; that key is not sent to the Worker or browser. Apply the staged migration and deploy the Edge Function before registering the Queue consumer.
+
+Pending legacy Supabase Storage files now expose a manual **Retry scan** action only to their original uploader. It invokes the existing authenticated `scan-file-transfer` function. The file remains quarantined if the scanner is unavailable or returns no definitive verdict. Pending R2 rows expose the requeue action only after `GAHONSH_CONFIG.R2_SCAN_QUEUE_READY` is explicitly set to `true` for a live deployment with a working consumer.
+
+**Production acceptance is still outstanding:** the current aggregate remains 1 R2 + 7 Supabase Storage rows in `pending` at the last read-only check. No file was marked clean by this source change. A real scanner host test (including EICAR), Queue consumer registration, retry/DLQ observation and authenticated Client/Freelancer download checks are required before the antivirus pipeline can be called operational.

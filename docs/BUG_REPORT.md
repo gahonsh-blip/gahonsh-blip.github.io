@@ -2368,3 +2368,27 @@ accounts by hand after checking for shared records.
 **Live evidence:** production SQL reports 10 active contracts and 10 in-progress jobs, with 0 in-progress jobs lacking an active contract. Live privilege checks show `profiles.full_name` is denied to `anon` and `authenticated`, while the masked `public_profiles.full_name` view column is selectable. No contract/job/profile/payment data was modified.
 
 **Post-merge verification — 23 December 2026:** PR #252 merged to `main` as `2aa16f0cdc7cbaafd451b99782a1ee51ebf590b1`; Marketplace CI run #2340 passed; GitHub Pages deployment run #548 completed successfully for that commit. The code fixes are therefore present in the deployed Pages artifact. Client/Freelancer authenticated browser E2E, desktop/mobile visual acceptance, microphone permission/speech-service E2E, and direct live HTTP/SSL checks remain **NOT MEASURED**. The available runner had DNS resolution failure for `gahonsh-blip.github.io`; this is not evidence that the website is down.
+
+
+---
+
+## File-transfer Queue and pending-file recovery follow-up — 23 December 2026
+
+| Ref | Severity | Area | Confirmed finding | Remediation status |
+|---|---|---|---|---|
+| FT-01 | High | R2 scan completion | The upload Worker sent scan messages to `gahonsh-r2-scan`, but the live queue had zero consumers. The deployed Worker had no `queue()` handler; no ClamAV endpoint/token secrets were configured. The R2 row therefore could remain pending with no antivirus verdict. | Added the Queue handler, streaming ClamAV processor, HMAC-protected finalizer, bounded retry/DLQ config and PostgreSQL regression. **Source-ready only; production consumer intentionally not registered until an HTTPS scanner host and its two Worker secrets are configured.** |
+| FT-02 | Medium | Legacy Supabase Storage recovery | Pending legacy Storage rows had no uploader-facing retry action. A scanner error left the row pending and the owner had no way to ask the authenticated scanner to try again without re-uploading. | Added an uploader-only **Retry scan** action and a call to the existing authenticated `scan-file-transfer` Edge Function. Failure remains quarantined; it never enables download. Live scan completion of the existing 7 pending rows is still unverified. |
+
+### Live state snapshot (read-only)
+
+- Cloudflare primary scan Queue: 1 producer, 0 consumers.
+- Cloudflare dead-letter Queue: 0 producers, 0 consumers.
+- Primary Queue backlog: 0 at the inspection timestamp; no claim is made that messages were waiting in the Queue.
+- Cloudflare Worker secret names: `FILE_SCAN_HMAC_SECRET` only; `CLAMAV_SCANNER_URL` and `CLAMAV_AUTH_TOKEN` were absent.
+- Supabase `file_transfers`: 1 R2 + 7 legacy Supabase Storage rows in `pending` status (8 total).
+
+### Verification boundary
+
+The Queue processor unit tests mock R2, ClamAV and the finalizer. They prove the code rejects invalid messages, refuses missing scanner configuration, finalizes only definitive ClamAV verdicts and does not send a service-role key or browser JWT from the Worker. They do **not** prove the live scanner host, Cloudflare consumer registration, EICAR detection, pending-record recovery, or authenticated browser download.
+
+Do not report FT-01 operationally fixed until the scanner host is online, the secrets are configured, the migration and finalizer are deployed, the Queue consumer is registered, and a real quarantined R2 file reaches a signed ClamAV verdict. Do not report FT-02 resolved for the historical seven rows until the uploader retries them and the live rows are verified as clean/infected/suspicious.

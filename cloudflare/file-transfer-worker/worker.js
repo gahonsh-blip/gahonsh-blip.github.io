@@ -1,3 +1,4 @@
+import { processR2ScanMessage } from "./queue-scanner.mjs";
 const MAX_FILE_BYTES = 150 * 1024 * 1024;
 const EXTENSIONLESS_TEXT_FILES = new Set(["README","LICENSE","NOTICE","AUTHORS","COPYING","CONTRIBUTING","CODE_OF_CONDUCT","DOCKERFILE","MAKEFILE"]);
 const MAX_PART_BYTES = 10 * 1024 * 1024;
@@ -338,4 +339,19 @@ async function handle(request,env) {
     return response(400,{error:e instanceof Error?e.message:"File transfer failed."},origin);
   }
 }
-export default { async fetch(request,env) { return handle(request,env); } };
+export default {
+  async fetch(request, env) {
+    return handle(request, env);
+  },
+  async queue(batch, env) {
+    for (const message of batch.messages) {
+      try {
+        await processR2ScanMessage(message.body, env);
+        message.ack();
+      } catch (error) {
+        console.error("[r2-scan-queue] processing failed; message will retry:", error);
+        message.retry({ delaySeconds: 60 });
+      }
+    }
+  }
+};

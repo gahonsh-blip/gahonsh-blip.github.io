@@ -1002,6 +1002,18 @@
             if(record.scan_detail) { meta.appendChild(el('span','gft-scan-detail',record.scan_detail)); meta.lastChild.style.cssText='font-size:.7rem;color:#8ba0af;margin-top:2px;word-break:break-word;'; }
             item.appendChild(meta);
             const actions=el('div','gft-actions');
+            const currentUser = window.GahonshAuthUI?.getCurrentUser?.();
+            const r2QueueReady = String(window.GAHONSH_CONFIG?.R2_SCAN_QUEUE_READY || '') === 'true';
+            if (['supabase', 'r2'].includes(record.storage_provider) && record.scan_status === 'pending' &&
+                (record.storage_provider !== 'r2' || r2QueueReady) &&
+                currentUser && record.uploaded_by === currentUser.id) {
+                const retryBtn = el('button', 'gft-btn gft-retry');
+                retryBtn.type = 'button';
+                retryBtn.textContent = 'Retry scan';
+                retryBtn.title = 'Ask the authenticated server scanner to retry this pending file.';
+                retryBtn.addEventListener('click', () => doRetryScan(record.id, retryBtn));
+                actions.appendChild(retryBtn);
+            }
             const downloadBtn=el('button','gft-btn');
             downloadBtn.type='button'; downloadBtn.appendChild(icon('fa-solid fa-download')); downloadBtn.appendChild(document.createTextNode(' Download'));
             const allowed = canDownloadRecord(record);
@@ -1095,6 +1107,35 @@
                 btn.textContent = '';
                 btn.appendChild(icon('fa-solid fa-download'));
                 btn.appendChild(document.createTextNode(' Download'));
+            }
+        }
+
+        async function doRetryScan(id, btn) {
+            btn.disabled = true;
+            btn.textContent = 'Retrying scan…';
+            try {
+                const verdict = await window.GahonshDB.Files.retryScan(id);
+                const status = String(verdict.scan_status || '');
+                if (verdict.scan_queue_accepted) {
+                    setStatus('Scan re-queued. The file remains blocked until a genuine ClamAV verdict is saved.', 'ok');
+                } else if (status === 'clean') {
+                    setStatus('Server ClamAV scan passed. File is eligible for download.', 'ok');
+                    toast('✅ File scan passed.');
+                } else if (status === 'infected') {
+                    setStatus('Malware detected. The file remains blocked.', 'err');
+                    toast('⛔ Unsafe file blocked.');
+                } else {
+                    setStatus('The server scanner rejected the file. It remains blocked.', 'err');
+                }
+            } catch (err) {
+                setStatus((err.message || 'The scan could not be retried.') + ' The file remains quarantined.', 'err');
+                toast('⚠ Scan retry did not complete.');
+            } finally {
+                await refresh();
+                if (btn.isConnected) {
+                    btn.disabled = false;
+                    btn.textContent = 'Retry scan';
+                }
             }
         }
 

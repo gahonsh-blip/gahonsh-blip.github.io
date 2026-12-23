@@ -16,3 +16,15 @@ SUPABASE_PUBLISHABLE_KEY = "sb_publishable_2r2qEViIYoChRsXGFvpGqg__PeH8GFy"
 [[queues.producers]]
 binding = "SCAN_QUEUE"
 queue = "gahonsh-r2-scan"
+
+
+# Register this consumer only after the authenticated HTTPS ClamAV gateway
+# and CLAMAV_SCANNER_URL / CLAMAV_AUTH_TOKEN Worker secrets are configured.
+[[queues.consumers]]
+queue = "gahonsh-r2-scan"
+max_batch_size = 1
+max_batch_timeout = 5
+max_retries = 5
+retry_delay = 60
+dead_letter_queue = "gahonsh-r2-scan-dlq"
+max_concurrency = 1

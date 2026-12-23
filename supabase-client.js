@@ -1993,6 +1993,56 @@
             return data || [];
         },
 
+        async retryScan(id) {
+            const client = await getClient();
+            if (!client) throw new Error('Supabase not configured');
+            const user = (await client.auth.getUser())?.data?.user;
+            if (!user) throw new Error('Please sign in before retrying a file scan.');
+
+            const { data: record, error: readError } = await client
+                .from('file_transfers')
+                .select('id,uploaded_by,storage_provider,scan_status')
+                .eq('id', id)
+                .maybeSingle();
+            if (readError) throw readError;
+            if (!record) throw new Error('File record not found or you do not have access.');
+            if (record.uploaded_by !== user.id) throw new Error('Only the original uploader may retry this scan.');
+            if (record.scan_status !== 'pending') {
+                throw new Error('Only pending files can be retried.');
+            }
+
+            if (record.storage_provider === 'r2') {
+                if (String(window.GAHONSH_CONFIG?.R2_SCAN_QUEUE_READY || '') !== 'true') {
+                    throw new Error('R2 antivirus queue is not active yet. The file remains quarantined.');
+                }
+                const queued = await Files.r2Request(client, '/v1/uploads/retry-scan', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ fileTransferId: id })
+                });
+                return { ...record, scan_status: 'pending', scan_engine: null,
+                    scan_detail: queued.detail || null, scan_queue_accepted: true };
+            }
+            if (record.storage_provider !== 'supabase') {
+                throw new Error('This storage provider does not support a manual scan retry.');
+            }
+
+            const { data: verdict, error: scanError } = await client.functions.invoke(
+                'scan-file-transfer',
+                { body: { fileTransferId: id } }
+            );
+            if (scanError || !verdict || !['clean', 'infected', 'suspicious'].includes(verdict.status)) {
+                throw new Error((verdict && verdict.detail) || (scanError && scanError.message) ||
+                    'The scanner did not return a final verdict. The file remains quarantined.');
+            }
+            return {
+                ...record,
+                scan_status: verdict.status,
+                scan_engine: verdict.engine,
+                scan_detail: verdict.detail || null
+            };
+        },
+
         async listForJob(jobId) {
             const client = await getClient();
             if (!client) return [];
