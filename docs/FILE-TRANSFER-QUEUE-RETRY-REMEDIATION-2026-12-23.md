@@ -36,3 +36,36 @@ The database migration is kept in `supabase/blocked/20261223174500_finalize_r2_c
 The new tests mock R2, ClamAV HTTP responses and finalization; they prove fail-closed behavior and HMAC payload shape. They do not prove a real scanner host, deployed Queue consumer, EICAR integration test, or live upload/download. Those remain explicitly NOT MEASURED.
 
 No customer file/object, Queue message, payment, user record or R2 object was modified by the source audit.
+
+
+## Release and production verification — 23 December 2026
+
+### Main merge / website release
+
+| Change | Result | Evidence |
+|---|---|---|
+| PR #257 — Queue consumer source, signed finalizer path, uploader retry UI and remediation docs | Merged at 17:58:43 UTC as `74bb0135606d3eff88b952205c1ad04aad2a80b9` | https://github.com/gahonsh-blip/gahonsh-blip.github.io/pull/257 |
+| PR #257 Marketplace CI #2387 / #2388 | Both passed on reviewed PR head | https://github.com/gahonsh-blip/gahonsh-blip.github.io/actions/runs/51400531621 |
+| PR #257 Pages deployment #553 | Success | https://github.com/gahonsh-blip/gahonsh-blip.github.io/actions/runs/51400812032 |
+| PR #258 — production deployment prerequisite gate | Merged at 18:02:xx UTC as `509f408b793c365a2e79d47761fe0af0cabb68f3` | https://github.com/gahonsh-blip/gahonsh-blip.github.io/pull/258 |
+| PR #258 Marketplace CI #2391 / #2392 | Both passed | https://github.com/gahonsh-blip/gahonsh-blip.github.io/actions/runs/51401388548 |
+| PR #258 Pages deployment #554 | Success | https://github.com/gahonsh-blip/gahonsh-blip.github.io/actions/runs/51401694918 |
+| Main Marketplace CI #2393 | Success on `509f408b793c365a2e79d47761fe0af0cabb68f3` | https://github.com/gahonsh-blip/gahonsh-blip.github.io/actions/runs/51401698930 |
+
+### Worker deployment outcome
+
+The first automatic R2 Worker deploy workflow (#23) uploaded/activated the new Worker source version, then failed when Wrangler attempted the Cloudflare Queues API and received Authentication error `10000`. The active Worker source has the Queue handler, but Cloudflare still reports **zero consumers** for both the primary scan Queue and DLQ. The new deployment guard (PR #258) then ran successfully as workflow #24 and **skipped deployment**, because the two required scanner secrets are not present.
+
+The live Worker bindings still include the existing R2 bucket, HMAC secret, Supabase URL/publishable key and Queue producer binding. No `CLAMAV_SCANNER_URL` or `CLAMAV_AUTH_TOKEN` secret binding exists. The Queue consumer is therefore not operational.
+
+### Final live database and Edge Function state (read-only)
+
+- Supabase migration ledger still ends at `20261222143936`; the new HMAC finalizer migration remains under `supabase/blocked/` and was not applied.
+- Edge Function `finalize-r2-file-scan` is not deployed; existing `scan-file-transfer` remains v5.
+- File-transfer aggregate remains **1 R2 pending + 7 Supabase Storage pending = 8 pending**.
+- No file was marked clean, deleted or modified as part of this remediation.
+- The Pages deployment contains the uploader-only **Retry scan** UI. Historical Supabase files remain pending until their original uploaders run the retry and the configured scanner produces a definitive result.
+
+### Release decision
+
+The two defects are **remediated in Main source and documentation**, and the website UI change is deployed. The R2 antivirus pipeline is **not production-operational yet**. Do not call FT-01 fully closed until a private HTTPS ClamAV gateway is running, the two scanner secrets exist, the Cloudflare API token has Queue permissions, the staged migration and finalizer Edge Function are deployed, the Queue consumer is registered, and a real clean/infected test reaches a signed database verdict. Do not call FT-02 fully closed for the historical seven rows until those rows have actually been retried and their resulting statuses are verified.
