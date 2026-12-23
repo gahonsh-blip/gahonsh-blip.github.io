@@ -29,7 +29,7 @@ The Queue consumer must **not** be registered or deployed until an HTTPS ClamAV 
 
 The current Cloudflare secret inventory did not contain either value, and no scanner host/endpoint was available to verify. The Queue consumer is therefore code-ready but must remain unregistered in Production until the gateway is online. Registering it now would only consume and repeatedly fail/retry messages without being able to scan them. The existing HMAC secret and Supabase public key are already present.
 
-The database migration and finalizer Edge Function are prerequisites for production activation. The migration is included for review and automated PostgreSQL regression but must be applied before a consumer is registered. Do not mark any R2 file clean until a real ClamAV result is received and the signed database finalization succeeds.
+The database migration is kept in `supabase/blocked/20261223174500_finalize_r2_clamav_queue_verdicts.sql` so the active migrations folder continues to match the live production ledger. It must not be applied until the current CI is green and the production activation steps are approved. The finalizer Edge Function must be deployed after that migration and before a consumer is registered. Do not mark any R2 file clean until a real ClamAV result is received and the signed database finalization succeeds.
 
 ## Test boundary
 
