@@ -1142,6 +1142,50 @@
     // ========================================================================
     // 5. CONTRACTS & HIRING (ATOMIC TRANSACTIONAL RPC)
     // ========================================================================
+    // Contract cards need safe display identities for the other party. The
+    // base profiles.full_name column is intentionally not granted to browser
+    // roles. Joining it directly makes PostgREST reject the entire contracts
+    // query. Use the masked public freelancer view and the relationship-checked
+    // client-record RPC instead; never widen profile column grants to fix UI.
+    async function hydrateContractParties(client, rows, user) {
+        if (!Array.isArray(rows) || !rows.length || !user?.id) return rows || [];
+
+        const freelancerIds = [...new Set(rows
+            .filter(row => row.client_id === user.id && row.freelancer_id)
+            .map(row => row.freelancer_id))];
+        const clientIds = [...new Set(rows
+            .filter(row => row.freelancer_id === user.id && row.client_id)
+            .map(row => row.client_id))];
+
+        const freelancerProfiles = new Map();
+        if (freelancerIds.length) {
+            const { data, error } = await client
+                .from('public_profiles')
+                .select('id, full_name, avatar_url, title')
+                .in('id', freelancerIds);
+            if (error) throw error;
+            for (const profile of data || []) freelancerProfiles.set(profile.id, profile);
+        }
+
+        const clientProfiles = new Map();
+        const clientResults = await Promise.all(clientIds.map(async id => {
+            const { data, error } = await client.rpc('get_client_record', { p_client_id: id });
+            if (error) throw error;
+            return [id, data?.profile || null];
+        }));
+        for (const [id, profile] of clientResults) clientProfiles.set(id, profile);
+
+        return rows.map(row => ({
+            ...row,
+            client: row.client_id === user.id
+                ? { id: user.id }
+                : clientProfiles.get(row.client_id) || null,
+            freelancer: row.freelancer_id === user.id
+                ? { id: user.id }
+                : freelancerProfiles.get(row.freelancer_id) || null
+        }));
+    }
+
     const Contracts = {
         async acceptProposalAndHire(proposalId) {
             const client = await getClient();
@@ -1168,17 +1212,14 @@
 
             const { data, error } = await client
                 .from('contracts')
-                .select(`
-                    *,
-                    job:jobs (id, title, status),
-                    client:profiles!contracts_client_id_fkey (id, full_name, avatar_url),
-                    freelancer:profiles!contracts_freelancer_id_fkey (id, full_name, avatar_url, title)
-                `)
+                .select('*, job:jobs (id, title, status)')
                 .eq('job_id', jobId)
                 .maybeSingle();
 
             if (error) throw error;
-            return data;
+            if (!data) return null;
+            const [contract] = await hydrateContractParties(client, [data], user);
+            return contract;
         },
 
         async getMyContracts() {
@@ -1189,17 +1230,12 @@
 
             const { data, error } = await client
                 .from('contracts')
-                .select(`
-                    *,
-                    job:jobs (id, title, category, job_type),
-                    client:profiles!contracts_client_id_fkey (id, full_name, avatar_url),
-                    freelancer:profiles!contracts_freelancer_id_fkey (id, full_name, avatar_url, title)
-                `)
+                .select('*, job:jobs (id, title, category, job_type)')
                 .or(`client_id.eq.${user.id},freelancer_id.eq.${user.id}`)
                 .order('created_at', { ascending: false });
 
             if (error) throw error;
-            return data || [];
+            return hydrateContractParties(client, data || [], user);
         },
 
         /**
@@ -3404,7 +3440,9 @@
                 // a deliverable was shared. Keep local mode only for intentionally
                 // unconfigured/demo deployments.
                 const liveFileTransfer = label === 'Files' && supabaseConfigured;
-                if (liveJobsFeed || liveFileTransfer || (hasClient && await remoteReachable())) {
+                // Live contract reads must not fall back to per-browser demo storage.
+                const liveContractsRead = label === 'Contracts' && ['getMyContracts', 'getContractForJob'].includes(name) && supabaseConfigured;
+                if (liveJobsFeed || liveFileTransfer || liveContractsRead || (hasClient && await remoteReachable())) {
                     try {
                         return await remoteService[name].apply(remoteService, args);
                     } catch (err) {
@@ -3413,7 +3451,7 @@
                         // the local engine. A PostgREST error (missing table, denied
                         // grant) is not a network failure and still surfaces: falling
                         // back there would split a member's identity between engines.
-                        if (!isNetworkError(err) || liveFileTransfer) throw err;
+                        if (!isNetworkError(err) || liveFileTransfer || liveContractsRead) throw err;
                         console.warn('[GahonshDB] ' + label + '.' + name + ' network failure — falling back locally:', err && err.message);
                     }
                 }

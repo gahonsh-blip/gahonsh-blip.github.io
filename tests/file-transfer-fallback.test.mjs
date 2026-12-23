@@ -10,11 +10,11 @@ test('configured file transfers always attempt Supabase even when reachability p
     // the project even when the probe says unreachable — and even when the SDK
     // CDN is blocked and there is no client. The client gate applies to the
     // health-probe branch only.
-    assert.match(source, /if \(liveJobsFeed \|\| liveFileTransfer \|\| \(hasClient && await remoteReachable\(\)\)\)/);
+    assert.match(source, /if \(liveJobsFeed \|\| liveFileTransfer \|\| liveContractsRead \|\| \(hasClient && await remoteReachable\(\)\)\)/);
 });
 
 test('configured file-transfer network errors are surfaced instead of written to browser-local storage', () => {
-    assert.match(source, /if \(!isNetworkError\(err\) \|\| liveFileTransfer\) throw err;/);
+    assert.match(source, /if \(!isNetworkError\(err\) \|\| liveFileTransfer \|\| liveContractsRead\) throw err;/);
     // The source comment is line-commented across a wrapped line; allow the
     // comment marker between "intentionally" and "unconfigured/demo".
     assert.match(source, /local mode only for intentionally\s*(?:\/\/\s*)?unconfigured\/demo deployments/);
