@@ -12,8 +12,8 @@ function safeQueueObjectKey(value) {
 }
 
 function safeFileName(value) {
-  return String(value || "file").split(/[\\\\/]/).pop()
-    .replace(/[^a-zA-Z0-9._-]/g, "_").replace(/\\.{2,}/g, ".").slice(0, 120) || "file";
+  return String(value || "file").split(/[\\/]/).pop()
+    .replace(/[^a-zA-Z0-9._-]/g, "_").replace(/\.{2,}/g, ".").slice(0, 120) || "file";
 }
 
 async function signVerdict(env, id, status, engine, detail, scannedAt) {
@@ -24,7 +24,7 @@ async function signVerdict(env, id, status, engine, detail, scannedAt) {
     false,
     ["sign"]
   );
-  const message = [id, status, engine, detail || "", scannedAt].join("\\n");
+  const message = [id, status, engine, detail || "", scannedAt].join("\n");
   const signature = Array.from(new Uint8Array(
     await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message))
   )).map((byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -53,7 +53,7 @@ export async function processR2ScanMessage(body, env) {
   const scannerUrl = String(env.CLAMAV_SCANNER_URL || "").trim();
   const scannerToken = String(env.CLAMAV_AUTH_TOKEN || "");
   const hmacSecret = String(env.FILE_SCAN_HMAC_SECRET || "");
-  const supabaseUrl = String(env.SUPABASE_URL || "").replace(/\\/+$/, "");
+  const supabaseUrl = String(env.SUPABASE_URL || "").replace(/\/+$/, "");
   const apiKey = String(env.SUPABASE_PUBLISHABLE_KEY || env.SUPABASE_ANON_KEY || "");
   if (!scannerUrl || !scannerToken || scannerToken.length < 32 || hmacSecret.length < 32 || !supabaseUrl || !apiKey) {
     throw new Error("ClamAV scanner endpoint, scanner token, HMAC signer or Supabase public configuration is missing.");
@@ -69,7 +69,7 @@ export async function processR2ScanMessage(body, env) {
   }
 
   const requestFetch = env.FETCH || fetch;
-  const scanUrl = scannerUrl.replace(/\\/+$/, "") + "/scan";
+  const scanUrl = scannerUrl.replace(/\/+$/, "") + "/scan";
   const scanResponse = await requestFetch(scanUrl, {
     method: "POST",
     headers: {
