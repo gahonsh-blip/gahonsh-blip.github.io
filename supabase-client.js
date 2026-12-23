@@ -1993,6 +1993,43 @@
             return data || [];
         },
 
+        async retryScan(id) {
+            const client = await getClient();
+            if (!client) throw new Error('Supabase not configured');
+            const user = (await client.auth.getUser())?.data?.user;
+            if (!user) throw new Error('Please sign in before retrying a file scan.');
+
+            const { data: record, error: readError } = await client
+                .from('file_transfers')
+                .select('id,uploaded_by,storage_provider,scan_status')
+                .eq('id', id)
+                .maybeSingle();
+            if (readError) throw readError;
+            if (!record) throw new Error('File record not found or you do not have access.');
+            if (record.uploaded_by !== user.id) throw new Error('Only the original uploader may retry this scan.');
+            if (record.storage_provider !== 'supabase') {
+                throw new Error('R2 scan retry is unavailable until the Cloudflare Queue consumer is activated.');
+            }
+            if (record.scan_status !== 'pending') {
+                throw new Error('Only pending files can be retried.');
+            }
+
+            const { data: verdict, error: scanError } = await client.functions.invoke(
+                'scan-file-transfer',
+                { body: { fileTransferId: id } }
+            );
+            if (scanError || !verdict || !['clean', 'infected', 'suspicious'].includes(verdict.status)) {
+                throw new Error((verdict && verdict.detail) || (scanError && scanError.message) ||
+                    'The scanner did not return a final verdict. The file remains quarantined.');
+            }
+            return {
+                ...record,
+                scan_status: verdict.status,
+                scan_engine: verdict.engine,
+                scan_detail: verdict.detail || null
+            };
+        },
+
         async listForJob(jobId) {
             const client = await getClient();
             if (!client) return [];
