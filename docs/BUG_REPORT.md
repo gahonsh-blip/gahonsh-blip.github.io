@@ -2356,3 +2356,15 @@ accounts by hand after checking for shared records.
 | 25 | High | Voice input stopped almost immediately after Chrome speech service returned `network` | `recognition.onend` stopped the whole microphone session even when the Web Audio capture was still running and the recognition service had failed | Keep audio capture alive until silence/15-second limit after a recognition error; display actionable network-service guidance and Windows `Win + H` fallback; bump voice module cache token |
 
 **Verification boundary:** automated voice detector tests exercise the real detector and the session contract, but cannot grant browser microphone permission or guarantee Google's/Microsoft's speech service network. A live Chrome/Edge mic test is still required.
+
+
+## 26–27. Active Contracts query failures and false empty state (23 Dec 2026)
+
+| # | Severity | Bug | Root cause | Fix |
+|---|---|---|---|---|
+| 26 | High | Both Client and Freelancer Active Contracts panels could render empty although active rows exist | The nested contract query selected `profiles.full_name`; live privilege checks confirm `authenticated` cannot SELECT that private base column. PostgREST rejects the whole embedded query. Dashboard catch logic then rendered the same empty message. | Remove private-profile embeds. Hydrate freelancer display data from masked `public_profiles` and client display data through relationship-checked `get_client_record(p_client_id)`; surface true query errors separately from an actual empty list. No profile grants widened. |
+| 27 | High | Contract list could read a per-browser local demo store after a false-negative Supabase health check | The generic `withFallback()` health preflight can route a configured production contract read to localStorage; a browser-local store cannot contain the shared production contract. | Configured contract reads bypass the health preflight and remain remote-only on network errors. Added static regression assertions. |
+
+**Live evidence:** production SQL reports 10 active contracts and 10 in-progress jobs, with 0 in-progress jobs lacking an active contract. Live privilege checks show `profiles.full_name` is denied to `anon` and `authenticated`, while the masked `public_profiles.full_name` view column is selectable. No contract/job/profile/payment data was modified.
+
+**Verification boundary:** regression tests are in PR #252. Client/Freelancer authenticated browser E2E and Pages deployment verification remain pending until CI passes and the PR is merged.
