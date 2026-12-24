@@ -1301,3 +1301,78 @@ that load it, so a returning visitor actually receives the fix.
 | `Files` stays remote-only | Deliberate: a browser-local "success" is a file the other party never receives. A blocked CDN therefore reports a setup error for uploads. |
 | Direct pushes to `main` | Unchanged. Needs the owner to add *Require a pull request before merging* (include administrators). |
 | Live migrations, payments, escrow, payouts | Unchanged: the project is paused by design and no page claims otherwise. |
+
+# Daily run — 2026-12-24
+
+Date: 2026-12-24
+Scope: the freelancer profile-visibility control (`set_my_profile_visibility`)
+and the offline engine that serves every flow when the Supabase project is
+unreachable.
+Method: `npm ci`, `npm run lint`, `npm test`, `npm run build`, `npm run audit:live`,
+`npm run check:live` (read-only), plus a sandbox pass over the real
+`marketplace-local.js` + `supabase-client.js` with the SDK blocked and `fetch`
+rejecting. The production database was **not** touched and no SQL was run.
+
+## What was broken
+
+| # | Finding | Why it mattered | Fix |
+| --- | --- | --- | --- |
+| 1 | `Profiles.setProfileVisibility()` exists only in `supabase-client.js`. `marketplace-local.js` had no counterpart, so on the offline engine the wrapped call threw `Marketplace service is unavailable.` — and `auth.js` calls it inside the same `try` that saves the profile, **after** `updateMyProfile()` has already written the row. | A freelancer on the offline engine (blocked CDN, blocked network, unconfigured project — the fallback `AGENTS.md` requires to serve every flow) who changed **Profile visibility** and pressed **Save Profile Changes** saw `❌ Error: Marketplace service is unavailable.`, the modal stayed open, `refreshUserState()` never ran, and the visibility choice was silently dropped while the rest of the edit had saved. The setting also did nothing offline: the local talent directory listed a profile marked Private. | `marketplace-local.js` now mirrors `set_my_profile_visibility()`: signed-in only, one of `public` / `members_only` / `private`, freelancers only, stored on the owner's own row, returned as the value. `ownProfile()` surfaces `profile_visibility` (what `get_my_profile()` returns), and `getPublicFreelancers()` applies the `public_profiles` view predicate: a signed-out visitor sees Public only, a signed-in member also sees Members-only, and a Private profile is visible to its owner alone. `profile_visibility` stays out of `PROFILE_EDITABLE_FIELDS`, so a profile save cannot set it as a side effect. |
+| 2 | `scripts/check-zip-mime-compat.mjs` pinned `marketplace-local.js?v=24` as a literal, so any legitimate cache-token bump turned the suite red. | A guard that fails on the correct action pushes the next contributor to skip the bump, which is exactly how a returning visitor keeps running stale code. | The assertion matches `/marketplace-local\.js\?v=\d+/`, the same shape as the two `supabase-client.js` assertions beside it: it still proves the dashboard loads a *versioned* local engine. |
+
+## Reproduction
+
+1. Load the real `marketplace-local.js` and `supabase-client.js` in a vm sandbox
+   with `document.head.appendChild` firing `onerror` (a blocked CDN) and `fetch`
+   rejecting (`TypeError: Failed to fetch`), then `await GahonshLocal.ready()`.
+2. `GahonshDB.Auth.signIn('aditya@freelancer.demo', <demo password>)`, then
+   `await GahonshDB.Profiles.setProfileVisibility('private')`.
+   Before: `Error: Marketplace service is unavailable.` — the same error
+   `auth.js` turns into the red toast after the profile row was written.
+   After: `'private'`, `getMyProfile().profile_visibility === 'private'`, and the
+   stored row carries `profile_visibility: 'private'`.
+3. Directory matrix, after the fix: signed out → the Private profile is absent;
+   signed in as another freelancer with `members_only` → present; signed in as
+   the owner → present; a client account is refused with
+   `Only freelancer profiles have public visibility settings.`
+
+## New regression guard
+
+`npm run test:local` (`scripts/check-local-engine.mjs`) gains 11 cases:
+`the offline engine exposes setProfileVisibility`, `a signed-out visitor cannot
+set a profile visibility`, `refuses an unknown visibility value`, `a profile
+save does not set visibility as a side effect`, `the owner can set Private`,
+`the owner still sees their own Private profile in the directory`, `a
+signed-out visitor does not see a Private profile`, `a signed-out visitor does
+not see a Members-only profile`, `a signed-in member sees a Members-only
+profile`, `a client account has no visibility setting`, and `Public is the
+documented default and lists the profile again`. The suite now reports 310
+authorization cases. Removing the new engine method reproduces the failure.
+
+The cache token for `marketplace-local.js` moved `v=24` → `v=25` on all 22
+pages that load it, so a returning visitor actually receives the fix.
+
+## Verified, not assumed
+
+- `npm test` — exit 0 (including `test:local` 310 cases, `test:a11y` 26 pages,
+  `test:security` 190 files).
+- `npm run lint` — 0 errors. `npm run build` — lint, pages, sitemap and shipped
+  SQL verified.
+- `npm run audit:live` — 24 pages audited, 0 structural problems (run before the
+  change; the diff touches no deployed markup beyond the cache token).
+- `npm run check:live` — 62 objects and 275 columns present on the deployed
+  project, exit 0 (read-only; `set_my_profile_visibility` answers `HTTP 401`,
+  which is the expected RLS answer for an anonymous probe).
+- Provenance: `38a8399` and `1cb212c` (2026-12-24, 08:30 IST) are direct pushes
+  to `main` by the owner account carrying only `social/media/*` images. They are
+  Shorts-pipeline media and are **not** reverted. No site code reached `main`
+  outside a pull request in the window checked.
+
+## Still open
+
+| Item | Why it is open |
+| --- | --- |
+| `getPublicProfile()` does not apply the visibility predicate offline | No page calls it; the directory is the surface the setting promises. Gating it is a follow-up, not a blocker. |
+| A reachable project without the visibility migration | `set_my_profile_visibility` exists on the deployed project (`check:live`), so this is not live today. A project that has not run `20261222120000_add_profile_visibility_controls.sql` answers 404 and the save reports an error; the migration is the repair path. |
+| Direct pushes to `main` | Unchanged. Needs the owner to add *Require a pull request before merging* (include administrators). |
+| Live migrations, payments, escrow, payouts | Unchanged: the project is paused by design and no page claims otherwise. |

@@ -382,6 +382,46 @@ async function refuse(fn) {
   check('an empty portfolio link clears the field',
     !!clearedPortfolio && !clearedPortfolio.portfolio_url);
 
+  // --- profile visibility (set_my_profile_visibility) ---------------------
+  // auth.js saves the profile and then calls setProfileVisibility(), so the
+  // offline engine must implement the same RPC. It was missing, so every
+  // visibility change on the offline engine ended in "Marketplace service is
+  // unavailable." after the rest of the profile had already saved, and the
+  // choice was lost.
+  check('the offline engine exposes setProfileVisibility',
+    typeof DB.Profiles.setProfileVisibility === 'function');
+  await DB.Auth.signOut();
+  check('a signed-out visitor cannot set a profile visibility',
+    await refuse(() => DB.Profiles.setProfileVisibility('private')) !== null);
+  await DB.Auth.signIn(freelancers[0]._email, password);
+  check('refuses an unknown visibility value',
+    await refuse(() => DB.Profiles.setProfileVisibility('secret')) !== null);
+  check('a profile save does not set visibility as a side effect',
+    (await DB.Profiles.updateMyProfile({ profile_visibility: 'private' })).profile_visibility === 'public');
+  check('the owner can set Private',
+    (await DB.Profiles.setProfileVisibility('private')) === 'private' &&
+    (await DB.Profiles.getMyProfile()).profile_visibility === 'private');
+  check('the owner still sees their own Private profile in the directory',
+    (await DB.Profiles.getPublicFreelancers({})).some((p) => p.id === freelancers[0].id));
+  await DB.Auth.signOut();
+  check('a signed-out visitor does not see a Private profile',
+    !(await DB.Profiles.getPublicFreelancers({})).some((p) => p.id === freelancers[0].id));
+  await DB.Auth.signIn(freelancers[0]._email, password);
+  await DB.Profiles.setProfileVisibility('members_only');
+  await DB.Auth.signOut();
+  check('a signed-out visitor does not see a Members-only profile',
+    !(await DB.Profiles.getPublicFreelancers({})).some((p) => p.id === freelancers[0].id));
+  await DB.Auth.signIn(freelancers[1]._email, password);
+  check('a signed-in member sees a Members-only profile',
+    (await DB.Profiles.getPublicFreelancers({})).some((p) => p.id === freelancers[0].id));
+  await DB.Auth.signIn(client._email, password);
+  check('a client account has no visibility setting',
+    await refuse(() => DB.Profiles.setProfileVisibility('private')) !== null);
+  await DB.Auth.signIn(freelancers[0]._email, password);
+  await DB.Profiles.setProfileVisibility('public');
+  check('Public is the documented default and lists the profile again',
+    (await DB.Profiles.getPublicFreelancers({})).some((p) => p.id === freelancers[0].id));
+
   // --- structured portfolio items ----------------------------------------
   // One row per named project. Public read, owner-only write, and a client
   // profile can never own freelance work.

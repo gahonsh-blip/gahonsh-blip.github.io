@@ -1000,6 +1000,12 @@ freelancer profiles. They are **generated**, never hand-edited:
   email is admin-only through `admin_profiles`, and `updateMyProfile()` is
   allow-listed and scoped to `auth.uid()`. Never grant `email`/`phone_number`
   to `anon` or `authenticated`, and never accept an `id` in a profile update.
+- Profile visibility is one rule in two engines: `Profiles.setProfileVisibility()`
+  must exist beside `set_my_profile_visibility()`, and the offline
+  `getPublicFreelancers()` must apply the `public_profiles` predicate (signed
+  out: Public only; signed in: Public + Members-only; Private: owner alone).
+  `auth.js` saves the profile and then calls it in the same `try`, so a missing
+  offline method reports a failed save after the row was already written.
 
 
 ## Enquiry Delivery
