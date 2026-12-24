@@ -453,7 +453,17 @@
     function ownProfile(profile) {
         const row = publicProfile(profile);
         row.email_notifications = profile.email_notifications !== false;
+        row.profile_visibility = visibilityOf(profile);
         return row;
+    }
+
+    const PROFILE_VISIBILITY_VALUES = ['public', 'members_only', 'private'];
+
+    // A row written before the visibility column existed has no value, and the
+    // SQL column defaults to 'public', so an absent value means Public.
+    function visibilityOf(profile) {
+        const value = String((profile && profile.profile_visibility) || '').trim().toLowerCase();
+        return PROFILE_VISIBILITY_VALUES.includes(value) ? value : 'public';
     }
 
     // Only these fields may be changed through updateMyProfile(). The
@@ -887,8 +897,44 @@
             return ownProfile(profiles[index]);
         },
 
+        // Mirrors set_my_profile_visibility(): the caller's own row only, one of
+        // the three documented values, and freelancers only. `profile_visibility`
+        // is deliberately absent from PROFILE_EDITABLE_FIELDS, so a profile save
+        // can never set it as a side effect.
+        async setProfileVisibility(visibility) {
+            const profile = requireUser('Authentication required.');
+            const value = String(visibility == null ? '' : visibility).trim().toLowerCase();
+            if (!PROFILE_VISIBILITY_VALUES.includes(value)) {
+                throw new Error('Choose Public, Members only or Private.');
+            }
+            if (profile.role !== 'freelancer') {
+                throw new Error('Only freelancer profiles have public visibility settings.');
+            }
+            const profiles = readTable('profiles');
+            const index = profiles.findIndex((p) => p.id === profile.id);
+            profiles[index] = Object.assign({}, profiles[index], {
+                profile_visibility: value,
+                updated_at: nowIso()
+            });
+            writeTable('profiles', profiles);
+            return value;
+        },
+
         async getPublicFreelancers(filters = {}) {
-            let rows = readTable('profiles').filter((p) => p.role === 'freelancer');
+            // The `public_profiles` view predicate: a signed-out visitor sees
+            // Public profiles only, a signed-in member also sees Members-only
+            // ones, and a Private profile is visible to its owner alone. Without
+            // this the offline directory listed a profile the member had just
+            // marked Private.
+            const viewer = currentUserRecord();
+            let rows = readTable('profiles').filter((p) => {
+                if (p.role !== 'freelancer') return false;
+                const visibility = visibilityOf(p);
+                if (visibility === 'public') return true;
+                if (!viewer) return false;
+                if (viewer.id === p.id) return true;
+                return visibility === 'members_only';
+            });
             const search = String(filters.search || '').trim().toLowerCase();
             if (search) {
                 rows = rows.filter((p) =>
