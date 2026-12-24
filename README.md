@@ -1,5 +1,7 @@
 # Gahonsh Freelancing & Marketplace
 
+> **Current audit:** 25 December 2026 — see [Repository Bug Audit](docs/BUG-AUDIT-2026-12-25.md) for verified source findings, CI evidence, open risks, and release gates. A passing CI run does not by itself prove live Supabase, Cloudflare, payment, email, or browser workflows.
+
 Modern agency website & freelance marketplace for **GAHONSH FREELANCING**, delivering specialized digital solutions in Excel automation, PDF/PPT engineering, full-stack web software, Python/AI workflows, and connecting clients with verified freelance specialists worldwide.
 
 The platform is designed with a lightweight zero-build client-side architecture that runs seamlessly on **GitHub Pages** (`https://gahonsh-blip.github.io/`) and connects securely with **Supabase** for user authentication, job postings, proposal submissions, contracts, and role-based access control (RLS).
