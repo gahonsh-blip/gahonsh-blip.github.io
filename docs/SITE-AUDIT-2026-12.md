@@ -1376,3 +1376,90 @@ pages that load it, so a returning visitor actually receives the fix.
 | A reachable project without the visibility migration | `set_my_profile_visibility` exists on the deployed project (`check:live`), so this is not live today. A project that has not run `20261222120000_add_profile_visibility_controls.sql` answers 404 and the save reports an error; the migration is the repair path. |
 | Direct pushes to `main` | Unchanged. Needs the owner to add *Require a pull request before merging* (include administrators). |
 | Live migrations, payments, escrow, payouts | Unchanged: the project is paused by design and no page claims otherwise. |
+
+---
+
+# Daily run — 2026-12-25
+
+Date: 2026-12-25
+Scope: the repository's own suites and the deployed site's structural audit.
+Method: `npm install`, `npm run lint`, `npm test`, `npm run build`,
+`npm run audit:live`, a contrast calculation for the flagged accents, and the
+`git stash` / re-run / `git stash pop` cycle that shows the a11y rule fails
+without the fix. The production database was **not** touched: no SQL, no
+migration, no signed-in probe.
+
+`npm test` was **red on `main`** before this run. `test:a11y` failed with two
+findings and `test:content` with nine, all on `demo.html` — the standalone demo
+page published to `main` today outside a pull request. A red suite blocks the
+daily merge gate, so every later fix would have been stuck behind it.
+
+## 1. What was broken
+
+| # | Finding | Why it mattered | Fix |
+| --- | --- | --- | --- |
+| 1 | `demo.html` drew the tier feature checkmark in `#10b981` on a `background: #fff` card | 2.54:1 on an unselected tier and 2.38:1 on the selected tier's `#f0f9ff` tint, against a 3:1 floor for a non-text glyph and 4.5:1 for the list text it precedes. The ✓ that carries the "included" meaning was the faintest thing on the card. Every tier card is white in both themes, so no theme switch ever rescued it. | `color: #047857` — the darker green the same page already uses for `.tier-days` and `.addon-price.free`. 5.48:1 on white, 5.14:1 on the selected tint. |
+| 2 | `demo.html` had no light-mode answer for `.est-total-val` (`#34d399`) | The value itself is fine — 9.29:1 on its `#0f172a` hero — but the page declares a bright palette accent as text with no light-mode override, which is the rule that keeps an accent from landing unreadable on a pale surface. | `body.light-mode .est-total-val { color: #6ee7b7 }` (11.71:1 on the dark hero). The hero is dark in every theme, so the override keeps the value light instead of darkening it onto ink. |
+| 3 | Nine `target="_blank"` anchors in `demo.html` carried `rel="noopener"` without `noreferrer` | The repository contract is `rel="noopener noreferrer"` on every new-tab link; the landing-page CTA, the WhatsApp buttons, the Maps button and the outbound portfolio link all fell short. `noopener` alone leaves the `Referer` on the wire. | `sed` added `noreferrer` to the nine anchors; no other attribute changed. |
+
+Reproduction for all three: `npm run test:a11y` and `npm run test:content` on
+`main` at `82e7eed`. Removing the change from the working tree
+(`git stash`) reproduces the exact findings again — 2 a11y, 9 content.
+
+## 2. New regression guard
+
+No new case was needed: the rules that own these defects already existed and
+already failed. `test:a11y` (`scripts/check-a11y.mjs`, the `ACCENT_COLORS`
+rule) covers finding 1 and 2; `test:content` (`scripts/check-content.mjs`, the
+`rel` rule) covers finding 3. Both read every `.html` in the repository root,
+so a page that shares nothing with the marketplace shell — no `theme.css`, no
+footer, no menu — is still held to them. That is what caught this run's
+defects, and `git stash` re-run proves they catch them again.
+
+The `?v=` token question does not arise: `demo.html` loads no external CSS or
+JS (its only `<script>` is inline), so nothing here is cached per-asset.
+
+## 3. Verified, not assumed
+
+- `npm test` — exit 0 after the fix (`test:a11y` 27 pages, `test:content` 27
+  pages, `test:local` 310 authorization cases, `test:schema` 176 references
+  against 90 objects, `test:chat` 107 cases, `test:voice` 191 cases,
+  `test:messaging` 23 cases, `test:email` 27 cases, `test:social` 13 cases).
+  Before the fix it exited 1 at `test:a11y`, and once past that at
+  `test:content`.
+- `npm run lint` — 0 errors, 79 JS files and 40 HTML pages parsed.
+- `npm run build` — exit 0: lint, required pages, sitemap coverage and the
+  shipped SQL all verified.
+- `npm run audit:live` — 24 pages audited, 0 structural problems (read-only).
+- Contrast measured, not eyeballed: `#10b981` on `#ffffff` 2.54:1, on
+  `#f0f9ff` 2.38:1; `#047857` on the same surfaces 5.48:1 / 5.14:1;
+  `#34d399` on `#0f172a` 9.29:1; `#6ee7b7` on `#0f172a` 11.71:1.
+
+## 4. Provenance
+
+Three commits on `main` are not reachable from any merged pull request, all
+authored by the owner account on 2026-12-25 between 14:28 and 14:29 IST, and
+all touching site code:
+
+| Commit | Subject | Files |
+| --- | --- | --- |
+| `d120712` | feat(demo): publish v3.0 deal-closing demo experience | `demo.html` (+1041/−27) |
+| `c013637` | data(demo): publish 161 leads including Batch B-05 | `demos-data.json` |
+| `82e7eed` | chore(demo): align dataset engine metadata to v3.0 | `demos-data.json` |
+
+They are **not** reverted here. They are owner-authored feature and data
+commits from the same day, `demo.html` is the page they publish, and reverting
+them would withdraw the feature rather than repair it; the one defect they
+introduced — a page that never met `test:a11y` or `test:content` — is fixed
+forward on this branch under the normal gate. Their real lesson is structural:
+`main` still accepts a direct push, so a page can ship with a red suite behind
+it. The fix for that is the branch ruleset in `AGENTS.md`, which needs the
+owner's administration scope.
+
+## 5. Still open
+
+| Item | Why it is open |
+| --- | --- |
+| `demo.html` has no `<link rel="canonical">` and is absent from `sitemap.xml` | It is indexable (no `robots` meta) and carries a unique title and description, so it is half-published: crawlable but undiscoverable and canonical-less. Both routes are a product decision — index it properly (canonical, a sitemap `<loc>`, and the 500-word `.page-info` that `test:content` rule 16 requires of a sitemap page) or mark it `noindex` like `home.html` and `thank-you.html`. Not decided by an automation. |
+| Direct pushes to `main` | Unchanged. Needs the owner to add *Require a pull request before merging* (include administrators) to the `main` ruleset. |
+| Live migrations, payments, escrow, payouts | Unchanged: the project is paused by design and no page claims otherwise. |
