@@ -1,6 +1,7 @@
 {
-  "generatedAt": "2026-12-25",
-  "totalDemos": 155,
+  "generatedAt": "2026-12-25T10:05:00+05:30",
+  "engine": "GAHONS Free Auto-Demo Website Engine v2.0",
+  "totalDemos": 161,
   "demos": {
     "GL-INT-001": {
       "id": "GL-INT-001",
@@ -996,8 +997,7 @@
       ],
       "trustBadges": "4.3★ (11 Google Reviews) | Dr. S. R. Mahto",
       "reviewHighlight": "Trusted local Bundu clinic led by Dr. S. R. Mahto for reliable dental solutions",
-      "theme": {
-        "key": "medical",
+      "theme": {        "key": "medical",
         "primary": "#0284c7",
         "accent": "#10b981",
         "bg": "#f0f9ff",
@@ -1996,8 +1996,7 @@
         "putty",
         "paints",
         "cement"
-      ],
-      "trustBadges": "4.6★ (10 Google Reviews) | Delivery & Same-Day Delivery",
+      ],      "trustBadges": "4.6★ (10 Google Reviews) | Delivery & Same-Day Delivery",
       "reviewHighlight": "4.6★ rated for competitive pricing on construction materials",
       "theme": {
         "key": "business",
@@ -2996,8 +2995,7 @@
     },
     "GL-079": {
       "id": "GL-079",
-      "businessName": "Scissor & Razor (सिस्टर रेजर)",
-      "cityCountry": "Ranchi, Jharkhand, India",
+      "businessName": "Scissor & Razor (सिस्टर रेजर)",      "cityCountry": "Ranchi, Jharkhand, India",
       "category": "Salon, Barbershop & Beauty Studio",
       "tagline": "Ranchi's Trusted & Affordable Men's Grooming Studio",
       "address": "Shop No 10, Ground Floor, Aisha Tower, Dr. Fatehullah Rd, Lower Bazaar, Ranchi, Jharkhand 834001",
@@ -3996,8 +3994,7 @@
         "hair spa",
         "VLCC facials",
         "waxing",
-        "manicure & pedicure",
-        "hot oil massage"
+        "manicure & pedicure",        "hot oil massage"
       ],
       "trustBadges": "4.9★ (358 reviews) | Women-owned | Free Wi-Fi & complimentary tea/coffee | RTA paid parking | Credit/Debit cards & NFC mobile payments | WhatsApp booking | IG: https://www.instagram.com/mairabeautysalon/",
       "reviewHighlight": "Reviewers praise damage-free keratin treatments, VLCC facials, complimentary hospitality, metro convenience, and specialists Hussaina & Mishal.",
@@ -4996,8 +4993,7 @@
       ],
       "trustBadges": "5.0★ (11 Reviews), WhatsApp Active Booking, Open 24/7",
       "reviewHighlight": "\"Excellent work and friendly guys. Made my car look and smell like new again.\"",
-      "theme": {
-        "key": "auto",
+      "theme": {        "key": "auto",
         "primary": "#1e293b",
         "accent": "#ef4444",
         "bg": "#f8fafc",
@@ -5204,6 +5200,208 @@
       "score": 55,
       "priority": "P2 - WARM",
       "completeness": "80% Ready | Missing: Logo, Food Menu & Prices, Opening Hours, Payment Methods",
+      "isInternational": false
+    },
+    "GL-INTL-083": {
+      "id": "GL-INTL-083",
+      "businessName": "JMajor Cutz & Mobile Barber",
+      "cityCountry": "Dallas, TX, USA",
+      "category": "Salon, Barbershop & Beauty Studio",
+      "tagline": "Artisanal Haircuts, Fresh Edge-Ups & Mobile Barber Service in Dallas, TX",
+      "address": "4100 Commerce St Unit 4, Dallas, TX 75226, USA",
+      "mapsUrl": "https://www.google.com/maps/place//data=!4m2!3m1!1s0x864e997656a4ef43:0xdcbf082c82278029",
+      "hours": "Mon-Sun: Open 24 hours",
+      "phone": "+1 214-756-0299",
+      "whatsappUrl": "https://wa.me/12147560299?text=Hi%2C%20I%20would%20like%20to%20book%20a%20service%20with%20JMajor%20Cutz%20&%20Mobile%20Barber",
+      "services": [
+        "Classic & Modern Haircuts",
+        "Fresh Edge-Up for Locs",
+        "Mobile Barber On-Site Service",
+        "Precision Line-Up & Styling",
+        "Appointment Booking"
+      ],
+      "trustBadges": "4.9★ (578 Google Reviews) | Credit/Debit & NFC Mobile Pay | Wheelchair Accessible Parking | Kid Friendly",
+      "reviewHighlight": "Reviewers praise meticulous attention to detail, clean natural loc edge-ups, easy booking, and artisanal service.",
+      "theme": {
+        "key": "salon",
+        "primary": "#0f172a",
+        "accent": "#d97706",
+        "bg": "#fffbeb",
+        "label": "Barbershop & Beauty"
+      },
+      "priceInr": 19999,
+      "status": "New Lead",
+      "score": 85,
+      "priority": "P1 - HOT",
+      "completeness": "Complete - Ready to Build | Missing: Custom logo, barber gallery photos, final price list",
+      "isInternational": true
+    },
+    "GL-INTL-084": {
+      "id": "GL-INTL-084",
+      "businessName": "Edana Beauty Nail Spa & Massage",
+      "cityCountry": "Brisbane City, Australia",
+      "category": "Salon, Barbershop & Beauty Studio",
+      "tagline": "Nails, Beauty Spa & Relaxing Massage in Brisbane City CBD",
+      "address": "T2/275 George St, Brisbane City QLD 4000, Australia",
+      "mapsUrl": "https://www.google.com/maps/place//data=!4m2!3m1!1s0x6b915b84da750f93:0xc00bd184eb66d8ec",
+      "hours": "Mon-Thu: 10AM-7PM, Fri: 10AM-8PM, Sat-Sun: 10AM-6PM",
+      "phone": "+61 7 3392 8603",
+      "whatsappUrl": "https://wa.me/61733928603?text=Hi%2C%20I%20would%20like%20to%20book%20a%20service%20with%20Edana%20Beauty%20Nail%20Spa%20&%20Massage",
+      "services": [
+        "Acrylic & Gel Nails",
+        "Manicure & Pedicure Spa",
+        "Relaxing Massage",
+        "Free Fix Guarantee on Chipped Nails",
+        "Walk-In & Appointment Service"
+      ],
+      "trustBadges": "4.5★ (613 Google Reviews) | Credit/Debit & NFC Pay | Free Wi-Fi | Wheelchair Accessible Entrance",
+      "reviewHighlight": "Customers praise fast responsive service (even free Christmas Eve nail fixes), courteous staff, and accessible CBD location.",
+      "theme": {
+        "key": "salon",
+        "primary": "#0f172a",
+        "accent": "#d97706",
+        "bg": "#fffbeb",
+        "label": "Barbershop & Beauty"
+      },
+      "priceInr": 19999,
+      "status": "New Lead",
+      "score": 90,
+      "priority": "P1 - HOT",
+      "completeness": "Complete - Ready to Build | Missing: Logo, nail art photos, service menu rates",
+      "isInternational": true
+    },
+    "GL-INTL-085": {
+      "id": "GL-INTL-085",
+      "businessName": "Queen Nails Studio Brisbane",
+      "cityCountry": "Brisbane, Australia",
+      "category": "Salon, Barbershop & Beauty Studio",
+      "tagline": "5-Star BIAB Nails & Flexible Early/Late Appointments in Wilston, Brisbane",
+      "address": "218 Kedron Brook Rd, Wilston QLD 4051, Australia",
+      "mapsUrl": "https://www.google.com/maps/place//data=!4m2!3m1!1s0x6b91596f01f9fb8b:0x37473af3bb7128da",
+      "hours": "Mon: 9AM-9PM, Tue-Sat: 9AM-7PM, Sun: 9AM-7:30PM",
+      "phone": "+61 426 821 325",
+      "whatsappUrl": "https://wa.me/61426821325?text=Hi%2C%20I%20would%20like%20to%20book%20a%20service%20with%20Queen%20Nails%20Studio%20Brisbane",
+      "services": [
+        "BIAB Nails",
+        "Gel Manicure & Pedicure",
+        "Nail Art & Detail Styling",
+        "Early Morning & Late Evening Appointments",
+        "Weekend Nail Care"
+      ],
+      "trustBadges": "5.0★ (312 Google Reviews) | Women-Owned | Free On-Site & Street Parking | Debit & NFC Pay | Free Wi-Fi",
+      "reviewHighlight": "Clients rave about Lucy's spotless studio, BIAB quality, flexible late/weekend hours, and budget-friendly pricing.",
+      "theme": {
+        "key": "salon",
+        "primary": "#0f172a",
+        "accent": "#d97706",
+        "bg": "#fffbeb",
+        "label": "Barbershop & Beauty"
+      },
+      "priceInr": 19999,
+      "status": "New Lead",
+      "score": 85,
+      "priority": "P1 - HOT",
+      "completeness": "Complete - Ready to Build | Missing: Studio logo, BIAB portfolio gallery, exact price list",
+      "isInternational": true
+    },
+    "GL-INTL-086": {
+      "id": "GL-INTL-086",
+      "businessName": "Butter & Bread - Reef Mall",
+      "cityCountry": "Dubai (Deira), UAE",
+      "category": "Restaurant, Cafe & Bakery",
+      "tagline": "Freshly Baked Breads, Artisan Pastries, Coffee & Milk Tea at Reef Mall, Deira",
+      "address": "Reef Mall 2nd Floor, Salah Al Din St, next to Salahuddin Metro Station, Deira, Dubai, UAE",
+      "mapsUrl": "https://www.google.com/maps/place//data=!4m2!3m1!1s0x3e5f5d649c16ea93:0x9ee8fa71f6f71b5b",
+      "hours": "Mon-Thu & Sun: 10AM-11PM, Fri-Sat: 10AM-12AM",
+      "phone": "+971 50 610 5788",
+      "whatsappUrl": "https://wa.me/971506105788?text=Hi%2C%20I%20would%20like%20to%20book%20a%20service%20with%20Butter%20&%20Bread%20-%20Reef%20Mall",
+      "services": [
+        "Freshly Baked Breads & Sandwiches",
+        "Homemade Croissants & Muffins",
+        "Artisan Coffee & Milk Tea",
+        "Dine-In & Takeout",
+        "Local Delivery via WhatsApp"
+      ],
+      "trustBadges": "4.9★ (1,100+ Google Reviews) | WhatsApp Ordering | Credit/Debit & NFC Pay | Free Mall Parking | Next to Metro",
+      "reviewHighlight": "Guests praise delicious affordable breads, milk tea, croissants, and energetic welcoming staff next to Salahuddin Metro.",
+      "theme": {
+        "key": "food",
+        "primary": "#9a3412",
+        "accent": "#f59e0b",
+        "bg": "#fff7ed",
+        "label": "Food, Cafe & Hospitality"
+      },
+      "priceInr": 24999,
+      "status": "New Lead",
+      "score": 90,
+      "priority": "P1 - HOT",
+      "completeness": "Complete - Ready to Build | Missing: High-res food menu photos, official menu PDF, Arabic/English toggle approval",
+      "isInternational": true
+    },
+    "GL-INTL-087": {
+      "id": "GL-INTL-087",
+      "businessName": "Mabel Nails & Beauty Salon",
+      "cityCountry": "Brisbane, Australia",
+      "category": "Salon, Barbershop & Beauty Studio",
+      "tagline": "Transparent Pricing & Long-Lasting Nail Care in West End, Brisbane",
+      "address": "3/74 Vulture St, West End QLD 4101, Australia",
+      "mapsUrl": "https://www.google.com/maps/place//data=!4m2!3m1!1s0x6b91516bf9019c7d:0x56b42492b0194313",
+      "hours": "Mon-Sat: 9:30AM-6PM, Sun: 10AM-5PM",
+      "phone": "+61 451 860 442",
+      "whatsappUrl": "https://wa.me/61451860442?text=Hi%2C%20I%20would%20like%20to%20book%20a%20service%20with%20Mabel%20Nails%20&%20Beauty%20Salon",
+      "services": [
+        "Long-Lasting Manicure & Gel Polish",
+        "Pedicure & Nail Care",
+        "Transparent Wall-Listed Pricing",
+        "Walk-Ins & Appointments"
+      ],
+      "trustBadges": "4.9★ (68 Google Reviews) | Women-Owned | Credit/Debit & NFC Pay | Free Street & On-Site Parking | Free Wi-Fi",
+      "reviewHighlight": "Reviewers love friendly skilled staff, chip-free long-lasting nails, and clear upfront pricing with no hidden fees.",
+      "theme": {
+        "key": "salon",
+        "primary": "#0f172a",
+        "accent": "#d97706",
+        "bg": "#fffbeb",
+        "label": "Barbershop & Beauty"
+      },
+      "priceInr": 14999,
+      "status": "New Lead",
+      "score": 78,
+      "priority": "P1 - HOT",
+      "completeness": "Complete - Ready to Build | Missing: Salon logo, nail gallery, exact pricing table",
+      "isInternational": true
+    },
+    "GL-097": {
+      "id": "GL-097",
+      "businessName": "कार मैकेनिक (Kadru, Ranchi)",
+      "cityCountry": "Ranchi, Jharkhand, India",
+      "category": "Auto Repair, Mechanic & Mobile Detailing",
+      "tagline": "24/7 Reliable & Affordable Car Repair Mechanic in Kadru, Ranchi",
+      "address": "Near Haj House, opposite Burfi Sweet Shop, Ashok Kunj, Kadru, Delatoli, Ranchi, Jharkhand 834002",
+      "mapsUrl": "https://www.google.com/maps/place//data=!4m2!3m1!1s0x39f4e13fd92a46fd:0x47462641c400eb92",
+      "hours": "Mon-Sun: Open 24 hours",
+      "phone": "+91 76675 20089",
+      "whatsappUrl": "https://wa.me/917667520089?text=Hi%2C%20I%20would%20like%20to%20book%20a%20service%20with%20कार%20मैकेनिक%20(Kadru,%20Ranchi)",
+      "services": [
+        "24-Hour Car Repair & Emergency Checkup",
+        "General Servicing & Maintenance",
+        "Fault Diagnostics & Mechanical Work",
+        "WhatsApp Callback Booking"
+      ],
+      "trustBadges": "4.7★ (26 Google Reviews) | Open 24 Hours | WhatsApp Enabled | Transparent Fair Pricing",
+      "reviewHighlight": "Customers praise transparent, efficient, reliable car repair work at reasonable prices with friendly staff.",
+      "theme": {
+        "key": "auto",
+        "primary": "#1e293b",
+        "accent": "#ef4444",
+        "bg": "#f8fafc",
+        "label": "Auto & Detailing"
+      },
+      "priceInr": 4999,
+      "status": "New Lead",
+      "score": 55,
+      "priority": "P2 - WARM",
+      "completeness": "Complete - Ready to Build | Missing: Workshop photos, owner name, exact service rate chart",
       "isInternational": false
     }
   }
