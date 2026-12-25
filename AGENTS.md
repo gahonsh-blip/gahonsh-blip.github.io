@@ -325,6 +325,12 @@ must be kept in sync manually. The shared behaviour lives in `theme.css`
     that reason. Keep inline page code parseable, not just well-formed HTML.
   - `npm run test:a11y` — static accessibility contract across all pages,
     including light-mode overrides for the accent palette.
+  - **A standalone page is still a page.** `test:a11y` and `test:content` read
+    every `.html` in the repository root, so a template that loads no
+    `theme.css`, no footer and no menu is held to the same contrast and
+    `rel="noopener noreferrer"` rules. `demo.html` reached `main` by direct push
+    with a 2.54:1 checkmark on a white tier card and nine `rel="noopener"`
+    links; run `npm test` before publishing any new page.
   - `npm run test:security` — flags inline-handler interpolation, unescaped
     `innerHTML` sinks, and hardcoded studio passcodes. Run it after touching any
     rendering code.
