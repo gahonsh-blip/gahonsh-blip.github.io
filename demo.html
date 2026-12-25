@@ -416,6 +416,7 @@
     .tier-days { font-size: 12px; font-weight: 700; color: #047857; }
     .tier-feats { list-style: none; display: grid; gap: 5px; font-size: 12.5px; color: var(--muted); margin-top: 4px; }
     .tier-feats li::before { content: "✓ "; color: #10b981; font-weight: 800; }
+    body.light-mode .tier-feats li::before { color: #047857; }
 
     /* Step 2 Add-on Checkboxes */
     .upsell-banner {
@@ -471,6 +472,7 @@
     }
     .est-total-lbl { font-size: 12.5px; color: #cbd5e1; font-weight: 600; }
     .est-total-val { font-size: clamp(28px, 4vw, 36px); font-weight: 800; color: #34d399; line-height: 1.1; }
+    body.light-mode .estimate-hero .est-total-val { color: #34d399; }
     .est-total-alt { font-size: 13px; color: #e2e8f0; margin-top: 4px; }
     .est-split-box {
       background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.16);
