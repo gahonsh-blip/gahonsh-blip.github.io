@@ -1,6 +1,6 @@
 {
   "generatedAt": "2026-12-25T10:05:00+05:30",
-  "engine": "GAHONS Free Auto-Demo Website Engine v2.0",
+  "engine": "GAHONS Auto-Demo Website Engine v3.0",
   "totalDemos": 161,
   "demos": {
     "GL-INT-001": {
@@ -997,7 +997,8 @@
       ],
       "trustBadges": "4.3★ (11 Google Reviews) | Dr. S. R. Mahto",
       "reviewHighlight": "Trusted local Bundu clinic led by Dr. S. R. Mahto for reliable dental solutions",
-      "theme": {        "key": "medical",
+      "theme": {
+        "key": "medical",
         "primary": "#0284c7",
         "accent": "#10b981",
         "bg": "#f0f9ff",
@@ -1996,7 +1997,8 @@
         "putty",
         "paints",
         "cement"
-      ],      "trustBadges": "4.6★ (10 Google Reviews) | Delivery & Same-Day Delivery",
+      ],
+      "trustBadges": "4.6★ (10 Google Reviews) | Delivery & Same-Day Delivery",
       "reviewHighlight": "4.6★ rated for competitive pricing on construction materials",
       "theme": {
         "key": "business",
@@ -2995,7 +2997,8 @@
     },
     "GL-079": {
       "id": "GL-079",
-      "businessName": "Scissor & Razor (सिस्टर रेजर)",      "cityCountry": "Ranchi, Jharkhand, India",
+      "businessName": "Scissor & Razor (सिस्टर रेजर)",
+      "cityCountry": "Ranchi, Jharkhand, India",
       "category": "Salon, Barbershop & Beauty Studio",
       "tagline": "Ranchi's Trusted & Affordable Men's Grooming Studio",
       "address": "Shop No 10, Ground Floor, Aisha Tower, Dr. Fatehullah Rd, Lower Bazaar, Ranchi, Jharkhand 834001",
@@ -3994,7 +3997,8 @@
         "hair spa",
         "VLCC facials",
         "waxing",
-        "manicure & pedicure",        "hot oil massage"
+        "manicure & pedicure",
+        "hot oil massage"
       ],
       "trustBadges": "4.9★ (358 reviews) | Women-owned | Free Wi-Fi & complimentary tea/coffee | RTA paid parking | Credit/Debit cards & NFC mobile payments | WhatsApp booking | IG: https://www.instagram.com/mairabeautysalon/",
       "reviewHighlight": "Reviewers praise damage-free keratin treatments, VLCC facials, complimentary hospitality, metro convenience, and specialists Hussaina & Mishal.",
@@ -4993,7 +4997,8 @@
       ],
       "trustBadges": "5.0★ (11 Reviews), WhatsApp Active Booking, Open 24/7",
       "reviewHighlight": "\"Excellent work and friendly guys. Made my car look and smell like new again.\"",
-      "theme": {        "key": "auto",
+      "theme": {
+        "key": "auto",
         "primary": "#1e293b",
         "accent": "#ef4444",
         "bg": "#f8fafc",
