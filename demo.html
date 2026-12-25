@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Website Demo | GAHONS Freelancing</title>
+  <meta name="description" content="Personalized zero-cost demo website engine powered by GAHONS Freelancing." />
+  <style>
+    :root {
+      --primary: #0ea5e9;
+      --accent: #10b981;
+      --tint: #f0f9ff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --surface: #ffffff;
+      --soft: #f8fafc;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      color: var(--ink);
+      background: var(--surface);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    .container { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+
+    /* Agency Preview Topbar */
+    .preview-bar {
+      position: sticky; top: 0; z-index: 60;
+      background: #0f172a; color: #f8fafc;
+      font-size: 13px; padding: 9px 16px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    .preview-bar-inner {
+      max-width: 1120px; margin: 0 auto;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .preview-badge {
+      display: inline-flex; align-items: center; gap: 8px; font-weight: 600;
+    }
+    .dot {
+      width: 8px; height: 8px; border-radius: 50%; background: #10b981;
+      box-shadow: 0 0 0 3px rgba(16,185,129,0.25);
+    }
+    .preview-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .btn-bar {
+      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      border: 1px solid rgba(255,255,255,0.25); background: transparent; color: #fff;
+      cursor: pointer; transition: 0.15s ease;
+    }
+    .btn-bar:hover { background: rgba(255,255,255,0.12); }
+    .btn-bar.primary {
+      background: #10b981; border-color: #10b981; color: #042f2e;
+    }
+    .btn-bar.primary:hover { background: #34d399; }
+
+    /* Site Header */
+    header.site-header {
+      border-bottom: 1px solid var(--border);
+      background: rgba(255,255,255,0.92);
+      backdrop-filter: blur(8px);
+    }
+    .nav {
+      height: 68px; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; letter-spacing: -0.02em;
+    }
+    .brand-mark {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: var(--primary); color: #fff;
+      display: grid; place-items: center; font-weight: 800; font-size: 16px;
+    }
+    .nav-links { display: flex; align-items: center; gap: 22px; font-size: 14px; font-weight: 600; color: var(--muted); }
+    .nav-links a:hover { color: var(--ink); }
+    .btn-cta {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 11px 20px; border-radius: 12px; font-weight: 700; font-size: 14px;
+      background: var(--primary); color: #fff; border: none; cursor: pointer;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    .btn-cta:hover { opacity: 0.92; transform: translateY(-1px); }
+    .btn-outline {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 11px 20px; border-radius: 12px; font-weight: 700; font-size: 14px;
+      background: #fff; color: var(--ink); border: 1.5px solid var(--border); cursor: pointer;
+    }
+    .btn-outline:hover { background: var(--soft); }
+
+    /* Hero */
+    .hero {
+      background: linear-gradient(180deg, var(--tint) 0%, #ffffff 100%);
+      padding: 64px 0 56px;
+      border-bottom: 1px solid var(--border);
+    }
+    .hero-grid {
+      display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 36px; align-items: center;
+    }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--primary); background: #fff; border: 1px solid var(--border);
+      padding: 6px 12px; border-radius: 999px; margin-bottom: 16px;
+    }
+    h1 {
+      font-size: clamp(32px, 4.5vw, 48px); line-height: 1.12; letter-spacing: -0.03em;
+      font-weight: 800; margin-bottom: 16px; color: var(--ink);
+    }
+    .hero p.lead {
+      font-size: 17px; color: var(--muted); max-width: 580px; margin-bottom: 26px;
+    }
+    .hero-ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 22px; }
+    .trust-strip {
+      display: flex; flex-wrap: wrap; gap: 10px; font-size: 13px; color: var(--muted); font-weight: 600;
+    }
+    .trust-pill {
+      background: #fff; border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px;
+    }
+
+    .hero-card {
+      background: #fff; border: 1px solid var(--border); border-radius: 20px;
+      padding: 24px; box-shadow: 0 20px 40px -24px rgba(15,23,42,0.18);
+    }
+    .hero-card h3 { font-size: 16px; margin-bottom: 14px; font-weight: 800; }
+    .info-row {
+      padding: 12px 0; border-top: 1px solid var(--border); font-size: 14px;
+    }
+    .info-row:first-of-type { border-top: none; padding-top: 0; }
+    .info-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; color: var(--muted); margin-bottom: 2px; }
+    .info-val { font-weight: 600; color: var(--ink); word-break: break-word; }
+
+    /* Sections */
+    section.block { padding: 64px 0; }
+    section.block.alt { background: var(--soft); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+    .section-head { max-width: 640px; margin-bottom: 32px; }
+    .section-head h2 { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 8px; }
+    .section-head p { color: var(--muted); font-size: 15px; }
+
+    .services-grid {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px;
+    }
+    .service-card {
+      background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 22px;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    .service-card:hover { border-color: var(--primary); transform: translateY(-2px); }
+    .service-num {
+      width: 32px; height: 32px; border-radius: 10px; background: var(--tint); color: var(--primary);
+      display: grid; place-items: center; font-weight: 800; font-size: 13px; margin-bottom: 12px;
+    }
+    .service-card h3 { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
+    .service-card p { font-size: 13.5px; color: var(--muted); }
+
+    /* Review & Location */
+    .split-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .quote-card, .map-card {
+      background: #fff; border: 1px solid var(--border); border-radius: 20px; padding: 28px;
+    }
+    .stars { color: #f59e0b; font-size: 18px; letter-spacing: 2px; margin-bottom: 12px; }
+    .quote-text { font-size: 17px; font-weight: 600; color: var(--ink); margin-bottom: 14px; }
+    .quote-meta { font-size: 13px; color: var(--muted); font-weight: 600; }
+
+    /* CTA Footer */
+    .cta-banner {
+      background: var(--primary); color: #fff; border-radius: 24px; padding: 40px 32px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px;
+    }
+    .cta-banner h2 { font-size: 26px; font-weight: 800; margin-bottom: 6px; }
+    .cta-banner p { opacity: 0.92; font-size: 15px; max-width: 560px; }
+    .btn-white {
+      background: #fff; color: var(--ink); padding: 12px 22px; border-radius: 12px;
+      font-weight: 700; font-size: 14px; display: inline-flex; align-items: center; gap: 8px;
+    }
+
+    footer {
+      padding: 30px 0; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted);
+    }
+    .footer-inner {
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
+    }
+
+    /* Demo Directory Drawer */
+    .drawer-backdrop {
+      position: fixed; inset: 0; background: rgba(15,23,42,0.55); z-index: 90;
+      display: none; justify-content: flex-end;
+    }
+    .drawer-backdrop.open { display: flex; }
+    .drawer {
+      width: min(440px, 100%); height: 100%; background: #fff;
+      display: flex; flex-direction: column; box-shadow: -12px 0 40px rgba(15,23,42,0.2);
+    }
+    .drawer-head {
+      padding: 18px 20px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .drawer-search { padding: 12px 20px; border-bottom: 1px solid var(--border); }
+    .drawer-search input {
+      width: 100%; padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px;
+      font-size: 14px; outline: none;
+    }
+    .drawer-search input:focus { border-color: var(--primary); }
+    .drawer-list { flex: 1; overflow-y: auto; padding: 10px 12px; }
+    .lead-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 10px 12px; border-radius: 10px; cursor: pointer; border: 1px solid transparent;
+    }
+    .lead-item:hover { background: var(--soft); border-color: var(--border); }
+    .lead-item.active { background: var(--tint); border-color: var(--primary); }
+    .lead-item strong { display: block; font-size: 13.5px; color: var(--ink); }
+    .lead-item span { display: block; font-size: 12px; color: var(--muted); }
+    .lead-pill {
+      font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
+      background: #ecfdf5; color: #047857; white-space: nowrap;
+    }
+
+    @media (max-width: 900px) {
+      .hero-grid, .split-grid { grid-template-columns: 1fr; }
+      .services-grid { grid-template-columns: 1fr; }
+      .nav-links { display: none; }
+      .hero { padding: 42px 0 36px; }
+      section.block { padding: 44px 0; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Agency Preview Control Bar -->
+  <div class="preview-bar">
+    <div class="preview-bar-inner">
+      <div class="preview-badge">
+        <span class="dot"></span>
+        <span id="previewLabel">Live Website Preview • Powered by GAHONS Freelancing</span>
+      </div>
+      <div class="preview-actions">
+        <button class="btn-bar" id="openDrawerBtn" type="button">Browse All Demos (<span id="demoCount">1</span>)</button>
+        <button class="btn-bar" id="copyPitchBtn" type="button">Copy WA Pitch</button>
+        <a class="btn-bar primary" id="claimBtn" href="https://gahonsh-blip.github.io/post-job.html" target="_blank" rel="noopener">Launch This Site</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Client Site Header -->
+  <header class="site-header">
+    <div class="container nav">
+      <a class="brand" href="#top">
+        <span class="brand-mark" id="brandInitials">SG</span>
+        <span id="navBrand">Business Name</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#services">Services</a>
+        <a href="#reviews">Reviews</a>
+        <a href="#contact">Hours & Map</a>
+      </nav>
+      <a class="btn-cta" id="headerWaBtn" href="#" target="_blank" rel="noopener">Book on WhatsApp</a>
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <section class="hero" id="top">
+    <div class="container hero-grid">
+      <div>
+        <div class="eyebrow" id="heroCategory">Verified Local Business</div>
+        <h1 id="heroName">Business Name</h1>
+        <p class="lead" id="heroTagline">Modern, mobile-first local service website built for instant bookings and calls.</p>
+        <div class="hero-ctas">
+          <a class="btn-cta" id="heroWaBtn" href="#" target="_blank" rel="noopener">Book / Message on WhatsApp</a>
+          <a class="btn-outline" id="heroCallBtn" href="#">Call Now</a>
+        </div>
+        <div class="trust-strip" id="trustStrip"></div>
+      </div>
+
+      <aside class="hero-card">
+        <h3>Quick Info & Direct Booking</h3>
+        <div class="info-row">
+          <div class="info-label">Location</div>
+          <div class="info-val" id="cardAddress">—</div>
+        </div>
+        <div class="info-row">
+          <div class="info-label">Opening Hours</div>
+          <div class="info-val" id="cardHours">—</div>
+        </div>
+        <div class="info-row">
+          <div class="info-label">Phone / WhatsApp</div>
+          <div class="info-val" id="cardPhone">—</div>
+        </div>
+        <div class="info-row">
+          <a class="btn-outline" style="width:100%;" id="cardMapsBtn" href="#" target="_blank" rel="noopener">Open in Google Maps</a>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- Services -->
+  <section class="block" id="services">
+    <div class="container">
+      <div class="section-head">
+        <h2>Our Core Services</h2>
+        <p id="servicesSubtitle">Transparent pricing, reliable local service, and fast WhatsApp appointment booking.</p>
+      </div>
+      <div class="services-grid" id="servicesGrid"></div>
+    </div>
+  </section>
+
+  <!-- Reviews & Location -->
+  <section class="block alt" id="reviews">
+    <div class="container split-grid">
+      <div class="quote-card">
+        <div class="stars">★★★★★</div>
+        <p class="quote-text" id="reviewText">Customers consistently praise fast response times, clean quality work, and fair pricing.</p>
+        <div class="quote-meta" id="reviewMeta">Verified Google Review Highlights</div>
+      </div>
+      <div class="map-card" id="contact">
+        <h3 style="font-size:20px;font-weight:800;margin-bottom:8px;">Visit or Contact Us</h3>
+        <p style="font-size:14px;color:var(--muted);margin-bottom:14px;" id="contactAddress">—</p>
+        <p style="font-size:14px;font-weight:600;margin-bottom:18px;" id="contactHours">—</p>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;">
+          <a class="btn-cta" id="contactMapsBtn" href="#" target="_blank" rel="noopener">Get Directions</a>
+          <a class="btn-outline" id="contactCallBtn" href="#">Call Direct</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Bottom CTA -->
+  <section class="block">
+    <div class="container">
+      <div class="cta-banner">
+        <div>
+          <h2 id="ctaHeadline">Ready to Book Today?</h2>
+          <p id="ctaSub">Message us directly on WhatsApp or tap to call for quick quotes, same-day availability, and directions.</p>
+        </div>
+        <a class="btn-white" id="ctaWaBtn" href="#" target="_blank" rel="noopener">Chat on WhatsApp</a>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="container footer-inner">
+      <span id="footerCopy">© 2026 Business Name. All rights reserved.</span>
+      <span>Demo generated automatically by <a href="https://gahonsh-blip.github.io/" target="_blank" rel="noopener" style="font-weight:700;text-decoration:underline;">GAHONS Freelancing</a> (₹0 Hosting Ready)</span>
+    </div>
+  </footer>
+
+  <!-- All 155 Leads Demo Switcher Drawer -->
+  <div class="drawer-backdrop" id="drawerBackdrop">
+    <div class="drawer">
+      <div class="drawer-head">
+        <strong style="font-size:15px;">GAHONS Auto-Demo Directory</strong>
+        <button class="btn-outline" id="closeDrawerBtn" style="padding:5px 10px;font-size:12px;" type="button">Close</button>
+      </div>
+      <div class="drawer-search">
+        <input id="drawerSearch" type="text" placeholder="Search business, city, or Lead ID (e.g. GL-INTL-082)..." />
+      </div>
+      <div class="drawer-list" id="drawerList"></div>
+    </div>
+  </div>
+
+  <script>
+    // Built-in fallback demo so the template renders cleanly even offline/without JSON fetch
+    const FALLBACK_DEMOS = {
+      "GL-INTL-082": {
+        id: "GL-INTL-082",
+        businessName: "SRT Gents Salon",
+        cityCountry: "Dubai, UAE",
+        category: "Salon, Barbershop & Beauty Studio",
+        tagline: "Precision Haircuts, Beard Styling & Grooming in Deira, Dubai",
+        address: "Deira, Dubai, United Arab Emirates",
+        mapsUrl: "https://www.google.com/maps/search/?api=1&query=SRT+Gents+Salon+Dubai",
+        hours: "Daily: 10:00 AM – 11:00 PM (Confirm)",
+        phone: "+971 58 254 8861",
+        whatsappUrl: "https://wa.me/971582548861?text=Hi%2C%20I%20would%20like%20to%20book%20an%20appointment%20at%20SRT%20Gents%20Salon",
+        services: ["Classic & Fade Haircuts", "Beard Trim & Hot Towel Shave", "Facial & Grooming Packages", "Hair Coloring & Styling", "Walk-In & WhatsApp Booking"],
+        trustBadges: "4.5★ (30 Google Reviews) | Deira Dubai",
+        reviewHighlight: "Guests appreciate clean cuts, attentive barbers, and convenient Deira location.",
+        theme: { key: "salon", primary: "#0f172a", accent: "#d97706", bg: "#fffbeb" },
+        priceInr: 19999,
+        priority: "P1 - HOT",
+        score: 85
+      }
+    };
+
+    let ALL_DEMOS = { ...FALLBACK_DEMOS };
+    let CURRENT_LEAD = null;
+
+    function getInitials(name) {
+      const words = (name || "GB").replace(/[^a-zA-Z0-9\s]/g, "").trim().split(/\s+/);
+      return (words.length >= 2 ? words[0][0] + words[1][0] : (words[0] || "GB").slice(0, 2)).toUpperCase();
+    }
+
+    function applyLead(lead) {
+      if (!lead) return;
+      CURRENT_LEAD = lead;
+
+      // Apply category theme
+      const theme = lead.theme || { primary: "#0ea5e9", accent: "#10b981", bg: "#f0f9ff" };
+      document.documentElement.style.setProperty("--primary", theme.primary);
+      document.documentElement.style.setProperty("--accent", theme.accent);
+      document.documentElement.style.setProperty("--tint", theme.bg);
+
+      document.title = `${lead.businessName} — Live Website Demo | GAHONS`;
+      document.getElementById("previewLabel").textContent = `Demo ${lead.id} • ${lead.businessName} (${lead.cityCountry})`;
+      document.getElementById("brandInitials").textContent = getInitials(lead.businessName);
+      document.getElementById("navBrand").textContent = lead.businessName;
+      document.getElementById("heroCategory").textContent = `${lead.category} • ${lead.cityCountry}`;
+      document.getElementById("heroName").textContent = lead.businessName;
+      document.getElementById("heroTagline").textContent = lead.tagline;
+
+      const telHref = lead.phone ? `tel:${lead.phone.replace(/[^+\d]/g, "")}` : "#";
+      const waHref = lead.whatsappUrl || "#";
+
+      ["headerWaBtn", "heroWaBtn", "ctaWaBtn"].forEach(id => {
+        document.getElementById(id).href = waHref;
+      });
+      ["heroCallBtn", "contactCallBtn"].forEach(id => {
+        document.getElementById(id).href = telHref;
+      });
+      ["cardMapsBtn", "contactMapsBtn"].forEach(id => {
+        document.getElementById(id).href = lead.mapsUrl || "#";
+      });
+
+      document.getElementById("cardAddress").textContent = lead.address;
+      document.getElementById("contactAddress").textContent = lead.address;
+      document.getElementById("cardHours").textContent = lead.hours;
+      document.getElementById("contactHours").textContent = `Hours: ${lead.hours}`;
+      document.getElementById("cardPhone").textContent = lead.phone || "Available on request";
+
+      // Trust pills
+      const strip = document.getElementById("trustStrip");
+      strip.innerHTML = "";
+      (lead.trustBadges || "Verified Local Business").split("|").map(s => s.trim()).filter(Boolean).slice(0, 4).forEach(txt => {
+        const pill = document.createElement("span");
+        pill.className = "trust-pill";
+        pill.textContent = txt;
+        strip.appendChild(pill);
+      });
+
+      // Services cards
+      const grid = document.getElementById("servicesGrid");
+      grid.innerHTML = "";
+      const list = Array.isArray(lead.services) && lead.services.length ? lead.services : ["Core Local Service", "Quick WhatsApp Booking", "Transparent Pricing"];
+      list.slice(0, 6).forEach((svc, i) => {
+        const card = document.createElement("div");
+        card.className = "service-card";
+        card.innerHTML = `<div class="service-num">0${i + 1}</div><h3>${svc}</h3><p>Available for booking via call or WhatsApp with fast response from ${lead.businessName}.</p>`;
+        grid.appendChild(card);
+      });
+
+      document.getElementById("reviewText").textContent = lead.reviewHighlight || "Trusted by local customers for dependable quality and friendly service.";
+      document.getElementById("reviewMeta").textContent = `${lead.businessName} • ${lead.cityCountry} • Verified Google Listing`;
+      document.getElementById("ctaHeadline").textContent = `Ready to Book with ${lead.businessName}?`;
+      document.getElementById("footerCopy").textContent = `© 2026 ${lead.businessName}. Demo website preview built by GAHONS Freelancing.`;
+
+      const claimMsg = encodeURIComponent(`Hi GAHONS, I liked the website demo for ${lead.businessName} (${lead.id}) and want to launch it.`);
+      document.getElementById("claimBtn").href = `https://wa.me/918825183628?text=${claimMsg}`;
+    }
+
+    function renderDrawer(filter = "") {
+      const listEl = document.getElementById("drawerList");
+      const q = filter.trim().toLowerCase();
+      const entries = Object.values(ALL_DEMOS).filter(d => {
+        if (!q) return true;
+        return (d.id + " " + d.businessName + " " + d.cityCountry + " " + d.category).toLowerCase().includes(q);
+      });
+      document.getElementById("demoCount").textContent = Object.keys(ALL_DEMOS).length;
+      listEl.innerHTML = "";
+      entries.slice(0, 160).forEach(d => {
+        const row = document.createElement("div");
+        row.className = "lead-item" + (CURRENT_LEAD && CURRENT_LEAD.id === d.id ? " active" : "");
+        row.innerHTML = `<div><strong>${d.businessName}</strong><span>${d.id} • ${d.cityCountry}</span></div><span class="lead-pill">${d.priority || "LIVE"}</span>`;
+        row.addEventListener("click", () => {
+          const url = new URL(window.location.href);
+          url.searchParams.set("id", d.id);
+          window.history.replaceState({}, "", url.toString());
+          applyLead(d);
+          document.getElementById("drawerBackdrop").classList.remove("open");
+          renderDrawer(document.getElementById("drawerSearch").value);
+        });
+        listEl.appendChild(row);
+      });
+    }
+
+    // Drawer events
+    document.getElementById("openDrawerBtn").addEventListener("click", () => {
+      document.getElementById("drawerBackdrop").classList.add("open");
+      renderDrawer(document.getElementById("drawerSearch").value);
+    });
+    document.getElementById("closeDrawerBtn").addEventListener("click", () => {
+      document.getElementById("drawerBackdrop").classList.remove("open");
+    });
+    document.getElementById("drawerSearch").addEventListener("input", e => renderDrawer(e.target.value));
+
+    document.getElementById("copyPitchBtn").addEventListener("click", async () => {
+      if (!CURRENT_LEAD) return;
+      const demoUrl = `https://gahonsh-blip.github.io/demo.html?id=${encodeURIComponent(CURRENT_LEAD.id)}`;
+      const msg = `Hi ${CURRENT_LEAD.businessName} team! I noticed your great Google reviews in ${CURRENT_LEAD.cityCountry} and built a free live website preview for your business: ${demoUrl}\n\nIt includes WhatsApp booking, services, hours & Google Maps directions. Want me to customize and launch it on your own domain? — Gopinath, GAHONS Freelancing`;
+      try {
+        await navigator.clipboard.writeText(msg);
+        document.getElementById("copyPitchBtn").textContent = "Copied!";
+        setTimeout(() => { document.getElementById("copyPitchBtn").textContent = "Copy WA Pitch"; }, 1800);
+      } catch {
+        prompt("Copy this WhatsApp pitch:", msg);
+      }
+    });
+
+    async function init() {
+      try {
+        const res = await fetch("./demos-data.json", { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.demos && Object.keys(data.demos).length > 0) {
+            ALL_DEMOS = data.demos;
+          }
+        }
+      } catch (e) {
+        // Fallback already loaded for local file:// previews
+      }
+      const params = new URLSearchParams(window.location.search);
+      const requestedId = (params.get("id") || "").trim();
+      const chosen = ALL_DEMOS[requestedId] || ALL_DEMOS["GL-INTL-082"] || Object.values(ALL_DEMOS)[0];
+      applyLead(chosen);
+      renderDrawer("");
+    }
+
+    init();
+  </script>
+</body>
+</html>
