@@ -4,10 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Live Website Demo | GAHONS Freelancing</title>
-  <meta name="description" content="Personalized zero-cost demo website engine powered by GAHONS Freelancing." />
+  <meta name="description" content="Conversion-engineered, mobile-first demo website preview powered by GAHONS Freelancing." />
+  <meta name="theme-color" content="#0ea5e9" />
   <style>
     :root {
       --primary: #0ea5e9;
+      --primary-dark: #0284c7;
       --accent: #10b981;
       --tint: #f0f9ff;
       --ink: #0f172a;
@@ -15,183 +17,279 @@
       --border: #e2e8f0;
       --surface: #ffffff;
       --soft: #f8fafc;
+      --shadow-sm: 0 2px 10px -4px rgba(15, 23, 42, 0.08);
+      --shadow-lg: 0 24px 48px -24px rgba(15, 23, 42, 0.18);
       --radius: 16px;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
       color: var(--ink);
       background: var(--surface);
       line-height: 1.6;
       -webkit-font-smoothing: antialiased;
+      padding-bottom: 0;
     }
     a { color: inherit; text-decoration: none; }
+    button { font-family: inherit; }
+    :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; border-radius: 6px; }
     .container { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
 
-    /* Agency Preview Topbar */
+    /* Agency Preview Control Bar */
     .preview-bar {
       position: sticky; top: 0; z-index: 60;
       background: #0f172a; color: #f8fafc;
       font-size: 13px; padding: 9px 16px;
-      border-bottom: 1px solid rgba(255,255,255,0.1);
+      border-bottom: 1px solid rgba(255,255,255,0.12);
     }
     .preview-bar-inner {
       max-width: 1120px; margin: 0 auto;
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
     }
-    .preview-badge {
-      display: inline-flex; align-items: center; gap: 8px; font-weight: 600;
-    }
+    .preview-badge { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
     .dot {
       width: 8px; height: 8px; border-radius: 50%; background: #10b981;
-      box-shadow: 0 0 0 3px rgba(16,185,129,0.25);
+      box-shadow: 0 0 0 3px rgba(16,185,129,0.28);
+      flex-shrink: 0;
     }
     .preview-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .btn-bar {
       padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
-      border: 1px solid rgba(255,255,255,0.25); background: transparent; color: #fff;
-      cursor: pointer; transition: 0.15s ease;
+      border: 1px solid rgba(255,255,255,0.28); background: transparent; color: #fff;
+      cursor: pointer; transition: background 0.15s ease;
     }
-    .btn-bar:hover { background: rgba(255,255,255,0.12); }
+    .btn-bar:hover { background: rgba(255,255,255,0.14); }
     .btn-bar.primary {
-      background: #10b981; border-color: #10b981; color: #042f2e;
+      background: #10b981; border-color: #10b981; color: #042f2e; font-weight: 700;
     }
     .btn-bar.primary:hover { background: #34d399; }
 
     /* Site Header */
     header.site-header {
       border-bottom: 1px solid var(--border);
-      background: rgba(255,255,255,0.92);
-      backdrop-filter: blur(8px);
+      background: rgba(255,255,255,0.95);
+      backdrop-filter: blur(10px);
     }
     .nav {
-      height: 68px; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      min-height: 70px; display: flex; align-items: center; justify-content: space-between; gap: 16px;
     }
     .brand {
       display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; letter-spacing: -0.02em;
     }
     .brand-mark {
-      width: 38px; height: 38px; border-radius: 10px;
+      width: 40px; height: 40px; border-radius: 12px;
       background: var(--primary); color: #fff;
       display: grid; place-items: center; font-weight: 800; font-size: 16px;
+      box-shadow: var(--shadow-sm); flex-shrink: 0;
     }
     .nav-links { display: flex; align-items: center; gap: 22px; font-size: 14px; font-weight: 600; color: var(--muted); }
     .nav-links a:hover { color: var(--ink); }
+
+    /* Buttons */
     .btn-cta {
       display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-      padding: 11px 20px; border-radius: 12px; font-weight: 700; font-size: 14px;
+      padding: 12px 22px; border-radius: 12px; font-weight: 700; font-size: 14.5px;
       background: var(--primary); color: #fff; border: none; cursor: pointer;
+      box-shadow: var(--shadow-sm);
       transition: transform 0.15s ease, opacity 0.15s ease;
     }
-    .btn-cta:hover { opacity: 0.92; transform: translateY(-1px); }
+    .btn-cta:hover { opacity: 0.93; transform: translateY(-1px); }
     .btn-outline {
       display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-      padding: 11px 20px; border-radius: 12px; font-weight: 700; font-size: 14px;
+      padding: 12px 20px; border-radius: 12px; font-weight: 700; font-size: 14.5px;
       background: #fff; color: var(--ink); border: 1.5px solid var(--border); cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
     }
-    .btn-outline:hover { background: var(--soft); }
+    .btn-outline:hover { background: var(--soft); border-color: #cbd5e1; }
+    .btn-sm { padding: 8px 14px; font-size: 13px; border-radius: 10px; }
 
     /* Hero */
     .hero {
-      background: linear-gradient(180deg, var(--tint) 0%, #ffffff 100%);
-      padding: 64px 0 56px;
+      background:
+        radial-gradient(900px 380px at 15% -10%, var(--tint) 0%, transparent 70%),
+        linear-gradient(180deg, var(--tint) 0%, #ffffff 100%);
+      padding: 60px 0 48px;
       border-bottom: 1px solid var(--border);
     }
     .hero-grid {
-      display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 36px; align-items: center;
+      display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 36px; align-items: center;
     }
     .eyebrow {
       display: inline-flex; align-items: center; gap: 8px;
-      font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+      font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
       color: var(--primary); background: #fff; border: 1px solid var(--border);
       padding: 6px 12px; border-radius: 999px; margin-bottom: 16px;
+      box-shadow: var(--shadow-sm);
     }
     h1 {
-      font-size: clamp(32px, 4.5vw, 48px); line-height: 1.12; letter-spacing: -0.03em;
+      font-size: clamp(32px, 4.4vw, 50px); line-height: 1.1; letter-spacing: -0.03em;
       font-weight: 800; margin-bottom: 16px; color: var(--ink);
     }
     .hero p.lead {
-      font-size: 17px; color: var(--muted); max-width: 580px; margin-bottom: 26px;
+      font-size: 17px; color: var(--muted); max-width: 580px; margin-bottom: 24px;
     }
-    .hero-ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 22px; }
-    .trust-strip {
-      display: flex; flex-wrap: wrap; gap: 10px; font-size: 13px; color: var(--muted); font-weight: 600;
-    }
-    .trust-pill {
-      background: #fff; border: 1px solid var(--border); border-radius: 999px; padding: 6px 12px;
-    }
+    .hero-ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+    .micro-reassure { font-size: 12.5px; color: var(--muted); margin-bottom: 22px; }
 
-    .hero-card {
+    /* Interactive Quick Booking Card in Hero */
+    .booking-card {
       background: #fff; border: 1px solid var(--border); border-radius: 20px;
-      padding: 24px; box-shadow: 0 20px 40px -24px rgba(15,23,42,0.18);
+      padding: 24px; box-shadow: var(--shadow-lg);
     }
-    .hero-card h3 { font-size: 16px; margin-bottom: 14px; font-weight: 800; }
-    .info-row {
-      padding: 12px 0; border-top: 1px solid var(--border); font-size: 14px;
+    .booking-card h2 { font-size: 18px; font-weight: 800; margin-bottom: 4px; letter-spacing: -0.01em; }
+    .booking-card p.sub { font-size: 13px; color: var(--muted); margin-bottom: 16px; }
+    .field { margin-bottom: 12px; }
+    .field label {
+      display: block; font-size: 12px; font-weight: 700; color: var(--ink); margin-bottom: 5px;
     }
-    .info-row:first-of-type { border-top: none; padding-top: 0; }
-    .info-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; color: var(--muted); margin-bottom: 2px; }
-    .info-val { font-weight: 600; color: var(--ink); word-break: break-word; }
+    .field input, .field select {
+      width: 100%; padding: 11px 12px; border-radius: 10px;
+      border: 1px solid var(--border); font-size: 14px; color: var(--ink); background: #fff;
+      transition: border-color 0.15s ease;
+    }
+    .field input:focus, .field select:focus { border-color: var(--primary); outline: none; }
+    .form-note { font-size: 11.5px; color: var(--muted); margin-top: 8px; text-align: center; }
+
+    /* Trust Metrics Strip */
+    .metrics-strip {
+      background: #fff; border-bottom: 1px solid var(--border); padding: 20px 0;
+    }
+    .metrics-grid {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px;
+    }
+    .metric-box {
+      padding: 12px 16px; border-radius: 12px; background: var(--soft);
+      border: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px;
+    }
+    .metric-val { font-size: 16px; font-weight: 800; color: var(--ink); }
+    .metric-lbl { font-size: 12px; color: var(--muted); font-weight: 600; }
 
     /* Sections */
     section.block { padding: 64px 0; }
     section.block.alt { background: var(--soft); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
-    .section-head { max-width: 640px; margin-bottom: 32px; }
-    .section-head h2 { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 8px; }
-    .section-head p { color: var(--muted); font-size: 15px; }
+    .section-head { max-width: 660px; margin-bottom: 32px; }
+    .section-kicker {
+      font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--primary); margin-bottom: 6px;
+    }
+    .section-head h2 { font-size: clamp(24px, 3vw, 32px); font-weight: 800; letter-spacing: -0.02em; margin-bottom: 8px; }
+    .section-head p { color: var(--muted); font-size: 15.5px; }
 
+    /* Services */
     .services-grid {
       display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px;
     }
     .service-card {
-      background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 22px;
+      background: #fff; border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 24px; box-shadow: var(--shadow-sm);
+      display: flex; flex-direction: column; gap: 8px;
       transition: border-color 0.15s ease, transform 0.15s ease;
     }
     .service-card:hover { border-color: var(--primary); transform: translateY(-2px); }
-    .service-num {
-      width: 32px; height: 32px; border-radius: 10px; background: var(--tint); color: var(--primary);
-      display: grid; place-items: center; font-weight: 800; font-size: 13px; margin-bottom: 12px;
+    .service-icon {
+      width: 38px; height: 38px; border-radius: 11px;
+      background: var(--tint); color: var(--primary);
+      display: grid; place-items: center; margin-bottom: 4px;
     }
-    .service-card h3 { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
-    .service-card p { font-size: 13.5px; color: var(--muted); }
+    .service-card h3 { font-size: 16px; font-weight: 700; color: var(--ink); }
+    .service-card p { font-size: 13.5px; color: var(--muted); flex: 1; }
+    .service-link {
+      font-size: 13px; font-weight: 700; color: var(--primary);
+      display: inline-flex; align-items: center; gap: 4px; margin-top: 4px;
+    }
 
-    /* Review & Location */
+    /* 3-Step Process */
+    .steps-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+    .step-card {
+      background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 24px;
+    }
+    .step-badge {
+      display: inline-block; font-size: 12px; font-weight: 800; color: var(--primary);
+      background: var(--tint); padding: 4px 10px; border-radius: 999px; margin-bottom: 12px;
+    }
+    .step-card h3 { font-size: 17px; font-weight: 700; margin-bottom: 6px; }
+    .step-card p { font-size: 14px; color: var(--muted); }
+
+    /* Social Proof & Location */
     .split-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
     .quote-card, .map-card {
       background: #fff; border: 1px solid var(--border); border-radius: 20px; padding: 28px;
+      box-shadow: var(--shadow-sm);
     }
-    .stars { color: #f59e0b; font-size: 18px; letter-spacing: 2px; margin-bottom: 12px; }
-    .quote-text { font-size: 17px; font-weight: 600; color: var(--ink); margin-bottom: 14px; }
+    .stars { color: #f59e0b; font-size: 18px; letter-spacing: 2px; margin-bottom: 10px; }
+    .quote-text { font-size: 17px; font-weight: 600; color: var(--ink); margin-bottom: 14px; line-height: 1.5; }
     .quote-meta { font-size: 13px; color: var(--muted); font-weight: 600; }
-
-    /* CTA Footer */
-    .cta-banner {
-      background: var(--primary); color: #fff; border-radius: 24px; padding: 40px 32px;
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px;
+    .info-list { display: grid; gap: 12px; margin: 16px 0 20px; }
+    .info-row {
+      padding: 12px 14px; border-radius: 12px; background: var(--soft); border: 1px solid var(--border);
     }
-    .cta-banner h2 { font-size: 26px; font-weight: 800; margin-bottom: 6px; }
-    .cta-banner p { opacity: 0.92; font-size: 15px; max-width: 560px; }
-    .btn-white {
-      background: #fff; color: var(--ink); padding: 12px 22px; border-radius: 12px;
-      font-weight: 700; font-size: 14px; display: inline-flex; align-items: center; gap: 8px;
-    }
+    .info-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; color: var(--muted); margin-bottom: 2px; }
+    .info-val { font-size: 14px; font-weight: 600; color: var(--ink); word-break: break-word; }
 
+    /* FAQ Accordion */
+    .faq-list { max-width: 820px; display: grid; gap: 12px; }
+    .faq-item {
+      background: #fff; border: 1px solid var(--border); border-radius: 14px; overflow: hidden;
+    }
+    .faq-q {
+      width: 100%; text-align: left; background: #fff; border: none; padding: 18px 20px;
+      font-size: 15.5px; font-weight: 700; color: var(--ink);
+      display: flex; justify-content: space-between; align-items: center; gap: 16px;
+      cursor: pointer;
+    }
+    .faq-q:hover { background: var(--soft); }
+    .faq-icon { font-size: 20px; font-weight: 500; color: var(--primary); flex-shrink: 0; line-height: 1; }
+    .faq-a {
+      display: none; padding: 0 20px 18px; font-size: 14.5px; color: var(--muted); line-height: 1.65;
+      border-top: 1px solid var(--border); padding-top: 14px;
+    }
+    .faq-item.open .faq-a { display: block; }
+
+    /* Included When You Launch (Sales Closer Card) */
+    .launch-card {
+      background: #0f172a; color: #f8fafc; border-radius: 22px; padding: 36px 32px;
+      display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 28px; align-items: center;
+    }
+    .launch-card h2 { font-size: 26px; font-weight: 800; margin-bottom: 8px; }
+    .launch-card p { color: #cbd5e1; font-size: 15px; margin-bottom: 18px; }
+    .launch-features {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 13.5px; color: #e2e8f0;
+    }
+    .launch-feat {
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+      padding: 10px 12px; border-radius: 10px; font-weight: 600;
+    }
+    .launch-cta-box {
+      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 16px; padding: 24px; text-align: center;
+    }
+    .launch-cta-box p { font-size: 13.5px; margin-bottom: 16px; color: #e2e8f0; }
+
+    /* Footer */
     footer {
-      padding: 30px 0; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted);
+      padding: 32px 0; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted);
+      background: #fff;
     }
-    .footer-inner {
-      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
+    .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+
+    /* Mobile Sticky Bottom CTA Bar */
+    .mobile-sticky {
+      display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 70;
+      background: rgba(255,255,255,0.98); border-top: 1px solid var(--border);
+      padding: 10px 14px; gap: 10px; box-shadow: 0 -8px 24px rgba(15,23,42,0.1);
     }
+    .mobile-sticky a { flex: 1; text-align: center; padding: 12px; font-size: 14px; }
 
     /* Demo Directory Drawer */
     .drawer-backdrop {
-      position: fixed; inset: 0; background: rgba(15,23,42,0.55); z-index: 90;
+      position: fixed; inset: 0; background: rgba(15,23,42,0.58); z-index: 90;
       display: none; justify-content: flex-end;
     }
     .drawer-backdrop.open { display: flex; }
     .drawer {
       width: min(440px, 100%); height: 100%; background: #fff;
-      display: flex; flex-direction: column; box-shadow: -12px 0 40px rgba(15,23,42,0.2);
+      display: flex; flex-direction: column; box-shadow: -12px 0 40px rgba(15,23,42,0.22);
     }
     .drawer-head {
       padding: 18px 20px; border-bottom: 1px solid var(--border);
@@ -200,300 +298,540 @@
     .drawer-search { padding: 12px 20px; border-bottom: 1px solid var(--border); }
     .drawer-search input {
       width: 100%; padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px;
-      font-size: 14px; outline: none;
+      font-size: 14px;
     }
-    .drawer-search input:focus { border-color: var(--primary); }
     .drawer-list { flex: 1; overflow-y: auto; padding: 10px 12px; }
     .lead-item {
+      width: 100%; text-align: left; background: #fff;
       display: flex; justify-content: space-between; align-items: center; gap: 10px;
-      padding: 10px 12px; border-radius: 10px; cursor: pointer; border: 1px solid transparent;
+      padding: 11px 12px; border-radius: 10px; cursor: pointer; border: 1px solid transparent;
     }
     .lead-item:hover { background: var(--soft); border-color: var(--border); }
     .lead-item.active { background: var(--tint); border-color: var(--primary); }
     .lead-item strong { display: block; font-size: 13.5px; color: var(--ink); }
-    .lead-item span { display: block; font-size: 12px; color: var(--muted); }
+    .lead-item span.sub { display: block; font-size: 12px; color: var(--muted); }
     .lead-pill {
       font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
       background: #ecfdf5; color: #047857; white-space: nowrap;
     }
 
-    @media (max-width: 900px) {
-      .hero-grid, .split-grid { grid-template-columns: 1fr; }
-      .services-grid { grid-template-columns: 1fr; }
+    @media (max-width: 920px) {
+      .hero-grid, .split-grid, .launch-card { grid-template-columns: 1fr; }
+      .services-grid, .steps-grid { grid-template-columns: 1fr; }
+      .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .launch-features { grid-template-columns: 1fr; }
       .nav-links { display: none; }
-      .hero { padding: 42px 0 36px; }
+      .hero { padding: 36px 0 32px; }
       section.block { padding: 44px 0; }
+      .mobile-sticky { display: flex; }
+      body { padding-bottom: 72px; }
     }
   </style>
 </head>
 <body>
 
   <!-- Agency Preview Control Bar -->
-  <div class="preview-bar">
+  <div class="preview-bar" role="region" aria-label="Demo preview controls">
     <div class="preview-bar-inner">
       <div class="preview-badge">
-        <span class="dot"></span>
+        <span class="dot" aria-hidden="true"></span>
         <span id="previewLabel">Live Website Preview • Powered by GAHONS Freelancing</span>
       </div>
       <div class="preview-actions">
-        <button class="btn-bar" id="openDrawerBtn" type="button">Browse All Demos (<span id="demoCount">1</span>)</button>
+        <button class="btn-bar" id="openDrawerBtn" type="button" aria-haspopup="dialog" aria-controls="drawerBackdrop">Browse All Demos (<span id="demoCount">1</span>)</button>
         <button class="btn-bar" id="copyPitchBtn" type="button">Copy WA Pitch</button>
-        <a class="btn-bar primary" id="claimBtn" href="https://gahonsh-blip.github.io/post-job.html" target="_blank" rel="noopener">Launch This Site</a>
+        <a class="btn-bar primary" id="claimBtn" href="https://wa.me/918825183628" target="_blank" rel="noopener noreferrer">Launch This Site</a>
       </div>
     </div>
   </div>
 
-  <main id="main-content">
   <!-- Client Site Header -->
   <header class="site-header">
     <div class="container nav">
       <a class="brand" href="#top">
-        <span class="brand-mark" id="brandInitials">SG</span>
+        <span class="brand-mark" id="brandInitials" aria-hidden="true">SG</span>
         <span id="navBrand">Business Name</span>
       </a>
-      <nav class="nav-links">
+      <nav class="nav-links" aria-label="Primary">
         <a href="#services">Services</a>
+        <a href="#process">How It Works</a>
         <a href="#reviews">Reviews</a>
-        <a href="#contact">Hours & Map</a>
+        <a href="#faq">FAQ</a>
+        <a href="#contact">Contact</a>
       </nav>
-      <a class="btn-cta" id="headerWaBtn" href="#" target="_blank" rel="noopener">Book on WhatsApp</a>
+      <a class="btn-cta btn-sm" id="headerWaBtn" href="#" target="_blank" rel="noopener noreferrer">Book on WhatsApp</a>
     </div>
   </header>
 
-  <!-- Hero Section -->
-  <section class="hero" id="top">
-    <div class="container hero-grid">
-      <div>
-        <div class="eyebrow" id="heroCategory">Verified Local Business</div>
-        <h1 id="heroName">Business Name</h1>
-        <p class="lead" id="heroTagline">Modern, mobile-first local service website built for instant bookings and calls.</p>
-        <div class="hero-ctas">
-          <a class="btn-cta" id="heroWaBtn" href="#" target="_blank" rel="noopener">Book / Message on WhatsApp</a>
-          <a class="btn-outline" id="heroCallBtn" href="#">Call Now</a>
-        </div>
-        <div class="trust-strip" id="trustStrip"></div>
-      </div>
-
-      <aside class="hero-card">
-        <h3>Quick Info & Direct Booking</h3>
-        <div class="info-row">
-          <div class="info-label">Location</div>
-          <div class="info-val" id="cardAddress">—</div>
-        </div>
-        <div class="info-row">
-          <div class="info-label">Opening Hours</div>
-          <div class="info-val" id="cardHours">—</div>
-        </div>
-        <div class="info-row">
-          <div class="info-label">Phone / WhatsApp</div>
-          <div class="info-val" id="cardPhone">—</div>
-        </div>
-        <div class="info-row">
-          <a class="btn-outline" style="width:100%;" id="cardMapsBtn" href="#" target="_blank" rel="noopener">Open in Google Maps</a>
-        </div>
-      </aside>
-    </div>
-  </section>
-
-  <!-- Services -->
-  <section class="block" id="services">
-    <div class="container">
-      <div class="section-head">
-        <h2>Our Core Services</h2>
-        <p id="servicesSubtitle">Transparent pricing, reliable local service, and fast WhatsApp appointment booking.</p>
-      </div>
-      <div class="services-grid" id="servicesGrid"></div>
-    </div>
-  </section>
-
-  <!-- Reviews & Location -->
-  <section class="block alt" id="reviews">
-    <div class="container split-grid">
-      <div class="quote-card">
-        <div class="stars">★★★★★</div>
-        <p class="quote-text" id="reviewText">Customers consistently praise fast response times, clean quality work, and fair pricing.</p>
-        <div class="quote-meta" id="reviewMeta">Verified Google Review Highlights</div>
-      </div>
-      <div class="map-card" id="contact">
-        <h3 style="font-size:20px;font-weight:800;margin-bottom:8px;">Visit or Contact Us</h3>
-        <p style="font-size:14px;color:var(--muted);margin-bottom:14px;" id="contactAddress">—</p>
-        <p style="font-size:14px;font-weight:600;margin-bottom:18px;" id="contactHours">—</p>
-        <div style="display:flex;flex-wrap:wrap;gap:10px;">
-          <a class="btn-cta" id="contactMapsBtn" href="#" target="_blank" rel="noopener">Get Directions</a>
-          <a class="btn-outline" id="contactCallBtn" href="#">Call Direct</a>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Bottom CTA -->
-  <section class="block">
-    <div class="container">
-      <div class="cta-banner">
+  <main>
+    <!-- Hero + Instant 3-Field Booking Card -->
+    <section class="hero" id="top">
+      <div class="container hero-grid">
         <div>
-          <h2 id="ctaHeadline">Ready to Book Today?</h2>
-          <p id="ctaSub">Message us directly on WhatsApp or tap to call for quick quotes, same-day availability, and directions.</p>
+          <div class="eyebrow" id="heroCategory">Verified Local Business</div>
+          <h1 id="heroName">Business Name</h1>
+          <p class="lead" id="heroTagline">Modern, mobile-first local service website built for instant bookings and calls.</p>
+          <div class="hero-ctas">
+            <a class="btn-cta" id="heroWaBtn" href="#" target="_blank" rel="noopener noreferrer">Book on WhatsApp</a>
+            <a class="btn-outline" id="heroCallBtn" href="#">Call Now</a>
+          </div>
+          <p class="micro-reassure" id="heroReassure">Direct owner contact • No account signup required • Fast response</p>
         </div>
-        <a class="btn-white" id="ctaWaBtn" href="#" target="_blank" rel="noopener">Chat on WhatsApp</a>
-      </div>
-    </div>
-  </section>
 
+        <aside class="booking-card" aria-labelledby="bookingTitle">
+          <h2 id="bookingTitle">Request Instant Callback / Slot</h2>
+          <p class="sub">Takes 15 seconds — opens directly on WhatsApp.</p>
+          <form id="quickBookForm">
+            <div class="field">
+              <label for="bookService">Select Service</label>
+              <select id="bookService" name="service"></select>
+            </div>
+            <div class="field">
+              <label for="bookName">Your Name</label>
+              <input id="bookName" name="name" type="text" placeholder="e.g. Alex / Rahul" required />
+            </div>
+            <div class="field">
+              <label for="bookTime">Preferred Day / Time</label>
+              <input id="bookTime" name="time" type="text" placeholder="e.g. Today evening / Tomorrow 11 AM" />
+            </div>
+            <button class="btn-cta" style="width:100%;" type="submit">Send Booking Request</button>
+          </form>
+          <p class="form-note">Zero spam. Your details open directly in WhatsApp for confirmation.</p>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Trust Metrics Strip -->
+    <div class="metrics-strip">
+      <div class="container metrics-grid" id="metricsGrid"></div>
+    </div>
+
+    <!-- Services -->
+    <section class="block" id="services">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">What We Offer</div>
+          <h2>Core Services & Packages</h2>
+          <p>Tap any service below to request availability, pricing, or same-day booking directly on WhatsApp.</p>
+        </div>
+        <div class="services-grid" id="servicesGrid"></div>
+      </div>
+    </section>
+
+    <!-- 3-Step Process -->
+    <section class="block alt" id="process">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">Simple Booking</div>
+          <h2>How Booking Works in 3 Steps</h2>
+          <p>No confusing forms or waiting on hold — get served fast.</p>
+        </div>
+        <div class="steps-grid">
+          <div class="step-card">
+            <span class="step-badge">Step 01</span>
+            <h3>Choose Service & Time</h3>
+            <p>Pick what you need from the menu above or send a quick message using the 15-second booking card.</p>
+          </div>
+          <div class="step-card">
+            <span class="step-badge">Step 02</span>
+            <h3>Direct Confirmation</h3>
+            <p>Receive instant availability, directions, and clear pricing directly from our team on WhatsApp or phone.</p>
+          </div>
+          <div class="step-card">
+            <span class="step-badge">Step 03</span>
+            <h3>Fast, Quality Service</h3>
+            <p>Visit our location or get scheduled service delivered on time with verified local care.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Reviews & Location -->
+    <section class="block" id="reviews">
+      <div class="container split-grid">
+        <div class="quote-card">
+          <div class="section-kicker">Social Proof</div>
+          <div class="stars" aria-label="Five star rating">★★★★★</div>
+          <p class="quote-text" id="reviewText">Customers consistently praise fast response times, clean quality work, and fair pricing.</p>
+          <div class="quote-meta" id="reviewMeta">Verified Google Review Highlights</div>
+        </div>
+
+        <div class="map-card" id="contact">
+          <div class="section-kicker">Visit or Call</div>
+          <h2 style="font-size:22px;font-weight:800;margin-bottom:4px;">Location & Opening Hours</h2>
+          <div class="info-list">
+            <div class="info-row">
+              <div class="info-label">Address</div>
+              <div class="info-val" id="cardAddress">—</div>
+            </div>
+            <div class="info-row">
+              <div class="info-label">Opening Hours</div>
+              <div class="info-val" id="cardHours">—</div>
+            </div>
+            <div class="info-row">
+              <div class="info-label">Phone / WhatsApp</div>
+              <div class="info-val" id="cardPhone">—</div>
+            </div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;">
+            <a class="btn-cta btn-sm" id="contactMapsBtn" href="#" target="_blank" rel="noopener noreferrer">Open in Google Maps</a>
+            <button class="btn-outline btn-sm" id="copyAddressBtn" type="button">Copy Address</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive FAQ Accordion -->
+    <section class="block alt" id="faq">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker">Common Questions</div>
+          <h2>Frequently Asked Questions</h2>
+          <p>Quick answers about bookings, hours, pricing, and directions.</p>
+        </div>
+        <div class="faq-list" id="faqList"></div>
+      </div>
+    </section>
+
+    <!-- Agency Sales Closer Block (Why Upgrade to Full Live Site) -->
+    <section class="block">
+      <div class="container">
+        <div class="launch-card">
+          <div>
+            <div class="section-kicker" style="color:#34d399;">Custom Demo Built For This Business</div>
+            <h2 id="launchHeadline">Ready to Launch This Website on Your Domain?</h2>
+            <p>This live preview was crafted specifically using your Google listing details. Launch it with your own logo, real photos, and custom domain — with zero hidden monthly fees.</p>
+            <div class="launch-features">
+              <div class="launch-feat">✓ Mobile-First & &lt;1s Fast Load</div>
+              <div class="launch-feat">✓ Google SEO + LocalBusiness Schema</div>
+              <div class="launch-feat">✓ Instant WhatsApp Booking Form</div>
+              <div class="launch-feat">✓ Maps Directions & Call Buttons</div>
+            </div>
+          </div>
+          <div class="launch-cta-box">
+            <p>Want to tweak colors, add photos, or publish this live?</p>
+            <a class="btn-cta" id="launchWaBtn" style="width:100%;background:#10b981;color:#042f2e;" href="https://wa.me/918825183628" target="_blank" rel="noopener noreferrer">Approve & Launch Site</a>
+            <a class="btn-outline btn-sm" style="width:100%;margin-top:10px;background:transparent;color:#fff;border-color:rgba(255,255,255,0.28);" href="https://gahonsh-blip.github.io/post-job.html" target="_blank" rel="noopener noreferrer">Submit Logo & Photos</a>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <footer>
     <div class="container footer-inner">
       <span id="footerCopy">© 2026 Business Name. All rights reserved.</span>
-      <span>Demo generated automatically by <a href="https://gahonsh-blip.github.io/" target="_blank" rel="noopener" style="font-weight:700;text-decoration:underline;">GAHONS Freelancing</a> (₹0 Hosting Ready)</span>
+      <span>Preview built by <a href="https://gahonsh-blip.github.io/" target="_blank" rel="noopener noreferrer" style="font-weight:700;text-decoration:underline;">GAHONS Freelancing</a></span>
     </div>
   </footer>
 
+  <!-- Mobile Sticky Bottom CTA Bar -->
+  <div class="mobile-sticky" aria-label="Quick contact actions">
+    <a class="btn-outline" id="stickyCallBtn" href="#">Call Now</a>
+    <a class="btn-cta" id="stickyWaBtn" href="#" target="_blank" rel="noopener noreferrer">Book WhatsApp</a>
+  </div>
+
   <!-- All 155 Leads Demo Switcher Drawer -->
-  <div class="drawer-backdrop" id="drawerBackdrop">
+  <div class="drawer-backdrop" id="drawerBackdrop" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
     <div class="drawer">
       <div class="drawer-head">
-        <strong style="font-size:15px;">GAHONS Auto-Demo Directory</strong>
-        <button class="btn-outline" id="closeDrawerBtn" style="padding:5px 10px;font-size:12px;" type="button">Close</button>
+        <strong id="drawerTitle" style="font-size:15px;">GAHONS Auto-Demo Directory</strong>
+        <button class="btn-outline btn-sm" id="closeDrawerBtn" type="button">Close</button>
       </div>
       <div class="drawer-search">
-        <input id="drawerSearch" type="text" aria-label="Search demos by business, city, or lead ID" placeholder="Search business, city, or Lead ID (e.g. GL-INTL-082)..." />
+        <label for="drawerSearch" style="position:absolute;width:1px;height:1px;overflow:hidden;">Search demos</label>
+        <input id="drawerSearch" type="text" placeholder="Search business, city, or Lead ID (e.g. GL-INTL-080)..." />
       </div>
       <div class="drawer-list" id="drawerList"></div>
     </div>
   </div>
 
   <script>
-    // Built-in fallback demo so the template renders cleanly even offline/without JSON fetch
     const FALLBACK_DEMOS = {
-      "GL-INTL-082": {
-        id: "GL-INTL-082",
-        businessName: "SRT Gents Salon",
-        cityCountry: "Dubai, UAE",
+      "GL-INTL-080": {
+        id: "GL-INTL-080",
+        businessName: "Florist gents salon",
+        cityCountry: "Dubai (Deira), UAE",
         category: "Salon, Barbershop & Beauty Studio",
         tagline: "Precision Haircuts, Beard Styling & Grooming in Deira, Dubai",
         address: "Deira, Dubai, United Arab Emirates",
-        mapsUrl: "https://www.google.com/maps/search/?api=1&query=SRT+Gents+Salon+Dubai",
-        hours: "Daily: 10:00 AM – 11:00 PM (Confirm)",
-        phone: "+971 58 254 8861",
-        whatsappUrl: "https://wa.me/971582548861?text=Hi%2C%20I%20would%20like%20to%20book%20an%20appointment%20at%20SRT%20Gents%20Salon",
-        services: ["Classic & Fade Haircuts", "Beard Trim & Hot Towel Shave", "Facial & Grooming Packages", "Hair Coloring & Styling", "Walk-In & WhatsApp Booking"],
-        trustBadges: "4.5★ (30 Google Reviews) | Deira Dubai",
-        reviewHighlight: "Guests appreciate clean cuts, attentive barbers, and convenient Deira location.",
+        mapsUrl: "https://www.google.com/maps/search/?api=1&query=Florist+gents+salon+Deira+Dubai",
+        hours: "Daily: Open 24 Hours / Extended Hours (Confirm)",
+        phone: "+971 52 331 3286",
+        whatsappUrl: "https://wa.me/971523313286",
+        services: ["Classic & Skin Fade Haircuts", "Beard Trim & Hot Towel Shave", "Facial & Grooming Packages", "Hair Coloring & Keratin", "Express Walk-In Booking"],
+        trustBadges: "4.8★ (102 Google Reviews) | Deira Dubai | WhatsApp Ready",
+        reviewHighlight: "Guests praise clean fades, attentive barbers, and quick service in Deira.",
         theme: { key: "salon", primary: "#0f172a", accent: "#d97706", bg: "#fffbeb" },
-        priceInr: 19999,
         priority: "P1 - HOT",
-        score: 85
+        score: 90
       }
     };
 
-    let ALL_DEMOS = { ...FALLBACK_DEMOS };
+    let ALL_DEMOS = Object.assign({}, FALLBACK_DEMOS);
     let CURRENT_LEAD = null;
 
     function getInitials(name) {
-      const words = (name || "GB").replace(/[^a-zA-Z0-9\s]/g, "").trim().split(/\s+/);
+      const words = String(name || "GB").replace(/[^a-zA-Z0-9\s]/g, "").trim().split(/\s+/);
       return (words.length >= 2 ? words[0][0] + words[1][0] : (words[0] || "GB").slice(0, 2)).toUpperCase();
+    }
+
+    function extractWaDigits(lead) {
+      const wa = String(lead.whatsappUrl || "");
+      const m = wa.match(/wa\.me\/(\d+)/);
+      if (m) return m[1];
+      const p = String(lead.phone || "").replace(/\D/g, "");
+      if (p.length === 10) return "91" + p;
+      return p;
+    }
+
+    function buildIndustryFaqs(lead) {
+      const b = lead.businessName;
+      const city = lead.cityCountry || "your area";
+      const hrs = lead.hours || "standard business hours";
+      return [
+        {
+          q: "How do I book a service or get a quick quote from " + b + "?",
+          a: "Use the 15-second booking card at the top of this page or tap Book on WhatsApp. Your message goes directly to " + b + " for fast slot confirmation and pricing."
+        },
+        {
+          q: "What are the opening hours and location?",
+          a: b + " serves customers in " + city + ". Listed hours: " + hrs + ". Tap Open in Google Maps for live directions."
+        },
+        {
+          q: "Do I need to create an account or pay online upfront?",
+          a: "No account signup is required. Simply confirm your preferred service and timing via WhatsApp or phone call."
+        },
+        {
+          q: "Are the services and hours customizable on the final website?",
+          a: "Yes. This is a personalized live preview. Once approved, we update exact prices, team photos, logo, and connect your custom domain."
+        }
+      ];
+    }
+
+    function updateJsonLd(lead, faqs) {
+      const existing = document.getElementById("dynamic-jsonld");
+      if (existing) existing.remove();
+      const script = document.createElement("script");
+      script.type = "application/ld+json";
+      script.id = "dynamic-jsonld";
+      const schema = {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "LocalBusiness",
+            "name": lead.businessName,
+            "description": lead.tagline || (lead.category + " in " + lead.cityCountry),
+            "telephone": lead.phone || "",
+            "address": { "@type": "PostalAddress", "streetAddress": lead.address || lead.cityCountry },
+            "hasMap": lead.mapsUrl || ""
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": faqs.map(function(f) {
+              return {
+                "@type": "Question",
+                "name": f.q,
+                "acceptedAnswer": { "@type": "Answer", "text": f.a }
+              };
+            })
+          }
+        ]
+      };
+      script.textContent = JSON.stringify(schema);
+      document.head.appendChild(script);
+    }
+
+    function createCheckIcon() {
+      const ns = "http://www.w3.org/2000/svg";
+      const svg = document.createElementNS(ns, "svg");
+      svg.setAttribute("width", "18");
+      svg.setAttribute("height", "18");
+      svg.setAttribute("viewBox", "0 0 24 24");
+      svg.setAttribute("fill", "none");
+      svg.setAttribute("stroke", "currentColor");
+      svg.setAttribute("stroke-width", "2.4");
+      svg.setAttribute("stroke-linecap", "round");
+      svg.setAttribute("stroke-linejoin", "round");
+      svg.setAttribute("aria-hidden", "true");
+      const path = document.createElementNS(ns, "path");
+      path.setAttribute("d", "M20 6 9 17l-5-5");
+      svg.appendChild(path);
+      return svg;
     }
 
     function applyLead(lead) {
       if (!lead) return;
       CURRENT_LEAD = lead;
 
-      // Apply category theme
       const theme = lead.theme || { primary: "#0ea5e9", accent: "#10b981", bg: "#f0f9ff" };
       document.documentElement.style.setProperty("--primary", theme.primary);
       document.documentElement.style.setProperty("--accent", theme.accent);
       document.documentElement.style.setProperty("--tint", theme.bg);
 
-      document.title = `${lead.businessName} — Live Website Demo | GAHONS`;
-      document.getElementById("previewLabel").textContent = `Demo ${lead.id} • ${lead.businessName} (${lead.cityCountry})`;
+      document.title = lead.businessName + " — Live Website Demo | GAHONS";
+      document.getElementById("previewLabel").textContent = "Demo " + lead.id + " • " + lead.businessName + " (" + lead.cityCountry + ")";
       document.getElementById("brandInitials").textContent = getInitials(lead.businessName);
       document.getElementById("navBrand").textContent = lead.businessName;
-      document.getElementById("heroCategory").textContent = `${lead.category} • ${lead.cityCountry}`;
+      document.getElementById("heroCategory").textContent = lead.category + " • " + lead.cityCountry;
       document.getElementById("heroName").textContent = lead.businessName;
       document.getElementById("heroTagline").textContent = lead.tagline;
 
-      const telHref = lead.phone ? `tel:${lead.phone.replace(/[^+\d]/g, "")}` : "#";
-      const waHref = lead.whatsappUrl || "#";
+      const waDigits = extractWaDigits(lead);
+      const waBase = waDigits ? ("https://wa.me/" + waDigits + "?text=" + encodeURIComponent("Hi " + lead.businessName + ", I would like to book a service.")) : (lead.whatsappUrl || "#");
+      const telHref = lead.phone ? ("tel:" + lead.phone.split("|")[0].replace(/[^+\d]/g, "")) : "#";
 
-      ["headerWaBtn", "heroWaBtn", "ctaWaBtn"].forEach(id => {
-        document.getElementById(id).href = waHref;
+      ["headerWaBtn", "heroWaBtn", "stickyWaBtn"].forEach(function(id) {
+        document.getElementById(id).href = waBase;
       });
-      ["heroCallBtn", "contactCallBtn"].forEach(id => {
+      ["heroCallBtn", "stickyCallBtn"].forEach(function(id) {
         document.getElementById(id).href = telHref;
       });
-      ["cardMapsBtn", "contactMapsBtn"].forEach(id => {
-        document.getElementById(id).href = lead.mapsUrl || "#";
+      document.getElementById("contactMapsBtn").href = lead.mapsUrl || "#";
+
+      document.getElementById("cardAddress").textContent = lead.address || lead.cityCountry;
+      document.getElementById("cardHours").textContent = lead.hours || "Confirm exact hours";
+      document.getElementById("cardPhone").textContent = (lead.phone || "Available on request").split("|")[0].trim();
+
+      // Trust Metrics Strip
+      const metricsGrid = document.getElementById("metricsGrid");
+      metricsGrid.replaceChildren();
+      const rawBadges = String(lead.trustBadges || "Top-Rated Local Service|Direct WhatsApp Booking").split("|").map(function(s) { return s.trim(); }).filter(Boolean);
+      const metricItems = [
+        { val: rawBadges[0] || "Top Rated", lbl: "Verified Reputation" },
+        { val: lead.cityCountry || "Local Area", lbl: "Service Area" },
+        { val: "Instant Reply", lbl: "WhatsApp & Phone CTA" },
+        { val: "Mobile-First", lbl: "Fast Loading Demo" }
+      ];
+      metricItems.forEach(function(m) {
+        const box = document.createElement("div");
+        box.className = "metric-box";
+        const v = document.createElement("div");
+        v.className = "metric-val";
+        v.textContent = m.val;
+        const l = document.createElement("div");
+        l.className = "metric-lbl";
+        l.textContent = m.lbl;
+        box.appendChild(v);
+        box.appendChild(l);
+        metricsGrid.appendChild(box);
       });
 
-      document.getElementById("cardAddress").textContent = lead.address;
-      document.getElementById("contactAddress").textContent = lead.address;
-      document.getElementById("cardHours").textContent = lead.hours;
-      document.getElementById("contactHours").textContent = `Hours: ${lead.hours}`;
-      document.getElementById("cardPhone").textContent = lead.phone || "Available on request";
+      // Services Grid + Booking Dropdown
+      const svcList = Array.isArray(lead.services) && lead.services.length
+        ? lead.services.slice(0, 6)
+        : ["Core Local Service", "Quick Consultation & Quote", "Fast Scheduling"];
 
-      // Trust pills
-      const strip = document.getElementById("trustStrip");
-      strip.innerHTML = "";
-      (lead.trustBadges || "Verified Local Business").split("|").map(s => s.trim()).filter(Boolean).slice(0, 4).forEach(txt => {
-        const pill = document.createElement("span");
-        pill.className = "trust-pill";
-        pill.textContent = txt;
-        strip.appendChild(pill);
-      });
-
-      // Services cards
+      const select = document.getElementById("bookService");
+      select.replaceChildren();
       const grid = document.getElementById("servicesGrid");
-      grid.innerHTML = "";
-      const list = Array.isArray(lead.services) && lead.services.length ? lead.services : ["Core Local Service", "Quick WhatsApp Booking", "Transparent Pricing"];
-      list.slice(0, 6).forEach((svc, i) => {
+      grid.replaceChildren();
+
+      svcList.forEach(function(svc) {
+        const opt = document.createElement("option");
+        opt.value = svc;
+        opt.textContent = svc;
+        select.appendChild(opt);
+
         const card = document.createElement("div");
         card.className = "service-card";
-        const number = document.createElement("div");
-        number.className = "service-num";
-        number.textContent = `0${i + 1}`;
-        const title = document.createElement("h3");
-        title.textContent = svc;
-        const description = document.createElement("p");
-        description.textContent = `Available for booking via call or WhatsApp with fast response from ${lead.businessName}.`;
-        card.append(number, title, description);
+        const iconWrap = document.createElement("div");
+        iconWrap.className = "service-icon";
+        iconWrap.appendChild(createCheckIcon());
+        const h3 = document.createElement("h3");
+        h3.textContent = svc;
+        const p = document.createElement("p");
+        p.textContent = "Direct booking & transparent pricing available from " + lead.businessName + ".";
+        const link = document.createElement("a");
+        link.className = "service-link";
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.href = waDigits ? ("https://wa.me/" + waDigits + "?text=" + encodeURIComponent("Hi " + lead.businessName + ", I want to ask about: " + svc)) : waBase;
+        link.textContent = "Book / Ask Price →";
+        card.appendChild(iconWrap);
+        card.appendChild(h3);
+        card.appendChild(p);
+        card.appendChild(link);
         grid.appendChild(card);
       });
 
       document.getElementById("reviewText").textContent = lead.reviewHighlight || "Trusted by local customers for dependable quality and friendly service.";
-      document.getElementById("reviewMeta").textContent = `${lead.businessName} • ${lead.cityCountry} • Verified Google Listing`;
-      document.getElementById("ctaHeadline").textContent = `Ready to Book with ${lead.businessName}?`;
-      document.getElementById("footerCopy").textContent = `© 2026 ${lead.businessName}. Demo website preview built by GAHONS Freelancing.`;
+      document.getElementById("reviewMeta").textContent = lead.businessName + " • " + lead.cityCountry + " • Google Listing Highlights";
 
-      const claimMsg = encodeURIComponent(`Hi GAHONS, I liked the website demo for ${lead.businessName} (${lead.id}) and want to launch it.`);
-      document.getElementById("claimBtn").href = `https://wa.me/918825183628?text=${claimMsg}`;
+      // FAQ Accordion
+      const faqs = buildIndustryFaqs(lead);
+      const faqList = document.getElementById("faqList");
+      faqList.replaceChildren();
+      faqs.forEach(function(item, idx) {
+        const wrap = document.createElement("div");
+        wrap.className = "faq-item" + (idx === 0 ? " open" : "");
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "faq-q";
+        btn.setAttribute("aria-expanded", idx === 0 ? "true" : "false");
+        const qSpan = document.createElement("span");
+        qSpan.textContent = item.q;
+        const iconSpan = document.createElement("span");
+        iconSpan.className = "faq-icon";
+        iconSpan.setAttribute("aria-hidden", "true");
+        iconSpan.textContent = idx === 0 ? "−" : "+";
+        btn.appendChild(qSpan);
+        btn.appendChild(iconSpan);
+        const ans = document.createElement("div");
+        ans.className = "faq-a";
+        ans.textContent = item.a;
+        btn.addEventListener("click", function() {
+          const isOpen = wrap.classList.toggle("open");
+          btn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+          iconSpan.textContent = isOpen ? "−" : "+";
+        });
+        wrap.appendChild(btn);
+        wrap.appendChild(ans);
+        faqList.appendChild(wrap);
+      });
+
+      updateJsonLd(lead, faqs);
+
+      document.getElementById("launchHeadline").textContent = "Launch This Website for " + lead.businessName;
+      document.getElementById("footerCopy").textContent = "© 2026 " + lead.businessName + ". Personalized demo preview by GAHONS Freelancing.";
+
+      const claimHref = "https://wa.me/918825183628?text=" + encodeURIComponent("Hi GAHONS, I liked the upgraded website demo for " + lead.businessName + " (" + lead.id + ") and want to launch it.");
+      document.getElementById("claimBtn").href = claimHref;
+      document.getElementById("launchWaBtn").href = claimHref;
     }
 
-    function renderDrawer(filter = "") {
+    function renderDrawer(filter) {
       const listEl = document.getElementById("drawerList");
-      const q = filter.trim().toLowerCase();
-      const entries = Object.values(ALL_DEMOS).filter(d => {
+      const q = String(filter || "").trim().toLowerCase();
+      const entries = Object.values(ALL_DEMOS).filter(function(d) {
         if (!q) return true;
         return (d.id + " " + d.businessName + " " + d.cityCountry + " " + d.category).toLowerCase().includes(q);
       });
-      document.getElementById("demoCount").textContent = Object.keys(ALL_DEMOS).length;
-      listEl.innerHTML = "";
-      entries.slice(0, 160).forEach(d => {
-        const row = document.createElement("div");
+      document.getElementById("demoCount").textContent = String(Object.keys(ALL_DEMOS).length);
+      listEl.replaceChildren();
+      entries.slice(0, 160).forEach(function(d) {
+        const row = document.createElement("button");
+        row.type = "button";
         row.className = "lead-item" + (CURRENT_LEAD && CURRENT_LEAD.id === d.id ? " active" : "");
-        const details = document.createElement("div");
-        const name = document.createElement("strong");
-        name.textContent = d.businessName || "Unnamed business";
-        const meta = document.createElement("span");
-        meta.textContent = `${d.id} • ${d.cityCountry}`;
-        details.append(name, meta);
-        const priority = document.createElement("span");
-        priority.className = "lead-pill";
-        priority.textContent = d.priority || "LIVE";
-        row.append(details, priority);
-        row.addEventListener("click", () => {
-          const url = new URL(window.location.href);
-          url.searchParams.set("id", d.id);
-          window.history.replaceState({}, "", url.toString());
+        const left = document.createElement("div");
+        const title = document.createElement("strong");
+        title.textContent = d.businessName;
+        const sub = document.createElement("span");
+        sub.className = "sub";
+        sub.textContent = d.id + " • " + d.cityCountry;
+        left.appendChild(title);
+        left.appendChild(sub);
+        const pill = document.createElement("span");
+        pill.className = "lead-pill";
+        pill.textContent = d.priority || "LIVE";
+        row.appendChild(left);
+        row.appendChild(pill);
+        row.addEventListener("click", function() {
+          try {
+            const url = new URL(window.location.href);
+            url.searchParams.set("id", d.id);
+            window.history.replaceState({}, "", url.toString());
+          } catch (err) {}
           applyLead(d);
           document.getElementById("drawerBackdrop").classList.remove("open");
           renderDrawer(document.getElementById("drawerSearch").value);
@@ -502,26 +840,64 @@
       });
     }
 
-    // Drawer events
-    document.getElementById("openDrawerBtn").addEventListener("click", () => {
+    // 15-second Booking Form -> Opens WhatsApp pre-filled
+    document.getElementById("quickBookForm").addEventListener("submit", function(e) {
+      e.preventDefault();
+      if (!CURRENT_LEAD) return;
+      const svc = document.getElementById("bookService").value;
+      const name = document.getElementById("bookName").value.trim();
+      const time = document.getElementById("bookTime").value.trim() || "Next available slot";
+      const waDigits = extractWaDigits(CURRENT_LEAD);
+      const msg = "Hi " + CURRENT_LEAD.businessName + "! My name is " + name + ". I'd like to book: " + svc + " (Preferred time: " + time + ").";
+      if (waDigits) {
+        window.open("https://wa.me/" + waDigits + "?text=" + encodeURIComponent(msg), "_blank", "noopener");
+      }
+    });
+
+    // Copy Address
+    document.getElementById("copyAddressBtn").addEventListener("click", async function() {
+      if (!CURRENT_LEAD) return;
+      const txt = CURRENT_LEAD.address || CURRENT_LEAD.cityCountry || "";
+      try {
+        await navigator.clipboard.writeText(txt);
+        const btn = document.getElementById("copyAddressBtn");
+        btn.textContent = "Copied!";
+        setTimeout(function() { btn.textContent = "Copy Address"; }, 1600);
+      } catch (err) {}
+    });
+
+    // Drawer Controls + Keyboard Escape
+    function closeDrawer() {
+      document.getElementById("drawerBackdrop").classList.remove("open");
+    }
+    document.getElementById("openDrawerBtn").addEventListener("click", function() {
       document.getElementById("drawerBackdrop").classList.add("open");
       renderDrawer(document.getElementById("drawerSearch").value);
+      document.getElementById("drawerSearch").focus();
     });
-    document.getElementById("closeDrawerBtn").addEventListener("click", () => {
-      document.getElementById("drawerBackdrop").classList.remove("open");
+    document.getElementById("closeDrawerBtn").addEventListener("click", closeDrawer);
+    document.getElementById("drawerBackdrop").addEventListener("click", function(e) {
+      if (e.target === this) closeDrawer();
     });
-    document.getElementById("drawerSearch").addEventListener("input", e => renderDrawer(e.target.value));
+    document.addEventListener("keydown", function(e) {
+      if (e.key === "Escape") closeDrawer();
+    });
+    document.getElementById("drawerSearch").addEventListener("input", function(e) {
+      renderDrawer(e.target.value);
+    });
 
-    document.getElementById("copyPitchBtn").addEventListener("click", async () => {
+    // Copy WA Pitch
+    document.getElementById("copyPitchBtn").addEventListener("click", async function() {
       if (!CURRENT_LEAD) return;
-      const demoUrl = `https://gahonsh-blip.github.io/demo.html?id=${encodeURIComponent(CURRENT_LEAD.id)}`;
-      const msg = `Hi ${CURRENT_LEAD.businessName} team! I noticed your great Google reviews in ${CURRENT_LEAD.cityCountry} and built a free live website preview for your business: ${demoUrl}\n\nIt includes WhatsApp booking, services, hours & Google Maps directions. Want me to customize and launch it on your own domain? — Gopinath, GAHONS Freelancing`;
+      const demoUrl = "https://gahonsh-blip.github.io/demo.html?id=" + encodeURIComponent(CURRENT_LEAD.id);
+      const msg = "Hi " + CURRENT_LEAD.businessName + " team! I noticed your great Google reviews in " + CURRENT_LEAD.cityCountry + " and built a free live website preview for your business: " + demoUrl + "\n\nIt includes a 15-second WhatsApp booking form, services, hours, FAQ & Google Maps directions. Want me to customize and launch it on your own domain? — Gopinath, GAHONS Freelancing";
       try {
         await navigator.clipboard.writeText(msg);
-        document.getElementById("copyPitchBtn").textContent = "Copied!";
-        setTimeout(() => { document.getElementById("copyPitchBtn").textContent = "Copy WA Pitch"; }, 1800);
-      } catch {
-        prompt("Copy this WhatsApp pitch:", msg);
+        const btn = document.getElementById("copyPitchBtn");
+        btn.textContent = "Copied!";
+        setTimeout(function() { btn.textContent = "Copy WA Pitch"; }, 1800);
+      } catch (err) {
+        window.prompt("Copy this WhatsApp pitch:", msg);
       }
     });
 
@@ -534,12 +910,10 @@
             ALL_DEMOS = data.demos;
           }
         }
-      } catch (e) {
-        // Fallback already loaded for local file:// previews
-      }
+      } catch (err) {}
       const params = new URLSearchParams(window.location.search);
       const requestedId = (params.get("id") || "").trim();
-      const chosen = ALL_DEMOS[requestedId] || ALL_DEMOS["GL-INTL-082"] || Object.values(ALL_DEMOS)[0];
+      const chosen = ALL_DEMOS[requestedId] || ALL_DEMOS["GL-INTL-080"] || Object.values(ALL_DEMOS)[0];
       applyLead(chosen);
       renderDrawer("");
     }
