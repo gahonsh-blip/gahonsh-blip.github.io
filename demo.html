@@ -448,7 +448,14 @@
       list.slice(0, 6).forEach((svc, i) => {
         const card = document.createElement("div");
         card.className = "service-card";
-        card.innerHTML = `<div class="service-num">0${i + 1}</div><h3>${svc}</h3><p>Available for booking via call or WhatsApp with fast response from ${lead.businessName}.</p>`;
+        const number = document.createElement("div");
+        number.className = "service-num";
+        number.textContent = `0${i + 1}`;
+        const title = document.createElement("h3");
+        title.textContent = svc;
+        const description = document.createElement("p");
+        description.textContent = `Available for booking via call or WhatsApp with fast response from ${lead.businessName}.`;
+        card.append(number, title, description);
         grid.appendChild(card);
       });
 
@@ -473,7 +480,16 @@
       entries.slice(0, 160).forEach(d => {
         const row = document.createElement("div");
         row.className = "lead-item" + (CURRENT_LEAD && CURRENT_LEAD.id === d.id ? " active" : "");
-        row.innerHTML = `<div><strong>${d.businessName}</strong><span>${d.id} • ${d.cityCountry}</span></div><span class="lead-pill">${d.priority || "LIVE"}</span>`;
+        const details = document.createElement("div");
+        const name = document.createElement("strong");
+        name.textContent = d.businessName || "Unnamed business";
+        const meta = document.createElement("span");
+        meta.textContent = `${d.id} • ${d.cityCountry}`;
+        details.append(name, meta);
+        const priority = document.createElement("span");
+        priority.className = "lead-pill";
+        priority.textContent = d.priority || "LIVE";
+        row.append(details, priority);
         row.addEventListener("click", () => {
           const url = new URL(window.location.href);
           url.searchParams.set("id", d.id);
