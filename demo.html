@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Live Website Demo | GAHONS Freelancing</title>
-  <meta name="description" content="Conversion-engineered, mobile-first demo website preview powered by GAHONS Freelancing." />
+  <meta name="description" content="Conversion-engineered, mobile-first demo website preview with interactive system & price estimator powered by GAHONS Freelancing." />
   <meta name="theme-color" content="#0ea5e9" />
   <style>
     :root {
@@ -60,6 +60,10 @@
       cursor: pointer; transition: background 0.15s ease;
     }
     .btn-bar:hover { background: rgba(255,255,255,0.14); }
+    .btn-bar.estimate {
+      background: #f59e0b; border-color: #f59e0b; color: #0f172a; font-weight: 700;
+    }
+    .btn-bar.estimate:hover { background: #fbbf24; }
     .btn-bar.primary {
       background: #10b981; border-color: #10b981; color: #042f2e; font-weight: 700;
     }
@@ -103,6 +107,13 @@
     }
     .btn-outline:hover { background: var(--soft); border-color: #cbd5e1; }
     .btn-sm { padding: 8px 14px; font-size: 13px; border-radius: 10px; }
+    .btn-amber {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 12px 20px; border-radius: 12px; font-weight: 700; font-size: 14.5px;
+      background: #fef3c7; color: #92400e; border: 1.5px solid #fcd34d; cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .btn-amber:hover { background: #fde68a; border-color: #f59e0b; }
 
     /* Hero */
     .hero {
@@ -150,6 +161,19 @@
     }
     .field input:focus, .field select:focus { border-color: var(--primary); outline: none; }
     .form-note { font-size: 11.5px; color: var(--muted); margin-top: 8px; text-align: center; }
+    .booking-upsell-link {
+      display: block; width: 100%; margin-top: 12px; padding: 9px 12px;
+      border-radius: 10px; border: 1px dashed #cbd5e1; background: var(--soft);
+      font-size: 12.5px; font-weight: 700; color: var(--ink); text-align: center;
+      cursor: pointer; transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .booking-upsell-link:hover { border-color: var(--primary); background: var(--tint); }
+    .post-submit-box {
+      display: none; margin-top: 12px; padding: 12px; border-radius: 12px;
+      background: #ecfdf5; border: 1px solid #a7f3d0; font-size: 12.5px; color: #065f46;
+    }
+    .post-submit-box.show { display: block; }
+    .post-submit-box strong { display: block; margin-bottom: 4px; }
 
     /* Trust Metrics Strip */
     .metrics-strip {
@@ -277,9 +301,9 @@
     .mobile-sticky {
       display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 70;
       background: rgba(255,255,255,0.98); border-top: 1px solid var(--border);
-      padding: 10px 14px; gap: 10px; box-shadow: 0 -8px 24px rgba(15,23,42,0.1);
+      padding: 10px 12px; gap: 8px; box-shadow: 0 -8px 24px rgba(15,23,42,0.1);
     }
-    .mobile-sticky a { flex: 1; text-align: center; padding: 12px; font-size: 14px; }
+    .mobile-sticky a, .mobile-sticky button { flex: 1; text-align: center; padding: 11px 8px; font-size: 13px; }
 
     /* Demo Directory Drawer */
     .drawer-backdrop {
@@ -315,6 +339,181 @@
       background: #ecfdf5; color: #047857; white-space: nowrap;
     }
 
+    /* Interactive Website System & Price Estimator Modal (v3.0 Deal-Closing Edition) */
+    .est-backdrop {
+      position: fixed; inset: 0; background: rgba(15,23,42,0.68); z-index: 100;
+      display: none; align-items: center; justify-content: center; padding: 16px;
+      backdrop-filter: blur(4px);
+    }
+    .est-backdrop.open { display: flex; }
+    .est-modal {
+      width: min(820px, 100%); max-height: 92vh; background: #fff;
+      border-radius: 22px; box-shadow: 0 32px 64px -20px rgba(15,23,42,0.38);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .est-head {
+      padding: 18px 22px; border-bottom: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      background: var(--soft);
+    }
+    .est-title-wrap h2 { font-size: 18px; font-weight: 800; color: var(--ink); letter-spacing: -0.01em; }
+    .est-title-wrap p { font-size: 12.5px; color: var(--muted); }
+    .est-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .seg-toggle {
+      display: inline-flex; background: #e2e8f0; padding: 3px; border-radius: 999px;
+    }
+    .seg-btn {
+      border: none; background: transparent; padding: 5px 11px; border-radius: 999px;
+      font-size: 12px; font-weight: 700; color: var(--muted); cursor: pointer;
+    }
+    .seg-btn.active { background: #fff; color: var(--ink); box-shadow: 0 1px 4px rgba(15,23,42,0.12); }
+
+    .est-stepper {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+      padding: 12px 22px; border-bottom: 1px solid var(--border); background: #fff;
+    }
+    .step-ind {
+      font-size: 12px; font-weight: 700; color: var(--muted);
+      padding: 8px 10px; border-radius: 10px; background: var(--soft);
+      border: 1px solid var(--border); text-align: center;
+    }
+    .step-ind.active {
+      background: var(--tint); color: var(--primary); border-color: var(--primary);
+    }
+    .step-ind.done {
+      background: #ecfdf5; color: #047857; border-color: #a7f3d0;
+    }
+
+    .est-body { padding: 20px 22px; overflow-y: auto; flex: 1; }
+    .est-panel { display: none; }
+    .est-panel.active { display: block; }
+    .est-lead-note {
+      font-size: 13px; color: var(--muted); margin-bottom: 14px;
+      padding: 10px 12px; border-radius: 10px; background: var(--soft); border: 1px solid var(--border);
+    }
+    .est-lead-note strong { color: var(--ink); }
+
+    .tier-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .tier-card {
+      text-align: left; background: #fff; border: 2px solid var(--border);
+      border-radius: 16px; padding: 16px; cursor: pointer;
+      display: flex; flex-direction: column; gap: 8px; position: relative;
+      transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .tier-card:hover { border-color: #94a3b8; transform: translateY(-1px); }
+    .tier-card.selected {
+      border-color: var(--primary); background: var(--tint);
+      box-shadow: 0 8px 20px -12px rgba(14,165,233,0.45);
+    }
+    .tier-badge {
+      align-self: flex-start; font-size: 10.5px; font-weight: 800; text-transform: uppercase;
+      padding: 3px 8px; border-radius: 999px; background: #e2e8f0; color: var(--ink);
+    }
+    .tier-badge.rec { background: #10b981; color: #042f2e; }
+    .tier-name { font-size: 16px; font-weight: 800; color: var(--ink); }
+    .tier-price { font-size: 22px; font-weight: 800; color: var(--primary); line-height: 1.15; }
+    .tier-subprice { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .tier-days { font-size: 12px; font-weight: 700; color: #047857; }
+    .tier-feats { list-style: none; display: grid; gap: 5px; font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+    .tier-feats li::before { content: "✓ "; color: #10b981; font-weight: 800; }
+
+    /* Step 2 Add-on Checkboxes */
+    .upsell-banner {
+      background: #fffbeb; border: 1px solid #fcd34d; border-radius: 14px;
+      padding: 14px 16px; margin-bottom: 16px;
+    }
+    .upsell-banner h3 { font-size: 16px; font-weight: 800; color: #78350f; margin-bottom: 2px; }
+    .upsell-banner p { font-size: 13px; color: #92400e; }
+
+    .addon-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .addon-item {
+      display: flex; align-items: flex-start; gap: 10px; padding: 12px;
+      border-radius: 12px; border: 1.5px solid var(--border); background: #fff;
+      cursor: pointer; transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .addon-item:hover { border-color: #94a3b8; }
+    .addon-item.checked { border-color: var(--primary); background: var(--tint); }
+    .addon-item.included { border-color: #a7f3d0; background: #ecfdf5; cursor: default; }
+    .addon-item input[type="checkbox"] {
+      width: 18px; height: 18px; margin-top: 2px; accent-color: var(--primary); flex-shrink: 0;
+    }
+    .addon-meta { flex: 1; min-width: 0; }
+    .addon-top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+    .addon-name { font-size: 13.5px; font-weight: 700; color: var(--ink); line-height: 1.3; }
+    .addon-price { font-size: 12.5px; font-weight: 800; color: var(--primary); white-space: nowrap; }
+    .addon-price.free { color: #047857; }
+    .addon-desc { font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.4; }
+    .addon-tag {
+      display: inline-block; margin-top: 4px; font-size: 10.5px; font-weight: 700;
+      padding: 2px 7px; border-radius: 999px; background: #d1fae5; color: #065f46;
+    }
+    .addon-tag.popular { background: #fef3c7; color: #92400e; }
+
+    .retainer-box {
+      margin-top: 14px; padding: 12px 14px; border-radius: 12px;
+      background: var(--soft); border: 1.5px dashed #cbd5e1;
+      display: flex; align-items: flex-start; gap: 10px; cursor: pointer;
+    }
+    .retainer-box input[type="checkbox"] {
+      width: 18px; height: 18px; margin-top: 2px; accent-color: var(--primary); flex-shrink: 0;
+    }
+
+    /* Step 3 Final Estimate Summary */
+    .estimate-hero {
+      background: #0f172a; color: #fff; border-radius: 18px; padding: 22px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px;
+      margin-bottom: 16px;
+    }
+    .est-no-pay-badge {
+      display: inline-block; font-size: 11px; font-weight: 800; text-transform: uppercase;
+      letter-spacing: 0.04em; background: #fef3c7; color: #78350f;
+      padding: 4px 10px; border-radius: 999px; margin-bottom: 8px;
+    }
+    .est-total-lbl { font-size: 12.5px; color: #cbd5e1; font-weight: 600; }
+    .est-total-val { font-size: clamp(28px, 4vw, 36px); font-weight: 800; color: #34d399; line-height: 1.1; }
+    .est-total-alt { font-size: 13px; color: #e2e8f0; margin-top: 4px; }
+    .est-split-box {
+      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 12px; padding: 12px 16px; font-size: 12.5px; color: #e2e8f0;
+      min-width: 220px;
+    }
+    .est-split-box strong { color: #fff; }
+
+    .summary-table {
+      border: 1px solid var(--border); border-radius: 14px; overflow: hidden; margin-bottom: 14px;
+    }
+    .sum-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      padding: 11px 14px; font-size: 13.5px; border-bottom: 1px solid var(--border);
+    }
+    .sum-row:last-child { border-bottom: none; }
+    .sum-row.header { background: var(--soft); font-size: 12px; font-weight: 800; color: var(--muted); text-transform: uppercase; }
+    .sum-row.total { background: var(--tint); font-weight: 800; font-size: 14.5px; color: var(--ink); }
+    .sum-val { font-weight: 700; white-space: nowrap; }
+    .sum-val.free { color: #047857; }
+
+    .guarantee-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+      margin-bottom: 14px;
+    }
+    .guarantee-card {
+      background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 12px;
+      padding: 10px 12px; font-size: 12px; color: #334155;
+    }
+    .guarantee-card strong { display: block; color: #0f172a; font-size: 12.5px; margin-bottom: 2px; }
+    .est-disclaimer {
+      font-size: 12.5px; color: #065f46; background: #ecfdf5; border: 1px solid #a7f3d0;
+      border-radius: 12px; padding: 12px 14px; margin-bottom: 14px;
+    }
+
+    .est-foot {
+      padding: 14px 22px; border-top: 1px solid var(--border); background: var(--soft);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .est-live-total { font-size: 13.5px; color: var(--muted); font-weight: 600; }
+    .est-live-total strong { font-size: 18px; color: var(--ink); margin-left: 6px; }
+    .est-foot-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+
     @media (max-width: 920px) {
       .hero-grid, .split-grid, .launch-card { grid-template-columns: 1fr; }
       .services-grid, .steps-grid { grid-template-columns: 1fr; }
@@ -325,6 +524,8 @@
       section.block { padding: 44px 0; }
       .mobile-sticky { display: flex; }
       body { padding-bottom: 72px; }
+      .tier-grid, .addon-grid { grid-template-columns: 1fr; }
+      .est-stepper { grid-template-columns: 1fr; gap: 5px; }
     }
   </style>
 </head>
@@ -339,8 +540,9 @@
       </div>
       <div class="preview-actions">
         <button class="btn-bar" id="openDrawerBtn" type="button" aria-haspopup="dialog" aria-controls="drawerBackdrop">Browse All Demos (<span id="demoCount">1</span>)</button>
+        <button class="btn-bar estimate" id="openEstimatorBarBtn" type="button" aria-haspopup="dialog" aria-controls="estBackdrop">Estimate Price</button>
         <button class="btn-bar" id="copyPitchBtn" type="button">Copy WA Pitch</button>
-        <a class="btn-bar primary" id="claimBtn" href="https://wa.me/918825183628" target="_blank" rel="noopener noreferrer">Launch This Site</a>
+        <a class="btn-bar primary" id="claimBtn" href="https://wa.me/918825183628" target="_blank" rel="noopener">Launch This Site</a>
       </div>
     </div>
   </div>
@@ -359,7 +561,7 @@
         <a href="#faq">FAQ</a>
         <a href="#contact">Contact</a>
       </nav>
-      <a class="btn-cta btn-sm" id="headerWaBtn" href="#" target="_blank" rel="noopener noreferrer">Book on WhatsApp</a>
+      <a class="btn-cta btn-sm" id="headerWaBtn" href="#" target="_blank" rel="noopener">Book on WhatsApp</a>
     </div>
   </header>
 
@@ -372,10 +574,11 @@
           <h1 id="heroName">Business Name</h1>
           <p class="lead" id="heroTagline">Modern, mobile-first local service website built for instant bookings and calls.</p>
           <div class="hero-ctas">
-            <a class="btn-cta" id="heroWaBtn" href="#" target="_blank" rel="noopener noreferrer">Book on WhatsApp</a>
+            <a class="btn-cta" id="heroWaBtn" href="#" target="_blank" rel="noopener">Book on WhatsApp</a>
             <a class="btn-outline" id="heroCallBtn" href="#">Call Now</a>
+            <button class="btn-amber" id="openEstimatorHeroBtn" type="button" aria-haspopup="dialog" aria-controls="estBackdrop">Customize &amp; Estimate Price</button>
           </div>
-          <p class="micro-reassure" id="heroReassure">Direct owner contact • No account signup required • Fast response</p>
+          <p class="micro-reassure" id="heroReassure">Direct owner contact • No account signup required • Transparent build cost estimator (no payment)</p>
         </div>
 
         <aside class="booking-card" aria-labelledby="bookingTitle">
@@ -396,6 +599,11 @@
             </div>
             <button class="btn-cta" style="width:100%;" type="submit">Send Booking Request</button>
           </form>
+          <div class="post-submit-box" id="postSubmitBox" role="status" aria-live="polite">
+            <strong>WhatsApp request opened! Want this website with an Admin Dashboard or extra systems?</strong>
+            <button class="btn-outline btn-sm" id="openEstimatorPostBtn" type="button" style="width:100%;margin-top:6px;">See Systems &amp; Estimated Price →</button>
+          </div>
+          <button class="booking-upsell-link" id="openEstimatorCardBtn" type="button">Want Dashboard, Booking Sync or Catalog? Check Price Estimate →</button>
           <p class="form-note">Zero spam. Your details open directly in WhatsApp for confirmation.</p>
         </aside>
       </div>
@@ -411,7 +619,7 @@
       <div class="container">
         <div class="section-head">
           <div class="section-kicker">What We Offer</div>
-          <h2>Core Services & Packages</h2>
+          <h2>Core Services &amp; Packages</h2>
           <p>Tap any service below to request availability, pricing, or same-day booking directly on WhatsApp.</p>
         </div>
         <div class="services-grid" id="servicesGrid"></div>
@@ -429,7 +637,7 @@
         <div class="steps-grid">
           <div class="step-card">
             <span class="step-badge">Step 01</span>
-            <h3>Choose Service & Time</h3>
+            <h3>Choose Service &amp; Time</h3>
             <p>Pick what you need from the menu above or send a quick message using the 15-second booking card.</p>
           </div>
           <div class="step-card">
@@ -458,7 +666,7 @@
 
         <div class="map-card" id="contact">
           <div class="section-kicker">Visit or Call</div>
-          <h2 style="font-size:22px;font-weight:800;margin-bottom:4px;">Location & Opening Hours</h2>
+          <h2 style="font-size:22px;font-weight:800;margin-bottom:4px;">Location &amp; Opening Hours</h2>
           <div class="info-list">
             <div class="info-row">
               <div class="info-label">Address</div>
@@ -474,7 +682,7 @@
             </div>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:10px;">
-            <a class="btn-cta btn-sm" id="contactMapsBtn" href="#" target="_blank" rel="noopener noreferrer">Open in Google Maps</a>
+            <a class="btn-cta btn-sm" id="contactMapsBtn" href="#" target="_blank" rel="noopener">Open in Google Maps</a>
             <button class="btn-outline btn-sm" id="copyAddressBtn" type="button">Copy Address</button>
           </div>
         </div>
@@ -500,18 +708,19 @@
           <div>
             <div class="section-kicker" style="color:#34d399;">Custom Demo Built For This Business</div>
             <h2 id="launchHeadline">Ready to Launch This Website on Your Domain?</h2>
-            <p>This live preview was crafted specifically using your Google listing details. Launch it with your own logo, real photos, and custom domain — with zero hidden monthly fees.</p>
+            <p>This live preview was crafted specifically using your Google listing details. Launch it with your own logo, real photos, and custom domain — or customize extra systems like an Admin Dashboard and check the exact estimate first.</p>
             <div class="launch-features">
-              <div class="launch-feat">✓ Mobile-First & &lt;1s Fast Load</div>
+              <div class="launch-feat">✓ Mobile-First &amp; &lt;1s Fast Load</div>
               <div class="launch-feat">✓ Google SEO + LocalBusiness Schema</div>
               <div class="launch-feat">✓ Instant WhatsApp Booking Form</div>
-              <div class="launch-feat">✓ Maps Directions & Call Buttons</div>
+              <div class="launch-feat">✓ Optional Admin Dashboard &amp; Systems</div>
             </div>
           </div>
           <div class="launch-cta-box">
-            <p>Want to tweak colors, add photos, or publish this live?</p>
-            <a class="btn-cta" id="launchWaBtn" style="width:100%;background:#10b981;color:#042f2e;" href="https://wa.me/918825183628" target="_blank" rel="noopener noreferrer">Approve & Launch Site</a>
-            <a class="btn-outline btn-sm" style="width:100%;margin-top:10px;background:transparent;color:#fff;border-color:rgba(255,255,255,0.28);" href="https://gahonsh-blip.github.io/post-job.html" target="_blank" rel="noopener noreferrer">Submit Logo & Photos</a>
+            <p>Pick your systems and see the transparent estimate (no payment required):</p>
+            <button class="btn-cta" id="openEstimatorLaunchBtn" type="button" style="width:100%;background:#f59e0b;color:#0f172a;margin-bottom:10px;" aria-haspopup="dialog" aria-controls="estBackdrop">Customize &amp; Estimate Price</button>
+            <a class="btn-cta" id="launchWaBtn" style="width:100%;background:#10b981;color:#042f2e;" href="https://wa.me/918825183628" target="_blank" rel="noopener">Approve &amp; Launch Site</a>
+            <a class="btn-outline btn-sm" style="width:100%;margin-top:10px;background:transparent;color:#fff;border-color:rgba(255,255,255,0.28);" href="https://gahonsh-blip.github.io/post-job.html" target="_blank" rel="noopener">Submit Logo &amp; Photos</a>
           </div>
         </div>
       </div>
@@ -521,17 +730,18 @@
   <footer>
     <div class="container footer-inner">
       <span id="footerCopy">© 2026 Business Name. All rights reserved.</span>
-      <span>Preview built by <a href="https://gahonsh-blip.github.io/" target="_blank" rel="noopener noreferrer" style="font-weight:700;text-decoration:underline;">GAHONS Freelancing</a></span>
+      <span>Preview built by <a href="https://gahonsh-blip.github.io/" target="_blank" rel="noopener" style="font-weight:700;text-decoration:underline;">GAHONS Freelancing</a></span>
     </div>
   </footer>
 
   <!-- Mobile Sticky Bottom CTA Bar -->
   <div class="mobile-sticky" aria-label="Quick contact actions">
     <a class="btn-outline" id="stickyCallBtn" href="#">Call Now</a>
-    <a class="btn-cta" id="stickyWaBtn" href="#" target="_blank" rel="noopener noreferrer">Book WhatsApp</a>
+    <button class="btn-amber" id="openEstimatorStickyBtn" type="button">Estimate</button>
+    <a class="btn-cta" id="stickyWaBtn" href="#" target="_blank" rel="noopener">WhatsApp</a>
   </div>
 
-  <!-- All 155 Leads Demo Switcher Drawer -->
+  <!-- All Leads Demo Switcher Drawer -->
   <div class="drawer-backdrop" id="drawerBackdrop" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
     <div class="drawer">
       <div class="drawer-head">
@@ -543,6 +753,94 @@
         <input id="drawerSearch" type="text" placeholder="Search business, city, or Lead ID (e.g. GL-INTL-080)..." />
       </div>
       <div class="drawer-list" id="drawerList"></div>
+    </div>
+  </div>
+
+  <!-- Interactive Website System & Price Estimator Modal (v3.0 Deal-Closing Edition) -->
+  <div class="est-backdrop" id="estBackdrop" role="dialog" aria-modal="true" aria-labelledby="estModalTitle">
+    <div class="est-modal">
+      <div class="est-head">
+        <div class="est-title-wrap">
+          <h2 id="estModalTitle">Website System &amp; Price Estimator</h2>
+          <p id="estModalSub">No payment required — just check what your website will cost.</p>
+        </div>
+        <div class="est-controls">
+          <div class="seg-toggle" role="group" aria-label="Client Region Pricing">
+            <button class="seg-btn" id="regionInBtn" type="button" aria-pressed="false">India (₹)</button>
+            <button class="seg-btn" id="regionGlobalBtn" type="button" aria-pressed="true">Global ($/~₹)</button>
+          </div>
+          <div class="seg-toggle" role="group" aria-label="Language">
+            <button class="seg-btn active" id="langEnBtn" type="button" aria-pressed="true">EN</button>
+            <button class="seg-btn" id="langHiBtn" type="button" aria-pressed="false">हिंदी</button>
+          </div>
+          <button class="btn-outline btn-sm" id="closeEstBtn" type="button" aria-label="Close price estimator">Close</button>
+        </div>
+      </div>
+
+      <div class="est-stepper" aria-label="Estimator steps">
+        <div class="step-ind active" id="stepInd1">1. Choose Package</div>
+        <div class="step-ind" id="stepInd2">2. Add Extra Systems</div>
+        <div class="step-ind" id="stepInd3">3. Final Estimate</div>
+      </div>
+
+      <div class="est-body">
+        <!-- Step 1: Base Package Selection -->
+        <div class="est-panel active" id="estPanel1">
+          <div class="est-lead-note" id="estLeadNote"></div>
+          <div class="tier-grid" id="estTierGrid"></div>
+        </div>
+
+        <!-- Step 2: Upsell Prompt & System Checkboxes -->
+        <div class="est-panel" id="estPanel2">
+          <div class="upsell-banner">
+            <h3 id="upsellTitle">Would you also like to add these systems?</h3>
+            <p id="upsellSub">Select any extra features (like an Admin Dashboard, Calendar Booking, or Catalog). Items already inside your chosen package are marked Included at ₹0 extra.</p>
+          </div>
+          <div class="addon-grid" id="estAddonGrid"></div>
+          <label class="retainer-box" for="retainerCheck">
+            <input id="retainerCheck" type="checkbox" />
+            <div class="addon-meta">
+              <div class="addon-top">
+                <span class="addon-name" id="retainerName">Optional: Monthly Care &amp; Priority Edits</span>
+                <span class="addon-price" id="retainerPrice">₹999/mo</span>
+              </div>
+              <div class="addon-desc" id="retainerDesc">Small content updates, text/photo changes, and uptime checks. Shown separately from one-time build cost.</div>
+            </div>
+          </label>
+        </div>
+
+        <!-- Step 3: Final Estimate Summary (No Payment!) -->
+        <div class="est-panel" id="estPanel3">
+          <div class="estimate-hero">
+            <div>
+              <span class="est-no-pay-badge" id="noPayBadge">Estimate Only • No Payment Required Now</span>
+              <div class="est-total-lbl" id="estTotalLbl">Estimated One-Time Build Cost</div>
+              <div class="est-total-val" id="estTotalVal">₹0</div>
+              <div class="est-total-alt" id="estTotalAlt"></div>
+            </div>
+            <div class="est-split-box" id="estSplitBox"></div>
+          </div>
+
+          <div class="summary-table" id="estSummaryTable"></div>
+
+          <div class="guarantee-grid" id="estGuaranteeGrid" aria-label="Deal protection guarantees"></div>
+
+          <div class="est-disclaimer" id="estDisclaimer"></div>
+        </div>
+      </div>
+
+      <div class="est-foot">
+        <div class="est-live-total">
+          <span id="liveTotalLbl">Estimated Total:</span>
+          <strong id="liveTotalVal">₹0</strong>
+        </div>
+        <div class="est-foot-btns">
+          <button class="btn-outline btn-sm" id="estBackBtn" type="button" style="display:none;">← Back</button>
+          <button class="btn-cta btn-sm" id="estNextBtn" type="button">Next: Add Extra Systems →</button>
+          <button class="btn-outline btn-sm" id="estCopyBtn" type="button" style="display:none;">Copy Estimate</button>
+          <a class="btn-cta btn-sm" id="estWaBtn" href="#" target="_blank" rel="noopener" style="display:none;background:#10b981;color:#042f2e;">Send Estimate on WhatsApp</a>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -564,12 +862,259 @@
         reviewHighlight: "Guests praise clean fades, attentive barbers, and quick service in Deira.",
         theme: { key: "salon", primary: "#0f172a", accent: "#d97706", bg: "#fffbeb" },
         priority: "P1 - HOT",
-        score: 90
+        score: 90,
+        isInternational: true
+      }
+    };
+
+    const USD_RATE = 85;
+
+    const EST_TIERS = [
+      {
+        id: "starter",
+        badgeEn: "Starter",
+        badgeHi: "शुरुआती (Good)",
+        nameEn: "Starter",
+        nameHi: "स्टार्टर (Starter)",
+        inPrice: 4999,
+        glPrice: 16915,
+        daysMin: 3,
+        daysMax: 4,
+        revisions: 1,
+        includedAddons: [],
+        featsEn: [
+          "1 Conversion Landing Page",
+          "WhatsApp Booking & Call CTA",
+          "Hours, Maps & Basic SEO",
+          "1 Revision Round"
+        ],
+        featsHi: [
+          "1 लैंडिंग पेज (मोबाइल-फ़र्स्ट)",
+          "WhatsApp बुकिंग और कॉल बटन",
+          "समय, मैप और बेसिक SEO",
+          "1 रिवीज़न राउंड"
+        ]
+      },
+      {
+        id: "business",
+        badgeEn: "Most Chosen • Best Value",
+        badgeHi: "सबसे ज़्यादा चुना जाने वाला",
+        recommended: true,
+        nameEn: "Business Growth",
+        nameHi: "बिज़नेस ग्रोथ (Business)",
+        inPrice: 7999,
+        glPrice: 25415,
+        daysMin: 5,
+        daysMax: 7,
+        revisions: 2,
+        includedAddons: ["ADD-01", "ADD-07"],
+        featsEn: [
+          "3–5 Custom Sections / Pages",
+          "FAQ + LocalBusiness JSON-LD",
+          "Domain/SSL + Local SEO Pack",
+          "2 Revision Rounds"
+        ],
+        featsHi: [
+          "3–5 कस्टम सेक्शन / पेज",
+          "FAQ + गूगल स्कीमा (JSON-LD)",
+          "डोमेन/SSL + लोकल SEO पैक शामिल",
+          "2 रिवीज़न राउंड"
+        ]
+      },
+      {
+        id: "pro",
+        badgeEn: "Full Suite Anchor",
+        badgeHi: "फ़ुल सूट (Best)",
+        nameEn: "Pro Digital Studio",
+        nameHi: "प्रो डिजिटल स्टूडियो (Pro)",
+        inPrice: 14999,
+        glPrice: 38165,
+        daysMin: 7,
+        daysMax: 10,
+        revisions: 3,
+        includedAddons: ["ADD-01", "ADD-07", "ADD-08", "ADD-09"],
+        featsEn: [
+          "5–8 Custom Sections / Pages",
+          "Copywriting + WebP Speed Opt.",
+          "AI-Free Q&A Chatbot Widget",
+          "3 Revision Rounds + GBP Audit"
+        ],
+        featsHi: [
+          "5–8 कस्टम सेक्शन / पेज",
+          "कॉपीराइटिंग + फ़ास्ट WebP स्पीड",
+          "फ्री Q&A चैटबॉट विजेट शामिल",
+          "3 रिवीज़न राउंड + GBP ऑडिट"
+        ]
+      }
+    ];
+
+    const EST_ADDONS = [
+      {
+        id: "ADD-DASH",
+        popular: true,
+        nameEn: "Admin Dashboard / Lead Panel",
+        nameHi: "एडमिन डैशबोर्ड / लीड मैनेजमेंट पैनल",
+        descEn: "Manage incoming bookings, customer inquiries, status tracking, and quick updates from one panel.",
+        descHi: "बुकिंग, क्लाइंट इंक्वायरी, स्टेटस और छोटे अपडेट एक डैशबोर्ड से देखें और संभालें।",
+        inPrice: 2999,
+        glPrice: 6715,
+        extraDays: 2
+      },
+      {
+        id: "ADD-01",
+        nameEn: "Custom Domain + DNS + SSL Setup",
+        nameHi: "कस्टम डोमेन + DNS + SSL सेटअप",
+        descEn: "Connect your own .com/.in domain with secure HTTPS certificate.",
+        descHi: "आपका अपना .com या .in डोमेन और सुरक्षित HTTPS (SSL) सेटअप।",
+        inPrice: 999,
+        glPrice: 2000,
+        extraDays: 0
+      },
+      {
+        id: "ADD-02",
+        nameEn: "Extra Service / Landing Page",
+        nameHi: "एक्स्ट्रा सर्विस / लैंडिंग पेज",
+        descEn: "Dedicated extra page for a featured service, offer, or location.",
+        descHi: "किसी खास सर्विस, ऑफ़र या लोकेशन के लिए एक अलग अतिरिक्त पेज।",
+        inPrice: 1499,
+        glPrice: 3500,
+        extraDays: 1
+      },
+      {
+        id: "ADD-03",
+        nameEn: "Online Calendar / Booking Sync",
+        nameHi: "ऑनलाइन कैलेंडर / अपॉइंटमेंट बुकिंग सिंक",
+        descEn: "Slot availability picker synced to Google Calendar or booking sheet.",
+        descHi: "गूगल कैलेंडर या शीट से जुड़ा टाइम-स्लॉट और अपॉइंटमेंट बुकिंग सिस्टम।",
+        inPrice: 1999,
+        glPrice: 4500,
+        extraDays: 1
+      },
+      {
+        id: "ADD-04",
+        nameEn: "Payment Gateway / UPI QR Setup",
+        nameHi: "पेमेंट गेटवे / UPI QR सेटअप",
+        descEn: "Add direct UPI QR / Razorpay / Stripe links to your live site (optional).",
+        descHi: "लाइव वेबसाइट पर ग्राहकों से पेमेंट लेने के लिए UPI QR / गेटवे सेटअप।",
+        inPrice: 1499,
+        glPrice: 4000,        extraDays: 1
+      },
+      {
+        id: "ADD-05",
+        nameEn: "Product / Menu Catalog (25 items)",
+        nameHi: "प्रोडक्ट / मेन्यू कैटलॉग (25 आइटम तक)",
+        descEn: "Clean searchable grid of services, menu items, or products with pricing.",
+        descHi: "फ़ोटो और दाम के साथ 25 तक प्रोडक्ट या सर्विस का साफ़ कैटलॉग।",
+        inPrice: 2999,
+        glPrice: 6500,
+        extraDays: 2
+      },
+      {
+        id: "ADD-06",
+        nameEn: "Multi-Language Toggle (HI/AR/EN)",
+        nameHi: "मल्टी-लैंग्वेज टॉगल (हिंदी/अरबी/इंग्लिश)",
+        descEn: "Let local & international visitors switch site language instantly.",
+        descHi: "एक क्लिक में हिंदी, अरबी या इंग्लिश भाषा बदलने की सुविधा।",
+        inPrice: 1999,
+        glPrice: 4500,
+        extraDays: 1
+      },
+      {
+        id: "ADD-07",
+        nameEn: "Local SEO + GBP Optimization Pack",
+        nameHi: "लोकल SEO + गूगल बिज़नेस प्रोफ़ाइल पैक",
+        descEn: "City keywords, meta tags, structured data & Maps profile audit.",
+        descHi: "लोकल कीवर्ड, मेटा टैग, स्कीमा और गूगल मैप्स प्रोफ़ाइल सुधार।",
+        inPrice: 1499,
+        glPrice: 3500,
+        extraDays: 1
+      },
+      {
+        id: "ADD-08",
+        nameEn: "API-Free Q&A Chatbot Widget",
+        nameHi: "फ्री Q&A चैटबॉट विजेट (बिना API खर्च)",
+        descEn: "Instant browser-based FAQ bot to answer common customer questions 24/7.",
+        descHi: "बिना किसी मासिक API खर्च के 24x7 सामान्य सवालों के जवाब देने वाला बॉट।",
+        inPrice: 1999,
+        glPrice: 5000,
+        extraDays: 1
+      },
+      {
+        id: "ADD-09",
+        nameEn: "Copywriting + WebP Speed Opt.",
+        nameHi: "कॉपीराइटिंग + फ़ास्ट WebP स्पीड",
+        descEn: "Conversion-focused sales copy and compressed fast-loading images.",
+        descHi: "बेहतर कस्टमर रिस्पॉन्स के लिए लिखावट और तेज़ खुलने वाली इमेज ऑप्टिमाइज़ेशन।",
+        inPrice: 1499,
+        glPrice: 3500,
+        extraDays: 1
+      }
+    ];
+
+    const EST_RETAINER = {
+      id: "ADD-10",
+      inPrice: 999,
+      glPrice: 3315
+    };
+
+    const EST_TEXT = {
+      en: {
+        modalTitle: "Website System & Price Estimator",
+        modalSub: "No payment required — just see what your website will cost.",
+        step1: "1. Choose Package",
+        step2: "2. Add Extra Systems",
+        step3: "3. Final Estimate",
+        upsellTitle: "Would you also like to add these systems?",
+        upsellSub: "Check any extra features (Admin Dashboard, Booking Sync, Catalog, etc.). Items already included in your chosen package show Included (₹0 extra).",
+        retainerName: "Optional: Monthly Care & Priority Edits",
+        retainerDesc: "Small text/photo edits and monthly health checks. Shown separately from one-time build cost.",
+        noPayBadge: "Estimate Only • No Payment Required Now",
+        totalLbl: "Estimated One-Time Build Cost",
+        liveLbl: "Estimated Total:",
+        back: "← Back",
+        next1: "Next: Add Extra Systems →",
+        next2: "Show Final Estimate →",
+        copy: "Copy Estimate",
+        copied: "Copied!",
+        wa: "Send Estimate on WhatsApp",
+        included: "Included",
+        disclaimer: "Note: This is a transparent cost estimate so you know roughly what your website can be built for — no payment is collected on this page. Domain registration fees (if you don't own one yet) are separate at actual registrar cost."
+      },
+      hi: {
+        modalTitle: "वेबसाइट सिस्टम और प्राइस एस्टीमेटर",
+        modalSub: "अभी कोई पेमेंट नहीं — बस जानें कि आपकी वेबसाइट कितने में बन सकती है।",
+        step1: "1. बेस पैकेज चुनें",
+        step2: "2. एक्स्ट्रा सिस्टम जोड़ें",
+        step3: "3. फ़ाइनल अनुमान (Estimate)",
+        upsellTitle: "क्या आप यह भी डालना चाहते हैं इसमें?",
+        upsellSub: "एडमिन डैशबोर्ड, कैलेंडर बुकिंग, कैटलॉग या भाषा टॉगल जैसे अतिरिक्त सिस्टम चुनें। जो चीज़ पहले से आपके पैकेज में है, उसका ₹0 अतिरिक्त लगेगा।",
+        retainerName: "वैकल्पिक: मंथली केयर और अपडेट सपोर्ट",
+        retainerDesc: "छोटे टेक्स्ट/फ़ोटो बदलाव और मासिक जाँच। यह वन-टाइम बिल्ड कॉस्ट से अलग दिखता है।",
+        noPayBadge: "केवल अनुमान • अभी कोई पेमेंट नहीं करना है",
+        totalLbl: "कुल अनुमानित वन-टाइम कीमत",
+        liveLbl: "अनुमानित टोटल:",
+        back: "← पीछे जाएँ",
+        next1: "आगे: एक्स्ट्रा सिस्टम चुनें →",
+        next2: "फ़ाइनल रुपये देखें →",
+        copy: "एस्टीमेट कॉपी करें",
+        copied: "कॉपी हो गया!",
+        wa: "WhatsApp पर भेजें",
+        included: "शामिल (Included)",
+        disclaimer: "नोट: यह केवल पारदर्शी अनुमान है ताकि आप समझ सकें कि आपकी वेबसाइट इतने में बनाई जा सकती है — यहाँ कोई पेमेंट नहीं लिया जा रहा है। नया डोमेन खरीदने का वास्तविक खर्च अलग होता है।"
       }
     };
 
     let ALL_DEMOS = Object.assign({}, FALLBACK_DEMOS);
     let CURRENT_LEAD = null;
+
+    const EST_STATE = {
+      step: 1,
+      region: "global", // "india" | "global"
+      lang: "en",       // "en" | "hi"
+      tierId: "business",
+      selectedAddons: new Set(),
+      retainer: false
+    };
 
     function getInitials(name) {
       const words = String(name || "GB").replace(/[^a-zA-Z0-9\s]/g, "").trim().split(/\s+/);
@@ -583,6 +1128,412 @@
       const p = String(lead.phone || "").replace(/\D/g, "");
       if (p.length === 10) return "91" + p;
       return p;
+    }
+
+    function isLeadInternational(lead) {
+      if (!lead) return true;
+      if (typeof lead.isInternational === "boolean") return lead.isInternational;
+      const id = String(lead.id || "").toUpperCase();
+      if (id.includes("INT")) return true;
+      const loc = String(lead.cityCountry || "").toLowerCase();
+      if (loc.includes("india") || loc.includes("ranchi") || loc.includes("khunti") || loc.includes("jharkhand")) return false;
+      return true;
+    }
+
+    function formatInr(amount) {
+      return "₹" + Number(amount || 0).toLocaleString("en-IN");
+    }
+
+    function formatUsd(amountInr) {
+      return "$" + Math.round(Number(amountInr || 0) / USD_RATE).toLocaleString("en-US");
+    }
+
+    function formatPricePair(inPrice, glPrice, region) {
+      if (region === "india") {
+        return { main: formatInr(inPrice), sub: "" };
+      }
+      return { main: "~" + formatUsd(glPrice) + " USD", sub: "approx. " + formatInr(glPrice) };
+    }
+
+    function getTierById(id) {
+      return EST_TIERS.find(function(t) { return t.id === id; }) || EST_TIERS[1];
+    }
+
+    function computeEstimate() {
+      const tier = getTierById(EST_STATE.tierId);
+      const isIndia = EST_STATE.region === "india";
+      const baseInr = isIndia ? tier.inPrice : tier.glPrice;
+      const includedSet = new Set(tier.includedAddons);
+      let addonsInr = 0;
+      let extraDays = 0;
+      const chosenPaid = [];
+      const chosenIncluded = [];
+
+      EST_ADDONS.forEach(function(a) {
+        if (includedSet.has(a.id)) {
+          chosenIncluded.push(a);
+        } else if (EST_STATE.selectedAddons.has(a.id)) {
+          addonsInr += isIndia ? a.inPrice : a.glPrice;
+          extraDays += a.extraDays;
+          chosenPaid.push(a);
+        }
+      });
+
+      const totalInr = baseInr + addonsInr;
+      const retainerInr = EST_STATE.retainer ? (isIndia ? EST_RETAINER.inPrice : EST_RETAINER.glPrice) : 0;
+      return {
+        tier: tier,
+        isIndia: isIndia,
+        baseInr: baseInr,
+        addonsInr: addonsInr,
+        totalInr: totalInr,
+        kickoffInr: Math.round(totalInr * 0.5),
+        launchInr: totalInr - Math.round(totalInr * 0.5),
+        retainerInr: retainerInr,
+        daysMin: tier.daysMin + extraDays,
+        daysMax: tier.daysMax + extraDays,
+        chosenPaid: chosenPaid,
+        chosenIncluded: chosenIncluded
+      };
+    }
+
+    function renderEstimator() {
+      const t = EST_TEXT[EST_STATE.lang];
+      const isIndia = EST_STATE.region === "india";
+      const calc = computeEstimate();
+
+      // Header & Controls
+      document.getElementById("estModalTitle").textContent = t.modalTitle;
+      document.getElementById("estModalSub").textContent = t.modalSub;
+      document.getElementById("regionInBtn").classList.toggle("active", isIndia);
+      document.getElementById("regionInBtn").setAttribute("aria-pressed", isIndia ? "true" : "false");
+      document.getElementById("regionGlobalBtn").classList.toggle("active", !isIndia);
+      document.getElementById("regionGlobalBtn").setAttribute("aria-pressed", !isIndia ? "true" : "false");
+      document.getElementById("langEnBtn").classList.toggle("active", EST_STATE.lang === "en");
+      document.getElementById("langEnBtn").setAttribute("aria-pressed", EST_STATE.lang === "en" ? "true" : "false");
+      document.getElementById("langHiBtn").classList.toggle("active", EST_STATE.lang === "hi");
+      document.getElementById("langHiBtn").setAttribute("aria-pressed", EST_STATE.lang === "hi" ? "true" : "false");
+
+      // Stepper
+      const inds = [
+        { el: document.getElementById("stepInd1"), num: 1, txt: t.step1 },
+        { el: document.getElementById("stepInd2"), num: 2, txt: t.step2 },
+        { el: document.getElementById("stepInd3"), num: 3, txt: t.step3 }
+      ];
+      inds.forEach(function(item) {
+        item.el.textContent = item.txt;
+        item.el.className = "step-ind" + (EST_STATE.step === item.num ? " active" : (EST_STATE.step > item.num ? " done" : ""));
+      });
+
+      // Panels
+      document.getElementById("estPanel1").classList.toggle("active", EST_STATE.step === 1);
+      document.getElementById("estPanel2").classList.toggle("active", EST_STATE.step === 2);
+      document.getElementById("estPanel3").classList.toggle("active", EST_STATE.step === 3);
+
+      // Lead note in Step 1
+      const leadNote = document.getElementById("estLeadNote");
+      leadNote.replaceChildren();
+      if (CURRENT_LEAD) {
+        const strong = document.createElement("strong");
+        strong.textContent = CURRENT_LEAD.businessName + " (" + CURRENT_LEAD.id + ")";
+        leadNote.appendChild(document.createTextNode(EST_STATE.lang === "hi" ? "बिज़नेस: " : "Estimate for: "));
+        leadNote.appendChild(strong);
+        leadNote.appendChild(document.createTextNode(" • " + (CURRENT_LEAD.cityCountry || "") + " • " + (isIndia ? (EST_STATE.lang === "hi" ? "भारत प्राइसिंग (₹)" : "India Pricing (₹)") : (EST_STATE.lang === "hi" ? "ग्लोबल प्राइसिंग (~$ / ₹85 = $1)" : "International Pricing (~$ / ₹85 = $1)"))));
+      }
+
+      // Render Step 1: Tier Cards
+      const tierGrid = document.getElementById("estTierGrid");
+      tierGrid.replaceChildren();
+      EST_TIERS.forEach(function(tier) {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "tier-card" + (EST_STATE.tierId === tier.id ? " selected" : "");
+        card.setAttribute("aria-pressed", EST_STATE.tierId === tier.id ? "true" : "false");
+
+        const badge = document.createElement("span");
+        badge.className = "tier-badge" + (tier.recommended ? " rec" : "");
+        badge.textContent = EST_STATE.lang === "hi" ? tier.badgeHi : tier.badgeEn;
+
+        const name = document.createElement("div");
+        name.className = "tier-name";
+        name.textContent = EST_STATE.lang === "hi" ? tier.nameHi : tier.nameEn;
+
+        const pair = formatPricePair(tier.inPrice, tier.glPrice, EST_STATE.region);
+        const price = document.createElement("div");
+        price.className = "tier-price";
+        price.textContent = pair.main;
+
+        card.appendChild(badge);
+        card.appendChild(name);
+        card.appendChild(price);
+
+        if (pair.sub) {
+          const sub = document.createElement("div");
+          sub.className = "tier-subprice";
+          sub.textContent = pair.sub;
+          card.appendChild(sub);
+        }
+
+        const days = document.createElement("div");
+        days.className = "tier-days";
+        days.textContent = tier.daysMin + "–" + tier.daysMax + (EST_STATE.lang === "hi" ? " दिन डिलीवरी" : " days delivery");
+        card.appendChild(days);
+
+        const ul = document.createElement("ul");
+        ul.className = "tier-feats";
+        (EST_STATE.lang === "hi" ? tier.featsHi : tier.featsEn).forEach(function(feat) {
+          const li = document.createElement("li");
+          li.textContent = feat;
+          ul.appendChild(li);
+        });
+        card.appendChild(ul);
+
+        card.addEventListener("click", function() {
+          EST_STATE.tierId = tier.id;
+          renderEstimator();
+        });
+        tierGrid.appendChild(card);
+      });
+
+      // Render Step 2: Upsell Add-ons
+      document.getElementById("upsellTitle").textContent = t.upsellTitle;
+      document.getElementById("upsellSub").textContent = t.upsellSub;
+      const includedSet = new Set(calc.tier.includedAddons);
+      const addonGrid = document.getElementById("estAddonGrid");
+      addonGrid.replaceChildren();
+
+      EST_ADDONS.forEach(function(a) {
+        const isInc = includedSet.has(a.id);
+        const isChecked = isInc || EST_STATE.selectedAddons.has(a.id);
+        const label = document.createElement("label");
+        label.className = "addon-item" + (isInc ? " included" : (isChecked ? " checked" : ""));
+
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = isChecked;
+        cb.disabled = isInc;
+        cb.addEventListener("change", function() {
+          if (cb.checked) EST_STATE.selectedAddons.add(a.id);
+          else EST_STATE.selectedAddons.delete(a.id);
+          renderEstimator();
+        });
+
+        const meta = document.createElement("div");
+        meta.className = "addon-meta";
+        const top = document.createElement("div");
+        top.className = "addon-top";
+        const nm = document.createElement("span");
+        nm.className = "addon-name";
+        nm.textContent = EST_STATE.lang === "hi" ? a.nameHi : a.nameEn;
+        const pr = document.createElement("span");
+        pr.className = "addon-price" + (isInc ? " free" : "");
+        if (isInc) {
+          pr.textContent = t.included;
+        } else {
+          const amount = isIndia ? a.inPrice : a.glPrice;
+          pr.textContent = isIndia ? ("+" + formatInr(amount)) : ("+~" + formatUsd(amount) + " (" + formatInr(amount) + ")");
+        }
+        top.appendChild(nm);
+        top.appendChild(pr);
+
+        const desc = document.createElement("div");
+        desc.className = "addon-desc";
+        desc.textContent = EST_STATE.lang === "hi" ? a.descHi : a.descEn;
+
+        meta.appendChild(top);
+        meta.appendChild(desc);
+
+        if (isInc) {
+          const tag = document.createElement("span");
+          tag.className = "addon-tag";
+          tag.textContent = (EST_STATE.lang === "hi" ? "₹0 अतिरिक्त • " : "₹0 extra • ") + (EST_STATE.lang === "hi" ? calc.tier.nameHi : calc.tier.nameEn);
+          meta.appendChild(tag);
+        } else if (a.popular) {
+          const tag = document.createElement("span");
+          tag.className = "addon-tag popular";
+          tag.textContent = EST_STATE.lang === "hi" ? "सबसे ज़्यादा चुना जाने वाला" : "Most Requested";
+          meta.appendChild(tag);
+        }
+
+        label.appendChild(cb);
+        label.appendChild(meta);
+        addonGrid.appendChild(label);
+      });
+
+      // Retainer
+      const retPriceAmt = isIndia ? EST_RETAINER.inPrice : EST_RETAINER.glPrice;
+      document.getElementById("retainerCheck").checked = EST_STATE.retainer;
+      document.getElementById("retainerName").textContent = t.retainerName;
+      document.getElementById("retainerDesc").textContent = t.retainerDesc;
+      document.getElementById("retainerPrice").textContent = isIndia
+        ? (formatInr(retPriceAmt) + "/mo")
+        : ("~" + formatUsd(retPriceAmt) + "/mo (" + formatInr(retPriceAmt) + ")");
+
+      // Render Step 3: Final Estimate
+      document.getElementById("noPayBadge").textContent = t.noPayBadge;
+      document.getElementById("estTotalLbl").textContent = t.totalLbl;
+      const totalPair = formatPricePair(calc.totalInr, calc.totalInr, EST_STATE.region);
+      document.getElementById("estTotalVal").textContent = isIndia ? formatInr(calc.totalInr) : formatInr(calc.totalInr);
+      if (isIndia) {
+        document.getElementById("estTotalAlt").textContent = (EST_STATE.lang === "hi" ? "अनुमानित समय: " : "Est. delivery: ") + calc.daysMin + "–" + calc.daysMax + (EST_STATE.lang === "hi" ? " दिन" : " days");
+      } else {
+        document.getElementById("estTotalVal").textContent = "~" + formatUsd(calc.totalInr) + " USD";
+        document.getElementById("estTotalAlt").textContent = "≈ " + formatInr(calc.totalInr) + " INR • Est. delivery: " + calc.daysMin + "–" + calc.daysMax + " days";
+      }
+
+      const splitBox = document.getElementById("estSplitBox");
+      splitBox.replaceChildren();
+      const splitLine1 = document.createElement("div");
+      const splitStrong1 = document.createElement("strong");
+      splitStrong1.textContent = EST_STATE.lang === "hi" ? "सामान्य पेमेंट तरीका (केवल जानकारी):" : "Typical Milestone Split (Info Only):";
+      splitLine1.appendChild(splitStrong1);
+      const splitLine2 = document.createElement("div");
+      splitLine2.style.marginTop = "4px";
+      splitLine2.textContent = isIndia
+        ? ("50% Kickoff: " + formatInr(calc.kickoffInr) + "  •  50% Launch: " + formatInr(calc.launchInr))
+        : ("50% Kickoff: ~" + formatUsd(calc.kickoffInr) + "  •  50% Launch: ~" + formatUsd(calc.launchInr));
+      const splitLine3 = document.createElement("div");
+      splitLine3.style.marginTop = "4px";
+      splitLine3.style.fontSize = "11.5px";
+      splitLine3.style.color = "#cbd5e1";
+      splitLine3.textContent = EST_STATE.lang === "hi"
+        ? (calc.tier.revisions + " रिवीज़न राउंड शामिल")
+        : (calc.tier.revisions + " revision round(s) included");
+      splitBox.appendChild(splitLine1);
+      splitBox.appendChild(splitLine2);
+      splitBox.appendChild(splitLine3);
+
+      // Summary Table
+      const sumTable = document.getElementById("estSummaryTable");
+      sumTable.replaceChildren();
+      function addSumRow(lbl, val, cls) {
+        const row = document.createElement("div");
+        row.className = "sum-row" + (cls ? " " + cls : "");
+        const left = document.createElement("span");
+        left.textContent = lbl;
+        const right = document.createElement("span");
+        right.className = "sum-val" + (val === t.included ? " free" : "");
+        right.textContent = val;
+        row.appendChild(left);
+        row.appendChild(right);
+        sumTable.appendChild(row);
+      }
+
+      addSumRow(EST_STATE.lang === "hi" ? "सिस्टम / पैकेज" : "Package / System", EST_STATE.lang === "hi" ? "अनुमानित राशि" : "Est. Cost", "header");
+      addSumRow((EST_STATE.lang === "hi" ? calc.tier.nameHi : calc.tier.nameEn) + " (Base)", isIndia ? formatInr(calc.baseInr) : ("~" + formatUsd(calc.baseInr) + " (" + formatInr(calc.baseInr) + ")"));
+
+      calc.chosenIncluded.forEach(function(a) {
+        addSumRow(EST_STATE.lang === "hi" ? a.nameHi : a.nameEn, t.included);
+      });
+      calc.chosenPaid.forEach(function(a) {
+        const amt = isIndia ? a.inPrice : a.glPrice;
+        addSumRow(EST_STATE.lang === "hi" ? a.nameHi : a.nameEn, isIndia ? ("+" + formatInr(amt)) : ("+~" + formatUsd(amt) + " (" + formatInr(amt) + ")"));
+      });
+      addSumRow(
+        EST_STATE.lang === "hi" ? "कुल अनुमानित वन-टाइम खर्च" : "Total Estimated One-Time Cost",
+        isIndia ? formatInr(calc.totalInr) : ("~" + formatUsd(calc.totalInr) + " USD (" + formatInr(calc.totalInr) + ")"),
+        "total"
+      );
+      if (EST_STATE.retainer) {
+        addSumRow(
+          EST_STATE.lang === "hi" ? "वैकल्पिक: मंथली केयर (अलग से)" : "Optional: Monthly Care (Separate)",
+          isIndia ? (formatInr(calc.retainerInr) + "/mo") : ("~" + formatUsd(calc.retainerInr) + "/mo (" + formatInr(calc.retainerInr) + ")")
+        );
+      }
+
+      const guaranteeGrid = document.getElementById("estGuaranteeGrid");
+      guaranteeGrid.replaceChildren();
+      const guarantees = EST_STATE.lang === "hi" ? [
+        { t: "100% आपका स्वामित्व", d: "डोमेन, कंटेंट और कोड पूरा आपका रहेगा — कोई लॉक-इन नहीं।" },
+        { t: "लिखित स्कोप लॉक", d: "काम शुरू होने से पहले हर पेज, सिस्टम और डिलीवरी दिन तय रहते हैं।" },
+        { t: "50/50 सुरक्षित माइलस्टोन", d: "डेमो पसंद आने पर ही 50% शुरुआत; बाकी 50% लाइव लॉन्च से पहले।" },
+        { t: "तय रिवीज़न + स्पष्ट नियम", d: "शामिल रिवीज़न के बाद एक्स्ट्रा बदलाव अलग सहमति से ही जुड़ते हैं।" }
+      ] : [
+        { t: "100% Ownership Guarantee", d: "You own your domain, content & code — zero platform lock-in." },
+        { t: "Written Itemized Scope", d: "Pages, systems & delivery window locked before kickoff." },
+        { t: "50/50 Milestone Protection", d: "50% only after demo approval; final 50% before live launch." },
+        { t: "Clear Revision & Scope Rules", d: "Fixed revision rounds included; extra add-ons quoted transparently." }
+      ];
+      guarantees.forEach(function(g) {
+        const card = document.createElement("div");
+        card.className = "guarantee-card";
+        const st = document.createElement("strong");
+        st.textContent = "✓ " + g.t;
+        const sp = document.createElement("span");
+        sp.textContent = g.d;
+        card.appendChild(st);
+        card.appendChild(sp);
+        guaranteeGrid.appendChild(card);
+      });
+
+      document.getElementById("estDisclaimer").textContent = t.disclaimer;
+
+      // Footer
+      document.getElementById("liveTotalLbl").textContent = t.liveLbl;
+      document.getElementById("liveTotalVal").textContent = isIndia ? formatInr(calc.totalInr) : ("~" + formatUsd(calc.totalInr) + " (" + formatInr(calc.totalInr) + ")");
+
+      const backBtn = document.getElementById("estBackBtn");
+      const nextBtn = document.getElementById("estNextBtn");
+      const copyBtn = document.getElementById("estCopyBtn");
+      const waBtn = document.getElementById("estWaBtn");
+
+      backBtn.textContent = t.back;
+      backBtn.style.display = EST_STATE.step > 1 ? "inline-flex" : "none";
+
+      if (EST_STATE.step === 1) {
+        nextBtn.textContent = t.next1;
+        nextBtn.style.display = "inline-flex";
+        copyBtn.style.display = "none";
+        waBtn.style.display = "none";
+      } else if (EST_STATE.step === 2) {
+        nextBtn.textContent = t.next2;
+        nextBtn.style.display = "inline-flex";
+        copyBtn.style.display = "none";
+        waBtn.style.display = "none";
+      } else {
+        nextBtn.style.display = "none";
+        copyBtn.textContent = t.copy;
+        copyBtn.style.display = "inline-flex";
+        waBtn.textContent = t.wa;
+        waBtn.style.display = "inline-flex";
+        waBtn.href = "https://wa.me/918825183628?text=" + encodeURIComponent(buildEstimateSummaryText(calc));
+      }
+    }
+
+    function buildEstimateSummaryText(calc) {
+      const lead = CURRENT_LEAD || { id: "DEMO", businessName: "Business", cityCountry: "" };
+      const lines = [
+        "Hi GAHONS Freelancing! I checked the website price estimator (estimate only, no payment):",
+        "Business: " + lead.businessName + " (" + lead.id + ")",
+        "Location: " + (lead.cityCountry || "N/A"),
+        "Pricing Region: " + (calc.isIndia ? "India (INR)" : "International (USD/INR)"),
+        "Package: " + calc.tier.nameEn + " (" + (calc.isIndia ? formatInr(calc.baseInr) : "~" + formatUsd(calc.baseInr) + " / " + formatInr(calc.baseInr)) + ")"
+      ];
+      if (calc.chosenPaid.length) {
+        lines.push("Extra Systems: " + calc.chosenPaid.map(function(a) { return a.nameEn; }).join(", "));
+      }
+      if (calc.chosenIncluded.length) {
+        lines.push("Included Free in Package: " + calc.chosenIncluded.map(function(a) { return a.nameEn; }).join(", "));
+      }
+      lines.push("Total Estimated Build Cost: " + (calc.isIndia ? formatInr(calc.totalInr) : "~" + formatUsd(calc.totalInr) + " USD (approx. " + formatInr(calc.totalInr) + ")"));
+      if (EST_STATE.retainer) {
+        lines.push("Optional Monthly Care: " + (calc.isIndia ? formatInr(calc.retainerInr) + "/mo" : "~" + formatUsd(calc.retainerInr) + "/mo (" + formatInr(calc.retainerInr) + ")"));
+      }
+      lines.push("Est. Delivery: " + calc.daysMin + "–" + calc.daysMax + " days");
+      lines.push("Can we discuss building this website?");
+      return lines.join("\n");
+    }
+
+    function openEstimator() {
+      EST_STATE.step = 1;
+      EST_STATE.region = isLeadInternational(CURRENT_LEAD) ? "global" : "india";
+      document.getElementById("estBackdrop").classList.add("open");
+      renderEstimator();
+      document.getElementById("closeEstBtn").focus();
+    }
+
+    function closeEstimator() {
+      document.getElementById("estBackdrop").classList.remove("open");
     }
 
     function buildIndustryFaqs(lead) {
@@ -604,7 +1555,7 @@
         },
         {
           q: "Are the services and hours customizable on the final website?",
-          a: "Yes. This is a personalized live preview. Once approved, we update exact prices, team photos, logo, and connect your custom domain."
+          a: "Yes. This is a personalized live preview. Once approved, we update exact prices, team photos, logo, and connect your custom domain. You can also click Customize & Estimate Price to check add-ons like an Admin Dashboard."
         }
       ];
     }
@@ -663,6 +1614,7 @@
     function applyLead(lead) {
       if (!lead) return;
       CURRENT_LEAD = lead;
+      EST_STATE.region = isLeadInternational(lead) ? "global" : "india";
 
       const theme = lead.theme || { primary: "#0ea5e9", accent: "#10b981", bg: "#f0f9ff" };
       document.documentElement.style.setProperty("--primary", theme.primary);
@@ -692,6 +1644,7 @@
       document.getElementById("cardAddress").textContent = lead.address || lead.cityCountry;
       document.getElementById("cardHours").textContent = lead.hours || "Confirm exact hours";
       document.getElementById("cardPhone").textContent = (lead.phone || "Available on request").split("|")[0].trim();
+      document.getElementById("postSubmitBox").classList.remove("show");
 
       // Trust Metrics Strip
       const metricsGrid = document.getElementById("metricsGrid");
@@ -809,7 +1762,7 @@
       });
       document.getElementById("demoCount").textContent = String(Object.keys(ALL_DEMOS).length);
       listEl.replaceChildren();
-      entries.slice(0, 160).forEach(function(d) {
+      entries.slice(0, 170).forEach(function(d) {
         const row = document.createElement("button");
         row.type = "button";
         row.className = "lead-item" + (CURRENT_LEAD && CURRENT_LEAD.id === d.id ? " active" : "");
@@ -840,7 +1793,7 @@
       });
     }
 
-    // 15-second Booking Form -> Opens WhatsApp pre-filled
+    // 15-second Booking Form -> Opens WhatsApp pre-filled + shows Estimator prompt
     document.getElementById("quickBookForm").addEventListener("submit", function(e) {
       e.preventDefault();
       if (!CURRENT_LEAD) return;
@@ -851,6 +1804,61 @@
       const msg = "Hi " + CURRENT_LEAD.businessName + "! My name is " + name + ". I'd like to book: " + svc + " (Preferred time: " + time + ").";
       if (waDigits) {
         window.open("https://wa.me/" + waDigits + "?text=" + encodeURIComponent(msg), "_blank", "noopener");
+      }
+      document.getElementById("postSubmitBox").classList.add("show");
+    });
+
+    // Estimator Triggers & Controls
+    ["openEstimatorBarBtn", "openEstimatorHeroBtn", "openEstimatorCardBtn", "openEstimatorPostBtn", "openEstimatorLaunchBtn", "openEstimatorStickyBtn"].forEach(function(id) {
+      document.getElementById(id).addEventListener("click", openEstimator);
+    });
+    document.getElementById("closeEstBtn").addEventListener("click", closeEstimator);
+    document.getElementById("estBackdrop").addEventListener("click", function(e) {
+      if (e.target === this) closeEstimator();
+    });
+    document.getElementById("regionInBtn").addEventListener("click", function() {
+      EST_STATE.region = "india";
+      renderEstimator();
+    });
+    document.getElementById("regionGlobalBtn").addEventListener("click", function() {
+      EST_STATE.region = "global";
+      renderEstimator();
+    });
+    document.getElementById("langEnBtn").addEventListener("click", function() {
+      EST_STATE.lang = "en";
+      renderEstimator();
+    });
+    document.getElementById("langHiBtn").addEventListener("click", function() {
+      EST_STATE.lang = "hi";
+      renderEstimator();
+    });
+    document.getElementById("retainerCheck").addEventListener("change", function(e) {
+      EST_STATE.retainer = e.target.checked;
+      renderEstimator();
+    });
+    document.getElementById("estNextBtn").addEventListener("click", function() {
+      if (EST_STATE.step < 3) {
+        EST_STATE.step += 1;
+        renderEstimator();
+      }
+    });
+    document.getElementById("estBackBtn").addEventListener("click", function() {
+      if (EST_STATE.step > 1) {
+        EST_STATE.step -= 1;
+        renderEstimator();
+      }
+    });
+    document.getElementById("estCopyBtn").addEventListener("click", async function() {
+      const calc = computeEstimate();
+      const txt = buildEstimateSummaryText(calc);
+      const t = EST_TEXT[EST_STATE.lang];
+      try {
+        await navigator.clipboard.writeText(txt);
+        const btn = document.getElementById("estCopyBtn");
+        btn.textContent = t.copied;
+        setTimeout(function() { btn.textContent = t.copy; }, 1600);
+      } catch (err) {
+        window.prompt("Copy this estimate:", txt);
       }
     });
 
@@ -866,7 +1874,7 @@
       } catch (err) {}
     });
 
-    // Drawer Controls + Keyboard Escape
+    // Drawer Controls + Global Keyboard Escape
     function closeDrawer() {
       document.getElementById("drawerBackdrop").classList.remove("open");
     }
@@ -880,7 +1888,10 @@
       if (e.target === this) closeDrawer();
     });
     document.addEventListener("keydown", function(e) {
-      if (e.key === "Escape") closeDrawer();
+      if (e.key === "Escape") {
+        closeDrawer();
+        closeEstimator();
+      }
     });
     document.getElementById("drawerSearch").addEventListener("input", function(e) {
       renderDrawer(e.target.value);
@@ -890,7 +1901,10 @@
     document.getElementById("copyPitchBtn").addEventListener("click", async function() {
       if (!CURRENT_LEAD) return;
       const demoUrl = "https://gahonsh-blip.github.io/demo.html?id=" + encodeURIComponent(CURRENT_LEAD.id);
-      const msg = "Hi " + CURRENT_LEAD.businessName + " team! I noticed your great Google reviews in " + CURRENT_LEAD.cityCountry + " and built a free live website preview for your business: " + demoUrl + "\n\nIt includes a 15-second WhatsApp booking form, services, hours, FAQ & Google Maps directions. Want me to customize and launch it on your own domain? — Gopinath, GAHONS Freelancing";
+      const isIntl = isLeadInternational(CURRENT_LEAD);
+      const msg = isIntl
+        ? ("Hi " + CURRENT_LEAD.businessName + " team! Loved seeing your reputation in " + CURRENT_LEAD.cityCountry + ". I built a free live mobile-first website preview for your business (no obligation): " + demoUrl + "\n\n• 15-sec WhatsApp booking + call button\n• Hours, Google Maps & LocalBusiness SEO\n• Interactive price estimator (starts at $199 / no payment required)\n\nWant me to tweak colors/photos and launch it on your own domain? Reply YES and I'll share the exact 1-page scope. — Gopinath, GAHONS Freelancing")
+        : ("नमस्ते " + CURRENT_LEAD.businessName + " टीम! " + CURRENT_LEAD.cityCountry + " में आपकी Google लिस्टिंग देखकर मैंने आपके बिज़नेस के लिए एक फ्री लाइव वेबसाइट डेमो बनाया है: " + demoUrl + "\n\nइसमें 15-सेकंड WhatsApp बुकिंग फॉर्म, मैप डायरेक्शन, और ट्रांसपेरेंट प्राइस एस्टीमेटर (₹4,999 से शुरू, अभी कोई पेमेंट नहीं) दिया गया है।\nक्या आप इसे अपने नाम/डोमेन पर लाइव करवाना चाहेंगे? 'YES' लिखकर रिप्लाई करें। — गोपीनाथ, GAHONS Freelancing");
       try {
         await navigator.clipboard.writeText(msg);
         const btn = document.getElementById("copyPitchBtn");
