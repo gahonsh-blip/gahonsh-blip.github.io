@@ -527,7 +527,12 @@
       .tier-grid, .addon-grid { grid-template-columns: 1fr; }
       .est-stepper { grid-template-columns: 1fr; gap: 5px; }
     }
-  </style>
+  
+
+    /* WCAG AA: dark green keeps accent text readable on light surfaces. */
+    body.light-mode .tier-feats li::before,
+    body.light-mode .est-total-val { color: #047857; }
+</style>
 </head>
 <body>
 
