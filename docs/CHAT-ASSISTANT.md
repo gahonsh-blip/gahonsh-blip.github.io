@@ -308,3 +308,11 @@ The security check scans `chat-widget.js` for unescaped values reaching
 - Made the assistant composer explicitly mobile-keyboard friendly: text input mode, sentence capitalization, send-key hint, spellcheck, 16px font to avoid iOS zoom, selectable text, pointer interaction and explicit focus on pointer-down.
 - Kept microphone capture independent from browser speech-recognition errors. The browser's speech service can fail while the local audio stream is still active; the UI should distinguish this from a microphone failure and provide a clear fallback rather than claiming that no audio was captured.
 - Limitation: actual transcription depends on the browser/device speech service and must be verified on a real device. The website does not upload microphone audio to GAHONSH.
+
+
+### 26 December 2026 — Live voice typing and transcription diagnostics
+
+- Speech-recognition interim results are now mirrored into the assistant message input while the user speaks, so voice input visibly types into the same composer.
+- The input's prior text is preserved and restored if the browser returns no transcript; recognized text remains editable before sending.
+- Distinguish microphone capture from browser speech-to-text failure. A `network` or `no-speech` result now explains that audio may have been captured while the browser returned no words, and points to the device keyboard microphone as a fallback.
+- This does not replace the browser's speech service. End-to-end transcription must still be verified on a real phone/browser with network access and microphone permission.
