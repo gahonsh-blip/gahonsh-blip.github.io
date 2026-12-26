@@ -577,7 +577,7 @@
         + 'body.light-mode .gc-audit-warn b{color:#b45309;}'
         + '.gc-audit-tips{margin-top:9px;padding-top:8px;border-top:1px dashed var(--gc-line);font-size:12px;line-height:1.55;color:var(--gc-muted);}'
         + '.gc-form{display:flex;gap:8px;padding:10px 11px;border-top:1px solid var(--gc-line);background:var(--gc-panel);}'
-        + '#gc-in{flex:1;background:rgba(255,255,255,.05);border:1px solid var(--gc-line);border-radius:22px;padding:11px 14px;color:var(--gc-text);font-size:13.5px;font-family:inherit;outline:none;min-width:0;}'
+        + '#gc-in{flex:1;width:100%;background:rgba(255,255,255,.05);border:1px solid var(--gc-line);border-radius:22px;padding:11px 14px;color:var(--gc-text);font-size:16px;font-family:inherit;outline:none;min-width:0;pointer-events:auto;user-select:text;-webkit-user-select:text;touch-action:manipulation;}'
         + 'body.light-mode #gc-in{background:#f8fafc;}'
         + '#gc-in:focus{border-color:var(--gc-accent);}'
         + '#gc-send{width:42px;height:42px;border-radius:50%;border:0;cursor:pointer;background:linear-gradient(135deg,#00d9b2,#2b8cff);display:flex;align-items:center;justify-content:center;flex:0 0 auto;}'
@@ -635,7 +635,7 @@
         + '<div class="gc-head"><div class="gc-av">G</div><div class="gc-tt"><b>Gahonsh Assistant</b><span>Jobs, profiles, quotes · हिंदी / English</span></div><button class="gc-x" id="gc-close" aria-label="Close">&times;</button></div>'
         + '<div id="gc-log" aria-live="polite"></div><div class="gc-chips" id="gc-chips"></div>'
         + '<div class="gc-voice-bar" id="gc-voice-bar"><span id="gc-voice-status" role="status" aria-live="polite"></span><select id="gc-voice-lang" aria-label="Voice language"></select></div>'
-        + '<div class="gc-form"><button id="gc-file-btn" type="button" aria-label="Attach a brief file (TXT, MD, PDF, DOCX)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.4 11.6-8.9 8.9a5.4 5.4 0 0 1-7.7-7.7l8.9-8.9a3.6 3.6 0 0 1 5.1 5.1l-8.9 8.9a1.8 1.8 0 0 1-2.5-2.5l8.2-8.2"/></svg></button><button id="gc-mic-btn" type="button" aria-label="Speak instead of typing" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/><path d="M8 22h8"/></svg></button><input id="gc-file" type="file" accept=".txt,.md,.markdown,.csv,.json,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.zip,image/png,image/jpeg,image/webp" style="display:none" aria-label="Choose a brief file"><input id="gc-in" type="text" autocomplete="off" placeholder="Type or speak in English / हिंदी…" aria-label="Message"><button id="gc-send" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M3 20.5 21 12 3 3.5v6.2L15 12 3 14.3z"/></svg></button></div>'
+        + '<div class="gc-form"><button id="gc-file-btn" type="button" aria-label="Attach a brief file (TXT, MD, PDF, DOCX)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.4 11.6-8.9 8.9a5.4 5.4 0 0 1-7.7-7.7l8.9-8.9a3.6 3.6 0 0 1 5.1 5.1l-8.9 8.9a1.8 1.8 0 0 1-2.5-2.5l8.2-8.2"/></svg></button><button id="gc-mic-btn" type="button" aria-label="Speak instead of typing" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/><path d="M8 22h8"/></svg></button><input id="gc-file" type="file" accept=".txt,.md,.markdown,.csv,.json,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.zip,image/png,image/jpeg,image/webp" style="display:none" aria-label="Choose a brief file"><input id="gc-in" type="text" autocomplete="off" autocapitalize="sentences" inputmode="text" enterkeyhint="send" spellcheck="true" tabindex="0" placeholder="Type or speak in English / हिंदी…" aria-label="Message"><button id="gc-send" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M3 20.5 21 12 3 3.5v6.2L15 12 3 14.3z"/></svg></button></div>'
         + '<div class="gc-foot">Paste a brief, attach a file or use the mic — I will ask only what is missing.</div>'
         + '</div>';
 
@@ -3231,6 +3231,7 @@
         respond(v);
     }
 
+    input.addEventListener('pointerdown', function () { if (document.activeElement !== input) input.focus(); });
     sendBtn.addEventListener('click', send);
     input.addEventListener('keydown', function (e) {
         if (e.key === 'Enter') { e.preventDefault(); send(); }
