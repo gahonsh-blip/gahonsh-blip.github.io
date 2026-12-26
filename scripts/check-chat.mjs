@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const file = path.join(root, 'chat-widget.js');
 const src = fs.readFileSync(file, 'utf8');
+const voiceSrc = fs.readFileSync(path.join(root, 'assets/js/voice-input.js'), 'utf8');
 
 let failures = 0;
 const results = [];
@@ -465,7 +466,7 @@ check('voice interim transcript is typed into the assistant composer',
 check('voice interim text dispatches an input event for accessibility and UI listeners',
     /input\.dispatchEvent\(new Event\('input', \{ bubbles: true \}\)\)/.test(src));
 check('voice network failures explain that audio may be captured without transcription',
-    /microphone recorded audio, but the browser speech-to-text service could not connect/.test(src));
+    /microphone recorded audio, but the browser speech-to-text service could not connect/.test(voiceSrc));
 check('empty voice results restore the text that was in the composer before recording',
     /input\.value = voiceOriginalInput/.test(src));
 
