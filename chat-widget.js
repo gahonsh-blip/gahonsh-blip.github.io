@@ -2981,6 +2981,7 @@
     var voiceSession = null;
     var voiceModulePromise = null;
     var voicePendingText = '';
+    var voiceOriginalInput = '';
     var voiceStarting = false;
     var voiceLevelAt = 0;
     var voiceLang = store('gc_voice_lang') || defaultVoiceLang();
@@ -3121,7 +3122,13 @@
         } else if (assessment.text) {
             voiceStatus.textContent = t('Check the text, or record again.', 'Text जाँचिए, या फिर रिकॉर्ड कीजिए.');
         } else {
-            voiceStatus.textContent = t('Nothing usable was recognised. Try again or type it.', 'कुछ काम का समझ नहीं आया. फिर कोशिश कीजिए या लिखिए.');
+            input.value = voiceOriginalInput;
+            if (result.error) {
+                var diagnostic = voiceErrorCopy(result.error);
+                voiceStatus.textContent = diagnostic || t('Audio was captured, but speech-to-text returned no words. Check your browser speech service or use the keyboard microphone.', 'आवाज़ रिकॉर्ड हुई, लेकिन speech-to-text ने शब्द नहीं दिए. Browser की speech सेवा या keyboard microphone जाँचिए.');
+            } else {
+                voiceStatus.textContent = t('No words were returned. Check the selected language, try again, or type the message.', 'शब्द नहीं मिले. चुनी हुई भाषा जाँचिए, फिर कोशिश कीजिए या लिखिए.');
+            }
         }
     }
 
@@ -3160,6 +3167,7 @@
                 return;
             }
             voicePendingText = '';
+            voiceOriginalInput = input.value;
             micBtn.classList.add('recording');
             micBtn.setAttribute('aria-pressed', 'true');
             voiceLangSelect.disabled = true;
@@ -3179,7 +3187,15 @@
                 },
                 onInterim: function (info) {
                     if (!voiceSession || !voiceSession.isActive()) return;
-                    voiceStatus.textContent = t('Hearing: ', 'सुनाई दे रहा: ') + String(info.text || '').slice(0, 70);
+                    var liveText = String(info.text || '').trim();
+                    if (liveText) {
+                        input.value = liveText;
+                        try { input.setSelectionRange(input.value.length, input.value.length); } catch (e) { /* unsupported input type */ }
+                        input.dispatchEvent(new Event('input', { bubbles: true }));
+                        voiceStatus.textContent = t('Typing: ', 'लिख रहा है: ') + liveText.slice(0, 70);
+                    } else {
+                        voiceStatus.textContent = t('Listening… speak now', 'सुन रहा हूँ… बोलिए');
+                    }
                 },
                 onResult: finishVoice,
                 onCancel: function () {
