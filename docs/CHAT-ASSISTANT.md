@@ -300,3 +300,19 @@ The security check scans `chat-widget.js` for unescaped values reaching
 - Chrome/Edge can terminate the speech-recognition service with a `network` error while the microphone's Web Audio stream remains active. Previously `recognition.onend` immediately stopped the whole session, often producing a misleading sub-second recording. A recognition network failure now leaves audio capture running until the normal silence or 15-second stop; the result explains the browser speech-service connection issue and offers Windows voice typing (`Win + H`) as a no-cost fallback. No audio is uploaded to GAHONSH.
 - Bumped the lazy voice module URL to `voice-input.js?v=3` to avoid stale browser cache.
 - Verification: `npm run test:voice`, `npm run test:chat`, `npm run lint`, and full CI. Live microphone permission and speech-service availability still require a real browser on the user's machine.
+
+
+### 25 December 2026 — Assistant mobile typing and voice diagnostics
+
+- Bumped the lazy-loaded voice module cache key to v3 so deployed clients do not keep using an older cached recognizer after a fix.
+- Made the assistant composer explicitly mobile-keyboard friendly: text input mode, sentence capitalization, send-key hint, spellcheck, 16px font to avoid iOS zoom, selectable text, pointer interaction and explicit focus on pointer-down.
+- Kept microphone capture independent from browser speech-recognition errors. The browser's speech service can fail while the local audio stream is still active; the UI should distinguish this from a microphone failure and provide a clear fallback rather than claiming that no audio was captured.
+- Limitation: actual transcription depends on the browser/device speech service and must be verified on a real device. The website does not upload microphone audio to GAHONSH.
+
+
+### 26 December 2026 — Live voice typing and transcription diagnostics
+
+- Speech-recognition interim results are now mirrored into the assistant message input while the user speaks, so voice input visibly types into the same composer.
+- The input's prior text is preserved and restored if the browser returns no transcript; recognized text remains editable before sending.
+- Distinguish microphone capture from browser speech-to-text failure. A `network` or `no-speech` result now explains that audio may have been captured while the browser returned no words, and points to the device keyboard microphone as a fallback.
+- This does not replace the browser's speech service. End-to-end transcription must still be verified on a real phone/browser with network access and microphone permission.

@@ -459,6 +459,16 @@ check('file upload help describes PowerShell as inert data, not executable conte
     /\.ps1\/.psm1 are inert downloadable project data/.test(fileUploadHelp.en) && /\.ps1\/.psm1 केवल inert downloadable project data/.test(fileUploadHelp.hi));
 
 
+// --------------------------------------------------------- live voice typing
+check('voice interim transcript is typed into the assistant composer',
+    /onInterim: function \(info\)[\s\S]{0,700}input\.value = liveText/.test(src));
+check('voice interim text dispatches an input event for accessibility and UI listeners',
+    /input\.dispatchEvent\(new Event\('input', \{ bubbles: true \}\)\)/.test(src));
+check('voice network failures explain that audio may be captured without transcription',
+    /The browser speech service could not connect/.test(src));
+check('empty voice results restore the text that was in the composer before recording',
+    /input\.value = voiceOriginalInput/.test(src));
+
 // ---------------------------------------------------------------------- report
 results.forEach((r) => {
     console.log((r.ok ? 'ok   ' : 'FAIL ') + r.name + (r.ok || !r.detail ? '' : ' (' + r.detail + ')'));
