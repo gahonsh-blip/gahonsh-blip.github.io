@@ -426,6 +426,8 @@
                     };
                     recognition.onerror = function (event) {
                         recognitionError = String((event && event.error) || 'speech-error');
+                        // Keep the independent microphone capture alive; the browser
+                        // speech service can fail even while the mic is recording.
                     };
                     recognition.onend = function () {
                         // Chrome/Edge can end the speech service with a network error
