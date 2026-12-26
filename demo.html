@@ -532,6 +532,37 @@
       /* .estimate-hero is #0f172a in every theme, so this value stays light */
       color: #6ee7b7;
     }
+
+    /* 3-Slide Hero Photo Carousel (Below Header) */
+    .hero-slider-wrap { position: relative; max-width: 1180px; margin: 16px auto 0; padding: 0 20px; }
+    .hero-slider { position: relative; overflow: hidden; border-radius: 20px; aspect-ratio: 16 / 6.2; min-height: 210px; max-height: 410px; background: #0f172a; box-shadow: 0 18px 42px rgba(15, 23, 42, .16); }
+    .hero-track { display: flex; width: 300%; height: 100%; transition: transform .55s cubic-bezier(.22, .61, .36, 1); }
+    .hero-slide { position: relative; width: 33.3333%; height: 100%; overflow: hidden; flex-shrink: 0; }
+    .hero-slide img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 6s ease; }
+    .hero-slide.active img { transform: scale(1.045); }
+    .hero-slide::after { content: ""; position: absolute; inset: 0; background: linear-gradient(95deg, rgba(15, 23, 42, .80) 0%, rgba(15, 23, 42, .45) 55%, rgba(15, 23, 42, .18) 100%); pointer-events: none; }
+    .hero-slide-s2 img { object-position: center 22%; filter: contrast(1.05) saturate(1.08); }
+    .hero-slide-s3 img { object-position: center 78%; filter: brightness(.85) saturate(1.1); }
+    .hero-slide-caption { position: absolute; left: 32px; bottom: 32px; right: 90px; z-index: 2; color: #fff; }
+    .hero-slide-badge { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; background: rgba(255, 255, 255, .18); border: 1px solid rgba(255, 255, 255, .32); backdrop-filter: blur(6px); margin-bottom: 10px; }
+    .hero-slide-caption h2 { font-size: clamp(20px, 3vw, 34px); font-weight: 800; line-height: 1.15; margin: 0 0 6px; text-shadow: 0 2px 12px rgba(0, 0, 0, .35); }
+    .hero-slide-caption p { font-size: clamp(13px, 1.4vw, 15.5px); color: rgba(255, 255, 255, .90); margin: 0; max-width: 620px; }
+    .slider-btn { position: absolute; top: 50%; transform: translateY(-50%); z-index: 3; width: 38px; height: 38px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .35); background: rgba(15, 23, 42, .52); color: #fff; font-size: 22px; line-height: 1; cursor: pointer; display: grid; place-items: center; backdrop-filter: blur(6px); transition: .15s; }
+    .slider-btn:hover { background: rgba(15, 23, 42, .85); }
+    .slider-prev { left: 14px; }
+    .slider-next { right: 14px; }
+    .slider-dots { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 3; display: flex; gap: 8px; }
+    .slider-dot { width: 9px; height: 9px; border-radius: 999px; border: 0; padding: 0; background: rgba(255, 255, 255, .45); cursor: pointer; transition: all .2s; }
+    .slider-dot.active { width: 26px; background: #fff; }
+    @media (max-width: 640px) {
+      .hero-slider-wrap { padding: 0 12px; margin-top: 10px; }
+      .hero-slider { aspect-ratio: 16 / 9.5; border-radius: 14px; }
+      .hero-slide-caption { left: 16px; bottom: 28px; right: 48px; }
+      .slider-btn { width: 32px; height: 32px; font-size: 18px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .hero-track, .hero-slide img { transition: none; }
+    }
   </style>
 </head>
 <body>
@@ -571,6 +602,15 @@
   </header>
 
   <main>
+    <!-- 3-Slide Industry Hero Photo Carousel (Just Below Header) -->
+    <section class="hero-slider-wrap" aria-label="Featured business photos">
+      <div class="hero-slider" id="heroSlider">
+        <div class="hero-track" id="heroTrack"></div>
+        <button class="slider-btn slider-prev" id="sliderPrev" type="button" aria-label="Previous slide">&#8249;</button>
+        <button class="slider-btn slider-next" id="sliderNext" type="button" aria-label="Next slide">&#8250;</button>
+        <div class="slider-dots" id="sliderDots" role="tablist" aria-label="Slide navigation"></div>
+      </div>
+    </section>
     <!-- Hero + Instant 3-Field Booking Card -->
     <section class="hero" id="top">
       <div class="container hero-grid">
@@ -1616,6 +1656,121 @@
       return svg;
     }
 
+    // 3-Slide Hero Carousel Engine (safe DOM APIs only, 3 distinct verified photo angles per industry)
+    const ASSET_BASE = "https://gahonsh-blip.github.io/demos/assets/";
+    const PEXELS_BASE = "https://images.pexels.com/photos/";
+    const PEXELS_Q = ".jpeg?auto=compress&cs=tinysrgb&w=1200";
+    const INDUSTRY_SLIDES = {
+      clinic: [ASSET_BASE + "clinic.jpg", PEXELS_BASE + "6627721/pexels-photo-6627721" + PEXELS_Q, PEXELS_BASE + "6627716/pexels-photo-6627716" + PEXELS_Q],
+      salon:  [ASSET_BASE + "salon.jpg",  PEXELS_BASE + "7518728/pexels-photo-7518728" + PEXELS_Q, PEXELS_BASE + "20785318/pexels-photo-20785318" + PEXELS_Q],
+      auto:   [ASSET_BASE + "auto.jpg",   PEXELS_BASE + "37809582/pexels-photo-37809582" + PEXELS_Q, PEXELS_BASE + "37809543/pexels-photo-37809543" + PEXELS_Q],
+      cafe:   [ASSET_BASE + "cafe.jpg",   PEXELS_BASE + "6640262/pexels-photo-6640262" + PEXELS_Q, PEXELS_BASE + "6154581/pexels-photo-6154581" + PEXELS_Q],
+      hotel:  [ASSET_BASE + "hotel.jpg",  PEXELS_BASE + "40143061/pexels-photo-40143061" + PEXELS_Q, PEXELS_BASE + "17244244/pexels-photo-17244244" + PEXELS_Q],
+      gym:    [ASSET_BASE + "gym.jpg",    PEXELS_BASE + "29526372/pexels-photo-29526372" + PEXELS_Q, PEXELS_BASE + "40371838/pexels-photo-40371838" + PEXELS_Q],
+      trades: [ASSET_BASE + "trades.jpg", PEXELS_BASE + "5691588/pexels-photo-5691588" + PEXELS_Q, PEXELS_BASE + "5414383/pexels-photo-5414383" + PEXELS_Q]
+    };
+    let SLIDER_INDEX = 0;
+    let SLIDER_TIMER = null;
+
+    function pickIndustrySlides(lead) {
+      const text = ((lead.category || "") + " " + (lead.businessName || "")).toLowerCase();
+      if (/dental|clinic|eye|health|medical|diagnostic|optical/.test(text)) return INDUSTRY_SLIDES.clinic;
+      if (/salon|barber|beauty|makeover|spa|nail|hair|parlour/.test(text)) return INDUSTRY_SLIDES.salon;
+      if (/auto|car|mechanic|detail|valet|garage|workshop/.test(text)) return INDUSTRY_SLIDES.auto;
+      if (/plumb|handyman|roof|clean|landscap|trade|repair|interior|electric/.test(text)) return INDUSTRY_SLIDES.trades;
+      if (/restaurant|cafe|bakery|food|sweet|coffee|chowk/.test(text)) return INDUSTRY_SLIDES.cafe;
+      if (/hotel|banquet|palace|resort|marriage|townhall/.test(text)) return INDUSTRY_SLIDES.hotel;
+      if (/gym|fitness|yoga|workout/.test(text)) return INDUSTRY_SLIDES.gym;
+      return INDUSTRY_SLIDES.trades;
+    }
+
+    function setHeroSlide(idx) {
+      const track = document.getElementById("heroTrack");
+      if (!track) return;
+      const slides = track.querySelectorAll(".hero-slide");
+      const dots = document.querySelectorAll("#sliderDots .slider-dot");
+      if (!slides.length) return;
+      SLIDER_INDEX = (idx + slides.length) % slides.length;
+      track.style.transform = "translateX(-" + (SLIDER_INDEX * 33.3333) + "%)";
+      slides.forEach(function(s, i) { s.classList.toggle("active", i === SLIDER_INDEX); });
+      dots.forEach(function(d, i) {
+        d.classList.toggle("active", i === SLIDER_INDEX);
+        d.setAttribute("aria-selected", String(i === SLIDER_INDEX));
+      });
+    }
+
+    function startHeroAutoSlide() {
+      if (SLIDER_TIMER) clearInterval(SLIDER_TIMER);
+      if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      SLIDER_TIMER = setInterval(function() { setHeroSlide(SLIDER_INDEX + 1); }, 4200);
+    }
+
+    function renderHeroSlider(lead) {
+      const track = document.getElementById("heroTrack");
+      const dotsWrap = document.getElementById("sliderDots");
+      if (!track || !dotsWrap) return;
+      const defaultSlides = pickIndustrySlides(lead);
+      const imgs = (Array.isArray(lead.heroImages) && lead.heroImages.length >= 3)
+        ? lead.heroImages.slice(0, 3)
+        : defaultSlides;
+      const topServices = (Array.isArray(lead.services) ? lead.services.slice(0, 3).map(function(s) { return typeof s === "string" ? s : (s.name || s.title || ""); }).filter(Boolean).join(" • ") : "") || "Verified Local Services";
+      const slidesData = [
+        { img: imgs[0], cls: "hero-slide-s1", badge: (lead.category || "Live Demo") + " • Slide 1/3", title: lead.businessName, desc: lead.tagline || ("Trusted service in " + (lead.cityCountry || "India") + ".") },
+        { img: imgs[1], cls: "hero-slide-s2", badge: "Popular Services • Slide 2/3", title: "Fast Booking & Clear Service List", desc: topServices },
+        { img: imgs[2], cls: "hero-slide-s3", badge: "Trusted Quality • Slide 3/3", title: (lead.rating ? (lead.rating + "★ Rated") : "Verified Business") + " • " + (lead.cityCountry || ""), desc: "Direct WhatsApp & phone enquiry — zero middlemen, fast response." }
+      ];
+      track.replaceChildren();
+      dotsWrap.replaceChildren();
+      slidesData.forEach(function(sl, i) {
+        const slideEl = document.createElement("div");
+        slideEl.className = "hero-slide " + sl.cls + (i === 0 ? " active" : "");
+        const img = document.createElement("img");
+        img.src = sl.img;
+        img.alt = lead.businessName + " — " + sl.title;
+        img.loading = i === 0 ? "eager" : "lazy";
+        img.setAttribute("fetchpriority", i === 0 ? "high" : "low");
+        const cap = document.createElement("div");
+        cap.className = "hero-slide-caption";
+        const badge = document.createElement("span");
+        badge.className = "hero-slide-badge";
+        badge.textContent = sl.badge;
+        const h2 = document.createElement("h2");
+        h2.textContent = sl.title;
+        const p = document.createElement("p");
+        p.textContent = sl.desc;
+        cap.appendChild(badge);
+        cap.appendChild(h2);
+        cap.appendChild(p);
+        slideEl.appendChild(img);
+        slideEl.appendChild(cap);
+        track.appendChild(slideEl);
+
+        const dot = document.createElement("button");
+        dot.type = "button";
+        dot.className = "slider-dot" + (i === 0 ? " active" : "");
+        dot.setAttribute("role", "tab");
+        dot.setAttribute("aria-label", "Go to slide " + (i + 1));
+        dot.setAttribute("aria-selected", String(i === 0));
+        dot.addEventListener("click", function() { setHeroSlide(i); startHeroAutoSlide(); });
+        dotsWrap.appendChild(dot);
+      });
+      SLIDER_INDEX = 0;
+      setHeroSlide(0);
+      startHeroAutoSlide();
+    }
+
+    (function bindHeroSliderControls() {
+      const prev = document.getElementById("sliderPrev");
+      const next = document.getElementById("sliderNext");
+      const wrap = document.getElementById("heroSlider");
+      if (prev) prev.addEventListener("click", function() { setHeroSlide(SLIDER_INDEX - 1); startHeroAutoSlide(); });
+      if (next) next.addEventListener("click", function() { setHeroSlide(SLIDER_INDEX + 1); startHeroAutoSlide(); });
+      if (wrap) {
+        wrap.addEventListener("mouseenter", function() { if (SLIDER_TIMER) clearInterval(SLIDER_TIMER); });
+        wrap.addEventListener("mouseleave", startHeroAutoSlide);
+      }
+    })();
+
     function applyLead(lead) {
       if (!lead) return;
       CURRENT_LEAD = lead;
@@ -1633,6 +1788,7 @@
       document.getElementById("heroCategory").textContent = lead.category + " • " + lead.cityCountry;
       document.getElementById("heroName").textContent = lead.businessName;
       document.getElementById("heroTagline").textContent = lead.tagline;
+      renderHeroSlider(lead);
 
       const waDigits = extractWaDigits(lead);
       const waBase = waDigits ? ("https://wa.me/" + waDigits + "?text=" + encodeURIComponent("Hi " + lead.businessName + ", I would like to book a service.")) : (lead.whatsappUrl || "#");
@@ -1758,6 +1914,26 @@
       document.getElementById("launchWaBtn").href = claimHref;
     }
 
+    // Live External Niche Demo Websites (Same Directory Design)
+    const EXTERNAL_DEMOS = [
+      {
+        id: "EXT-EDU-001",
+        businessName: "School & Education Portal Demo (स्कूल / एजुकेशन डेमो)",
+        cityCountry: "7 Leads • Live External Site",
+        category: "Education School Coaching Play School स्कूल एजुकेशन",
+        priority: "LIVE ↗",
+        url: "https://gahonshschool.whf.bz/"
+      },
+      {
+        id: "EXT-TECH-001",
+        businessName: "Computer & Service Storefront Demo (कंप्यूटर / सर्विस डेमो)",
+        cityCountry: "7 Leads • Live External Site",
+        category: "Computer Service Retail E-Commerce Storefront कंप्यूटर सर्विस",
+        priority: "LIVE ↗",
+        url: "https://mr-computer-demo-snebti.v2.appdeploy.ai/"
+      }
+    ];
+
     function renderDrawer(filter) {
       const listEl = document.getElementById("drawerList");
       const q = String(filter || "").trim().toLowerCase();
@@ -1765,8 +1941,34 @@
         if (!q) return true;
         return (d.id + " " + d.businessName + " " + d.cityCountry + " " + d.category).toLowerCase().includes(q);
       });
-      document.getElementById("demoCount").textContent = String(Object.keys(ALL_DEMOS).length);
+      document.getElementById("demoCount").textContent = String(Object.keys(ALL_DEMOS).length + EXTERNAL_DEMOS.length);
       listEl.replaceChildren();
+      EXTERNAL_DEMOS.filter(function(ext) {
+        if (!q) return true;
+        return (ext.id + " " + ext.businessName + " " + ext.cityCountry + " " + ext.category).toLowerCase().includes(q);
+      }).forEach(function(ext) {
+        const link = document.createElement("a");
+        link.className = "lead-item";
+        link.href = ext.url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.style.textDecoration = "none";
+        link.style.color = "inherit";
+        const left = document.createElement("div");
+        const title = document.createElement("strong");
+        title.textContent = ext.businessName;
+        const sub = document.createElement("span");
+        sub.className = "sub";
+        sub.textContent = ext.id + " • " + ext.cityCountry;
+        left.appendChild(title);
+        left.appendChild(sub);
+        const pill = document.createElement("span");
+        pill.className = "lead-pill";
+        pill.textContent = ext.priority;
+        link.appendChild(left);
+        link.appendChild(pill);
+        listEl.appendChild(link);
+      });
       entries.slice(0, 170).forEach(function(d) {
         const row = document.createElement("button");
         row.type = "button";
@@ -1921,15 +2123,19 @@
     });
 
     async function init() {
-      try {
-        const res = await fetch("./demos-data.json", { cache: "no-store" });
-        if (res.ok) {
-          const data = await res.json();
-          if (data && data.demos && Object.keys(data.demos).length > 0) {
-            ALL_DEMOS = data.demos;
+      const sources = ["./demos-data.json", "https://gahonsh-blip.github.io/demos-data.json"];
+      for (const src of sources) {
+        try {
+          const res = await fetch(src, { cache: "no-store" });
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.demos && Object.keys(data.demos).length > 0) {
+              ALL_DEMOS = data.demos;
+              break;
+            }
           }
-        }
-      } catch (err) {}
+        } catch (err) {}
+      }
       const params = new URLSearchParams(window.location.search);
       const requestedId = (params.get("id") || "").trim();
       const chosen = ALL_DEMOS[requestedId] || ALL_DEMOS["GL-INTL-080"] || Object.values(ALL_DEMOS)[0];
