@@ -1463,3 +1463,94 @@ owner's administration scope.
 | `demo.html` has no `<link rel="canonical">` and is absent from `sitemap.xml` | It is indexable (no `robots` meta) and carries a unique title and description, so it is half-published: crawlable but undiscoverable and canonical-less. Both routes are a product decision — index it properly (canonical, a sitemap `<loc>`, and the 500-word `.page-info` that `test:content` rule 16 requires of a sitemap page) or mark it `noindex` like `home.html` and `thank-you.html`. Not decided by an automation. |
 | Direct pushes to `main` | Unchanged. Needs the owner to add *Require a pull request before merging* (include administrators) to the `main` ruleset. |
 | Live migrations, payments, escrow, payouts | Unchanged: the project is paused by design and no page claims otherwise. |
+
+# Daily run — 2026-12-27 (a blocked CDN hid an active contract)
+
+Date: 2026-12-27
+Verdict: one defect found, fixed and guarded. Suites, lint, build, `audit:live`
+and `check:live` green before and after.
+
+## 1. What was broken
+
+| Surface | Symptom | Why it mattered |
+| --- | --- | --- |
+| `supabase-client.js` → `withFallback()` → `Contracts.getMyContracts()` / `getContractForJob()` | With a Supabase project configured but the SDK blocked (ad blocker, firewall, offline), both reads returned an empty list without throwing. The portal rendered "no contracts" for a member whose contract sat in the local engine. | A signed-in member was told they have no contracts and no error was shown, so there was nothing to retry. The documented rule is that a blocked CDN degrades to the local engine, never to a silently empty page (`AGENTS.md` rule 7). |
+
+Root cause: `liveContractsRead` forces the remote branch for contract reads
+whenever `isSupabaseConfigured()` is true, so a paused project cannot show
+per-browser demo contracts. That gate did not consider `hasClient`, and the
+remote `getMyContracts()` answers `[]` (not an error) when `getClient()`
+returned `null`. `liveJobsFeed`, the sibling gate added for the same reason,
+does check `hasClient`.
+
+## 2. Reproduction
+
+Load `marketplace-local.js` then `supabase-client.js` in one realm with
+`isSupabaseConfigured() === true`, the CDN blocked and `fetch` rejecting, then
+hire a freelancer through the local engine and read the contract back through
+the public proxy:
+
+```
+local engine contract: contract-ae180424-… | client sees 1
+getClient(): null
+GahonshDB.Contracts.getMyContracts() -> 0 contract(s)
+[]
+```
+
+After the fix the same probe answers `1 contract(s)` with the job title
+attached. The in-page version of the same probe (jsdom on
+`http://127.0.0.1:3000/marketplace-dashboard.html`) showed `getMyContracts: 0`
+and no contract card while `gahonsh_mkt_v1_contracts` held the row.
+
+## 3. New regression guard
+
+`scripts/check-local-engine.mjs` gains `makeDegradedPageContext()` — the page's
+own load order, local engine first, client second, SDK blocked — plus three
+cases that fail on the old code:
+
+```
+FAIL a blocked SDK still lists the member's local contract — []
+FAIL a blocked SDK still resolves a contract for a job — null
+FAIL the forced live contract read still requires a client
+```
+
+Fix: the forced live contract read now requires `hasClient`, the same gate the
+forced job feed uses. A live project still never shows per-browser demo
+contracts, and a network failure of a real read still surfaces instead of
+falling back.
+
+## 4. Verified, not assumed
+
+- `npm test` — exit 0, all suites: `test:local` 313 cases, `test:chat` 111,
+  `test:voice` 191, `test:schema` 176 client references against 90 schema
+  objects, `test:jobs` 15, `test:messaging` 23, `test:email` 27,
+  `test:content` 27 pages, `test:social` 13, plus a11y, security, leads,
+  payments, Razorpay, file-safety and scanner suites.
+- `npm run lint` — 0 errors.
+- `npm run build` — exit 0: lint, required pages, sitemap coverage, shipped SQL.
+- `npm run audit:live` — 24 pages audited, 0 structural problems (read-only).
+- `?v=` token bumped from 41 to 42 for `supabase-client.js` in all 22 pages
+  that load it.
+- Probes that found nothing, so nothing was changed: engine namespace parity
+  (only the documented server-only `Payments`, remote-only `Files` and the
+  internal `getResumeMetadata` differ), the offline sign-in and portal
+  render on `marketplace-dashboard.html`, hire → milestone → deliver through
+  the local engine, all seven live external demo URLs (200), and the demo
+  page's booking form native validation.
+
+## 5. Provenance
+
+`d120712`, `c013637` and `82e7eed` (2026-12-25, committer `Gopinath Patar`,
+not the head of a merged PR) are the direct pushes already reported on
+2026-12-25; they are owner feature/data commits and are not reverted. The
+`media:` commits (`8905908`, `bd98695`, `3ba369b`, `dc9fcfb`) are the Shorts
+pipeline. `main` still accepts a direct push; the durable fix is the branch
+ruleset in `AGENTS.md`, which needs the owner's administration scope.
+
+## 6. Still open
+
+| Item | Why it is open |
+| --- | --- |
+| `demo.html` has no canonical and is absent from `sitemap.xml` | Product decision: index it properly or mark it `noindex`. Unchanged. |
+| Direct pushes to `main` | Needs *Require a pull request before merging* (include administrators) on the `main` ruleset. |
+| Live migrations, payments, escrow, payouts | Unchanged: the project is paused by design and no page claims otherwise. |

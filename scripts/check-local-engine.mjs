@@ -141,6 +141,31 @@ function makeClientContext(warnings) {
   return sandbox;
 }
 
+/**
+ * A page loads `marketplace-local.js` first and `supabase-client.js` second, so
+ * with the CDN blocked the proxy sits in front of a seeded local engine. This
+ * builds that order: the contract reads are forced live when Supabase is
+ * configured, but a missing client has to degrade instead of answering `[]`.
+ */
+function makeDegradedPageContext(warnings) {
+  const sandbox = makeContext();
+  sandbox.console = {
+    log: () => {},
+    info: () => {},
+    warn: (...args) => warnings.push(args.map(String).join(' ')),
+    error: (...args) => warnings.push('error ' + args.map(String).join(' '))
+  };
+  sandbox.isSupabaseConfigured = () => true;
+  sandbox.GAHONSH_CONFIG = { SUPABASE_URL: 'https://example.invalid', SUPABASE_ANON_KEY: 'test-key' };
+  sandbox.document = {
+    createElement: () => ({}),
+    head: { appendChild: (node) => setTimeout(() => { if (node.onerror) node.onerror(new Error('blocked')); }, 0) }
+  };
+  sandbox.fetch = () => Promise.reject(new TypeError('Failed to fetch'));
+  vm.runInContext(readFileSync(CLIENT, 'utf8'), sandbox, { filename: CLIENT });
+  return sandbox;
+}
+
 const failures = [];
 let checks = 0;
 function check(name, condition, detail) {
@@ -1617,6 +1642,31 @@ async function refuse(fn) {
   check('a blocked SDK reports the final CDN failure once',
     warnings.filter((w) => /could not be loaded from either CDN/.test(w)).length === 1,
     warnings.join(' | '));
+
+  // --- a blocked SDK must not hide an active contract ---------------------
+  // Live contract reads skip the reachability probe so a paused project cannot
+  // show per-browser demo contracts. That gate also ignored a missing client,
+  // and the remote read answers `[]` without throwing — so the portal told a
+  // signed-in member "no contracts" while the local engine held their contract.
+  const degraded = makeDegradedPageContext([]);
+  const degradedDB = degraded.GahonshDB;
+  const degradedLocal = degraded.GahonshLocal;
+  const degradedPassword = degradedLocal._demoPassword;
+  await degradedLocal.Auth.signIn('aditya@freelancer.demo', degradedPassword);
+  const degradedProposal = await degradedLocal.Proposals.submitProposal(
+    'demo-job-1', 'A proposal that becomes the contract the portal must still list.', 480, 7);
+  await degradedLocal.Auth.signIn('apex@client.demo', degradedPassword);
+  const degradedContractId = await degradedLocal.Contracts.acceptProposalAndHire(degradedProposal.id);
+  const degradedContracts = await degradedDB.Contracts.getMyContracts();
+  const degradedByJob = await degradedDB.Contracts.getContractForJob('demo-job-1');
+  check('a blocked SDK still lists the member\'s local contract',
+    degradedContracts.length === 1 && degradedContracts[0].id === degradedContractId,
+    JSON.stringify(degradedContracts.map((c) => c.id)));
+  check('a blocked SDK still resolves a contract for a job',
+    Boolean(degradedByJob) && degradedByJob.id === degradedContractId,
+    degradedByJob ? degradedByJob.id : 'null');
+  check('the forced live contract read still requires a client',
+    /liveContractsRead\s*=[\s\S]{0,220}hasClient/.test(readFileSync(CLIENT, 'utf8')));
 
   if (failures.length) {
     console.error('\nlocal engine check failed: ' + failures.length + ' case(s).');
