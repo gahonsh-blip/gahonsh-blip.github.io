@@ -44,7 +44,12 @@ Repository guide for AI agents and human contributors working on the
      answered null (`hasClient`), including the forced live job feed: calling
      `getOpenJobs()` with no client threw "could not be initialized", which is
      not a network error, so `jobs.html` painted "We couldn't load live projects"
-     over a seeded local board. `Files` stays ahead of that gate.
+     over a seeded local board. `Files` stays ahead of that gate. The forced
+     live contract read (`Contracts.getMyContracts` / `getContractForJob`)
+     needs the same `hasClient` check: the remote read answers `[]` when no
+     client exists, so without it a blocked CDN showed "no contracts" over the
+     member's local contract with no error to retry. `npm run test:local` pins
+     the degraded page load order.
      Auth follows the same rule: `withAuthRouting()` sends sign-in and sign-up to
      Supabase only when `getClient()` returned a client and the call did not fail
      at the network layer, so a blocked CDN or a paused project cannot dead-end

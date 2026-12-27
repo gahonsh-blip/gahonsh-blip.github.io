@@ -3490,8 +3490,14 @@
                 // a deliverable was shared. Keep local mode only for intentionally
                 // unconfigured/demo deployments.
                 const liveFileTransfer = label === 'Files' && supabaseConfigured;
-                // Live contract reads must not fall back to per-browser demo storage.
-                const liveContractsRead = label === 'Contracts' && ['getMyContracts', 'getContractForJob'].includes(name) && supabaseConfigured;
+                // Live contract reads must not fall back to per-browser demo storage —
+                // but only a client that exists can answer them. With the SDK blocked
+                // (ad blocker, firewall, offline) the remote read answered `[]` without
+                // throwing, so the portal reported "no contracts" while the local
+                // engine held the member's active contract.
+                const liveContractsRead = label === 'Contracts'
+                    && ['getMyContracts', 'getContractForJob'].includes(name)
+                    && supabaseConfigured && hasClient;
                 if (liveJobsFeed || liveFileTransfer || liveContractsRead || (hasClient && await remoteReachable())) {
                     try {
                         return await remoteService[name].apply(remoteService, args);
