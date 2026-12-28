@@ -531,6 +531,32 @@ for (const m of schemaSql.matchAll(/marketplace-dashboard\.html#([\w-]+)/g)) {
     }
 }
 
+// 20. A cross-page link must land somewhere too. The footer's "System FAQ"
+//     pointed at `index.html#faq` on five pages while index.html carried no such
+//     id and the only FAQ copy lived on services.html, so the click loaded the
+//     home page at the top with a fragment that resolved to nothing.
+const pageIds = new Map(
+    pages.map((page) => [
+        page,
+        new Set([...read(page).matchAll(/\sid="([^"]+)"/g)].map((m) => m[1])),
+    ])
+);
+const DYNAMIC_HREF = /\$\{|<|>/; // markup a script builds at runtime is not a static link
+for (const page of pages) {
+    const html = read(page);
+    const seen = new Set();
+    for (const m of html.matchAll(/href="([^"#]+\.html)#([^"]+)"/g)) {
+        const [, target, fragment] = m;
+        if (DYNAMIC_HREF.test(m[0])) continue;
+        if (!pageIds.has(target)) continue; // external or a page this suite does not read
+        if (seen.has(target + '#' + fragment)) continue;
+        seen.add(target + '#' + fragment);
+        if (!pageIds.get(target).has(fragment)) {
+            fail(page, `link to ${target}#${fragment} — ${target} has no element with that id`);
+        }
+    }
+}
+
 if (failures.length) {
     console.error(`content check failed (${failures.length}):`);
     for (const f of failures) console.error('  - ' + f);

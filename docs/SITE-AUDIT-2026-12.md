@@ -1554,3 +1554,95 @@ ruleset in `AGENTS.md`, which needs the owner's administration scope.
 | `demo.html` has no canonical and is absent from `sitemap.xml` | Product decision: index it properly or mark it `noindex`. Unchanged. |
 | Direct pushes to `main` | Needs *Require a pull request before merging* (include administrators) on the `main` ruleset. |
 | Live migrations, payments, escrow, payouts | Unchanged: the project is paused by design and no page claims otherwise. |
+
+# Daily run — 2026-12-28 (the footer "System FAQ" link landed nowhere)
+
+Date: 2026-12-28
+Verdict: one defect found, fixed and guarded. Suites, lint, build, `audit:live`
+and `check:live` green before and after.
+
+## 1. What was broken
+
+| Surface | Symptom | Why it mattered |
+| --- | --- | --- |
+| Footer "Resources" column — `about.html`, `contact.html`, `portfolio.html`, `pricing.html`, `services.html` | Each page linked `<a href="index.html#faq">System FAQ</a>`. `index.html` carries no `#faq` id and the site's only FAQ copy lives on `services.html`. | The click loaded the home page at the top and left a fragment that resolved to no element: the visitor asking a pre-sale question found no answers and no feedback that anything was wrong. Five indexable pages shared the dead target. |
+
+Root cause: the FAQ section on `services.html` shipped as
+`<section class="faq-section">` with no id, so the footer link had no target to
+name and was pointed at a home-page anchor that was never written. Rule 12 of
+`npm run test:content` only resolves same-page `href="#id"` links, so a
+cross-page fragment was unguarded.
+
+## 2. Reproduction
+
+Walk every static internal link and fragment in the repository root:
+
+```
+node tmp-links.mjs
+about.html -> missing anchor index.html#faq
+contact.html -> missing anchor index.html#faq
+portfolio.html -> missing anchor index.html#faq
+pricing.html -> missing anchor index.html#faq
+services.html -> missing anchor index.html#faq
+```
+
+`grep -n 'id="faq"' index.html` answers nothing, and
+`grep -rni 'faq' services.html` shows the real section at line 1186. The rest of
+the reported lines (`find-talent.html`, `marketplace-dashboard.html`,
+`messages.html`) are template strings a script builds at runtime, not markup a
+visitor can click, so they are not defects.
+
+## 3. The fix
+
+- `services.html`: `<section class="faq-section" id="faq">` — the anchor the
+  copy already deserved. No new copy, no new page.
+- The five footers now link `services.html#faq`.
+
+## 4. New regression guard
+
+`scripts/check-content.mjs` rule 20 resolves every static
+`href="<page>.html#<fragment>"` in the repository root against an `id` on the
+target page, skipping hrefs a script interpolates. It fails on the old markup:
+
+```
+FAIL about.html: link to index.html#faq — index.html has no element with that id
+```
+
+## 5. Verified, not assumed
+
+- `npm test` — exit 0, every suite. Observed counts: `test:local` 313 cases,
+  `test:chat` 111, `test:voice` 191, `test:schema` 176 client references
+  against 90 schema objects, `test:content` 27 pages, `test:jobs` 15,
+  `test:messaging` 23, `test:email` 27, `test:social` 13, `test:security` 191
+  files.
+- `npm run lint` — 0 errors (79 JS files, 40 pages).
+- `npm run build` — exit 0: lint, required pages, sitemap coverage, shipped SQL.
+- `npm run audit:live` — 24 pages, 0 structural problems (read-only, deployed
+  build).
+- `npm run check:live` — 62 objects and 275 columns present (read-only; the
+  production database was not written to).
+- Runtime probes on the local preview server (jsdom, `fetch` present): the job
+  feed renders five live cards with the project reachable, three cards from the
+  local engine with `fetch` rejecting `supabase.co`, and `find-talent.html` and
+  `catalog.html` render their seeded cards with the SDK blocked. No console
+  error in any of them. Probes that found nothing, so nothing was changed.
+
+## 6. Provenance
+
+No commit landed on `main` after the 2026-12-27 run, so this cycle has no new
+direct push to report. The historical direct pushes listed on 2026-12-25
+(`d120712`, `c013637`, `82e7eed`, and the `9154598`/`05b0ce1`/`2c8e9b1`/
+`5896ccf`/`f68a71f`/`2c89e47`/`16aedc0` demo-engine series) remain as reported:
+owner feature commits, not reverted, because reverting them would remove the
+demo engine the site now ships rather than undo one unchecked change. The
+durable fix is still the `main` branch ruleset in `AGENTS.md`, which needs the
+owner's administration scope. The `media:` commits are the Shorts pipeline.
+
+## 7. Still open
+
+| Item | Why it is open |
+| --- | --- |
+| `demo.html` has no canonical and is absent from `sitemap.xml` | Product decision: index it properly or mark it `noindex`. Unchanged. |
+| Direct pushes to `main` | Needs *Require a pull request before merging* (include administrators) on the `main` ruleset. |
+| A Node-side `fetch failed` error is not classified as a network failure | `isNetworkError()` matches the browser wordings (`Failed to fetch`, `NetworkError`, `Load failed`). Node 18+ undici answers `fetch failed`, so a Node harness sees the live job feed surface an error instead of degrading. Browsers are unaffected, so this is a test-harness shape, not a visitor defect; it needs a decision before the wording is widened. |
+| Live migrations, payments, escrow, payouts | Unchanged: the project is paused by design and no page claims otherwise. |

@@ -417,9 +417,11 @@ must be kept in sync manually. The shared behaviour lives in `theme.css`
     provide, private pages stay `noindex` and out of the sitemap, every page
     keeps one `<h1>` with no skipped level, and the portal keeps its
     `aria-live` / error state. It also resolves every `href="#id"` against an
-    element on the page, holds the main menu (and the compact legal menu) to its
-    full item list, requires `aria-current="page"` on the active link, and fails
-    a `noindex` page that canonicalises to a different URL.
+    element on the page, resolves every `href="page.html#id"` against an element
+    on the target page (the footer's `index.html#faq` named an anchor that was
+    never written, on five pages), holds the main menu (and the compact legal
+    menu) to its full item list, requires `aria-current="page"` on the active
+    link, and fails a `noindex` page that canonicalises to a different URL.
     See `docs/SITE-AUDIT-2026-11.md` and `docs/SITE-AUDIT-2026-12.md`.
 - **Core Checks:**
   - Agency pages: Service flip cards, portfolio filters, FAQ accordions, Formspree form submission, WhatsApp deep links.
