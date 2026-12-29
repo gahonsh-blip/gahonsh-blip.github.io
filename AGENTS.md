@@ -409,6 +409,13 @@ must be kept in sync manually. The shared behaviour lives in `theme.css`
     caption; `social/render.py` must preserve the `title` / `description` /
     `tags` the Apps Script owns; and `server.js` must honour the `PORT` that
     `.env.example` documents. See "Daily Social Short" below.
+  - `npm run test:migration-status` — the inventory must be *consistent* with
+    the repository: `applied` equals `supabase/migrations` exactly, every
+    artifact is classified once, and `verified_at` postdates the newest shipped
+    migration. Age alone only warns, because only a read of the live ledger can
+    refresh it and the project is routinely paused; the seven-day refusal lives
+    in `npm run sql:apply`, which generates SQL for production. Never "fix" this
+    suite by editing `verified_at` — that falsifies the fact it protects.
   - `npm run test:content` — guards the trust and legal contract: a stat
     counter must print its real figure in the markup (a `0` there is what a
     crawler reads), `target="_blank"` links need `rel="noopener noreferrer"`
