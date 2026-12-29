@@ -1646,3 +1646,116 @@ owner's administration scope. The `media:` commits are the Shorts pipeline.
 | Direct pushes to `main` | Needs *Require a pull request before merging* (include administrators) on the `main` ruleset. |
 | A Node-side `fetch failed` error is not classified as a network failure | `isNetworkError()` matches the browser wordings (`Failed to fetch`, `NetworkError`, `Load failed`). Node 18+ undici answers `fetch failed`, so a Node harness sees the live job feed surface an error instead of degrading. Browsers are unaffected, so this is a test-harness shape, not a visitor defect; it needs a decision before the wording is widened. |
 | Live migrations, payments, escrow, payouts | Unchanged: the project is paused by design and no page claims otherwise. |
+
+---
+
+# Daily run — 2026-12-29
+
+Date: 2026-12-29
+Verdict: one defect found, fixed and guarded. `npm test` was **red on `main`**
+before this pass and is green after it. Lint, build and `audit:live` green
+throughout. The production database was not touched.
+
+## 1. What was broken
+
+| Surface | Symptom | Why it mattered |
+| --- | --- | --- |
+| `npm test` → `test:migration-status` (`scripts/check-migration-status.mjs:10`) | `AssertionError: migration inventory is refreshed within seven days`. `supabase/apply/migration-status.json` carries `verified_at=2026-12-22T14:45:00Z`; on 2026-12-29 that is 7.26 days old. No file in the repository had changed. | `npm test` is the merge gate. A calendar tick turned it red, so every suite stopped after `test:migration-status` and nothing could be merged — including the fix for the failure itself. The only remedy a contributor could perform was to rewrite `verified_at` without reading the live ledger, which falsifies exactly the fact the assertion exists to protect. |
+
+Root cause: the freshness rule was written twice. `scripts/build-apply-sql.mjs`
+needs it — that script generates SQL for production and must refuse a stale
+inventory — and it enforces the seven-day window itself. `check-migration-status.mjs`
+copied the same wall-clock assertion into the **test** path, where freshness is
+unobtainable: only a read of the live migration ledger can refresh it, and the
+project is deliberately paused. So the test measured the calendar, not the
+repository.
+
+## 2. Reproduction
+
+On `main` at `da1ae01`, before any change:
+
+```
+$ npm run test:migration-status
+AssertionError [ERR_ASSERTION]: migration inventory is refreshed within seven days
+    at scripts/check-migration-status.mjs:10:8
+EXIT=1
+```
+
+`npm test` therefore exits 1 and never reaches `test:sql`, `test:chat`,
+`test:messaging`, `test:email`, `test:leads`, `test:payments`, `test:razorpay`,
+`test:social`, `test:voice`, the R2/file-transfer suites or the scanner suites.
+Run individually, all of those pass. The inventory itself was internally
+consistent: `applied` matched `supabase/migrations` exactly, and every pending,
+blocked and superseded artifact was classified once.
+
+## 3. The fix
+
+`scripts/check-migration-status.mjs` now decides from a pure
+`evaluateInventory(status, activeMigrations, now)`:
+
+- **Fail** when the inventory is inconsistent with the repository — `applied`
+  does not equal the active folder, a migration is classified twice, an artifact
+  sits outside its group's directory, the project id is wrong, `verified_at` is
+  missing, or `verified_at` predates the newest active migration (a migration
+  was added without re-reading the ledger).
+- **Warn** when `verified_at` is merely older than seven days, naming the age and
+  the reconcile step.
+- Everything else is unchanged: artifact existence, the three bundle-exclusion
+  checks, and `node --check` on the generator.
+
+The safety property is not weakened. `npm run sql:apply` still refuses:
+
+```
+$ npm run sql:apply
+Refusing to build SQL: migration inventory is missing, future-dated, or older than 7 days.
+APPLY_EXIT=1
+```
+
+so no SQL for production can be generated from a stale inventory, while the
+test suite measures the repository rather than the calendar.
+
+## 4. New regression guard
+
+`tests/migration-status-freshness.test.mjs` (wired into `npm run test:migration-status`,
+6 cases) drives the real decision function:
+
+- an inventory 30 days old but still newer than every shipped migration → no
+  errors, one warning (the case that was red on `main` today);
+- a fresh, consistent inventory → silent;
+- `verified_at` before the newest active migration → fails;
+- an active migration missing from `applied` → fails;
+- a migration classified twice → fails;
+- the repository's own inventory → no errors.
+
+## 5. Verified, not assumed
+
+- `npm test` — exit 0, every suite (the first green run on this tree today).
+- `npm run lint` — 0 errors (79 JS files, 40 pages).
+- `npm run build` — exit 0: lint, required pages, sitemap coverage, shipped SQL.
+- `npm run audit:live` — 24 pages, 0 structural problems (read-only, deployed build).
+- `npm run sql:apply` — exit 1, refusing the stale inventory, no file written
+  (evidence that the apply-path guard is untouched).
+- `npm run check:live` — **not run**: the deployed project is paused, and the
+  probe is not needed for a change that touches no client or schema code.
+- No page, script, style or schema file changed, so no `?v=` token was bumped and
+  no runtime probe was required.
+
+## 6. Provenance
+
+No commit landed on `main` after the 2026-12-28 run. The direct pushes on
+2026-12-25 (`d120712`, `c013637`, `82e7eed` and the `9154598`/`05b0ce1`/
+`2c8e9b1`/`5896ccf`/`f68a71f`/`2c89e47`/`16aedc0` demo-engine series) remain
+unreverted for the reason recorded there: later merged PRs (#269, #270, #271,
+#273, #274) build on those files, so a revert would delete the demo engine
+rather than undo one unchecked change. The `media:` commits (`dc9fcfb`,
+`3ba369b`) are the Shorts pipeline and are never reverted.
+
+## 7. Still open
+
+| Item | Why it is open |
+| --- | --- |
+| `supabase/apply/migration-status.json` needs a real re-verification | Only a read of the live ledger can refresh `verified_at`, and the project is paused by design. The suite now warns instead of failing; the owner's next `docs/SETUP.md` pass clears it. |
+| Direct pushes to `main` | Needs *Require a pull request before merging* (include administrators) on the `main` ruleset — owner administration scope. |
+| `demo.html` canonical / sitemap | Product decision, unchanged. |
+| Node-side `fetch failed` classification | Test-harness shape, unchanged; needs a decision before `isNetworkError()` is widened. |
+| Live migrations, payments, escrow, payouts | Unchanged: the project is paused and no page claims otherwise. |

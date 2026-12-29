@@ -51,7 +51,7 @@
     "test:sql": "node scripts/check-sql.mjs",
     "test:file-transfer-mime-parity": "node scripts/check-file-transfer-mime-parity.mjs",
     "test:messaging": "node scripts/check-messaging.mjs",
-    "test:migration-status": "node scripts/check-migration-status.mjs",
+    "test:migration-status": "node scripts/check-migration-status.mjs && node --test tests/migration-status-freshness.test.mjs",
     "test:homepage-light-mode": "node scripts/check-homepage-light-mode.mjs",
     "test:portfolio-services-light-mode": "node scripts/check-portfolio-services-light-mode.mjs",
     "test:marketplace-mobile-ux": "node scripts/check-marketplace-mobile-ux.mjs",
