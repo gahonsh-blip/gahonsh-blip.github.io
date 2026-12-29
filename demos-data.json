@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-25T10:05:00+05:30",
+  "generatedAt": "2026-12-27T08:52:17Z",
   "engine": "GAHONS Auto-Demo Website Engine v3.0",
-  "totalDemos": 161,
+  "totalDemos": 176,
   "demos": {
     "GL-INT-001": {
       "id": "GL-INT-001",
@@ -997,8 +997,7 @@
       ],
       "trustBadges": "4.3★ (11 Google Reviews) | Dr. S. R. Mahto",
       "reviewHighlight": "Trusted local Bundu clinic led by Dr. S. R. Mahto for reliable dental solutions",
-      "theme": {
-        "key": "medical",
+      "theme": {        "key": "medical",
         "primary": "#0284c7",
         "accent": "#10b981",
         "bg": "#f0f9ff",
@@ -1997,8 +1996,7 @@
         "putty",
         "paints",
         "cement"
-      ],
-      "trustBadges": "4.6★ (10 Google Reviews) | Delivery & Same-Day Delivery",
+      ],      "trustBadges": "4.6★ (10 Google Reviews) | Delivery & Same-Day Delivery",
       "reviewHighlight": "4.6★ rated for competitive pricing on construction materials",
       "theme": {
         "key": "business",
@@ -2997,8 +2995,7 @@
     },
     "GL-079": {
       "id": "GL-079",
-      "businessName": "Scissor & Razor (सिस्टर रेजर)",
-      "cityCountry": "Ranchi, Jharkhand, India",
+      "businessName": "Scissor & Razor (सिस्टर रेजर)",      "cityCountry": "Ranchi, Jharkhand, India",
       "category": "Salon, Barbershop & Beauty Studio",
       "tagline": "Ranchi's Trusted & Affordable Men's Grooming Studio",
       "address": "Shop No 10, Ground Floor, Aisha Tower, Dr. Fatehullah Rd, Lower Bazaar, Ranchi, Jharkhand 834001",
@@ -3997,8 +3994,7 @@
         "hair spa",
         "VLCC facials",
         "waxing",
-        "manicure & pedicure",
-        "hot oil massage"
+        "manicure & pedicure",        "hot oil massage"
       ],
       "trustBadges": "4.9★ (358 reviews) | Women-owned | Free Wi-Fi & complimentary tea/coffee | RTA paid parking | Credit/Debit cards & NFC mobile payments | WhatsApp booking | IG: https://www.instagram.com/mairabeautysalon/",
       "reviewHighlight": "Reviewers praise damage-free keratin treatments, VLCC facials, complimentary hospitality, metro convenience, and specialists Hussaina & Mishal.",
@@ -4997,8 +4993,7 @@
       ],
       "trustBadges": "5.0★ (11 Reviews), WhatsApp Active Booking, Open 24/7",
       "reviewHighlight": "\"Excellent work and friendly guys. Made my car look and smell like new again.\"",
-      "theme": {
-        "key": "auto",
+      "theme": {        "key": "auto",
         "primary": "#1e293b",
         "accent": "#ef4444",
         "bg": "#f8fafc",
@@ -5407,6 +5402,487 @@
       "score": 55,
       "priority": "P2 - WARM",
       "completeness": "Complete - Ready to Build | Missing: Workshop photos, owner name, exact service rate chart",
+      "isInternational": false
+    },
+    "GL-INTL-089": {
+      "id": "GL-INTL-089",
+      "businessName": "Ali Mobile Barber Dubai",
+      "cityCountry": "Dubai, UAE",
+      "category": "Mobile Barber / Men's Grooming",
+      "tagline": "24/7 Mobile Barber & Men's Grooming in Dubai",
+      "address": "Dubai, UAE (Mobile service — exact base address pending confirmation)",
+      "mapsUrl": "https://www.google.com/maps/place//data=!4m2!3m1!1s0x2b2b12c99cff30f7:0xffd7909c85e57423?entry=gemini&utm_source=gemini&utm_campaign=gem-default",
+      "hours": "24 Hours",
+      "phone": "+971 50 515 7763",
+      "whatsappUrl": "https://wa.me/971505157763?text=Hi%2C%20I%20would%20like%20to%20book%20a%20service%20with%20Ali%20Mobile%20Barber%20Dubai",
+      "services": [
+        "Mobile haircut",
+        "Beard trim & styling",
+        "Home/hotel men's grooming"
+      ],
+      "trustBadges": "5.0★ (20 Google Reviews) | 24h Mobile Service",
+      "reviewHighlight": "Rated 5.0★ across 20 Google reviews for convenient mobile grooming in Dubai (Instagram only — no website)",
+      "theme": {
+        "key": "salon",
+        "primary": "#0f172a",
+        "accent": "#d97706",
+        "bg": "#fffbeb",
+        "label": "Barbershop & Beauty"
+      },
+      "priceInr": 19999,
+      "status": "New Lead",
+      "score": 82,
+      "priority": "P1 - HOT",
+      "completeness": "85% Ready | Source: Instagram only | Pending: Exact service menu & client photos",
+      "isInternational": true
+    },
+    "GL-INTL-090": {
+      "id": "GL-INTL-090",
+      "businessName": "ADRES TURKISH GENTS SALON",
+      "cityCountry": "Al Barsha, Dubai, UAE",
+      "category": "Salon / Turkish Barbershop",
+      "tagline": "Premier Turkish Gents Salon in Al Barsha, Dubai",
+      "address": "Al Barsha, Dubai, UAE",
+      "mapsUrl": "https://www.google.com/maps/place//data=!4m2!3m1!1s0x3e5f6bc007e17021:0xf3a970a88ce75f28?entry=gemini&utm_source=gemini&utm_campaign=gem-default",
+      "hours": "Mon-Thu, Sat-Sun 9:00 AM - 10:00 PM; Fri 10:30 AM - 10:00 PM",
+      "phone": "+971 50 426 1841",
+      "whatsappUrl": "https://wa.me/971504261841?text=Hi%2C%20I%20would%20like%20to%20book%20a%20service%20with%20ADRES%20TURKISH%20GENTS%20SALON",
+      "services": [
+        "Turkish haircut",
+        "Hot towel shave",
+        "Beard styling",
+        "Gents grooming"
+      ],
+      "trustBadges": "4.8★ (1,000+ Google Reviews) | No Website Yet",
+      "reviewHighlight": "Highly rated 4.8★ with 1,000+ Google reviews in Al Barsha, Dubai",
+      "theme": {
+        "key": "salon",
+        "primary": "#0f172a",
+        "accent": "#d97706",
+        "bg": "#fffbeb",
+        "label": "Barbershop & Beauty"
+      },
+      "priceInr": 24999,
+      "status": "New Lead",
+      "score": 90,
+      "priority": "P1 - HOT",
+      "completeness": "90% Ready | No website | Pending: Exact price list & salon photos",
+      "isInternational": true
+    },
+    "GL-INTL-091": {
+      "id": "GL-INTL-091",
+      "businessName": "Qasar Alsamaa Gents Salon",
+      "cityCountry": "Al Barsha, Dubai, UAE",
+      "category": "Salon / Barbershop",
+      "tagline": "24-Hour Gents Salon in Al Barsha, Dubai",
+      "address": "Al Barsha, Dubai, UAE",
+      "mapsUrl": "https://www.google.com/maps/place//data=!4m2!3m1!1s0x3e5f439e2a62d61d:0x2284254f3a257b08?entry=gemini&utm_source=gemini&utm_campaign=gem-default",
+      "hours": "24 Hours",
+      "phone": "+971 4 263 2842",
+      "whatsappUrl": "",
+      "services": [
+        "Gents haircut",
+        "Shaving & beard grooming",
+        "Salon treatments"
+      ],
+      "trustBadges": "4.7★ (308 Google Reviews) | 24h Service",
+      "reviewHighlight": "4.7★ rating with 308 Google reviews in Al Barsha (TikTok only — no website)",
+      "theme": {
+        "key": "salon",
+        "primary": "#0f172a",
+        "accent": "#d97706",
+        "bg": "#fffbeb",
+        "label": "Barbershop & Beauty"
+      },
+      "priceInr": 19999,
+      "status": "New Lead",
+      "score": 74,
+      "priority": "P2 - WARM",
+      "completeness": "75% Ready | Flag: Landline number only (mobile WhatsApp unconfirmed)",
+      "isInternational": true
+    },
+    "GL-INTL-092": {
+      "id": "GL-INTL-092",
+      "businessName": "Concierge Mobile Barber in London",
+      "cityCountry": "London (W10), UK",
+      "category": "Mobile Barber / Private Studio Grooming",
+      "tagline": "Private Concierge & Mobile Barber Service in London W10",
+      "address": "London (W10), UK (Mobile & private studio)",
+      "mapsUrl": "https://www.google.com/maps/place//data=!4m2!3m1!1s0x487611c8873994af:0x864ae7ee01a84df2?entry=gemini&utm_source=gemini&utm_campaign=gem-default",
+      "hours": "Mon-Fri 9:00 AM - 7:00 PM; Sat 9:00 AM - 6:00 PM; Sun Closed",
+      "phone": "+44 7424 727771",
+      "whatsappUrl": "https://wa.me/447424727771?text=Hi%2C%20I%20would%20like%20to%20book%20a%20service%20with%20Concierge%20Mobile%20Barber%20in%20London",
+      "services": [
+        "Concierge home haircut",
+        "Private studio grooming",
+        "Beard sculpting"
+      ],
+      "trustBadges": "4.9★ (29 Google Reviews) | Mobile & Studio",
+      "reviewHighlight": "Rated 4.9★ across 29 Google reviews in London W10 (no website)",
+      "theme": {
+        "key": "salon",
+        "primary": "#0f172a",
+        "accent": "#d97706",
+        "bg": "#fffbeb",
+        "label": "Barbershop & Beauty"
+      },
+      "priceInr": 24999,
+      "status": "New Lead",
+      "score": 84,
+      "priority": "P1 - HOT",
+      "completeness": "85% Ready | No website | Pending: Service pricing & portfolio photos",
+      "isInternational": true
+    },
+    "GL-INTL-093": {
+      "id": "GL-INTL-093",
+      "businessName": "Barber Q - Mobile Barber",
+      "cityCountry": "London, UK",
+      "category": "Mobile Barber",
+      "tagline": "24-Hour Mobile Barber Across London",
+      "address": "London, UK (Mobile service)",
+      "mapsUrl": "https://www.google.com/maps/place//data=!4m2!3m1!1s0x8699513783ab9e8b:0xaa5a227eeae5f6b2?entry=gemini&utm_source=gemini&utm_campaign=gem-default",
+      "hours": "Mon-Sat 24 Hours; Sun Closed",
+      "phone": "+44 7772 949841",
+      "whatsappUrl": "https://wa.me/447772949841?text=Hi%2C%20I%20would%20like%20to%20book%20a%20service%20with%20Barber%20Q%20-%20Mobile%20Barber",
+      "services": [
+        "Mobile haircut",
+        "Fade & beard trim",
+        "On-demand home visit"
+      ],
+      "trustBadges": "4.9★ (109 Google Reviews) | Mon-Sat 24h",
+      "reviewHighlight": "4.9★ rating across 109 Google reviews in London (Instagram only — no website)",
+      "theme": {
+        "key": "salon",
+        "primary": "#0f172a",
+        "accent": "#d97706",
+        "bg": "#fffbeb",
+        "label": "Barbershop & Beauty"
+      },
+      "priceInr": 19999,
+      "status": "New Lead",
+      "score": 86,
+      "priority": "P1 - HOT",
+      "completeness": "85% Ready | Instagram only | Pending: Exact service rates & photos",
+      "isInternational": true
+    },
+    "GL-098": {
+      "id": "GL-098",
+      "businessName": "क्लीनव्हील्स: कार वाश & डिटेलिंग स्टूडियो",
+      "cityCountry": "Ranchi (Bariatu), Jharkhand",
+      "category": "Car Wash & Detailing Studio",
+      "tagline": "बड़ियातू, रांची में प्रीमियम कार वाश और डिटेलिंग स्टूडियो",
+      "address": "Bariatu, Ranchi, Jharkhand",
+      "mapsUrl": "https://www.google.com/maps/place//data=!4m2!3m1!1s0x39f4e33f4b3effe1:0xa02a03e150241399?entry=gemini&utm_source=gemini&utm_campaign=gem-default",
+      "hours": "Mon-Sun 9:00 AM - 6:30 PM",
+      "phone": "+91 90603 80863",
+      "whatsappUrl": "https://wa.me/919060380863?text=Hi%2C%20I%20would%20like%20to%20book%20a%20service%20with%20%E0%A4%95%E0%A5%8D%E0%A4%B2%E0%A5%80%E0%A4%A8%E0%A4%B5%E0%A5%8D%E0%A4%B9%E0%A5%80%E0%A4%B2%E0%A5%8D%E0%A4%B8%20%E0%A4%95%E0%A4%BE%E0%A4%B0%20%E0%A4%B5%E0%A4%BE%E0%A4%B6%20%26%20%E0%A4%A1%E0%A4%BF%E0%A4%9F%E0%A5%87%E0%A4%B2%E0%A4%BF%E0%A4%82%E0%A4%97%20%E0%A4%B8%E0%A5%8D%E0%A4%9F%E0%A5%82%E0%A4%A1%E0%A4%BF%E0%A4%AF%E0%A5%8B",
+      "services": [
+        "Car wash",
+        "Interior cleaning",
+        "Exterior detailing & polishing"
+      ],
+      "trustBadges": "4.3★ (57 Google Reviews) | Open Daily",
+      "reviewHighlight": "57 Google reviews with 4.3★ rating in Bariatu, Ranchi (Instagram reel only)",
+      "theme": {
+        "key": "auto",
+        "primary": "#1e293b",
+        "accent": "#ef4444",
+        "bg": "#f8fafc",
+        "label": "Auto & Detailing"
+      },
+      "priceInr": 7999,
+      "status": "New Lead",
+      "score": 72,
+      "priority": "P2 - WARM",
+      "completeness": "80% Ready | Instagram only | Pending: Exact rate card & studio photos",
+      "isInternational": false
+    },
+    "GL-099": {
+      "id": "GL-099",
+      "businessName": "एक्सप्रेस कार एंड बाइक वाश",
+      "cityCountry": "Ranchi (Chutia-Namkum Rd), Jharkhand",
+      "category": "Car & Bike Wash",
+      "tagline": "चुटिया-नामकुम रोड, रांची में तेज़ कार और बाइक वाश",
+      "address": "Chutia-Namkum Rd, Ranchi, Jharkhand",
+      "mapsUrl": "https://www.google.com/maps/place//data=!4m2!3m1!1s0x39f4e1231521c3f3:0xc879589bd7ff0e12?entry=gemini&utm_source=gemini&utm_campaign=gem-default",
+      "hours": "Mon-Sun 9:00 AM - 6:00 PM",
+      "phone": "+91 62061 02775",
+      "whatsappUrl": "https://wa.me/916206102775?text=Hi%2C%20I%20would%20like%20to%20book%20a%20service%20with%20%E0%A4%8F%E0%A4%95%E0%A5%8D%E0%A4%B8%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A5%87%E0%A4%B8%20%E0%A4%95%E0%A4%BE%E0%A4%B0%20%E0%A4%8F%E0%A4%82%E0%A4%A1%20%E0%A4%AC%E0%A4%BE%E0%A4%87%E0%A4%95%20%E0%A4%B5%E0%A4%BE%E0%A4%B6",
+      "services": [
+        "Car wash",
+        "Bike wash",
+        "Foam cleaning"
+      ],
+      "trustBadges": "4.9★ (14 Google Reviews) | Open Daily",
+      "reviewHighlight": "4.9★ rating across 14 Google reviews on Chutia-Namkum Rd, Ranchi (no website)",
+      "theme": {
+        "key": "auto",
+        "primary": "#1e293b",
+        "accent": "#ef4444",
+        "bg": "#f8fafc",
+        "label": "Auto & Detailing"
+      },
+      "priceInr": 5999,
+      "status": "New Lead",
+      "score": 70,
+      "priority": "P2 - WARM",
+      "completeness": "80% Ready | No website | Pending: Exact price list & photos",
+      "isInternational": false
+    },
+    "GL-INTL-094": {
+      "id": "GL-INTL-094",
+      "businessName": "Kings Of Thrones Barbershop",
+      "cityCountry": "Miami, FL, USA",
+      "category": "Barbershop / Grooming",
+      "tagline": "Top-Rated Barbershop & Men's Grooming in Miami, FL",
+      "address": "Miami, FL, USA",
+      "mapsUrl": "https://www.google.com/maps/place//data=!4m2!3m1!1s0x88d9b6929ab77e9d:0x60c8d9f84ff6c16b?entry=gemini&utm_source=gemini&utm_campaign=gem-default",
+      "hours": "Mon, Sun 9:00 AM - 7:00 PM; Tue-Thu 9:00 AM - 8:00 PM; Fri-Sat 9:00 AM - 10:00 PM",
+      "phone": "+1 305-305-0196",
+      "whatsappUrl": "https://wa.me/13053050196?text=Hi%2C%20I%20would%20like%20to%20book%20a%20service%20with%20Kings%20Of%20Thrones%20Barbershop",
+      "services": [
+        "Precision haircuts",
+        "Fades & lineups",
+        "Beard grooming & shaves"
+      ],
+      "trustBadges": "4.7★ (175 Google Reviews) | Open 7 Days",
+      "reviewHighlight": "4.7★ across 175 Google reviews in Miami, FL (no website)",
+      "theme": {
+        "key": "salon",
+        "primary": "#0f172a",
+        "accent": "#d97706",
+        "bg": "#fffbeb",
+        "label": "Barbershop & Beauty"
+      },
+      "priceInr": 19999,
+      "status": "New Lead",
+      "score": 90,
+      "priority": "P1 - HOT",
+      "completeness": "90% Ready | No website | Pending: Exact pricing & shop photos",
+      "isInternational": true
+    },
+    "GL-INTL-095": {
+      "id": "GL-INTL-095",
+      "businessName": "24/7 Mobile Mechanic Dubai",
+      "cityCountry": "Dubai, UAE",
+      "category": "Mobile Auto Mechanic",
+      "tagline": "Emergency 24/7 Mobile Mechanic & Roadside Auto Care in Dubai",
+      "address": "Dubai, UAE (Mobile service)",
+      "mapsUrl": "https://www.google.com/maps/place//data=!4m2!3m1!1s0x3e5f6b3777d24a89:0xb1168f1bb34ea4ba?entry=gemini&utm_source=gemini&utm_campaign=gem-default",
+      "hours": "Mon-Sun 6:00 AM - 2:00 AM",
+      "phone": "+971 56 733 5411",
+      "whatsappUrl": "https://wa.me/971567335411?text=Hi%2C%20I%20would%20like%20to%20book%20a%20service%20with%2024/7%20Mobile%20Mechanic%20Dubai",
+      "services": [
+        "Mobile auto repair",
+        "Battery & diagnostics",
+        "Emergency roadside assistance"
+      ],
+      "trustBadges": "5.0★ (21 Google Reviews) | WhatsApp Verified",
+      "reviewHighlight": "5.0★ rating across 21 Google reviews in Dubai (WhatsApp verified, no website)",
+      "theme": {
+        "key": "auto",
+        "primary": "#1e293b",
+        "accent": "#ef4444",
+        "bg": "#f8fafc",
+        "label": "Auto & Detailing"
+      },
+      "priceInr": 19999,
+      "status": "New Lead",
+      "score": 95,
+      "priority": "P1 - HOT",
+      "completeness": "92% Ready | WhatsApp verified | Pending: Exact service list & photos",
+      "isInternational": true
+    },
+    "GL-INTL-096": {
+      "id": "GL-INTL-096",
+      "businessName": "Rey’s cutz Mobile barber shop",
+      "cityCountry": "Phoenix, AZ, USA",
+      "category": "Mobile Barbershop",
+      "tagline": "Mobile Barbershop Bringing Fresh Cuts to You in Phoenix, AZ",
+      "address": "Phoenix, AZ, USA (Mobile service)",
+      "mapsUrl": "https://www.google.com/maps/place//data=!4m2!3m1!1s0x872b132c540cc8e9:0xf82db1525f09fd4f?entry=gemini&utm_source=gemini&utm_campaign=gem-default",
+      "hours": "Mon-Tue, Sun Closed; Wed-Thu 8:00 PM - 10:00 PM; Fri-Sat 9:00 AM - 10:00 PM",
+      "phone": "+1 602-512-5536",
+      "whatsappUrl": "https://wa.me/16025125536?text=Hi%2C%20I%20would%20like%20to%20book%20a%20service%20with%20Rey%27s%20cutz%20Mobile%20barber%20shop",
+      "services": [
+        "Mobile haircuts",
+        "Beard trims",
+        "On-location grooming"
+      ],
+      "trustBadges": "5.0★ (40 Google Reviews) | Mobile Service",
+      "reviewHighlight": "5.0★ rating across 40 Google reviews in Phoenix, AZ (no website)",
+      "theme": {
+        "key": "salon",
+        "primary": "#0f172a",
+        "accent": "#d97706",
+        "bg": "#fffbeb",
+        "label": "Barbershop & Beauty"
+      },
+      "priceInr": 17999,
+      "status": "New Lead",
+      "score": 88,
+      "priority": "P1 - HOT",
+      "completeness": "88% Ready | No website | Pending: Service rates & portfolio photos",
+      "isInternational": true
+    },
+    "GL-INTL-097": {
+      "id": "GL-INTL-097",
+      "businessName": "DFW Mobile Barbershop",
+      "cityCountry": "Grand Prairie / Dallas, TX, USA",
+      "category": "Mobile Barbershop",
+      "tagline": "24-Hour Mobile Barbershop Serving Dallas–Fort Worth",
+      "address": "Grand Prairie / Dallas, TX, USA",
+      "mapsUrl": "https://www.google.com/maps/place//data=!4m2!3m1!1s0x864e63f420481289:0xa2b303b7f14daa25?entry=gemini&utm_source=gemini&utm_campaign=gem-default",
+      "hours": "24 Hours",
+      "phone": "+1 214-434-3360",
+      "whatsappUrl": "https://wa.me/12144343360?text=Hi%2C%20I%20would%20like%20to%20book%20a%20service%20with%20DFW%20Mobile%20Barbershop",
+      "services": [
+        "24h mobile haircuts",
+        "Fades & grooming",
+        "Home/office visits"
+      ],
+      "trustBadges": "4.7★ (43 Google Reviews) | 24h DFW Service",
+      "reviewHighlight": "4.7★ rating across 43 Google reviews in DFW (free Square subdomain only)",
+      "theme": {
+        "key": "salon",
+        "primary": "#0f172a",
+        "accent": "#d97706",
+        "bg": "#fffbeb",
+        "label": "Barbershop & Beauty"
+      },
+      "priceInr": 17999,
+      "status": "New Lead",
+      "score": 86,
+      "priority": "P2 - WARM",
+      "completeness": "85% Ready | Free Square site only | Pending: Custom domain & photos",
+      "isInternational": true
+    },
+    "GL-INTL-098": {
+      "id": "GL-INTL-098",
+      "businessName": "Queensland Handyman Solutions",
+      "cityCountry": "Brisbane, QLD, Australia",
+      "category": "Handyman / Home Maintenance",
+      "tagline": "Reliable Handyman & Home Maintenance Across Brisbane",
+      "address": "Brisbane, QLD, Australia",
+      "mapsUrl": "https://www.google.com/maps/place//data=!4m2!3m1!1s0x42b76258fd9cc43d:0xc65a1f656e7ea6?entry=gemini&utm_source=gemini&utm_campaign=gem-default",
+      "hours": "Mon-Sun 6:00 AM - 10:00 PM",
+      "phone": "+61 400 668 117",
+      "whatsappUrl": "https://wa.me/61400668117?text=Hi%2C%20I%20would%20like%20to%20book%20a%20service%20with%20Queensland%20Handyman%20Solutions",
+      "services": [
+        "General home repairs",
+        "Maintenance & installation",
+        "Handyman services"
+      ],
+      "trustBadges": "5.0★ (18 Google Reviews) | Open Daily 6AM-10PM",
+      "reviewHighlight": "5.0★ rating across 18 Google reviews in Brisbane, QLD (no website)",
+      "theme": {
+        "key": "trades",
+        "primary": "#0369a1",
+        "accent": "#059669",
+        "bg": "#f0fdf4",
+        "label": "Home Trades & Cleaning"
+      },
+      "priceInr": 19999,
+      "status": "New Lead",
+      "score": 89,
+      "priority": "P1 - HOT",
+      "completeness": "88% Ready | No website | Pending: Exact service list & project photos",
+      "isInternational": true
+    },
+    "GL-INTL-099": {
+      "id": "GL-INTL-099",
+      "businessName": "Hill Country Mobile Mechanic",
+      "cityCountry": "Houston, TX, USA",
+      "category": "Mobile Auto Mechanic",
+      "tagline": "24-Hour Mobile Auto Mechanic Serving Houston, TX",
+      "address": "Houston, TX, USA (Mobile service)",
+      "mapsUrl": "https://www.google.com/maps/place//data=!4m2!3m1!1s0x87a3d94e54a8404d:0xdea20cecc89fb0a0?entry=gemini&utm_source=gemini&utm_campaign=gem-default",
+      "hours": "24 Hours",
+      "phone": "+1 737-615-3452",
+      "whatsappUrl": "https://wa.me/17376153452?text=Hi%2C%20I%20would%20like%20to%20book%20a%20service%20with%20Hill%20Country%20Mobile%20Mechanic",
+      "services": [
+        "Mobile auto diagnostics",
+        "On-site vehicle repair",
+        "24h emergency service"
+      ],
+      "trustBadges": "4.5★ (48 Google Reviews) | 24h Service",
+      "reviewHighlight": "4.5★ rating across 48 Google reviews in Houston, TX (no website)",
+      "theme": {
+        "key": "auto",
+        "primary": "#1e293b",
+        "accent": "#ef4444",
+        "bg": "#f8fafc",
+        "label": "Auto & Detailing"
+      },
+      "priceInr": 19999,
+      "status": "New Lead",
+      "score": 87,
+      "priority": "P2 - WARM",
+      "completeness": "85% Ready | No website | Pending: Exact pricing & work photos",
+      "isInternational": true
+    },
+    "GL-100": {
+      "id": "GL-100",
+      "businessName": "प्लंबर/इलेक्ट्रिशियन तो जेड होम सर्विस",
+      "cityCountry": "Dhurwa, Ranchi, Jharkhand",
+      "category": "Plumber & Electrician Home Service",
+      "tagline": "धुर्वा, रांची में 24 घंटे प्लंबिंग और इलेक्ट्रिशियन होम सर्विस",
+      "address": "Dhurwa, Ranchi, Jharkhand",
+      "mapsUrl": "https://www.google.com/maps/place//data=!4m2!3m1!1s0x39f51fb0a0d085bf:0xbc39b36977973669?entry=gemini&utm_source=gemini&utm_campaign=gem-default",
+      "hours": "24 Hours",
+      "phone": "+91 70084 55124",
+      "whatsappUrl": "https://wa.me/917008455124?text=Hi%2C%20I%20would%20like%20to%20book%20a%20service%20with%20%E0%A4%AA%E0%A5%8D%E0%A4%B2%E0%A4%82%E0%A4%AC%E0%A4%B0/%E0%A4%87%E0%A4%B2%E0%A5%87%E0%A4%95%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%E0%A4%BF%E0%A4%B6%E0%A4%BF%E0%A4%AF%E0%A4%A8%20%E0%A4%A4%E0%A5%8B%20%E0%A4%9C%E0%A5%87%E0%A4%A1%20%E0%A4%B9%E0%A5%8B%E0%A4%AE%20%E0%A4%B8%E0%A4%B0%E0%A5%8D%E0%A4%B5%E0%A4%BF%E0%A4%B8",
+      "services": [
+        "Plumbing repair",
+        "Electrical work",
+        "24h home maintenance"
+      ],
+      "trustBadges": "5.0★ (16 Google Reviews) | 24h Service",
+      "reviewHighlight": "5.0★ rating across 16 Google reviews in Dhurwa, Ranchi (no website)",
+      "theme": {
+        "key": "trades",
+        "primary": "#0369a1",
+        "accent": "#059669",
+        "bg": "#f0fdf4",
+        "label": "Home Trades & Cleaning"
+      },
+      "priceInr": 6999,
+      "status": "New Lead",
+      "score": 84,
+      "priority": "P2 - WARM",
+      "completeness": "85% Ready | No website | Pending: Exact service rates & photos",
+      "isInternational": false
+    },
+    "GL-101": {
+      "id": "GL-101",
+      "businessName": "बेकरफ्रेश बेकरी (Bakerfresh Bakery)",
+      "cityCountry": "Khunti, Jharkhand",
+      "category": "Bakery & Snacks",
+      "tagline": "खूंटी में ताज़ा केक, पेस्ट्री और बेकरी आइटम्स",
+      "address": "Khunti, Jharkhand",
+      "mapsUrl": "https://www.google.com/maps/place//data=!4m2!3m1!1s0x39f517d372952337:0xa57757a7b9f1282b?entry=gemini&utm_source=gemini&utm_campaign=gem-default",
+      "hours": "Mon-Sun 8:00 AM - 8:00 PM",
+      "phone": "+91 77399 92565",
+      "whatsappUrl": "https://wa.me/917739992565?text=Hi%2C%20I%20would%20like%20to%20book%20a%20service%20with%20%E0%A4%AC%E0%A5%87%E0%A4%95%E0%A4%B0%E0%A4%AB%E0%A5%8D%E0%A4%B0%E0%A5%87%E0%A4%B6%20%E0%A4%AC%E0%A5%87%E0%A4%95%E0%A4%B0%E0%A5%80",
+      "services": [
+        "Fresh cakes & pastries",
+        "Bakery items",
+        "Snacks & custom orders"
+      ],
+      "trustBadges": "4.5★ (16 Google Reviews) | WhatsApp Verified",
+      "reviewHighlight": "4.5★ (16 reviews) — note: Google review quote text not returned by Maps API",
+      "theme": {
+        "key": "food",
+        "primary": "#9a3412",
+        "accent": "#f59e0b",
+        "bg": "#fff7ed",
+        "label": "Food, Cafe & Hospitality"
+      },
+      "priceInr": 6999,
+      "status": "New Lead",
+      "score": 85,
+      "priority": "P2 - WARM",
+      "completeness": "80% Ready | Flag: Google review quote text missing; Facebook page only",
       "isInternational": false
     }
   }
