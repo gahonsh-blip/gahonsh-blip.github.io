@@ -3,8 +3,14 @@ name: Marketplace CI
 on:
   push:
     branches: [main, "feat/**", "fix/**"]
+    paths-ignore:
+      - 'social/media/**'
+      - 'social/daily.json'
   pull_request:
     branches: [main]
+    paths-ignore:
+      - 'social/media/**'
+      - 'social/daily.json'
   workflow_dispatch:
 
 permissions:
