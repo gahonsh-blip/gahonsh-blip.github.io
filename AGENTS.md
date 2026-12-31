@@ -816,7 +816,14 @@ this repository's workflows.
 
 - A workflow must never `git push` to the deployed branch. `npm run test:security`
   fails on one; publish through a PR (`gh pr create`) instead, the way
-  `daily-video.yml` does.
+  `daily-video.yml` does. `npm run test:social` pins the Daily Short's publish
+  path itself (PR created, only the date branch pushed, nothing pushed to
+  `main`), because `test:security` only greps for the push line.
+- **Never rewrite a guard to match a broken implementation.** A 2026-12-31 web
+  edit switched the Shorts workflow to `git push origin HEAD:main` and rewrote
+  `tests/daily-short-idempotency.test.mjs` to assert it, leaving `npm test` red
+  on `main` and the test blessing the bug. Fix the code the guard describes, or
+  say in the PR why the rule itself is wrong.
 - If an outside token can still push, close it with a ruleset: Settings → Rules →
   New branch ruleset → target `main` → *Require a pull request before merging* →
   tick *Include administrators*. The API token used by the automations has no

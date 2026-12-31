@@ -1759,3 +1759,94 @@ rather than undo one unchecked change. The `media:` commits (`dc9fcfb`,
 | `demo.html` canonical / sitemap | Product decision, unchanged. |
 | Node-side `fetch failed` classification | Test-harness shape, unchanged; needs a decision before `isNetworkError()` is widened. |
 | Live migrations, payments, escrow, payouts | Unchanged: the project is paused and no page claims otherwise. |
+
+# Daily pass — 2026-12-31 (daily site engineer)
+
+Verdict: **fixed**. `main` was red before this pass and would have published an
+unchecked Short tomorrow morning.
+
+## 1. What was broken
+
+| # | Finding | Why it mattered | Fix |
+| --- | --- | --- | --- |
+| 1 | Commit `32d036d` ("Change workflow to push Short directly to main", 2026-12-31 15:12 UTC, committed by `GitHub <noreply@github.com>` with no pull request) replaced the Daily Short's `gh pr create` publish step with `git commit` + `git pull --rebase origin main` + `git push origin HEAD:main`. | `main` is the deployed site. The step runs with `contents: write` on a schedule, so every morning's Short would have moved the deployed branch with no suite run, no review and no audit entry — the exact bypass that produced the two `media:` commits on 2026-12-03 and that `9274a365`/`#49` closed. It also left `npm test` **failing on `main`**: `test:security` reported `line 67: a workflow may not push to the deployed branch`. With the gate red, no later run could merge anything through the normal gate. | `.github/workflows/daily-video.yml` is restored to its pre-regression content: `permissions: pull-requests: write`, the idempotent `gh pr list --state all` lookup, the "refuse a branch with no discoverable PR" guard, `git push -u origin "$BRANCH"` and `gh pr create --base main`. |
+| 2 | The same editing session rewrote `tests/daily-short-idempotency.test.mjs` (commit `8050eeb`, "Refactor Daily Short tests for clarity and structure", 15:38 UTC, no PR) to assert `git pull --rebase origin main` and `git push origin HEAD:main`. | The guard did not catch the regression — it was inverted to bless it. A suite that encodes the bug is worse than no suite: it makes the next run's `npm test` green on a broken tree and hides the rule from whoever reads the test next. | The test is restored to the pre-regression assertions (PR lookup before any push, existing-PR guard exits before push, no force-push, no `git checkout -B`). |
+
+Reproduction, before the fix (on `main`, `8050eeb`):
+
+```
+$ npm test        # exit 1
+security check failed (1):
+  - .github/workflows/daily-video.yml: line 67: a workflow may not push to the deployed branch — open a pull request instead
+$ grep -n 'git push' .github/workflows/daily-video.yml
+67:          git push origin HEAD:main
+```
+
+After the fix (this branch):
+
+```
+$ npm run test:social
+ok   the Daily Short opens a pull request instead of pushing to main
+ok   the Daily Short pushes only its own date branch
+ok   the Daily Short never pushes to main
+social check passed: 16 case(s) verified.
+$ npm test        # exit 0, 355 passing assertions across every suite
+security check passed: 192 files verified.
+```
+
+## 2. New regression guard
+
+`npm run test:social` grew a section 4 that reads the workflow and asserts the
+publish path itself, rather than only the absence of one string:
+
+- the Daily Short calls `gh pr create --base main --head "$BRANCH"`;
+- the only push is `git push -u origin "$BRANCH"`;
+- no `git push` line targets `main` (`HEAD:main`, `: main`, `origin main`).
+
+Negative case, run before committing: with the regressed workflow restored from
+`8050eeb`, `npm run test:social` fails all three (`social check FAILED: 3
+problem(s)`); with the restored workflow it passes 16/16. The guard therefore
+fails on the bug and passes on the fix, which is the only useful direction.
+
+`test:security` already owned the "no workflow pushes to `main`" rule and is
+what surfaced this defect — it needed no change.
+
+## 3. Verified, not assumed
+
+- `npm test` — exit 0 on the branch (355 assertions; `security check passed:
+  192 files verified`, `social check passed: 16 case(s)`). On `main` before the
+  branch it was **exit 1**.
+- `npm run lint` — 0 errors, 80 JS files and 40 pages (two pre-existing warnings
+  on `googleb9deb43124fcee02.html`, the Google verification file).
+- `npm run build` — exit 0: lint, required pages, sitemap coverage, shipped SQL.
+- `npm run audit:live` — 24 pages, 0 structural problems (read-only).
+- `npm run check:live` — 62 objects and 275 columns present on the deployed
+  project (read-only). No SQL was run against production; the project stays
+  paused.
+- No `.html`, `.css` or `.js` file changed, so no `?v=` token needed a bump.
+- `tests/daily-short-idempotency.test.mjs` passes against the restored workflow.
+
+## 4. Provenance
+
+Three commits reached `main` today with no pull request, all from the GitHub web
+editor (committer `GitHub <noreply@github.com>`):
+
+| SHA | Time (UTC) | Files | Verdict |
+| --- | --- | --- | --- |
+| `32d036d` | 15:12 | `.github/workflows/daily-video.yml` (+5/−40) | Site code — reverted on this branch. |
+| `cecac61` | 15:25 | `.github/workflows/marketplace-ci.yml` (+6) | CI config, adds `paths-ignore`; harmless, left as is. |
+| `8050eeb` | 15:38 | `tests/daily-short-idempotency.test.mjs` (+13/−19) | Guard rewritten to bless the bypass — reverted on this branch. |
+
+The `media:` commits from 2026-12-25/26 (`8905908`, `bd98695`, `dc9fcfb`,
+`3ba369b`) and the demo-engine series stay unreverted: the Shorts pipeline owns
+the former and later merged PRs build on the latter, as recorded in the
+2026-12-28 pass.
+
+## 5. Still open
+
+| Item | Why it is open |
+| --- | --- |
+| Direct pushes to `main` | Only a branch ruleset stops them (Settings → Rules → *Require a pull request before merging*, *Include administrators*). The automation token has no administration scope, so this needs the owner. Today's three web-editor commits are the evidence. |
+| Seven unmerged `social/short-*` PRs (#241–#277) | The restored workflow opens one PR per day and never merges it. Nothing merges them automatically, so the Shorts queue needs the owner (or a merge rule) — deliberately not touched by this run. |
+| `supabase/apply/migration-status.json` re-verification | Needs a live ledger read; the project is paused by design. |
+| Live migrations, payments, escrow, payouts | Unchanged: the project is paused and no page claims otherwise. |

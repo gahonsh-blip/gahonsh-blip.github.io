@@ -68,6 +68,25 @@ if (existsSync(manifestPath)) {
     }
 }
 
+// --- 4. The workflow publishes the Short through a pull request -------------
+// A 2026-12-31 web edit rewrote the workflow to `git push origin HEAD:main` and
+// rewrote tests/daily-short-idempotency.test.mjs to bless it, so `main` — the
+// deployed site — moved with no suite and no audit entry. Pin the publish path
+// itself: the branch push must be the feature branch, and the Short reaches
+// main only through `gh pr create`.
+const workflowPath = join(root, '.github', 'workflows', 'daily-video.yml');
+if (!existsSync(workflowPath)) {
+    ok('the Daily Short workflow exists', false, '.github/workflows/daily-video.yml is missing');
+} else {
+    const workflow = readFileSync(workflowPath, 'utf8');
+    ok('the Daily Short opens a pull request instead of pushing to main',
+        /gh pr create --base main --head "\$BRANCH"/.test(workflow));
+    ok('the Daily Short pushes only its own date branch',
+        /git push -u origin "\$BRANCH"/.test(workflow));
+    ok('the Daily Short never pushes to main',
+        !/git\s+push\b[^\n]*(?:HEAD:main|:\s*main\b|origin\s+main\b)/.test(workflow));
+}
+
 if (failures.length) {
     console.error('\nsocial check FAILED: ' + failures.length + ' problem(s)');
     for (const f of failures) console.error('  - ' + f);
