@@ -4,29 +4,23 @@ import assert from 'node:assert/strict';
 
 const workflow = readFileSync('.github/workflows/daily-video.yml', 'utf8');
 
-test('Daily Short checks all PR states before any remote branch push', () => {
-    const lookup = workflow.indexOf('gh pr list --head "$BRANCH" --state all');
-    const branchCreate = workflow.indexOf('git checkout -b "$BRANCH"');
-    const push = workflow.indexOf('git push -u origin "$BRANCH"');
-
-    assert.ok(lookup >= 0, 'must query open and merged PRs for the date branch');
-    assert.ok(branchCreate > lookup, 'PR lookup must happen before local branch creation');
-    assert.ok(push > lookup, 'PR lookup must happen before pushing');
+test('Daily Short checks out main and stages only social media and manifest', () => {
+    assert.ok(workflow.includes('ref: main'), 'must check out main branch');
+    assert.ok(workflow.includes('git add social/media social/daily.json'), 'must stage only social/media and social/daily.json');
 });
 
-test('Daily Short reruns stop successfully when the date PR already exists', () => {
-    assert.ok(workflow.includes('if [ -n "$EXISTING_PR" ]; then'));
-    assert.ok(workflow.includes('refusing duplicate publication'));
-    const guard = workflow.indexOf('if [ -n "$EXISTING_PR" ]; then');
+test('Daily Short skips commit cleanly when nothing new is generated', () => {
+    assert.ok(workflow.includes('if git diff --staged --quiet; then'));
+    assert.ok(workflow.includes('nothing new to publish'));
+    const guard = workflow.indexOf('if git diff --staged --quiet; then');
     const exit = workflow.indexOf('exit 0', guard);
-    const push = workflow.indexOf('git push -u origin "$BRANCH"');
-    assert.ok(exit > guard && exit < push, 'existing PR guard must exit before push');
+    const push = workflow.indexOf('git push origin HEAD:main');
+    assert.ok(exit > guard && exit < push, 'no-op guard must exit before push');
 });
 
-test('Daily Short never force-pushes or resets an existing local branch', () => {
-    assert.ok(workflow.includes('git ls-remote --exit-code --heads origin "$BRANCH"'));
-    assert.ok(workflow.includes('manual reconciliation required'));
-    assert.ok(workflow.includes('git checkout -b "$BRANCH"'));
-    assert.ok(!workflow.includes('git checkout -B "$BRANCH"'));
+test('Daily Short rebases cleanly and never force-pushes to main', () => {
+    assert.ok(workflow.includes('git pull --rebase origin main'));
+    assert.ok(workflow.includes('git push origin HEAD:main'));
     assert.ok(!/git push[^\n]*--force/.test(workflow));
+    assert.ok(!workflow.includes('git checkout -B'));
 });
