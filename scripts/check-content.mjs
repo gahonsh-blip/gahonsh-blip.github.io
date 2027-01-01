@@ -363,6 +363,16 @@ if (/form\.style\.display\s*=\s*link\s*\|\|/.test(messagesPage)) {
     fail('messages.html', 'composer is shown without a conversation; show it only for a loaded, empty thread');
 }
 
+//     The JS sets `form.hidden`, but a `display:` rule on the `#sendForm` id
+//     outranks the user agent's `[hidden]{display:none}`, so the composer
+//     stayed on screen with no thread to send to. The rule needs a `[hidden]`
+//     companion.
+const composerDisplayRule = messagesPage.match(/#sendForm\s*\{[^}]*\}/);
+if (composerDisplayRule && /display\s*:/.test(composerDisplayRule[0])
+    && !/#sendForm\[hidden\]\s*\{[^}]*display\s*:\s*none/.test(messagesPage)) {
+    fail('messages.html', 'a display rule on #sendForm outranks [hidden]; add #sendForm[hidden]{display:none} or the composer shows with no conversation');
+}
+
 // 15b. /job-details.html is indexable and listed in the sitemap, so it is
 //      reached with no ?id= at all. The flow must then leave the static page
 //      alone: it used to print "Project unavailable / this project could not
