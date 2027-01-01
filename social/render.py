@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""GAHONSH daily Short renderer v2.1 - Pixabay B-roll + Glassmorphism Captions + edge-tts + ffmpeg.
+"""GAHONSH daily Short renderer v3.0 - International Agency Safe-Zone Edition.
+
+Follows Google YouTube Shorts & Meta Instagram Reels 2026 universal safe zones
+(1080x1920 canvas; critical text strictly inside x: 68..888, y: 288..1248)
+and Google's ABCD short-form creative framework (Hook -> Proof -> Clear Action).
 
 100% free & automated inside GitHub Actions (.github/workflows/daily-video.yml).
 Produces every morning at 08:00 IST:
@@ -7,11 +11,11 @@ Produces every morning at 08:00 IST:
     social/media/short-YYYY-MM-DD-thumb.jpg  auto-extracted thumbnail frame
     social/daily.json                        manifest preserving Apps Script caption fields
 
-Optional free env vars (checked in order):
-    PIXABAY_API_KEY  Instant free API key from https://pixabay.com/api/docs
-                     (100 req/60s, commercial use OK under Pixabay Content License).
-    PEXELS_API_KEY   Optional secondary fallback if Pexels API key issuance reopens.
-    (When neither key is set or reachable, falls back cleanly to branded gradient cards.)
+Optional free env vars:
+    PIXABAY_API_KEY  Free API key from https://pixabay.com/api/docs (primary B-roll)
+    PEXELS_API_KEY   Optional secondary fallback
+    BRAND_WHATSAPP   Optional override for WhatsApp number
+    BRAND_EMAIL      Optional override for Gmail/email
 """
 from __future__ import annotations
 
@@ -33,27 +37,87 @@ from PIL import Image, ImageDraw, ImageFont
 IST = timezone(timedelta(hours=5, minutes=30))
 W, H = 1080, 1920
 
+# Universal safe zone for BOTH YouTube Shorts (Google Ads Universal Safe Zone)
+# and Instagram Reels on a 1080x1920 frame:
+#   Top >= 288 px, Bottom >= 672 px (y <= 1248), Left >= 65 px, Right >= 192 px (x <= 888)
+SAFE_X1, SAFE_Y1 = 72, 300
+SAFE_X2, SAFE_Y2 = 880, 1236
+SAFE_W = SAFE_X2 - SAFE_X1  # 808 px
+
 BRAND = "GAHONSH"
 SITE = "gahonsh-blip.github.io"
-TAGLINE = "Websites · Web apps · APIs · Dashboards"
+WHATSAPP = os.environ.get("BRAND_WHATSAPP", "+91 88251 83628").strip()
+EMAIL = os.environ.get("BRAND_EMAIL", "gahonsh@gmail.com").strip()
 
-TEAL = (18, 119, 106)
-AMBER = (201, 146, 46)
-NAVY = (15, 32, 43)
-DARK_BG = (11, 24, 33)
+# Refined agency palette
+DARK_BG = (10, 19, 26)
+CARD_BG = (12, 23, 32, 212)
+CARD_BORDER = (255, 255, 255, 42)
+GOLD = (212, 162, 76)
+TEAL = (15, 118, 110)
 WHITE = (255, 255, 255)
-MUTED = (210, 224, 222)
+MUTED = (203, 216, 224)
+DIM = (154, 173, 184)
 
-# Evergreen rotating proof lines + matching stock video B-roll search query.
+# 8 rotating international B2B creative sets:
+# (hook_kicker, hook_headline, proof_title, proof_body, broll_query)
 PROOF = [
-    ("Fixed price. Fixed date.", "Written scope before we start, so the invoice never surprises you.", "business contract laptop"),
-    ("You own everything.", "Repo, hosting, database and domain stay in your name at handover.", "coding laptop developer"),
-    ("Shipped in days, not months.", "A landing page goes live in 3 days. A web app in 2 to 4 weeks.", "typing laptop office"),
-    ("Built to survive real use.", "Mobile first, tested on a weak connection before handover.", "smartphone app scrolling"),
-    ("One developer, direct answers.", "You talk to the person writing the code, not an account manager.", "developer working desk"),
-    ("Seven days of bug support.", "Anything we broke, we fix free. In writing, every project.", "computer code screen"),
-    ("Dashboards that reconcile.", "Every number traceable to a row you can open.", "data analytics chart"),
-    ("Working across time zones.", "Americas, UK, Gulf, Singapore, Australia. Written updates daily.", "modern city night"),
+    (
+        "NO SURPRISE BILLING",
+        "Tired of invoices that double?",
+        "Fixed price. Fixed date.",
+        "Written scope before coding starts. You know the exact cost and launch day upfront.",
+        "business contract laptop",
+    ),
+    (
+        "FULL OWNERSHIP",
+        "Do you actually own your site?",
+        "You own everything.",
+        "GitHub repo, hosting, database and domain stay in your name from day one.",
+        "coding laptop developer",
+    ),
+    (
+        "FAST DELIVERY",
+        "Still waiting months to launch?",
+        "Shipped in days, not months.",
+        "Landing pages go live in 3 days. Custom web apps ship in 2 to 4 weeks.",
+        "typing laptop office",
+    ),
+    (
+        "MOBILE PERFORMANCE",
+        "Slow sites quietly lose leads.",
+        "Built for real mobile speed.",
+        "Mobile-first layouts tested on weak networks before we hand them over.",
+        "smartphone app scrolling",
+    ),
+    (
+        "DIRECT ACCESS",
+        "Done talking to middlemen?",
+        "Work directly with the builder.",
+        "No account managers or agency delays. Direct daily updates from your developer.",
+        "developer working desk",
+    ),
+    (
+        "WRITTEN WARRANTY",
+        "Worry about bugs after launch?",
+        "7 days of free bug support.",
+        "Anything we built that breaks gets fixed at zero extra cost—in writing.",
+        "computer code screen",
+    ),
+    (
+        "DATA CLARITY",
+        "Spreadsheets that don't match?",
+        "Dashboards that reconcile.",
+        "Every metric traces cleanly back to a row you can open and audit anytime.",
+        "data analytics chart",
+    ),
+    (
+        "GLOBAL DELIVERY",
+        "Hiring across time zones?",
+        "Global hours. Daily updates.",
+        "Serving USA, UK, Gulf, Singapore and Australia with crisp async progress logs.",
+        "modern city night",
+    ),
 ]
 
 FONT_CANDIDATES = [
@@ -68,7 +132,7 @@ FONT_REG_CANDIDATES = [
     "C:/Windows/Fonts/arial.ttf",
 ]
 
-USER_AGENT = "Mozilla/5.0 (compatible; GAHONSH-Short-Renderer/2.1)"
+USER_AGENT = "Mozilla/5.0 (compatible; GAHONSH-Short-Renderer/3.0)"
 
 
 def font(size: int, bold: bool = True):
@@ -93,105 +157,146 @@ def wrap(draw, text, fnt, max_w):
     return lines
 
 
-def draw_lines(draw, lines, fnt, x, y, max_w, fill, spacing=1.24, centre=False):
+def draw_lines(draw, lines, fnt, x, y, fill, spacing=1.22):
     step = int(fnt.size * spacing)
     for line in lines:
-        if centre:
-            w = draw.textlength(line, font=fnt)
-            draw.text((x + (max_w - w) / 2, y), line, font=fnt, fill=fill)
-        else:
-            draw.text((x, y), line, font=fnt, fill=fill)
+        draw.text((x, y), line, font=fnt, fill=fill)
         y += step
     return y
 
 
-def draw_pill(draw, x, y, text, fnt, bg_rgba, fg_rgba, pad_x=28, pad_y=14, radius=22):
-    tw = draw.textlength(text, font=fnt)
-    th = int(fnt.size * 1.15)
-    box = [x, y, x + tw + pad_x * 2, y + th + pad_y * 2]
-    draw.rounded_rectangle(box, radius=radius, fill=bg_rgba)
-    draw.text((x + pad_x, y + pad_y - 2), text, font=fnt, fill=fg_rgba)
-    return box[2] - box[0], box[3] - box[1]
+def draw_brand_mark(d: ImageDraw.ImageDraw, label: str):
+    """Minimal, understated brand header strictly inside universal safe zone."""
+    # Small gold vertical accent + crisp brand wordmark
+    d.rectangle([SAFE_X1, SAFE_Y1 + 6, SAFE_X1 + 8, SAFE_Y1 + 38], fill=(*GOLD, 255))
+    d.text((SAFE_X1 + 22, SAFE_Y1 + 5), BRAND, font=font(28, True), fill=(*WHITE, 245))
+    sep_x = SAFE_X1 + 22 + int(d.textlength(BRAND, font=font(28, True))) + 18
+    d.text((sep_x, SAFE_Y1 + 7), f"·  {label}", font=font(24, False), fill=(*DIM, 235))
 
 
-def overlay_header_footer(img: Image.Image, step_label: str, caption_text: str):
+def draw_vignette(img: Image.Image):
+    """Subtle top-to-bottom dark gradient overlay for strong contrast on any B-roll."""
     d = ImageDraw.Draw(img, "RGBA")
-    # Top brand badge
-    draw_pill(d, 72, 110, f"{BRAND}  ·  {step_label}", font(30, True),
-              (15, 32, 43, 210), WHITE, pad_x=26, pad_y=12, radius=30)
-    # Highlighted Reels-style bottom caption pill
-    cap_font = font(38, True)
-    cap_lines = wrap(d, caption_text, cap_font, W - 200)[:2]
-    if cap_lines:
-        line_h = int(cap_font.size * 1.3)
-        box_h = len(cap_lines) * line_h + 36
-        box_y = H - 300 - box_h
-        d.rounded_rectangle([72, box_y, W - 72, box_y + box_h], radius=24,
-                            fill=(15, 32, 43, 220), outline=(*AMBER, 230), width=3)
-        cy = box_y + 18
-        for line in cap_lines:
-            lw = d.textlength(line, font=cap_font)
-            d.text(((W - lw) / 2, cy), line, font=cap_font, fill=(255, 240, 195, 255))
-            cy += line_h
-    # Footer URL
-    site_f = font(36, True)
-    sw = d.textlength(SITE, font=site_f)
-    d.text(((W - sw) / 2, H - 150), SITE, font=site_f, fill=(255, 255, 255, 235))
+    for y in range(0, H, 4):
+        # Slightly darker in the central safe zone so typography always reads effortlessly
+        if y < 280:
+            alpha = 145
+        elif y <= 1280:
+            alpha = 128
+        else:
+            alpha = 175
+        d.rectangle([0, y, W, y + 4], fill=(8, 16, 22, alpha))
 
 
-def card_overlay_intro() -> Image.Image:
+def card_overlay_hook(kicker: str, hook_headline: str) -> Image.Image:
+    """Beat 1 (0-4s): Problem/outcome hook—no slow generic company intro."""
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    draw_vignette(img)
     d = ImageDraw.Draw(img, "RGBA")
-    d.rounded_rectangle([64, 500, W - 64, 1140], radius=36,
-                        fill=(11, 24, 33, 185), outline=(255, 255, 255, 55), width=2)
-    draw_lines(d, wrap(d, "Software that your business can actually run on.", font(78, True), W - 200),
-               font(78, True), 100, 560, W - 200, WHITE, spacing=1.2)
-    d.rectangle([100, 910, 260, 922], fill=(*AMBER, 255))
-    draw_lines(d, wrap(d, TAGLINE, font(38, False), W - 200),
-               font(38, False), 100, 960, W - 200, MUTED, spacing=1.3)
-    overlay_header_footer(img, "SINCE 2021", "Websites, web apps & automation built to last.")
+    draw_brand_mark(d, kicker)
+
+    # Editorial glass panel strictly inside safe zone
+    card_top, card_bot = 430, 1080
+    d.rounded_rectangle([SAFE_X1, card_top, SAFE_X2, card_bot], radius=28,
+                        fill=CARD_BG, outline=CARD_BORDER, width=2)
+    d.rectangle([SAFE_X1 + 48, card_top + 64, SAFE_X1 + 128, card_top + 72], fill=(*GOLD, 255))
+
+    hf = font(74, True)
+    lines = wrap(d, hook_headline, hf, SAFE_W - 96)[:4]
+    ty = draw_lines(d, lines, hf, SAFE_X1 + 48, card_top + 108, WHITE, spacing=1.18)
+
+    sf = font(30, False)
+    draw_lines(d, wrap(d, "Websites  ·  Web Apps  ·  Automation", sf, SAFE_W - 96),
+               sf, SAFE_X1 + 48, min(max(ty + 36, card_bot - 120), card_bot - 84), MUTED, spacing=1.2)
+
+    # Subtle bottom-edge indicator strictly inside safe zone
+    d.text((SAFE_X1 + 4, 1170), "Swipe? Give it 10 seconds →", font=font(24, False), fill=(*GOLD, 230))
     return img
 
 
 def card_overlay_proof(title: str, body: str) -> Image.Image:
+    """Beat 2 (4-10s): Single clear proof point with clean whitespace."""
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    draw_vignette(img)
     d = ImageDraw.Draw(img, "RGBA")
-    d.rounded_rectangle([64, 500, W - 64, 1190], radius=36,
-                        fill=(11, 24, 33, 195), outline=(*AMBER, 160), width=3)
-    d.rectangle([100, 558, 220, 570], fill=(*AMBER, 255))
-    ty = draw_lines(d, wrap(d, title, font(86, True), W - 200),
-                    font(86, True), 100, 610, W - 200, WHITE, spacing=1.18)
-    draw_lines(d, wrap(d, body, font(44, False), W - 200),
-               font(44, False), 100, max(ty + 30, 880), W - 200, MUTED, spacing=1.3)
-    overlay_header_footer(img, "WHY GAHONSH", title)
+    draw_brand_mark(d, "HOW WE WORK")
+
+    card_top, card_bot = 415, 1125
+    d.rounded_rectangle([SAFE_X1, card_top, SAFE_X2, card_bot], radius=28,
+                        fill=CARD_BG, outline=(*GOLD, 125), width=2)
+
+    d.text((SAFE_X1 + 48, card_top + 56), "01 / VERIFIED STANDARD",
+           font=font(22, True), fill=(*GOLD, 240))
+    d.rectangle([SAFE_X1 + 48, card_top + 98, SAFE_X1 + 128, card_top + 104], fill=(*GOLD, 255))
+
+    tf = font(68, True)
+    ty = draw_lines(d, wrap(d, title, tf, SAFE_W - 96)[:3], tf,
+                    SAFE_X1 + 48, card_top + 138, WHITE, spacing=1.18)
+
+    bf = font(34, False)
+    draw_lines(d, wrap(d, body, bf, SAFE_W - 96)[:4], bf,
+               SAFE_X1 + 48, max(ty + 28, card_top + 360), MUTED, spacing=1.34)
+
+    d.text((SAFE_X1 + 4, 1170), SITE, font=font(24, False), fill=(*DIM, 225))
     return img
 
 
 def card_overlay_cta() -> Image.Image:
+    """Beat 3 (10-15s): Clean executive CTA with direct WhatsApp, Gmail & Website."""
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    draw_vignette(img)
     d = ImageDraw.Draw(img, "RGBA")
-    d.rounded_rectangle([64, 500, W - 64, 1160], radius=36,
-                        fill=(18, 119, 106, 210), outline=(*AMBER, 220), width=3)
-    ty = draw_lines(d, wrap(d, "Tell us what you need. We will scope it honestly.", font(72, True), W - 200),
-                    font(72, True), 100, 575, W - 200, WHITE, spacing=1.22)
-    d.rectangle([100, ty + 28, 260, ty + 40], fill=(*AMBER, 255))
-    draw_lines(d, wrap(d, "Fixed price  ·  Fixed date  ·  No surprises", font(38, True), W - 200),
-               font(38, True), 100, ty + 78, W - 200, (255, 240, 195, 255))
-    overlay_header_footer(img, "START TODAY", f"Free demo & quote -> {SITE}")
+    draw_brand_mark(d, "START A PROJECT")
+
+    card_top, card_bot = 390, 1145
+    d.rounded_rectangle([SAFE_X1, card_top, SAFE_X2, card_bot], radius=28,
+                        fill=(12, 34, 38, 228), outline=(*GOLD, 165), width=2)
+
+    hf = font(56, True)
+    ty = draw_lines(d, wrap(d, "Free live demo before you commit.", hf, SAFE_W - 96)[:2],
+                    hf, SAFE_X1 + 48, card_top + 56, WHITE, spacing=1.2)
+    d.rectangle([SAFE_X1 + 48, ty + 18, SAFE_X1 + 128, ty + 24], fill=(*GOLD, 255))
+
+    sub_f = font(26, False)
+    d.text((SAFE_X1 + 48, ty + 42), "Message us directly — reply within 24 hrs",
+           font=sub_f, fill=MUTED)
+
+    # Clean monochrome-tinted contact list strictly inside SAFE_X1..SAFE_X2
+    box_top = card_top + 305
+    d.rounded_rectangle([SAFE_X1 + 36, box_top, SAFE_X2 - 36, box_top + 312], radius=20,
+                        fill=(8, 17, 24, 232), outline=(255, 255, 255, 50), width=1)
+
+    rows = [
+        ("WHATSAPP", WHATSAPP, (112, 224, 168)),
+        ("GMAIL", EMAIL, GOLD),
+        ("WEBSITE", SITE, (158, 214, 245)),
+    ]
+    ry = box_top + 34
+    lf = font(20, True)
+    vf = font(31, True)
+    for i, (label, val, accent) in enumerate(rows):
+        d.text((SAFE_X1 + 66, ry), label, font=lf, fill=(*accent, 245))
+        d.text((SAFE_X1 + 66, ry + 26), val, font=vf, fill=WHITE)
+        if i < len(rows) - 1:
+            d.line([(SAFE_X1 + 66, ry + 78), (SAFE_X2 - 66, ry + 78)],
+                   fill=(255, 255, 255, 28), width=1)
+        ry += 94
+
+    # Reminder pointing to clickable description link (Shorts text isn't clickable)
+    d.text((SAFE_X1 + 4, 1170), "Clickable links in description ↓", font=font(24, False), fill=(*GOLD, 235))
     return img
 
 
 def gradient_background_png(out_path: Path, seed_idx: int):
-    """Modern dark teal/navy gradient fallback when stock B-roll is unavailable."""
+    """Subtle dark slate/teal fallback gradient when stock B-roll is unavailable."""
     img = Image.new("RGB", (W, H), DARK_BG)
     d = ImageDraw.Draw(img)
-    c1 = NAVY if seed_idx % 2 == 0 else (16, 40, 46)
-    c2 = TEAL if seed_idx % 2 == 0 else (24, 78, 92)
+    c1 = (11, 22, 30) if seed_idx % 2 == 0 else (14, 28, 34)
+    c2 = (14, 58, 60) if seed_idx % 2 == 0 else (18, 48, 62)
     for y in range(H):
         t = y / H
-        col = tuple(int(c1[i] + (c2[i] - c1[i]) * (0.12 + 0.78 * t)) for i in range(3))
+        col = tuple(int(c1[i] + (c2[i] - c1[i]) * (0.1 + 0.8 * t)) for i in range(3))
         d.line([(0, y), (W, y)], fill=col)
-    d.rectangle([0, 0, W, 18], fill=AMBER)
     img.save(out_path, "PNG", optimize=True)
 
 
@@ -210,7 +315,6 @@ def _download_mp4(url: str, out_mp4: Path, label: str) -> bool:
 
 
 def fetch_pixabay_broll(query: str, out_mp4: Path, day: str) -> bool:
-    """Downloads a free HD stock video from Pixabay Video API if PIXABAY_API_KEY is set."""
     api_key = os.environ.get("PIXABAY_API_KEY", "").strip()
     if not api_key:
         return False
@@ -244,23 +348,18 @@ def fetch_pixabay_broll(query: str, out_mp4: Path, day: str) -> bool:
                 return info
         return None
 
-    # Prefer portrait clips when available; otherwise ffmpeg cleanly center-crops HD clips to 9:16.
     with_streams = [(h, best_stream(h)) for h in hits]
     with_streams = [(h, s) for h, s in with_streams if s]
     if not with_streams:
         return False
 
-    portrait = [
-        (h, s) for h, s in with_streams
-        if (s.get("height") or 0) >= (s.get("width") or 1)
-    ]
+    portrait = [(h, s) for h, s in with_streams if (s.get("height") or 0) >= (s.get("width") or 1)]
     pool = portrait or with_streams
     _, chosen = pool[variant_index(day) % len(pool)]
     return _download_mp4(chosen["url"], out_mp4, f"pixabay({query})")
 
 
 def fetch_pexels_broll(query: str, out_mp4: Path, day: str) -> bool:
-    """Optional secondary fallback if PEXELS_API_KEY is configured."""
     api_key = os.environ.get("PEXELS_API_KEY", "").strip()
     if not api_key:
         return False
@@ -296,7 +395,6 @@ def fetch_pexels_broll(query: str, out_mp4: Path, day: str) -> bool:
 
 
 def fetch_broll(query: str, out_mp4: Path, day: str) -> str | None:
-    """Tries Pixabay (primary), then Pexels (optional fallback). Returns provider name or None."""
     if fetch_pixabay_broll(query, out_mp4, day):
         return "pixabay"
     if fetch_pexels_broll(query, out_mp4, day):
@@ -305,12 +403,10 @@ def fetch_broll(query: str, out_mp4: Path, day: str) -> str | None:
 
 
 def variant_index(day: str) -> int:
-    """Deterministic across machines and Python runs (hash() is salted)."""
     return int(hashlib.sha1(day.encode("utf-8")).hexdigest(), 16)
 
 
 def synth_voice(text: str, out_path: Path) -> bool:
-    """Free Microsoft neural voice through edge-tts. Silent video if unavailable."""
     if not shutil.which("edge-tts"):
         return False
     try:
@@ -334,12 +430,13 @@ def render_video(
     audio: Path | None,
     broll_mp4: Path | None,
     fallback_bg_png: Path,
-    per_card: float = 5.0,
+    durations: tuple[float, float, float] = (4.0, 6.0, 5.0),
 ):
-    """Composites 3 transparent RGBA overlays + animated progress bar over B-roll or gradient."""
-    total_dur = per_card * len(overlay_paths)
-    t1 = per_card
-    t2 = per_card * 2
+    """Composites Hook (4s) -> Proof (6s) -> CTA (5s) inside universal safe zone over B-roll."""
+    d1, d2, d3 = durations
+    total_dur = d1 + d2 + d3
+    t1 = d1
+    t2 = d1 + d2
 
     cmd = ["ffmpeg", "-y", "-loglevel", "error"]
     if broll_mp4 and broll_mp4.exists():
@@ -355,15 +452,14 @@ def render_video(
         cmd += ["-i", str(audio)]
         audio_idx = 1 + len(overlay_paths)
 
-    # Scale/crop background to 1080x1920, darken slightly for crisp text readability,
-    # overlay each card for its segment, and draw an animated gold progress bar at bottom.
+    # Progress bar sits subtly along the top edge of the safe zone (never blocked by bottom app UI)
     fc = (
         f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,"
-        f"crop={W}:{H},setsar=1,eq=brightness=-0.12:saturation=0.92,format=rgba[bg];"
+        f"crop={W}:{H},setsar=1,eq=brightness=-0.10:saturation=0.88,format=rgba[bg];"
         f"[bg][1:v]overlay=0:0:enable='between(t,0,{t1})'[v1];"
         f"[v1][2:v]overlay=0:0:enable='between(t,{t1},{t2})'[v2];"
         f"[v2][3:v]overlay=0:0:enable='gte(t,{t2})'[v3];"
-        f"[v3]drawbox=x=0:y={H - 14}:w='iw*min(t/{total_dur},1)':h=14:color=#C9922E:t=fill,"
+        f"[v3]drawbox=x={SAFE_X1}:y={SAFE_Y1 - 16}:w='{SAFE_W}*min(t/{total_dur},1)':h=5:color=#D4A24C:t=fill,"
         f"format=yuv420p[vout]"
     )
     cmd += [
@@ -380,7 +476,7 @@ def render_video(
     subprocess.run(cmd, check=True)
 
 
-def extract_thumbnail(video_path: Path, thumb_path: Path, at_sec: float = 6.0) -> bool:
+def extract_thumbnail(video_path: Path, thumb_path: Path, at_sec: float = 5.0) -> bool:
     try:
         subprocess.run(
             ["ffmpeg", "-y", "-loglevel", "error", "-ss", str(at_sec),
@@ -407,17 +503,22 @@ def main():
 
     root = Path(args.root).resolve()
     skip_broll = args.no_broll or args.no_pexels
+    durations = (4.0, 6.0, 5.0)
 
     if args.pool:
-        return build_pool(root, args.pool, args.seconds_per_card, args.no_voice, skip_broll)
+        return build_pool(root, args.pool, durations, args.no_voice, skip_broll)
 
     day = args.date or datetime.now(IST).date().isoformat()
     media_dir = root / "social" / "media"
     media_dir.mkdir(parents=True, exist_ok=True)
 
     idx = variant_index(day) % len(PROOF)
-    title, body, broll_query = PROOF[idx]
-    overlays = [card_overlay_intro(), card_overlay_proof(title, body), card_overlay_cta()]
+    kicker, hook, title, body, broll_query = PROOF[idx]
+    overlays = [
+        card_overlay_hook(kicker, hook),
+        card_overlay_proof(title, body),
+        card_overlay_cta(),
+    ]
 
     with tempfile.TemporaryDirectory() as tmp:
         tmpdir = Path(tmp)
@@ -441,19 +542,22 @@ def main():
         audio = None
         if not args.no_voice:
             audio = tmpdir / "voice.mp3"
-            script = f"{BRAND}. {title} {body} Visit {SITE}."
+            script = (
+                f"{hook} {title} {body} "
+                f"Message us on WhatsApp or Gmail for a free live demo. Links are in the description."
+            )
             if not synth_voice(script, audio):
                 audio = None
 
         video = media_dir / f"short-{day}.mp4"
-        render_video(ov_paths, video, audio, broll_mp4, bg_png, per_card=args.seconds_per_card)
+        render_video(ov_paths, video, audio, broll_mp4, bg_png, durations=durations)
 
     size = video.stat().st_size
     if size < 20000:
         raise SystemExit(f"render produced only {size} bytes, refusing to publish")
 
     thumb = media_dir / f"short-{day}-thumb.jpg"
-    has_thumb = extract_thumbnail(video, thumb, at_sec=args.seconds_per_card + 1.0)
+    has_thumb = extract_thumbnail(video, thumb, at_sec=durations[0] + 1.0)
 
     out = root / "social" / "daily.json"
     # Keep Apps Script owned caption fields intact.
@@ -470,6 +574,7 @@ def main():
         else "github-actions/pillow+ffmpeg"
     )
 
+    wa_digits = "".join(ch for ch in WHATSAPP if ch.isdigit())
     manifest = {}
     for key in ("title", "description", "tags"):
         if key in previous:
@@ -477,11 +582,18 @@ def main():
     manifest.update({
         "date": day,
         "video_url": f"https://gahonsh-blip.github.io/social/media/{video.name}",
-        "duration_seconds": round(args.seconds_per_card * len(overlays), 1),
+        "duration_seconds": round(sum(durations), 1),
         "bytes": size,
         "source": source_tag,
         "headline": title,
+        "hook": hook,
         "broll_query": broll_query if broll_provider else None,
+        "contact": {
+            "website": f"https://{SITE}",
+            "whatsapp": WHATSAPP,
+            "whatsapp_url": f"https://wa.me/{wa_digits}",
+            "email": EMAIL,
+        },
         "updated": datetime.now(IST).isoformat(timespec="seconds"),
     })
     if has_thumb:
@@ -500,15 +612,19 @@ def main():
     return 0
 
 
-def build_pool(root: Path, count: int, seconds_per_card: float, no_voice: bool, skip_broll: bool) -> int:
+def build_pool(root: Path, count: int, durations: tuple[float, float, float], no_voice: bool, skip_broll: bool) -> int:
     media_dir = root / "social" / "media"
     media_dir.mkdir(parents=True, exist_ok=True)
     entries = []
     count = max(1, min(count, len(PROOF)))
 
     for i in range(count):
-        title, body, broll_query = PROOF[i]
-        overlays = [card_overlay_intro(), card_overlay_proof(title, body), card_overlay_cta()]
+        kicker, hook, title, body, broll_query = PROOF[i]
+        overlays = [
+            card_overlay_hook(kicker, hook),
+            card_overlay_proof(title, body),
+            card_overlay_cta(),
+        ]
         with tempfile.TemporaryDirectory() as tmp:
             tmpdir = Path(tmp)
             ov_paths = []
@@ -526,10 +642,14 @@ def build_pool(root: Path, count: int, seconds_per_card: float, no_voice: bool, 
             audio = None
             if not no_voice:
                 audio = tmpdir / "voice.mp3"
-                if not synth_voice(f"{BRAND}. {title} {body} Visit {SITE}.", audio):
+                script = (
+                    f"{hook} {title} {body} "
+                    f"Message us on WhatsApp or Gmail for a free live demo. Links are in the description."
+                )
+                if not synth_voice(script, audio):
                     audio = None
             video = media_dir / f"pool-{i + 1}.mp4"
-            render_video(ov_paths, video, audio, broll_mp4, bg_png, per_card=seconds_per_card)
+            render_video(ov_paths, video, audio, broll_mp4, bg_png, durations=durations)
         entries.append({
             "id": i + 1,
             "video_url": f"https://gahonsh-blip.github.io/social/media/{video.name}",
@@ -541,7 +661,7 @@ def build_pool(root: Path, count: int, seconds_per_card: float, no_voice: bool, 
     index = root / "social" / "videos.json"
     index.write_text(json.dumps({
         "count": len(entries),
-        "duration_seconds": round(seconds_per_card * 3, 1),
+        "duration_seconds": round(sum(durations), 1),
         "videos": entries,
         "updated": datetime.now(IST).isoformat(timespec="seconds"),
     }, indent=2) + "\n", encoding="utf-8")
