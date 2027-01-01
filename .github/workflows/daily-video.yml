@@ -54,6 +54,8 @@ jobs:
           python -c "import PIL, edge_tts; print('pillow', PIL.__version__)"
 
       - name: Render today's Short
+        env:
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
         run: |
           set -euo pipefail
           python3 social/render.py --root .
@@ -100,4 +102,3 @@ jobs:
           gh pr create --base main --head "$BRANCH" \
             --title "short: $SHORT_DATE" \
             --body "Today's rendered Short, published by the Daily Short workflow. Merge to publish social/media and social/daily.json on GitHub Pages. Nothing else changes in this PR."
-
