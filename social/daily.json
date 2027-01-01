@@ -8,10 +8,13 @@
     "nodejs",
     "freelance"
   ],
-  "date": "2026-12-31",
-  "video_url": "https://gahonsh-blip.github.io/social/media/short-2026-12-31.mp4",
+  "date": "2027-01-01",
+  "video_url": "https://gahonsh-blip.github.io/social/media/short-2027-01-01.mp4",
   "duration_seconds": 15.0,
-  "bytes": 152809,
-  "source": "github-actions/pillow+ffmpeg",
-  "updated": "2026-12-31T15:16:05+05:30"
+  "bytes": 1476103,
+  "source": "github-actions/pixabay+pillow+ffmpeg",
+  "headline": "Dashboards that reconcile.",
+  "broll_query": "data analytics chart",
+  "updated": "2027-01-01T06:08:25+05:30",
+  "thumbnail_url": "https://gahonsh-blip.github.io/social/media/short-2027-01-01-thumb.jpg"
 }
