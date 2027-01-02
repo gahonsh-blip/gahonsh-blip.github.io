@@ -166,6 +166,45 @@ function makeDegradedPageContext(warnings) {
   return sandbox;
 }
 
+/**
+ * Loads `marketplace-local.js` and `supabase-client.js` in the page's own order
+ * with the Supabase SDK *present*, so `getClient()` answers a client, and
+ * configures whether the project holds a session. A paused project loads the
+ * SDK and then answers "no session" — the state that made a forced live
+ * contract read return `[]` over the contract the local engine held.
+ */
+function makeSdkPageContext(session) {
+  const sandbox = makeContext();
+  sandbox.console = {
+    log: () => {},
+    info: () => {},
+    warn: () => {},
+    error: () => {}
+  };
+  sandbox.isSupabaseConfigured = () => true;
+  sandbox.GAHONSH_CONFIG = { SUPABASE_URL: 'https://paused.example', SUPABASE_ANON_KEY: 'test-key' };
+  sandbox.document = { createElement: () => ({}), head: { appendChild: () => {} } };
+  sandbox.fetch = () => Promise.reject(new TypeError('Failed to fetch'));
+  sandbox.supabase = {
+    createClient: () => ({
+      auth: {
+        getSession: async () => ({ data: { session: session || null }, error: null }),
+        getUser: async () => ({
+          data: { user: session ? { id: session.user.id } : null },
+          error: session ? null : new Error('Auth session missing!')
+        }),
+        onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+        signOut: async () => ({ error: null })
+      },
+      // An unreachable project fails at the network layer; a session is not a
+      // guarantee that the project answers.
+      from: () => { throw new TypeError('Failed to fetch'); }
+    })
+  };
+  vm.runInContext(readFileSync(CLIENT, 'utf8'), sandbox, { filename: CLIENT });
+  return sandbox;
+}
+
 const failures = [];
 let checks = 0;
 function check(name, condition, detail) {
@@ -1667,6 +1706,45 @@ async function refuse(fn) {
     degradedByJob ? degradedByJob.id : 'null');
   check('the forced live contract read still requires a client',
     /liveContractsRead\s*=[\s\S]{0,220}hasClient/.test(readFileSync(CLIENT, 'utf8')));
+
+  // --- a paused project must not hide an active contract ------------------
+  // The forced live contract read also ran when the SDK was present but the
+  // project held no session. `getUser()` then answers "Auth session missing!"
+  // without throwing, so `getMyContracts()` returned `[]` and the portal
+  // painted "No contracts yet" over the contract the local engine held — the
+  // production project is paused, so that was the state of every visit.
+  const noSession = makeSdkPageContext(null);
+  const noSessionLocal = noSession.GahonshLocal;
+  const noSessionPassword = noSessionLocal._demoPassword;
+  await noSessionLocal.Auth.signIn('aditya@freelancer.demo', noSessionPassword);
+  const noSessionProposal = await noSessionLocal.Proposals.submitProposal(
+    'demo-job-1', 'A proposal that becomes the contract the paused-project portal must still list.', 480, 7);
+  await noSessionLocal.Auth.signIn('apex@client.demo', noSessionPassword);
+  const noSessionContractId = await noSessionLocal.Contracts.acceptProposalAndHire(noSessionProposal.id);
+  const noSessionContracts = await noSession.GahonshDB.Contracts.getMyContracts();
+  const noSessionByJob = await noSession.GahonshDB.Contracts.getContractForJob('demo-job-1');
+  check('a project with no session still lists the member\'s local contract',
+    noSessionContracts.length === 1 && noSessionContracts[0].id === noSessionContractId,
+    JSON.stringify(noSessionContracts.map((c) => c.id)));
+  check('a project with no session still resolves a contract for a job',
+    Boolean(noSessionByJob) && noSessionByJob.id === noSessionContractId,
+    noSessionByJob ? noSessionByJob.id : 'null');
+
+  // The other direction: a member the project *does* know must not be handed
+  // this browser's local rows when the live read fails. The read has to surface
+  // so the portal can show its error card and offer Retry.
+  const withSession = makeSdkPageContext({ user: { id: 'remote-user-1' } });
+  const withSessionLocal = withSession.GahonshLocal;
+  const withSessionPassword = withSessionLocal._demoPassword;
+  await withSessionLocal.Auth.signIn('aditya@freelancer.demo', withSessionPassword);
+  const withSessionProposal = await withSessionLocal.Proposals.submitProposal(
+    'demo-job-1', 'A proposal that becomes the contract a signed-in member must read live.', 480, 7);
+  await withSessionLocal.Auth.signIn('apex@client.demo', withSessionPassword);
+  await withSessionLocal.Contracts.acceptProposalAndHire(withSessionProposal.id);
+  check('a signed-in member\'s contract read still goes live and surfaces the failure',
+    await refuse(() => withSession.GahonshDB.Contracts.getMyContracts()) !== null);
+  check('the contract read is skipped only when the project has no session',
+    /contractsNeedSession[\s\S]{0,220}!liveContractsRead/.test(readFileSync(CLIENT, 'utf8')));
 
   if (failures.length) {
     console.error('\nlocal engine check failed: ' + failures.length + ' case(s).');
