@@ -50,6 +50,13 @@ Repository guide for AI agents and human contributors working on the
      client exists, so without it a blocked CDN showed "no contracts" over the
      member's local contract with no error to retry. `npm run test:local` pins
      the degraded page load order.
+     A client is not a session: the SDK loads from the CDN even when the project
+     is paused, so `getClient()` answers a client while `auth.getUser()` answers
+     "Auth session missing!" and the forced live read returns `[]` without
+     throwing. `liveContractsRead` therefore also requires
+     `remoteHasSession()`; with no remote session the local engine owns the
+     member's identity, and a member the project *does* know still gets the live
+     read and its error card.
      Auth follows the same rule: `withAuthRouting()` sends sign-in and sign-up to
      Supabase only when `getClient()` returned a client and the call did not fail
      at the network layer, so a blocked CDN or a paused project cannot dead-end

@@ -3426,6 +3426,24 @@
     }
 
     /**
+     * True when the Supabase project itself holds the member's session. A member
+     * who signed in through the local engine — a paused project, or a project
+     * that was unreachable when they signed in — has no remote session, so a
+     * forced live read can only answer `[]`. That is not proof of "no
+     * contracts": it is proof the project cannot answer for this member.
+     */
+    async function remoteHasSession() {
+        const client = await getClient();
+        if (!client) return false;
+        try {
+            const { data } = await client.auth.getSession();
+            return !!(data && data.session);
+        } catch (err) {
+            return false;
+        }
+    }
+
+    /**
      * True when the marketplace can serve data: either a reachable Supabase
      * project or the local fallback engine. Pages use this to decide whether to
      * attempt real operations (instead of the old isSupabaseConfigured gate,
@@ -3497,8 +3515,16 @@
                 // engine held the member's active contract.
                 const liveContractsRead = label === 'Contracts'
                     && ['getMyContracts', 'getContractForJob'].includes(name)
-                    && supabaseConfigured && hasClient;
-                if (liveJobsFeed || liveFileTransfer || liveContractsRead || (hasClient && await remoteReachable())) {
+                    && supabaseConfigured && hasClient && await remoteHasSession();
+                // A contract read with no remote session is the same lie one step
+                // further in: the project answers `[]` for a member it does not
+                // know, so a paused project (or a member who signed in on the
+                // local engine) painted "No contracts yet" over the contract the
+                // local engine held. The local engine owns the identity here.
+                const contractsNeedSession = label === 'Contracts'
+                    && ['getMyContracts', 'getContractForJob'].includes(name)
+                    && !liveContractsRead;
+                if (!contractsNeedSession && (liveJobsFeed || liveFileTransfer || liveContractsRead || (hasClient && await remoteReachable()))) {
                     try {
                         return await remoteService[name].apply(remoteService, args);
                     } catch (err) {

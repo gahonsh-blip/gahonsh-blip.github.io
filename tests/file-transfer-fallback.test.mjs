@@ -9,8 +9,9 @@ test('configured file transfers always attempt Supabase even when reachability p
     // `liveFileTransfer` leads the OR, so a configured file transfer still calls
     // the project even when the probe says unreachable — and even when the SDK
     // CDN is blocked and there is no client. The client gate applies to the
-    // health-probe branch only.
-    assert.match(source, /if \(liveJobsFeed \|\| liveFileTransfer \|\| liveContractsRead \|\| \(hasClient && await remoteReachable\(\)\)\)/);
+    // health-probe branch only. The condition may be guarded by the
+    // contract-read session check, which never covers `Files`.
+    assert.match(source, /if \((?:!contractsNeedSession && \()?liveJobsFeed \|\| liveFileTransfer \|\| liveContractsRead \|\| \(hasClient && await remoteReachable\(\)\)\)/);
 });
 
 test('configured file-transfer network errors are surfaced instead of written to browser-local storage', () => {
