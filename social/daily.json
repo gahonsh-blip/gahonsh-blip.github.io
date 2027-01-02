@@ -1,5 +1,4 @@
 {
-  "date": "2027-01-02",
   "title": "Software sized for a small business",
   "description": "No enterprise licence, no per seat trap. A tool that fits how your shop or office actually works.\n\nhttps://gahonsh-blip.github.io",
   "tags": [
@@ -9,7 +8,20 @@
     "nodejs",
     "freelance"
   ],
-  "video_url": "https://gahonsh-blip.github.io/gahonsh-social-api/media/short-1798859027-1954.mp4",
-  "duration_seconds": 18.1,
-  "updated": "2027-01-02T08:33:51+05:30"
+  "date": "2027-01-02",
+  "video_url": "https://gahonsh-blip.github.io/social/media/short-2027-01-02.mp4",
+  "duration_seconds": 15.0,
+  "bytes": 1029874,
+  "source": "github-actions/pixabay+pillow+ffmpeg",
+  "headline": "Work directly with the builder.",
+  "hook": "Done talking to middlemen?",
+  "broll_query": "developer working desk",
+  "contact": {
+    "website": "https://gahonsh-blip.github.io",
+    "whatsapp": "+91 88251 83628",
+    "whatsapp_url": "https://wa.me/918825183628",
+    "email": "gahonsh@gmail.com"
+  },
+  "updated": "2027-01-02T15:00:05+05:30",
+  "thumbnail_url": "https://gahonsh-blip.github.io/social/media/short-2027-01-02-thumb.jpg"
 }
